@@ -160,9 +160,13 @@ public sealed partial class LockedRecordPdfService
         var events = saved.Concat(added).OrderBy(item => item.CreatedAt).ToList();
         var names = await NamesAsync(ct, [.. events.Select(item => (int?)item.CreatedByUserId),
             violation.ResponsibleSiteUserId, violation.RemediationOwnerUserId, violation.ClosedByUserId]);
-        var document = new LockedRecordPdfDocument("Biên bản vi phạm an toàn lao động",
+        var incident = violation.RecordType == HseRecordType.Incident;
+        var document = new LockedRecordPdfDocument(incident ? "Biên bản sự cố an toàn lao động" : "Biên bản vi phạm an toàn lao động",
         [
             new("Mã hồ sơ", violation.Code),
+            new("Loại sự cố nghiêm trọng", violation.IsSerious ? IncidentKindNames(violation.IncidentKinds) : null),
+            new("Số người bị thương nặng", violation.SeriouslyInjuredCount?.ToString()),
+            new("Nguyên nhân sự cố", violation.IncidentCause),
             new("Thời điểm xảy ra", Time(violation.OccurredAt, zone)),
             new("Vị trí", violation.Location),
             new("Loại", violation.Category),
@@ -180,8 +184,9 @@ public sealed partial class LockedRecordPdfService
         ],
         [.. events.Select(item => Line(
             $"{Time(item.CreatedAt, zone)} {Name(names, item.CreatedByUserId)}: " +
-                (item.Type == HseViolationEventType.Correction ? "Đính chính" : StatusName(item.ToStatus)),
-            item.Reason))],
+                (item.Type == HseViolationEventType.Correction ? "Đính chính"
+                    : item.Type == HseViolationEventType.Declaration ? "Khai báo" : StatusName(item.ToStatus)),
+            item.Type == HseViolationEventType.Declaration ? DutyText(item.Reason) : item.Reason))],
         [.. AttachmentNames(violation.EvidenceDocumentsJson), .. await db.HseViolationEvidences.AsNoTracking()
             .Where(item => item.HseViolationId == violation.Id).OrderBy(item => item.Id)
             .Select(item => item.ProjectDocument.OriginalFileName).ToListAsync(ct)]);
@@ -189,6 +194,24 @@ public sealed partial class LockedRecordPdfService
             nameof(HseViolation), violation.Id, violation.OperationalProjectId,
             violation.Code), document, userId, ct);
     }
+
+    private static string IncidentKindNames(HseIncidentKinds kinds) => string.Join(", ",
+        new (HseIncidentKinds Kind, string Name)[]
+        {
+            (HseIncidentKinds.Fatality, "Có người chết"),
+            (HseIncidentKinds.SeriousInjury, "Có người bị thương nặng"),
+            (HseIncidentKinds.MachineryIncident, "Sự cố máy, thiết bị thi công"),
+            (HseIncidentKinds.StructureIncident, "Sự cố công trình"),
+            (HseIncidentKinds.FireExplosion, "Cháy, nổ"),
+        }.Where(item => kinds.HasFlag(item.Kind)).Select(item => item.Name));
+
+    /// <summary>A declaration history line starts with the duty's code.</summary>
+    private static string? DutyText(string? reason) => reason?
+        .Replace(nameof(HseIncidentDuty.LabourDeclaration), "Khai báo tai nạn lao động")
+        .Replace(nameof(HseIncidentDuty.MachineryDeclaration), "Báo sự cố máy, thiết bị")
+        .Replace(nameof(HseIncidentDuty.StructureDeclaration), "Báo sự cố công trình")
+        .Replace(nameof(HseIncidentDuty.StructureWrittenReport), "Báo cáo sự cố bằng văn bản")
+        .Replace(nameof(HseIncidentDuty.InvestigationMinutes), "Biên bản điều tra");
 
     private async Task<LockedRecordPdfFile> QsCopyAsync(ConstructionQsBatch batch, int userId, CancellationToken ct)
     {

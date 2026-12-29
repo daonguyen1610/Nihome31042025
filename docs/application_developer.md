@@ -4218,6 +4218,25 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   chuyển quyền mặc định một lần (PM mất `confirm`, `close`). Quyền `construction.hse.*` chỉ được
   seed một lần nên quyền ADMIN đã gỡ không quay lại.
 
+**Sự cố nghiêm trọng (FR-024a, #896).** Cùng gốc route.
+
+- Thân tạo, sửa và đính chính thêm `recordType` (`Violation`, `Incident`), `incidentKinds`
+  (`Fatality`, `SeriousInjury`, `MachineryIncident`, `StructureIncident`, `FireExplosion`),
+  `seriouslyInjuredCount`, `incidentCause`. Có `incidentKinds` thì hồ sơ lưu thẳng ở `Reported`;
+  `category`, `severity`, `responsibleSiteUserId` (gửi 0) không bắt buộc.
+- Trả về thêm `requiredDuties`, `pendingDuties`, `declarations`, `alertSentAt`,
+  `alertRecipientCount`, `alertFailedCount`. `alertSentAt` rỗng là chưa gửi được.
+- `POST /{id}/declarations` (`manage`, `Idempotency-Key`, `{ duty, declaredBy, receivingAgency,
+  declaredAt }` hoặc `{ duty, exemptionReason }`). Lý do chỉ PM của dự án ghi được.
+- `POST /{id}/alert` (`manage`, `Idempotency-Key`): gửi lại cảnh báo, mẫu
+  `construction.hse.serious-incident`, người nhận theo `construction.hse.receive-serious-alert`.
+- `POST /{id}/evidence` nhận thêm `kind`: `Violation` (ảnh hiện trường) hoặc tên việc khai báo,
+  gồm `InvestigationMinutes`.
+- `close` nhận thêm `incidentCause`. Mã lỗi: `HSE_INCIDENT_KIND`, `HSE_INCIDENT_CAUSE_REQUIRED`,
+  `HSE_DECLARATIONS_PENDING`, `HSE_DECLARATION_INVALID`, `HSE_EXEMPTION_PM_ONLY`.
+- Migration `AddHseSeriousIncidents` thêm bảng `hse_incident_declarations` và các cột sự cố; dòng
+  cũ là `Violation`.
+
 **Chuyển nguồn lực sang Cung ứng (Partial).** Route
 `/api/operational-projects/{projectId}/procurement/construction-resources`:
 

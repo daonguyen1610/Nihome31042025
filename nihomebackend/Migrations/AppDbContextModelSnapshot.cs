@@ -6351,6 +6351,53 @@ namespace nihomebackend.Migrations
                     b.ToTable("hr_request_events", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.HseIncidentDeclaration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeclaredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeclaredBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Duty")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ExemptionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("HseViolationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReceivingAgency")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("HseViolationId", "Duty")
+                        .IsUnique();
+
+                    b.ToTable("hse_incident_declarations", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.HseViolation", b =>
                 {
                     b.Property<int>("Id")
@@ -6358,6 +6405,15 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlertFailedCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AlertRecipientCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("AlertSentAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("ArchiveReason")
                         .HasMaxLength(500)
@@ -6412,6 +6468,13 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(12000)
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("IncidentCause")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("IncidentKinds")
+                        .HasColumnType("int");
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -6435,6 +6498,13 @@ namespace nihomebackend.Migrations
                     b.Property<string>("PenaltyReference")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("RecordType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("Violation");
 
                     b.Property<string>("RegulatoryReference")
                         .HasMaxLength(500)
@@ -6470,6 +6540,9 @@ namespace nihomebackend.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<int?>("SeriouslyInjuredCount")
+                        .HasColumnType("int");
 
                     b.Property<string>("Severity")
                         .IsRequired()
@@ -6582,8 +6655,8 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("Kind")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<long>("ProjectDocumentId")
                         .HasColumnType("bigint");
@@ -19334,6 +19407,25 @@ namespace nihomebackend.Migrations
                     b.Navigation("OnBehalfOfUser");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.HseIncidentDeclaration", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.HseViolation", "HseViolation")
+                        .WithMany("Declarations")
+                        .HasForeignKey("HseViolationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("HseViolation");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.HseViolation", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", null)
@@ -22744,6 +22836,8 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.HseViolation", b =>
                 {
+                    b.Navigation("Declarations");
+
                     b.Navigation("Events");
 
                     b.Navigation("Evidences");

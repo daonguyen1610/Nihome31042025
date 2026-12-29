@@ -34,6 +34,8 @@ import { PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { HseEvidence } from "./HseEvidence";
+import { HseIncidentPanel } from "./HseIncidentPanel";
+import { Checkbox } from "@/components/ui/checkbox";
 import { HSE_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,6 +64,8 @@ import { useI18n } from "@/lib/i18n";
 import {
   adminApi,
   type CorrectHseViolationRequest,
+  type HseIncidentKind,
+  type HseRecordType,
   type HseViolationFieldsRequest,
   type HseViolationResponse,
   type HseViolationSeverity,
@@ -83,6 +87,14 @@ const STATUSES: HseViolationStatus[] = [
   "Cancelled",
 ];
 const SEVERITIES: HseViolationSeverity[] = ["Low", "Medium", "High", "Critical"];
+const RECORD_TYPES: HseRecordType[] = ["Violation", "Incident"];
+const INCIDENT_KINDS: HseIncidentKind[] = [
+  "Fatality",
+  "SeriousInjury",
+  "MachineryIncident",
+  "StructureIncident",
+  "FireExplosion",
+];
 
 interface UserOption extends PersonIdentity {
   id: number;
@@ -90,6 +102,10 @@ interface UserOption extends PersonIdentity {
 }
 
 interface HseForm {
+  recordType: HseRecordType;
+  incidentKinds: HseIncidentKind[];
+  seriouslyInjuredCount: string;
+  incidentCause: string;
   occurredAt: string;
   location: string;
   category: string;
@@ -110,7 +126,15 @@ type DecisionAction = "reject" | "cancel" | "remediate" | "reopen" | "close" | n
 
 const toLocalInputValue = (value: string) => toDateTimeLocalValue(value);
 
+/** A serious incident is reported on save and only needs the time, place, kinds and description. */
+const isSerious = (form: HseForm) =>
+  form.recordType === "Incident" && form.incidentKinds.length > 0;
+
 const emptyForm = (): HseForm => ({
+  recordType: "Violation",
+  incidentKinds: [],
+  seriouslyInjuredCount: "",
+  incidentCause: "",
   occurredAt: toDateTimeLocalValue(new Date()),
   location: "",
   category: "",
@@ -127,6 +151,10 @@ const emptyForm = (): HseForm => ({
 });
 
 const fromRecord = (row: HseViolationResponse): HseForm => ({
+  recordType: row.recordType,
+  incidentKinds: row.incidentKinds,
+  seriouslyInjuredCount: row.seriouslyInjuredCount == null ? "" : String(row.seriouslyInjuredCount),
+  incidentCause: row.incidentCause ?? "",
   occurredAt: toLocalInputValue(row.occurredAt),
   location: row.location,
   category: row.category,
@@ -199,6 +227,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   const [remediationOwnerId, setRemediationOwnerId] = useState("");
   const [remediationNote, setRemediationNote] = useState("");
   const [noEvidenceReason, setNoEvidenceReason] = useState("");
+  const [incidentCause, setIncidentCause] = useState("");
   const [acting, setActing] = useState(false);
 
   useEffect(() => {
@@ -298,12 +327,12 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   };
 
   const buildFields = (): HseViolationFieldsRequest | null => {
+    const serious = isSerious(form);
     if (
       !form.occurredAt ||
       !form.location.trim() ||
-      !form.category.trim() ||
       !form.description.trim() ||
-      !form.responsibleSiteUserId
+      (!serious && (!form.category.trim() || !form.responsibleSiteUserId))
     )
       return null;
     const occurredAt = dateTimeLocalToIso(form.occurredAt);
@@ -317,6 +346,10 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       location: form.location.trim(),
       category: form.category.trim(),
       severity: form.severity,
+      recordType: form.recordType,
+      incidentKinds: form.recordType === "Incident" ? form.incidentKinds : [],
+      seriouslyInjuredCount: form.seriouslyInjuredCount ? Number(form.seriouslyInjuredCount) : null,
+      incidentCause: form.incidentCause.trim() || null,
       description: form.description.trim(),
       regulatoryReference: form.regulatoryReference.trim() || null,
       evidenceDocuments: formRecord?.evidenceDocuments ?? [],
@@ -375,6 +408,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       remediationOwnerUserId?: number;
       remediationNote?: string;
       noEvidenceReason?: string;
+      incidentCause?: string;
     } = {},
   ) => {
     if (!projectId) return;
@@ -407,6 +441,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     setRemediationOwnerId(row.remediationOwnerUserId ? String(row.remediationOwnerUserId) : "");
     setRemediationNote(row.remediationNote ?? "");
     setNoEvidenceReason("");
+    setIncidentCause(row.incidentCause ?? "");
   };
 
   const submitDecision = async () => {
@@ -416,20 +451,29 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       await transition(decisionRecord, "remediate", {
         remediationOwnerUserId: Number(remediationOwnerId),
         remediationNote: remediationNote.trim(),
+        incidentCause: incidentCause.trim() || undefined,
       });
       return;
     }
     if (decisionAction === "close") {
-      if (noEvidenceReason.trim().length < 3) return;
-      await transition(decisionRecord, "close", { noEvidenceReason: noEvidenceReason.trim() });
+      if (!hasProof(decisionRecord) && noEvidenceReason.trim().length < 3) return;
+      if (decisionRecord.incidentKinds.length > 0 && !incidentCause.trim()) return;
+      await transition(decisionRecord, "close", {
+        noEvidenceReason: noEvidenceReason.trim() || undefined,
+        incidentCause: incidentCause.trim() || undefined,
+      });
       return;
     }
     if (!decisionReason.trim()) return;
     await transition(decisionRecord, decisionAction, { reason: decisionReason.trim() });
   };
 
+  // A serious incident also needs photos of the scene; the server applies the same rule.
   const hasProof = (row: HseViolationResponse) =>
-    row.evidence.some((file) => file.kind === "Remediation" && file.round === row.remediationRound);
+    row.evidence.some(
+      (file) => file.kind === "Remediation" && file.round === row.remediationRound,
+    ) &&
+    (row.incidentKinds.length === 0 || row.evidence.some((file) => file.kind === "Violation"));
   const isOverdue = (row: HseViolationResponse) =>
     row.status === "Confirmed" &&
     Boolean(row.remediationDeadline) &&
@@ -499,7 +543,9 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 size="sm"
                 disabled={row.closeExcludedUserIds.includes(currentUserId ?? 0)}
                 onClick={() =>
-                  hasProof(row) ? void transition(row, "close") : openDecision(row, "close")
+                  hasProof(row) && (row.incidentKinds.length === 0 || row.incidentCause)
+                    ? void transition(row, "close")
+                    : openDecision(row, "close")
                 }
               >
                 <ClipboardCheck className="mr-2 h-4 w-4" />
@@ -625,6 +671,17 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                         code={row.code}
                         meta={[row.location, dateTime(row.occurredAt, lang)]}
                       />
+                      {row.incidentKinds.length > 0 && (
+                        <p className="text-xs font-medium text-destructive">
+                          {row.incidentKinds
+                            .map((kind) => t(`hse.incidentKind.${kind}`))
+                            .join(", ")}
+                          {row.pendingDuties.length > 0 &&
+                            row.status !== "Rejected" &&
+                            row.status !== "Cancelled" &&
+                            ` · ${t("hse.duty.pendingBadge")}`}
+                        </p>
+                      )}
                       <RecordArchiveInfo record={row} />
                     </>
                   ),
@@ -695,7 +752,8 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 <div className="flex flex-col gap-3 pb-4">
                   <p className="text-sm font-semibold text-foreground">{detail.description}</p>
                   <p className="text-xs text-muted-foreground">
-                    {detail.category} — {detail.location}
+                    {detail.recordType === "Incident" && `${t("hse.recordType.Incident")} · `}
+                    {[detail.category, detail.location].filter(Boolean).join(" — ")}
                   </p>
                   {detail.remediationNote && (
                     <div className="text-sm">
@@ -751,6 +809,19 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                     </dd>
                   </div>
                 </dl>
+                {detail.incidentKinds.length > 0 && (
+                  <HseIncidentPanel
+                    key={`incident-${detail.id}`}
+                    projectId={projectId}
+                    record={detail}
+                    canManage={canManage}
+                    isProjectManager={project?.projectManagerUserId === currentUserId}
+                    onChanged={(next) => {
+                      setDetail((current) => (current?.id === next.id ? next : current));
+                      setRows((current) => current.map((row) => (row.id === next.id ? next : row)));
+                    }}
+                  />
+                )}
                 <HseEvidence
                   key={detail.id}
                   projectId={projectId}
@@ -770,13 +841,22 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                         <p className="font-semibold text-foreground">
                           {event.type === "Correction"
                             ? t("hse.correct")
-                            : t(`hse.status.${event.toStatus}`)}
+                            : event.type === "Declaration"
+                              ? t("hse.event.declaration")
+                              : t(`hse.status.${event.toStatus}`)}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {dateTime(event.createdAt, lang)} -{" "}
                           {event.createdByName ?? `#${event.createdByUserId}`}
                         </p>
-                        {event.reason && <p className="mt-1 text-foreground">{event.reason}</p>}
+                        {event.reason && (
+                          <p className="mt-1 text-foreground">
+                            {event.type === "Declaration"
+                              ? // The line starts with the duty's code.
+                                event.reason.replace(/^\w+/, (duty) => t(`hse.duty.${duty}`))
+                              : event.reason}
+                          </p>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -802,6 +882,67 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
             <p className="text-sm text-muted-foreground">{t("hse.formIntro")}</p>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("hse.field.recordType")}>
+              <Select
+                value={form.recordType}
+                onValueChange={(value) => setForm({ ...form, recordType: value as HseRecordType })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {RECORD_TYPES.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {t(`hse.recordType.${item}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            {form.recordType === "Incident" && (
+              <fieldset className="space-y-2 sm:col-span-2">
+                <legend className="text-sm font-medium">{t("hse.field.incidentKinds")}</legend>
+                <p className="text-xs text-muted-foreground">{t("hse.hint.incidentKinds")}</p>
+                {INCIDENT_KINDS.map((kind) => (
+                  <label key={kind} className="flex min-h-11 items-center gap-2 text-sm sm:min-h-8">
+                    <Checkbox
+                      checked={form.incidentKinds.includes(kind)}
+                      onCheckedChange={(checked) =>
+                        setForm({
+                          ...form,
+                          incidentKinds: checked
+                            ? [...form.incidentKinds, kind]
+                            : form.incidentKinds.filter((item) => item !== kind),
+                          severity: checked ? "Critical" : form.severity,
+                        })
+                      }
+                    />
+                    {t(`hse.incidentKind.${kind}`)}
+                  </label>
+                ))}
+                {isSerious(form) && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {t("hse.incident.saveSendsAlert")}
+                  </p>
+                )}
+              </fieldset>
+            )}
+            {form.recordType === "Incident" && form.incidentKinds.includes("SeriousInjury") && (
+              <Field
+                label={t("hse.field.seriouslyInjuredCount")}
+                hint={t("hse.hint.seriouslyInjuredCount")}
+              >
+                <Input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={form.seriouslyInjuredCount}
+                  onChange={(event) =>
+                    setForm({ ...form, seriouslyInjuredCount: event.target.value })
+                  }
+                />
+              </Field>
+            )}
             <Field label={t("hse.field.occurredAt")} hint={t("hse.hint.occurredAt")} required>
               <Input
                 type="datetime-local"
@@ -817,7 +958,11 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 onChange={(event) => setForm({ ...form, location: event.target.value })}
               />
             </Field>
-            <Field label={t("hse.field.category")} hint={t("hse.hint.category")} required>
+            <Field
+              label={t("hse.field.category")}
+              hint={t("hse.hint.category")}
+              required={!isSerious(form)}
+            >
               <Input
                 value={form.category}
                 maxLength={100}
@@ -855,7 +1000,11 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 />
               </Field>
             </div>
-            <Field label={t("hse.field.responsible")} hint={t("hse.hint.responsible")} required>
+            <Field
+              label={t("hse.field.responsible")}
+              hint={t("hse.hint.responsible")}
+              required={!isSerious(form)}
+            >
               <UserSelect
                 value={form.responsibleSiteUserId}
                 users={users}
@@ -900,6 +1049,17 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 />
               </Field>
             </div>
+            {form.recordType === "Incident" && (
+              <div className="sm:col-span-2">
+                <Field label={t("hse.field.incidentCause")} hint={t("hse.hint.incidentCause")}>
+                  <Textarea
+                    value={form.incidentCause}
+                    maxLength={4000}
+                    onChange={(event) => setForm({ ...form, incidentCause: event.target.value })}
+                  />
+                </Field>
+              </div>
+            )}
             {canConfirm && (
               <>
                 <Field
@@ -963,6 +1123,20 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   : ""}
             </DialogTitle>
           </DialogHeader>
+          {(decisionAction === "remediate" || decisionAction === "close") &&
+            (decisionRecord?.incidentKinds.length ?? 0) > 0 && (
+              <Field
+                label={t("hse.field.incidentCause")}
+                hint={t("hse.hint.incidentCause")}
+                required={decisionAction === "close"}
+              >
+                <Textarea
+                  value={incidentCause}
+                  maxLength={4000}
+                  onChange={(event) => setIncidentCause(event.target.value)}
+                />
+              </Field>
+            )}
           {decisionAction === "remediate" ? (
             <div className="space-y-4">
               <Field label={t("hse.field.remediationOwner")} hint={t("hse.hint.remediationOwner")}>
@@ -981,18 +1155,20 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
               </Field>
             </div>
           ) : decisionAction === "close" ? (
-            <Field
-              label={t("admin.hseViolations.field.noEvidenceReason")}
-              hint={t("admin.hseViolations.noEvidenceReasonHint")}
-              required
-            >
-              <Textarea
-                value={noEvidenceReason}
-                minLength={3}
-                maxLength={500}
-                onChange={(event) => setNoEvidenceReason(event.target.value)}
-              />
-            </Field>
+            decisionRecord && hasProof(decisionRecord) ? null : (
+              <Field
+                label={t("admin.hseViolations.field.noEvidenceReason")}
+                hint={t("admin.hseViolations.noEvidenceReasonHint")}
+                required
+              >
+                <Textarea
+                  value={noEvidenceReason}
+                  minLength={3}
+                  maxLength={500}
+                  onChange={(event) => setNoEvidenceReason(event.target.value)}
+                />
+              </Field>
+            )
           ) : (
             <Field
               label={t("hse.field.reason")}

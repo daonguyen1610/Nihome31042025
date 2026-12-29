@@ -278,6 +278,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<HseViolation> HseViolations => Set<HseViolation>();
     public DbSet<HseViolationEvent> HseViolationEvents => Set<HseViolationEvent>();
     public DbSet<HseViolationEvidence> HseViolationEvidences => Set<HseViolationEvidence>();
+    public DbSet<HseIncidentDeclaration> HseIncidentDeclarations => Set<HseIncidentDeclaration>();
     public DbSet<ConstructionPreparation> ConstructionPreparations => Set<ConstructionPreparation>();
     public DbSet<ConstructionResourceRequest> ConstructionResourceRequests => Set<ConstructionResourceRequest>();
     public DbSet<QaQcTemplate> QaQcTemplates => Set<QaQcTemplate>();
@@ -4068,7 +4069,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             b.ToTable("hse_violation_evidence");
             b.Property(e => e.Sha256).HasMaxLength(64).IsRequired();
-            b.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            b.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
             b.HasIndex(e => new { e.HseViolationId, e.Kind, e.Round, e.Sha256 }).IsUnique();
             b.HasOne(e => e.HseViolation).WithMany(v => v.Evidences).HasForeignKey(e => e.HseViolationId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(e => e.ProjectDocument).WithMany().HasForeignKey(e => e.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
@@ -4145,6 +4146,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.Location).HasMaxLength(300).IsRequired();
             b.Property(item => item.Category).HasMaxLength(100).IsRequired();
             b.Property(item => item.Severity).HasConversion<string>().HasMaxLength(30);
+            b.Property(item => item.RecordType).HasConversion<string>().HasMaxLength(30).HasDefaultValue(HseRecordType.Violation);
+            b.Property(item => item.IncidentCause).HasMaxLength(4000);
             b.Property(item => item.Description).HasMaxLength(4000).IsRequired();
             b.Property(item => item.RegulatoryReference).HasMaxLength(500);
             b.Property(item => item.EvidenceDocumentsJson).HasMaxLength(12000).IsRequired();
@@ -4177,6 +4180,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.OperationalProjectId, item.Code }).IsUnique();
             b.HasIndex(item => new { item.OperationalProjectId, item.OfflineClientId }).IsUnique();
             b.HasIndex(item => new { item.ResponsibleSiteUserId, item.ConfirmedAt, item.Status });
+        });
+
+        modelBuilder.Entity<HseIncidentDeclaration>(b =>
+        {
+            b.ToTable("hse_incident_declarations");
+            b.Property(row => row.Duty).HasConversion<string>().HasMaxLength(30);
+            b.Property(row => row.DeclaredBy).HasMaxLength(200);
+            b.Property(row => row.ReceivingAgency).HasMaxLength(300);
+            b.Property(row => row.ExemptionReason).HasMaxLength(2000);
+            b.HasIndex(row => new { row.HseViolationId, row.Duty }).IsUnique();
+            b.HasOne(row => row.HseViolation).WithMany(item => item.Declarations)
+                .HasForeignKey(row => row.HseViolationId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(row => row.CreatedBy).WithMany()
+                .HasForeignKey(row => row.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<HseViolationEvent>(b =>

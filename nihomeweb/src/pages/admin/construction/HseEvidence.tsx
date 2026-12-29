@@ -5,36 +5,34 @@ import { useUiError } from "@/hooks/useUiError";
 import { compressJpeg } from "@/lib/compressJpeg";
 import { formatDateTime } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
-import { adminApi, type HseViolationResponse } from "@/services/adminApi";
+import {
+  adminApi,
+  type HseViolationEvidence,
+  type HseViolationResponse,
+} from "@/services/adminApi";
 
 const evidenceExtensions = /\.(jpe?g|png|mp4|mov)$/i;
 const evidenceLimit = 100 * 1024 * 1024;
 
-/** Photos of the violation and proof of each fix. Added files cannot be removed. */
-export function HseEvidence({
+/** Picks files and attaches them; without a kind the server takes it from the record status. */
+export function HseUpload({
   projectId,
   record,
-  canManage,
+  kind,
+  label,
   onChanged,
 }: {
   projectId: number;
   record: HseViolationResponse;
-  canManage: boolean;
+  kind?: HseViolationEvidence["kind"];
+  label: string;
   onChanged: (next: HseViolationResponse) => void;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const uiError = useUiError();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const addKind =
-    !canManage || record.archivedAt
-      ? null
-      : record.status === "Draft"
-        ? "Violation"
-        : record.status === "Confirmed"
-          ? "Remediation"
-          : null;
 
   async function add(files: File[]) {
     setError(null);
@@ -50,6 +48,7 @@ export function HseEvidence({
           record.id,
           await compressJpeg(file),
           record.remediationRound,
+          kind,
         );
         onChanged(data);
       }
@@ -59,6 +58,73 @@ export function HseEvidence({
       setBusy(false);
     }
   }
+
+  return (
+    <div className="space-y-2">
+      <input
+        ref={input}
+        type="file"
+        hidden
+        multiple
+        accept=".jpg,.jpeg,.png,.mp4,.mov"
+        aria-label={label}
+        onChange={(event) => {
+          const chosen = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          if (chosen.length) void add(chosen);
+        }}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        className="h-auto min-h-11 whitespace-normal sm:min-h-9"
+        disabled={busy}
+        onClick={() => input.current?.click()}
+      >
+        {busy ? t("common.loading") : label}
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const kindLabelKey = (kind: HseViolationEvidence["kind"]) =>
+  kind === "Violation"
+    ? "admin.hseViolations.evidence.violation"
+    : kind === "Remediation"
+      ? "admin.hseViolations.evidence.remediation"
+      : `hse.duty.${kind}`;
+
+/** Photos of the violation and proof of each fix. Added files cannot be removed. */
+export function HseEvidence({
+  projectId,
+  record,
+  canManage,
+  onChanged,
+}: {
+  projectId: number;
+  record: HseViolationResponse;
+  canManage: boolean;
+  onChanged: (next: HseViolationResponse) => void;
+}) {
+  const { t, lang } = useI18n();
+  const canAdd = canManage && !record.archivedAt;
+  const addKind = !canAdd
+    ? null
+    : record.status === "Draft"
+      ? "Violation"
+      : record.status === "Confirmed"
+        ? "Remediation"
+        : null;
+  // A serious incident never waits as a draft, so its scene photos arrive after it is reported.
+  const addScene =
+    canAdd &&
+    record.incidentKinds.length > 0 &&
+    ["Reported", "Confirmed", "Remediated"].includes(record.status);
 
   return (
     <section className="min-w-0 space-y-3 border-t border-border pt-4">
@@ -72,11 +138,7 @@ export function HseEvidence({
             <div className="min-w-0 flex-1 basis-48 break-words">
               <p className="text-sm">{file.fileName}</p>
               <p className="text-xs text-muted-foreground">
-                {t(
-                  file.kind === "Violation"
-                    ? "admin.hseViolations.evidence.violation"
-                    : "admin.hseViolations.evidence.remediation",
-                )}
+                {t(kindLabelKey(file.kind))}
                 {" · "}
                 {file.createdByName && `${file.createdByName} · `}
                 {formatDateTime(file.createdAt, lang)}
@@ -98,37 +160,29 @@ export function HseEvidence({
           </li>
         ))}
       </ul>
-      {addKind && (
+      {(addKind || addScene) && (
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">{t("admin.hseViolations.evidence.hint")}</p>
-          <input
-            ref={input}
-            type="file"
-            hidden
-            multiple
-            accept=".jpg,.jpeg,.png,.mp4,.mov"
-            aria-label={t(`admin.hseViolations.evidence.add${addKind}`)}
-            onChange={(event) => {
-              const chosen = Array.from(event.target.files ?? []);
-              event.target.value = "";
-              if (chosen.length) void add(chosen);
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 sm:min-h-0"
-            disabled={busy}
-            onClick={() => input.current?.click()}
-          >
-            {busy ? t("common.loading") : t(`admin.hseViolations.evidence.add${addKind}`)}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {addKind && (
+              <HseUpload
+                projectId={projectId}
+                record={record}
+                label={t(`admin.hseViolations.evidence.add${addKind}`)}
+                onChanged={onChanged}
+              />
+            )}
+            {addScene && (
+              <HseUpload
+                projectId={projectId}
+                record={record}
+                kind="Violation"
+                label={t("hse.incident.addScenePhoto")}
+                onChanged={onChanged}
+              />
+            )}
+          </div>
         </div>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
       )}
     </section>
   );

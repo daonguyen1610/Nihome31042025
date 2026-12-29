@@ -124,7 +124,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
-| Vi phạm HSE | Một phần. Phòng CM đã xác nhận và đóng được vi phạm. Còn thiếu tiền phạt thầu phụ (#895) và sự cố nghiêm trọng (#896). |
+| Vi phạm HSE | Một phần. Phòng CM đã xác nhận và đóng được vi phạm. Sự cố nghiêm trọng đã ghi và cảnh báo được. Còn thiếu tiền phạt thầu phụ (#895). |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
 | Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo lãi lỗ, so chi phí với BOQ và dự chi, xuất cho phần mềm kế toán |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
@@ -1876,6 +1876,13 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 5. Đóng khi lần khắc phục này chưa có ảnh: nhập lý do 3 đến 500 ký tự. Người lập, người gửi, người khắc phục và người ghi đã khắc phục không tự đóng được.
 
 Ảnh, video đã thêm không xóa được. Vi phạm có ảnh chỉ lưu trữ, không xóa vĩnh viễn. Quá hạn khắc phục thì hồ sơ có nhãn cảnh báo.
+
+**Sự cố và sự cố nghiêm trọng.** Khi lập hồ sơ, chọn Loại hồ sơ là **Sự cố**. Tích ít nhất một mục (có người chết, người bị thương nặng, sự cố máy, sự cố công trình, cháy nổ) thì đó là sự cố nghiêm trọng.
+
+1. Chỉ cần thời điểm, vị trí, loại sự cố và mô tả ngắn. Bấm Lưu là hồ sơ được gửi ngay, PM, Chỉ huy trưởng, Ban giám đốc và Trưởng bộ phận Thi công nhận thông báo và email. Email lỗi thì bấm **Gửi lại cảnh báo** trên hồ sơ.
+2. Cảnh báo nội bộ không thay khai báo theo pháp luật. Hồ sơ liệt kê việc phải khai báo, căn cứ và cơ quan nhận. Bấm **Ghi đã khai báo**, thêm tệp nếu có. Việc không thuộc diện thì PM của dự án ghi lý do. Quản trị viên sửa tên cơ quan nhận và căn cứ ở trang Bản dịch.
+3. Thêm ảnh hiện trường bằng **Thêm ảnh hiện trường**.
+4. Phòng CM xác nhận, người khắc phục ghi đã khắc phục và nguyên nhân, rồi Phòng CM đóng. Muốn đóng phải có nguyên nhân, biện pháp khắc phục và đủ việc khai báo. Có người chết hoặc bị thương nặng thì phải tải biên bản điều tra tai nạn lao động, hoặc PM ghi lý do không thuộc diện. Thiếu ảnh thì nhập lý do.
 
 **Kiểm soát CM theo hồ sơ nguồn.** Mở từ khu vực CM hoặc báo cáo dự án. Tách các hồ sơ QS đầu ra/đầu vào, QA/QC, HSE đã duyệt đang hiệu lực, có xem chi tiết theo quyền. Đây là tình trạng hiện tại, không phải ảnh chụp lịch sử hay tổng khối lượng; mỗi QS đã duyệt hiện số tiền và kỳ riêng. So sánh ngân sách chưa có.
 

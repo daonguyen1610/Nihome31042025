@@ -195,6 +195,7 @@
     {"code": "construction.qs-batch.changed", "module": "construction.qs", "channel": "Both", "adminDescription": "Notify the next approver, or the creator once a QS batch is approved or returned."},
     {"code": "construction.qs-batch.withdrawn", "module": "construction.qs", "channel": "Both", "adminDescription": "Notify the waiting approver, the checker and the creator when a QS batch is withdrawn."},
     {"code": "construction.qs-batch.taken-over", "module": "construction.qs", "channel": "Both", "adminDescription": "Notify the previous creator when another QS takes over a batch."},
+    {"code": "construction.hse.serious-incident", "module": "construction.hse", "channel": "Both", "adminDescription": "Alert the project manager, the site manager and permission holders as soon as a serious incident is recorded."},
     {"code": "construction.hse.remediation-rejected", "module": "construction.hse", "channel": "InApp", "adminDescription": "Notify the person who fixed an HSE violation that the fix was not accepted."},
     {"code": "construction.rfi.assigned", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the named responder when an RFI (PH-08) is raised or asked again."},
     {"code": "construction.rfi.answered", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the RFI requester when the responder answers."},

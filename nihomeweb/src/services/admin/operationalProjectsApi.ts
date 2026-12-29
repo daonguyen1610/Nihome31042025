@@ -63,6 +63,8 @@ import type {
   HseViolationListParams,
   HseViolationListResponse,
   HseViolationResponse,
+  HseViolationEvidence,
+  RecordHseDeclarationRequest,
   HseViolationFieldsRequest,
   UpdateHseViolationRequest,
   TransitionHseViolationRequest,
@@ -849,10 +851,34 @@ export const operationalProjectsApi = {
         },
       },
     ),
-  addHseEvidence: (projectId: number, id: number, file: File, round: number) => {
+  recordHseDeclaration: (
+    projectId: number,
+    id: number,
+    body: RecordHseDeclarationRequest,
+    idempotencyKey: string,
+  ) =>
+    api.post<HseViolationResponse>(
+      `/operational-projects/${projectId}/hse-violations/${id}/declarations`,
+      body,
+      withIdempotencyKey(idempotencyKey),
+    ),
+  resendHseAlert: (projectId: number, id: number, idempotencyKey: string) =>
+    api.post<HseViolationResponse>(
+      `/operational-projects/${projectId}/hse-violations/${id}/alert`,
+      null,
+      withIdempotencyKey(idempotencyKey),
+    ),
+  addHseEvidence: (
+    projectId: number,
+    id: number,
+    file: File,
+    round: number,
+    kind?: HseViolationEvidence["kind"],
+  ) => {
     const body = new FormData();
     body.append("file", file);
     body.append("round", String(round));
+    if (kind) body.append("kind", kind);
     return api.post<HseViolationResponse>(
       `/operational-projects/${projectId}/hse-violations/${id}/evidence`,
       body,

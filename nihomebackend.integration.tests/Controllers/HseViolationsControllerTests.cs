@@ -415,6 +415,126 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
             .GetProperty("createdByUserId").GetInt32().Should().Be(fixture.PmUserId);
     }
 
+    [Fact]
+    public async Task SeriousIncident_IsReportedAtOnce_AndAlertsThoseInCharge_WithoutTheDescription()
+    {
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+
+        var created = await CreateIncidentAsync(fixture.ProjectId, "Fatality");
+
+        created.GetProperty("status").GetString().Should().Be("Reported");
+        created.GetProperty("severity").GetString().Should().Be("Critical");
+        created.GetProperty("responsibleSiteUserId").GetInt32().Should().Be(await UserIdAsync(SiteCommander));
+        created.GetProperty("alertSentAt").ValueKind.Should().Be(JsonValueKind.String);
+        created.GetProperty("alertFailedCount").GetInt32().Should().Be(0);
+        created.GetProperty("pendingDuties").EnumerateArray().Select(item => item.GetString())
+            .Should().BeEquivalentTo("LabourDeclaration", "InvestigationMinutes");
+        var id = created.GetProperty("id").GetInt32();
+        var notices = await WithDbAsync(db => db.Notifications.AsNoTracking()
+            .Where(item => item.TemplateCode == "construction.hse.serious-incident" && item.RefEntityId == id)
+            .ToListAsync());
+        notices.Select(item => item.UserId).Should()
+            .Contain([fixture.PmUserId, await UserIdAsync("BGD"), await UserIdAsync(CmHead)]);
+        notices.Should().OnlyContain(item => !item.Body!.Contains("Worker fell"));
+    }
+
+    [Fact]
+    public async Task SeriousIncident_ClosesOnlyWithCauseDeclarationsAndInvestigationMinutes()
+    {
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+        var current = await CreateIncidentAsync(fixture.ProjectId, "Fatality");
+        var url = $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{current.GetProperty("id").GetInt32()}";
+        await LoginAsync(CmHead);
+        current = await TransitionAsync(fixture.ProjectId, current, "confirm");
+        await LoginAsync(SiteCommander);
+        current = await RemediateAsync(fixture, current);
+
+        await LoginAsync(CmHead);
+        await CloseShouldFailAsync(fixture.ProjectId, current, cause: null, "HSE_INCIDENT_CAUSE_REQUIRED");
+        await CloseShouldFailAsync(fixture.ProjectId, current, "No guard rail", "HSE_DECLARATIONS_PENDING");
+
+        await LoginAsync(SiteCommander);
+        using (var exemption = await SendAsync(HttpMethod.Post, $"{url}/declarations",
+            new { duty = "LabourDeclaration", exemptionReason = "Not one of our workers" }))
+            (await ReadJsonAsync(exemption)).GetProperty("code").GetString().Should().Be("HSE_EXEMPTION_PM_ONLY");
+        using (var declared = await SendAsync(HttpMethod.Post, $"{url}/declarations", new
+        {
+            duty = "LabourDeclaration",
+            declaredBy = "Employer",
+            receivingAgency = "Provincial safety authority",
+            declaredAt = new DateTime(2026, 8, 15, 4, 0, 0, DateTimeKind.Utc),
+        }))
+            declared.StatusCode.Should().Be(HttpStatusCode.OK);
+        var file = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, 4]);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        using (var upload = await Client.PostAsync($"{url}/evidence", new MultipartFormDataContent
+            { { file, "file", "minutes.jpg" }, { new StringContent("0"), "round" },
+              { new StringContent("InvestigationMinutes"), "kind" } }))
+            upload.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await LoginAsync(CmHead);
+        current = await GetAsync(fixture.ProjectId, current.GetProperty("id").GetInt32());
+        current.GetProperty("pendingDuties").GetArrayLength().Should().Be(0);
+        current = await TransitionAsync(fixture.ProjectId, current, "close", new
+        {
+            incidentCause = "No guard rail",
+            noEvidenceReason = "Scene was cleared by the police",
+            rowVersion = current.GetProperty("rowVersion").GetString(),
+        });
+        current.GetProperty("status").GetString().Should().Be("Closed");
+    }
+
+    [Fact]
+    public async Task Create_WithIncidentKindsOnAViolation_IsRefused()
+    {
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+
+        using var response = await SendAsync(HttpMethod.Post, $"/api/operational-projects/{fixture.ProjectId}/hse-violations",
+            Incident("Violation", "Fatality"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("HSE_INCIDENT_KIND");
+    }
+
+    private static object Incident(string recordType, string kind) => new
+    {
+        offlineClientId = Guid.NewGuid().ToString(),
+        recordType,
+        incidentKinds = new[] { kind },
+        occurredAt = new DateTime(2026, 8, 15, 3, 0, 0, DateTimeKind.Utc),
+        location = "Tower A, level 4",
+        description = "Worker fell from height",
+    };
+
+    private async Task<JsonElement> CreateIncidentAsync(int projectId, string kind)
+    {
+        using var response = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{projectId}/hse-violations", Incident("Incident", kind));
+        response.EnsureSuccessStatusCode();
+        return await ReadJsonAsync(response);
+    }
+
+    private async Task CloseShouldFailAsync(int projectId, JsonElement current, string? cause, string code)
+    {
+        using var response = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{projectId}/hse-violations/{current.GetProperty("id").GetInt32()}/close",
+            new
+            {
+                incidentCause = cause,
+                noEvidenceReason = "Scene was cleared by the police",
+                rowVersion = current.GetProperty("rowVersion").GetString(),
+            });
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be(code);
+    }
+
+    private Task<int> UserIdAsync(string roleCode) => WithDbAsync(db => db.Users
+        .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[roleCode])
+        .Select(user => user.Id).SingleAsync());
+
     private async Task<(int ProjectId, int PmUserId, int DesignUserId)> CreateProjectAsync()
     {
         return await WithDbAsync(async db =>

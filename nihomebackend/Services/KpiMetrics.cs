@@ -414,6 +414,8 @@ public static class KpiMetrics
     private static async Task<KpiSource> HseViolationsAsync(KpiMetricContext x) => new(
         await x.Db.HseViolations.AsNoTracking()
             .Where(item => item.ResponsibleSiteUserId == x.UserId && item.ConfirmedAt >= x.From && item.ConfirmedAt < x.To &&
+                // Reporting an incident must never count against the person who reported it.
+                item.RecordType == HseRecordType.Violation &&
                 (item.Status == HseViolationStatus.Confirmed || item.Status == HseViolationStatus.Remediated || item.Status == HseViolationStatus.Closed))
             .Select(item => new KpiRecord(nameof(HseViolation), item.Id, item.Code, item.Category, 1m, 1m))
             .ToListAsync(x.Ct),

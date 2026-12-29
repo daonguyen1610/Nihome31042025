@@ -26,6 +26,16 @@ public sealed class HseViolationResponse
     public string Location { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
     public string Severity { get; set; } = string.Empty;
+    public string RecordType { get; set; } = string.Empty;
+    public List<string> IncidentKinds { get; set; } = [];
+    public int? SeriouslyInjuredCount { get; set; }
+    public string? IncidentCause { get; set; }
+    public DateTime? AlertSentAt { get; set; }
+    public int AlertRecipientCount { get; set; }
+    public int AlertFailedCount { get; set; }
+    public List<string> RequiredDuties { get; set; } = [];
+    public List<string> PendingDuties { get; set; } = [];
+    public List<HseIncidentDeclarationResponse> Declarations { get; set; } = [];
     public string Description { get; set; } = string.Empty;
     public string? RegulatoryReference { get; set; }
     public List<string> EvidenceDocuments { get; set; } = [];
@@ -78,5 +88,15 @@ public sealed class HseViolationEventResponse
     public string? Reason { get; set; }
     public int CreatedByUserId { get; set; }
     public string? CreatedByName { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+public sealed class HseIncidentDeclarationResponse
+{
+    public string Duty { get; set; } = string.Empty;
+    public string? DeclaredBy { get; set; }
+    public string? ReceivingAgency { get; set; }
+    public DateTime? DeclaredAt { get; set; }
+    public string? ExemptionReason { get; set; }
+    public string CreatedByName { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
 }

@@ -40,6 +40,18 @@ public interface INotificationService
         string languageCode = "vi");
 
     /// <summary>
+    /// <see cref="NotifyFromTemplateAsync"/> for a notice whose sender must know about failures: false
+    /// when the template or user is unavailable, or an email it owes was not sent.
+    /// </summary>
+    Task<bool> TryNotifyFromTemplateAsync(
+        int userId,
+        string templateCode,
+        IDictionary<string, string>? data = null,
+        string? refEntityType = null,
+        int? refEntityId = null,
+        string? linkUrl = null);
+
+    /// <summary>
     /// Fan-out variant of <see cref="NotifyFromTemplateAsync"/> — renders
     /// once per user and returns the count of in-app rows created.
     /// </summary>
