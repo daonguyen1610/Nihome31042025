@@ -4684,7 +4684,10 @@ khi mẫu số 0). Người không có `crm.opportunities.view.all` chỉ thấy
 
 `AuditLogsController` (`/api/audit-logs`, cần `system.audit:view`): `GET` lọc theo thời
 gian, hành động, số điện thoại người làm, IP, trạng thái, loại và mã bản ghi, mã tương quan
-và từ khóa; trang tối đa 200 dòng. `GET/PUT /config` đọc và đặt thời gian lưu
+và từ khóa. Mỗi trang có tối đa 200 dòng. `actions` và `resourceTypes` liệt kê các mã có
+trong toàn bộ nhật ký để lọc theo mã. Mỗi dòng giữ mã vai trò lúc thao tác trong `actorRole`.
+Nếu vai trò còn tồn tại, `actorRoleName` và `actorRoleLabelKey` lấy theo cấu hình hiện tại.
+`GET/PUT /config` đọc và đặt thời gian lưu
 (`SiteSettings.AuditLogRetentionMinutes`, mặc định 43.200 phút tương đương 30 ngày).
 Giá trị 0 tắt tự động xóa. Tác vụ nền quét mỗi 30 phút và xóa dòng quá hạn.
 `system.audit:manage` cho phép đặt thời hạn. Cả `DELETE /{id}` và `DELETE` theo bộ lọc

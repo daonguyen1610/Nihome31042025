@@ -87,6 +87,8 @@ export interface AuditLogItem {
   actorUserId: number | null;
   actorPhone: string | null;
   actorRole: string | null;
+  actorRoleName: string | null;
+  actorRoleLabelKey: string | null;
   actorType: string;
   sourceSystem: string;
   targetSystem: string | null;
@@ -107,6 +109,7 @@ export interface AuditLogPage {
   pageSize: number;
   total: number;
   actions: string[];
+  resourceTypes: string[];
   items: AuditLogItem[];
 }
 

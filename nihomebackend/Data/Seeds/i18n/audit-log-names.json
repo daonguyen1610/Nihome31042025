@@ -1,0 +1,5298 @@
+[
+  {
+    "key": "log.action.LegalChecklistItemsChanged",
+    "category": "log",
+    "vi": "Thay đổi danh sách giấy phép",
+    "en": "Change permit checklist",
+    "zh": "变更许可清单",
+    "ja": "許認可一覧を変更"
+  },
+  {
+    "key": "log.action.LegalPermitRemoved",
+    "category": "log",
+    "vi": "Gỡ giấy phép khỏi danh sách",
+    "en": "Remove permit from checklist",
+    "zh": "从清单移除许可",
+    "ja": "一覧から許認可を削除"
+  },
+  {
+    "key": "log.action.acceptance-record.approve",
+    "category": "log",
+    "vi": "Duyệt biên bản nghiệm thu",
+    "en": "Approve acceptance record",
+    "zh": "批准验收记录",
+    "ja": "検査記録を承認"
+  },
+  {
+    "key": "log.action.acceptance-record.archive",
+    "category": "log",
+    "vi": "Lưu trữ biên bản nghiệm thu",
+    "en": "Archive acceptance record",
+    "zh": "归档验收记录",
+    "ja": "検査記録を保管"
+  },
+  {
+    "key": "log.action.acceptance-record.create",
+    "category": "log",
+    "vi": "Tạo biên bản nghiệm thu",
+    "en": "Create acceptance record",
+    "zh": "创建验收记录",
+    "ja": "検査記録を作成"
+  },
+  {
+    "key": "log.action.acceptance-record.purge",
+    "category": "log",
+    "vi": "Xóa vĩnh viễn biên bản nghiệm thu",
+    "en": "Permanently delete acceptance record",
+    "zh": "永久删除验收记录",
+    "ja": "検査記録を完全に削除"
+  },
+  {
+    "key": "log.action.acceptance-record.restore",
+    "category": "log",
+    "vi": "Khôi phục biên bản nghiệm thu",
+    "en": "Restore acceptance record",
+    "zh": "恢复验收记录",
+    "ja": "検査記録を復元"
+  },
+  {
+    "key": "log.action.acceptance-record.status.approved",
+    "category": "log",
+    "vi": "Chuyển biên bản nghiệm thu sang đã duyệt",
+    "en": "Mark acceptance record as approved",
+    "zh": "将验收记录标记为已批准",
+    "ja": "検査記録を承認済みに変更"
+  },
+  {
+    "key": "log.action.acceptance-record.status.cancelled",
+    "category": "log",
+    "vi": "Hủy biên bản nghiệm thu",
+    "en": "Cancel acceptance record",
+    "zh": "取消验收记录",
+    "ja": "検査記録を取り消し"
+  },
+  {
+    "key": "log.action.acceptance-record.status.draft",
+    "category": "log",
+    "vi": "Chuyển biên bản nghiệm thu về bản nháp",
+    "en": "Return acceptance record to draft",
+    "zh": "将验收记录转回草稿",
+    "ja": "検査記録を下書きに戻す"
+  },
+  {
+    "key": "log.action.acceptance-record.status.rejected",
+    "category": "log",
+    "vi": "Từ chối biên bản nghiệm thu",
+    "en": "Reject acceptance record",
+    "zh": "驳回验收记录",
+    "ja": "検査記録を却下"
+  },
+  {
+    "key": "log.action.acceptance-record.status.submitted",
+    "category": "log",
+    "vi": "Trình duyệt biên bản nghiệm thu",
+    "en": "Submit acceptance record",
+    "zh": "提交验收记录",
+    "ja": "検査記録を承認申請"
+  },
+  {
+    "key": "log.action.acceptance-record.update",
+    "category": "log",
+    "vi": "Cập nhật biên bản nghiệm thu",
+    "en": "Update acceptance record",
+    "zh": "更新验收记录",
+    "ja": "検査記録を更新"
+  },
+  {
+    "key": "log.action.approval-delegation.create",
+    "category": "log",
+    "vi": "Ủy quyền duyệt",
+    "en": "Create approval delegation",
+    "zh": "创建审批委托",
+    "ja": "承認の委任を作成"
+  },
+  {
+    "key": "log.action.approval-delegation.decide",
+    "category": "log",
+    "vi": "Duyệt thay theo ủy quyền",
+    "en": "Decide on behalf of an approver",
+    "zh": "代理审批",
+    "ja": "代理で承認判断"
+  },
+  {
+    "key": "log.action.approval-delegation.revoke",
+    "category": "log",
+    "vi": "Thu hồi ủy quyền duyệt",
+    "en": "Revoke approval delegation",
+    "zh": "撤销审批委托",
+    "ja": "承認の委任を解除"
+  },
+  {
+    "key": "log.action.as-built-document.approve",
+    "category": "log",
+    "vi": "Duyệt hồ sơ hoàn công",
+    "en": "Approve as-built document",
+    "zh": "批准竣工资料",
+    "ja": "竣工図書を承認"
+  },
+  {
+    "key": "log.action.as-built-document.archive",
+    "category": "log",
+    "vi": "Lưu trữ hồ sơ hoàn công",
+    "en": "Archive as-built document",
+    "zh": "归档竣工资料",
+    "ja": "竣工図書を保管"
+  },
+  {
+    "key": "log.action.as-built-document.create",
+    "category": "log",
+    "vi": "Tạo hồ sơ hoàn công",
+    "en": "Create as-built document",
+    "zh": "创建竣工资料",
+    "ja": "竣工図書を作成"
+  },
+  {
+    "key": "log.action.as-built-document.export",
+    "category": "log",
+    "vi": "Xuất hồ sơ hoàn công",
+    "en": "Export as-built document",
+    "zh": "导出竣工资料",
+    "ja": "竣工図書を出力"
+  },
+  {
+    "key": "log.action.as-built-document.purge",
+    "category": "log",
+    "vi": "Xóa vĩnh viễn hồ sơ hoàn công",
+    "en": "Permanently delete as-built document",
+    "zh": "永久删除竣工资料",
+    "ja": "竣工図書を完全に削除"
+  },
+  {
+    "key": "log.action.as-built-document.restore",
+    "category": "log",
+    "vi": "Khôi phục hồ sơ hoàn công",
+    "en": "Restore as-built document",
+    "zh": "恢复竣工资料",
+    "ja": "竣工図書を復元"
+  },
+  {
+    "key": "log.action.as-built-document.status.approved",
+    "category": "log",
+    "vi": "Chuyển hồ sơ hoàn công sang đã duyệt",
+    "en": "Mark as-built document as approved",
+    "zh": "将竣工资料标记为已批准",
+    "ja": "竣工図書を承認済みに変更"
+  },
+  {
+    "key": "log.action.as-built-document.status.archived",
+    "category": "log",
+    "vi": "Chuyển hồ sơ hoàn công sang đã lưu trữ",
+    "en": "Mark as-built document as archived",
+    "zh": "将竣工资料标记为已归档",
+    "ja": "竣工図書を保管済みに変更"
+  },
+  {
+    "key": "log.action.as-built-document.status.cancelled",
+    "category": "log",
+    "vi": "Hủy hồ sơ hoàn công",
+    "en": "Cancel as-built document",
+    "zh": "取消竣工资料",
+    "ja": "竣工図書を取り消し"
+  },
+  {
+    "key": "log.action.as-built-document.status.draft",
+    "category": "log",
+    "vi": "Chuyển hồ sơ hoàn công về bản nháp",
+    "en": "Return as-built document to draft",
+    "zh": "将竣工资料转回草稿",
+    "ja": "竣工図書を下書きに戻す"
+  },
+  {
+    "key": "log.action.as-built-document.status.submitted",
+    "category": "log",
+    "vi": "Trình duyệt hồ sơ hoàn công",
+    "en": "Submit as-built document",
+    "zh": "提交竣工资料",
+    "ja": "竣工図書を承認申請"
+  },
+  {
+    "key": "log.action.as-built-document.update",
+    "category": "log",
+    "vi": "Cập nhật hồ sơ hoàn công",
+    "en": "Update as-built document",
+    "zh": "更新竣工资料",
+    "ja": "竣工図書を更新"
+  },
+  {
+    "key": "log.action.audit.config_update",
+    "category": "log",
+    "vi": "Đổi thời hạn lưu nhật ký",
+    "en": "Change log retention period",
+    "zh": "更改日志保留期限",
+    "ja": "ログの保存期間を変更"
+  },
+  {
+    "key": "log.action.auth.login",
+    "category": "log",
+    "vi": "Đăng nhập",
+    "en": "Sign in",
+    "zh": "登录",
+    "ja": "ログイン"
+  },
+  {
+    "key": "log.action.auth.logout",
+    "category": "log",
+    "vi": "Đăng xuất",
+    "en": "Sign out",
+    "zh": "退出登录",
+    "ja": "ログアウト"
+  },
+  {
+    "key": "log.action.auth.two-factor",
+    "category": "log",
+    "vi": "Xác thực hai lớp",
+    "en": "Verify second factor",
+    "zh": "双重验证",
+    "ja": "二要素認証"
+  },
+  {
+    "key": "log.action.auth.two-factor.enroll",
+    "category": "log",
+    "vi": "Đăng ký xác thực hai lớp",
+    "en": "Set up two-factor authentication",
+    "zh": "设置双重验证",
+    "ja": "二要素認証を設定"
+  },
+  {
+    "key": "log.action.basic-design.cancel",
+    "category": "log",
+    "vi": "Hủy hồ sơ thiết kế cơ sở",
+    "en": "Cancel basic design document",
+    "zh": "取消初步设计文件",
+    "ja": "基本設計図書をキャンセル"
+  },
+  {
+    "key": "log.action.basic-design.create",
+    "category": "log",
+    "vi": "Tạo hồ sơ thiết kế cơ sở",
+    "en": "Create basic design document",
+    "zh": "创建初步设计文件",
+    "ja": "基本設計図書を作成"
+  },
+  {
+    "key": "log.action.basic-design.transition",
+    "category": "log",
+    "vi": "Đổi trạng thái hồ sơ thiết kế cơ sở",
+    "en": "Change status of basic design document",
+    "zh": "变更初步设计文件状态",
+    "ja": "基本設計図書の状態を変更"
+  },
+  {
+    "key": "log.action.basic-design.unlock-shop",
+    "category": "log",
+    "vi": "Cho phép lập bản vẽ thi công",
+    "en": "Enable shop drawings",
+    "zh": "允许编制施工详图",
+    "ja": "施工図の作成を許可"
+  },
+  {
+    "key": "log.action.basic-design.update",
+    "category": "log",
+    "vi": "Cập nhật hồ sơ thiết kế cơ sở",
+    "en": "Update basic design document",
+    "zh": "更新初步设计文件",
+    "ja": "基本設計図書を更新"
+  },
+  {
+    "key": "log.action.basic-design.upload",
+    "category": "log",
+    "vi": "Tải lên hồ sơ thiết kế cơ sở",
+    "en": "Upload basic design document",
+    "zh": "上传初步设计文件",
+    "ja": "基本設計図書をアップロード"
+  },
+  {
+    "key": "log.action.boq.configuration",
+    "category": "log",
+    "vi": "Cập nhật cấu hình bảng BOQ",
+    "en": "Update BOQ configuration",
+    "zh": "更新工程量清单配置",
+    "ja": "BOQ設定を更新"
+  },
+  {
+    "key": "log.action.boq.import",
+    "category": "log",
+    "vi": "Nhập dữ liệu vào bảng BOQ",
+    "en": "Import BOQ data",
+    "zh": "导入工程量清单数据",
+    "ja": "BOQデータを取り込み"
+  },
+  {
+    "key": "log.action.boq.rows",
+    "category": "log",
+    "vi": "Cập nhật các dòng BOQ",
+    "en": "Update BOQ rows",
+    "zh": "更新工程量清单行",
+    "ja": "BOQ明細を更新"
+  },
+  {
+    "key": "log.action.capability-doc.create",
+    "category": "log",
+    "vi": "Tạo hồ sơ năng lực",
+    "en": "Create qualification document",
+    "zh": "创建资质文件",
+    "ja": "企業資格資料を作成"
+  },
+  {
+    "key": "log.action.capability-doc.delete",
+    "category": "log",
+    "vi": "Xóa hồ sơ năng lực",
+    "en": "Delete qualification document",
+    "zh": "删除资质文件",
+    "ja": "企業資格資料を削除"
+  },
+  {
+    "key": "log.action.capability-doc.download-zip",
+    "category": "log",
+    "vi": "Tải bộ hồ sơ năng lực",
+    "en": "Download qualification archive",
+    "zh": "下载资质文件压缩包",
+    "ja": "企業資格資料を一括ダウンロード"
+  },
+  {
+    "key": "log.action.capability-doc.replace-file",
+    "category": "log",
+    "vi": "Thay tệp hồ sơ năng lực",
+    "en": "Replace qualification file",
+    "zh": "替换资质文件",
+    "ja": "企業資格ファイルを差し替え"
+  },
+  {
+    "key": "log.action.capability-doc.update",
+    "category": "log",
+    "vi": "Cập nhật hồ sơ năng lực",
+    "en": "Update qualification document",
+    "zh": "更新资质文件",
+    "ja": "企業資格資料を更新"
+  },
+  {
+    "key": "log.action.concept.cancel",
+    "category": "log",
+    "vi": "Hủy phương án thiết kế",
+    "en": "Cancel design concept",
+    "zh": "取消设计方案",
+    "ja": "設計案をキャンセル"
+  },
+  {
+    "key": "log.action.concept.create",
+    "category": "log",
+    "vi": "Tạo phương án thiết kế",
+    "en": "Create design concept",
+    "zh": "创建设计方案",
+    "ja": "設計案を作成"
+  },
+  {
+    "key": "log.action.concept.dossier.change",
+    "category": "log",
+    "vi": "Thay đổi hồ sơ phương án thiết kế",
+    "en": "Change design concept documents",
+    "zh": "修改设计方案资料",
+    "ja": "設計案の資料を変更"
+  },
+  {
+    "key": "log.action.concept.transition",
+    "category": "log",
+    "vi": "Đổi trạng thái phương án thiết kế",
+    "en": "Change status of design concept",
+    "zh": "变更设计方案状态",
+    "ja": "設計案の状態を変更"
+  },
+  {
+    "key": "log.action.concept.update",
+    "category": "log",
+    "vi": "Cập nhật phương án thiết kế",
+    "en": "Update design concept",
+    "zh": "更新设计方案",
+    "ja": "設計案を更新"
+  },
+  {
+    "key": "log.action.construction-task.create",
+    "category": "log",
+    "vi": "Tạo công việc thi công",
+    "en": "Create construction task",
+    "zh": "创建施工任务",
+    "ja": "施工作業を作成"
+  },
+  {
+    "key": "log.action.construction-task.drawings",
+    "category": "log",
+    "vi": "Cập nhật bản vẽ của công việc thi công",
+    "en": "Update construction task drawings",
+    "zh": "更新施工任务图纸",
+    "ja": "施工作業の図面を更新"
+  },
+  {
+    "key": "log.action.construction-task.predecessors",
+    "category": "log",
+    "vi": "Cập nhật công việc phải hoàn thành trước",
+    "en": "Update predecessor tasks",
+    "zh": "更新前置任务",
+    "ja": "先行作業を更新"
+  },
+  {
+    "key": "log.action.construction-task.priority",
+    "category": "log",
+    "vi": "Đổi mức ưu tiên của công việc thi công",
+    "en": "Change priority of construction task",
+    "zh": "调整施工任务优先级",
+    "ja": "施工作業の優先度を変更"
+  },
+  {
+    "key": "log.action.construction-task.progress",
+    "category": "log",
+    "vi": "Cập nhật tiến độ công việc thi công",
+    "en": "Update progress of construction task",
+    "zh": "更新施工任务进度",
+    "ja": "施工作業の進捗を更新"
+  },
+  {
+    "key": "log.action.construction-task.update",
+    "category": "log",
+    "vi": "Cập nhật công việc thi công",
+    "en": "Update construction task",
+    "zh": "更新施工任务",
+    "ja": "施工作業を更新"
+  },
+  {
+    "key": "log.action.construction.qa-qc.required-template.add",
+    "category": "log",
+    "vi": "Thêm mẫu QA/QC bắt buộc",
+    "en": "Add required QA/QC template",
+    "zh": "添加必用质量检查模板",
+    "ja": "必須QA/QC様式を追加"
+  },
+  {
+    "key": "log.action.construction.qa-qc.required-template.approve",
+    "category": "log",
+    "vi": "Duyệt miễn áp dụng mẫu QA/QC",
+    "en": "Approve QA/QC template exemption",
+    "zh": "批准免用质量检查模板",
+    "ja": "QA/QC様式の適用除外を承認"
+  },
+  {
+    "key": "log.action.construction.qa-qc.required-template.not-applicable",
+    "category": "log",
+    "vi": "Đề nghị miễn áp dụng mẫu QA/QC",
+    "en": "Request QA/QC template exemption",
+    "zh": "申请免用质量检查模板",
+    "ja": "QA/QC様式の適用除外を申請"
+  },
+  {
+    "key": "log.action.construction.qa-qc.required-template.remove",
+    "category": "log",
+    "vi": "Gỡ mẫu QA/QC khỏi danh sách bắt buộc",
+    "en": "Remove required QA/QC template",
+    "zh": "移除必用质量检查模板",
+    "ja": "必須一覧からQA/QC様式を削除"
+  },
+  {
+    "key": "log.action.construction.qa-qc.required-template.require",
+    "category": "log",
+    "vi": "Yêu cầu áp dụng lại mẫu QA/QC",
+    "en": "Require QA/QC template again",
+    "zh": "重新要求使用质量检查模板",
+    "ja": "QA/QC様式を再び必須に設定"
+  },
+  {
+    "key": "log.action.construction.qa-qc.template.delete",
+    "category": "log",
+    "vi": "Xóa mẫu QA/QC",
+    "en": "Delete QA/QC template",
+    "zh": "删除质量检查模板",
+    "ja": "QA/QC様式を削除"
+  },
+  {
+    "key": "log.action.construction.qs.plan.decision",
+    "category": "log",
+    "vi": "Xét duyệt kế hoạch khối lượng",
+    "en": "Review quantity plan",
+    "zh": "审批工程量计划",
+    "ja": "数量計画を審査"
+  },
+  {
+    "key": "log.action.construction.qs.plan.discard",
+    "category": "log",
+    "vi": "Bỏ bản nháp kế hoạch khối lượng",
+    "en": "Discard draft quantity plan",
+    "zh": "丢弃工程量计划草稿",
+    "ja": "数量計画の下書きを破棄"
+  },
+  {
+    "key": "log.action.construction.qs.plan.save",
+    "category": "log",
+    "vi": "Lưu kế hoạch khối lượng",
+    "en": "Save quantity plan",
+    "zh": "保存工程量计划",
+    "ja": "数量計画を保存"
+  },
+  {
+    "key": "log.action.construction.qs.plan.submit",
+    "category": "log",
+    "vi": "Gửi kế hoạch khối lượng để duyệt",
+    "en": "Submit quantity plan",
+    "zh": "提交审批工程量计划",
+    "ja": "数量計画を承認申請"
+  },
+  {
+    "key": "log.action.construction.qs.plan.withdraw",
+    "category": "log",
+    "vi": "Rút lại kế hoạch khối lượng",
+    "en": "Withdraw quantity plan",
+    "zh": "撤回工程量计划",
+    "ja": "数量計画を取り下げ"
+  },
+  {
+    "key": "log.action.construction.resource-request.decision",
+    "category": "log",
+    "vi": "Xét duyệt đề nghị cấp nguồn lực",
+    "en": "Review resource request",
+    "zh": "审批资源申请",
+    "ja": "リソース申請を審査"
+  },
+  {
+    "key": "log.action.construction.resource-request.site-check",
+    "category": "log",
+    "vi": "Kiểm tra đề nghị cấp nguồn lực tại công trường",
+    "en": "Check resource request on site",
+    "zh": "现场核查资源申请",
+    "ja": "リソース申請を現場で確認"
+  },
+  {
+    "key": "log.action.construction.site-record.archive",
+    "category": "log",
+    "vi": "Lưu trữ hồ sơ công trường",
+    "en": "Archive site record",
+    "zh": "归档现场记录",
+    "ja": "現場記録を保管"
+  },
+  {
+    "key": "log.action.construction.site-record.purge",
+    "category": "log",
+    "vi": "Xóa vĩnh viễn hồ sơ công trường",
+    "en": "Permanently delete site record",
+    "zh": "永久删除现场记录",
+    "ja": "現場記録を完全に削除"
+  },
+  {
+    "key": "log.action.construction.site-record.restore",
+    "category": "log",
+    "vi": "Khôi phục hồ sơ công trường",
+    "en": "Restore site record",
+    "zh": "恢复现场记录",
+    "ja": "現場記録を復元"
+  },
+  {
+    "key": "log.action.contract.activate-with-legal",
+    "category": "log",
+    "vi": "Kích hoạt hợp đồng kèm hồ sơ pháp lý",
+    "en": "Activate contract with legal documents",
+    "zh": "启用合同并设置法律资料",
+    "ja": "法務書類を設定して契約を有効化"
+  },
+  {
+    "key": "log.action.contract.attachment.create",
+    "category": "log",
+    "vi": "Đính kèm tệp vào hợp đồng",
+    "en": "Attach file to contract",
+    "zh": "添加合同附件",
+    "ja": "契約にファイルを添付"
+  },
+  {
+    "key": "log.action.contract.attachment.delete",
+    "category": "log",
+    "vi": "Xóa tệp đính kèm hợp đồng",
+    "en": "Delete contract attachment",
+    "zh": "删除合同附件",
+    "ja": "契約添付ファイルを削除"
+  },
+  {
+    "key": "log.action.contract.boq-ceiling-record-dropped",
+    "category": "log",
+    "vi": "Xóa ghi nhận vượt mức trần BOQ của hợp đồng",
+    "en": "Remove contract BOQ ceiling record",
+    "zh": "移除合同清单限额记录",
+    "ja": "契約のBOQ上限記録を解除"
+  },
+  {
+    "key": "log.action.contract.boq_lines_removed",
+    "category": "log",
+    "vi": "Gỡ các dòng BOQ khỏi hợp đồng",
+    "en": "Remove BOQ lines from contract",
+    "zh": "移除合同清单明细",
+    "ja": "契約からBOQ明細を削除"
+  },
+  {
+    "key": "log.action.contract.cancel-signed",
+    "category": "log",
+    "vi": "Hủy hợp đồng đã ký",
+    "en": "Cancel signed contract",
+    "zh": "取消已签合同",
+    "ja": "締結済み契約を解除"
+  },
+  {
+    "key": "log.action.contract.care.create",
+    "category": "log",
+    "vi": "Ghi nhận chăm sóc khách hàng sau ký hợp đồng",
+    "en": "Log post-contract customer care",
+    "zh": "记录签约后客户跟进",
+    "ja": "契約後の顧客対応を記録"
+  },
+  {
+    "key": "log.action.contract.create",
+    "category": "log",
+    "vi": "Tạo hợp đồng",
+    "en": "Create contract",
+    "zh": "创建合同",
+    "ja": "契約を作成"
+  },
+  {
+    "key": "log.action.contract.delete",
+    "category": "log",
+    "vi": "Xóa hợp đồng",
+    "en": "Delete contract",
+    "zh": "删除合同",
+    "ja": "契約を削除"
+  },
+  {
+    "key": "log.action.contract.designProject.ensure",
+    "category": "log",
+    "vi": "Liên kết dự án thiết kế với hợp đồng",
+    "en": "Link design project to contract",
+    "zh": "关联合同与设计项目",
+    "ja": "契約に設計プロジェクトを関連付け"
+  },
+  {
+    "key": "log.action.contract.link-quote",
+    "category": "log",
+    "vi": "Liên kết hợp đồng với báo giá",
+    "en": "Link contract to quotation",
+    "zh": "关联合同与报价单",
+    "ja": "契約に見積書を関連付け"
+  },
+  {
+    "key": "log.action.contract.liquidate",
+    "category": "log",
+    "vi": "Thanh lý hợp đồng",
+    "en": "Close out contract",
+    "zh": "办理合同清算",
+    "ja": "契約を終了"
+  },
+  {
+    "key": "log.action.contract.milestone.schedule",
+    "category": "log",
+    "vi": "Lập lịch thanh toán hợp đồng",
+    "en": "Schedule contract payments",
+    "zh": "安排合同付款计划",
+    "ja": "契約の支払予定を登録"
+  },
+  {
+    "key": "log.action.contract.milestone.status",
+    "category": "log",
+    "vi": "Cập nhật trạng thái mốc thanh toán",
+    "en": "Update payment milestone status",
+    "zh": "更新付款节点状态",
+    "ja": "支払段階の状態を更新"
+  },
+  {
+    "key": "log.action.contract.payment_demand.sent",
+    "category": "log",
+    "vi": "Gửi yêu cầu thanh toán hợp đồng",
+    "en": "Send contract payment demand",
+    "zh": "发送合同付款通知",
+    "ja": "契約の支払請求を送信"
+  },
+  {
+    "key": "log.action.contract.reminder.cancel",
+    "category": "log",
+    "vi": "Hủy lịch nhắc hợp đồng",
+    "en": "Cancel contract reminder",
+    "zh": "取消合同提醒",
+    "ja": "契約の通知予約を取り消し"
+  },
+  {
+    "key": "log.action.contract.reminder.schedule",
+    "category": "log",
+    "vi": "Đặt lịch nhắc hợp đồng",
+    "en": "Schedule contract reminder",
+    "zh": "设置合同提醒",
+    "ja": "契約の通知を予約"
+  },
+  {
+    "key": "log.action.contract.review-approve",
+    "category": "log",
+    "vi": "Duyệt hợp đồng",
+    "en": "Approve contract",
+    "zh": "批准合同",
+    "ja": "契約を承認"
+  },
+  {
+    "key": "log.action.contract.review-reject",
+    "category": "log",
+    "vi": "Từ chối hợp đồng",
+    "en": "Reject contract",
+    "zh": "驳回合同",
+    "ja": "契約を却下"
+  },
+  {
+    "key": "log.action.contract.review-submit",
+    "category": "log",
+    "vi": "Trình duyệt hợp đồng",
+    "en": "Submit contract for approval",
+    "zh": "提交合同审批",
+    "ja": "契約を承認申請"
+  },
+  {
+    "key": "log.action.contract.settle",
+    "category": "log",
+    "vi": "Quyết toán hợp đồng",
+    "en": "Settle contract",
+    "zh": "办理合同结算",
+    "ja": "契約を精算"
+  },
+  {
+    "key": "log.action.contract.transition",
+    "category": "log",
+    "vi": "Đổi trạng thái hợp đồng",
+    "en": "Change status of contract",
+    "zh": "变更合同状态",
+    "ja": "契約の状態を変更"
+  },
+  {
+    "key": "log.action.contract.update",
+    "category": "log",
+    "vi": "Cập nhật hợp đồng",
+    "en": "Update contract",
+    "zh": "更新合同",
+    "ja": "契約を更新"
+  },
+  {
+    "key": "log.action.contract.vo.approve",
+    "category": "log",
+    "vi": "Duyệt phụ lục phát sinh",
+    "en": "Approve contract variation",
+    "zh": "批准合同变更单",
+    "ja": "契約変更書を承認"
+  },
+  {
+    "key": "log.action.contract.vo.archive",
+    "category": "log",
+    "vi": "Lưu trữ phụ lục phát sinh",
+    "en": "Archive contract variation",
+    "zh": "归档合同变更单",
+    "ja": "契約変更書を保管"
+  },
+  {
+    "key": "log.action.contract.vo.create",
+    "category": "log",
+    "vi": "Tạo phụ lục phát sinh",
+    "en": "Create contract variation",
+    "zh": "创建合同变更单",
+    "ja": "契約変更書を作成"
+  },
+  {
+    "key": "log.action.contract.vo.purge",
+    "category": "log",
+    "vi": "Xóa vĩnh viễn phụ lục phát sinh",
+    "en": "Permanently delete contract variation",
+    "zh": "永久删除合同变更单",
+    "ja": "契約変更書を完全に削除"
+  },
+  {
+    "key": "log.action.contract.vo.reject",
+    "category": "log",
+    "vi": "Từ chối phụ lục phát sinh",
+    "en": "Reject contract variation",
+    "zh": "拒绝合同变更单",
+    "ja": "契約変更書を却下"
+  },
+  {
+    "key": "log.action.contract.vo.restore",
+    "category": "log",
+    "vi": "Khôi phục phụ lục phát sinh",
+    "en": "Restore contract variation",
+    "zh": "恢复合同变更单",
+    "ja": "契約変更書を復元"
+  },
+  {
+    "key": "log.action.contract.vo.submit",
+    "category": "log",
+    "vi": "Trình duyệt phụ lục phát sinh",
+    "en": "Submit contract variation",
+    "zh": "提交审批合同变更单",
+    "ja": "契約変更書を承認申請"
+  },
+  {
+    "key": "log.action.contract.vo.update",
+    "category": "log",
+    "vi": "Cập nhật phụ lục phát sinh",
+    "en": "Update contract variation",
+    "zh": "更新合同变更单",
+    "ja": "契約変更書を更新"
+  },
+  {
+    "key": "log.action.crm.record.archive",
+    "category": "log",
+    "vi": "Lưu trữ hồ sơ kinh doanh",
+    "en": "Archive sales record",
+    "zh": "归档销售记录",
+    "ja": "営業記録を保管"
+  },
+  {
+    "key": "log.action.crm.record.restore",
+    "category": "log",
+    "vi": "Khôi phục hồ sơ kinh doanh",
+    "en": "Restore sales record",
+    "zh": "恢复销售记录",
+    "ja": "営業記録を復元"
+  },
+  {
+    "key": "log.action.customer.activity.create",
+    "category": "log",
+    "vi": "Ghi nhận hoạt động chăm sóc khách hàng",
+    "en": "Create customer activity",
+    "zh": "创建客户跟进记录",
+    "ja": "顧客対応記録を作成"
+  },
+  {
+    "key": "log.action.customer.contact.create",
+    "category": "log",
+    "vi": "Thêm người liên hệ của khách hàng",
+    "en": "Add customer contact",
+    "zh": "添加客户联系人",
+    "ja": "顧客担当者を追加"
+  },
+  {
+    "key": "log.action.customer.contact.delete",
+    "category": "log",
+    "vi": "Xóa người liên hệ của khách hàng",
+    "en": "Delete customer contact",
+    "zh": "删除客户联系人",
+    "ja": "顧客担当者を削除"
+  },
+  {
+    "key": "log.action.customer.contact.update",
+    "category": "log",
+    "vi": "Cập nhật người liên hệ của khách hàng",
+    "en": "Update customer contact",
+    "zh": "更新客户联系人",
+    "ja": "顧客担当者を更新"
+  },
+  {
+    "key": "log.action.customer.create",
+    "category": "log",
+    "vi": "Tạo khách hàng",
+    "en": "Create customer",
+    "zh": "创建客户",
+    "ja": "顧客を作成"
+  },
+  {
+    "key": "log.action.customer.delete",
+    "category": "log",
+    "vi": "Xóa khách hàng",
+    "en": "Delete customer",
+    "zh": "删除客户",
+    "ja": "顧客を削除"
+  },
+  {
+    "key": "log.action.customer.document.create",
+    "category": "log",
+    "vi": "Thêm tài liệu khách hàng",
+    "en": "Add customer document",
+    "zh": "添加客户文件",
+    "ja": "顧客資料を追加"
+  },
+  {
+    "key": "log.action.customer.document.delete",
+    "category": "log",
+    "vi": "Xóa tài liệu khách hàng",
+    "en": "Delete customer document",
+    "zh": "删除客户文件",
+    "ja": "顧客資料を削除"
+  },
+  {
+    "key": "log.action.customer.update",
+    "category": "log",
+    "vi": "Cập nhật khách hàng",
+    "en": "Update customer",
+    "zh": "更新客户",
+    "ja": "顧客を更新"
+  },
+  {
+    "key": "log.action.design-project.close",
+    "category": "log",
+    "vi": "Đóng dự án thiết kế",
+    "en": "Close design project",
+    "zh": "关闭设计项目",
+    "ja": "設計プロジェクトを終了"
+  },
+  {
+    "key": "log.action.design-project.create",
+    "category": "log",
+    "vi": "Tạo dự án thiết kế",
+    "en": "Create design project",
+    "zh": "创建设计项目",
+    "ja": "設計プロジェクトを作成"
+  },
+  {
+    "key": "log.action.design-project.delete",
+    "category": "log",
+    "vi": "Xóa dự án thiết kế",
+    "en": "Delete design project",
+    "zh": "删除设计项目",
+    "ja": "設計プロジェクトを削除"
+  },
+  {
+    "key": "log.action.design-project.update",
+    "category": "log",
+    "vi": "Cập nhật dự án thiết kế",
+    "en": "Update design project",
+    "zh": "更新设计项目",
+    "ja": "設計プロジェクトを更新"
+  },
+  {
+    "key": "log.action.design-review.client-decision",
+    "category": "log",
+    "vi": "Ghi nhận ý kiến duyệt thiết kế của chủ đầu tư",
+    "en": "Record client design decision",
+    "zh": "记录业主设计审批结果",
+    "ja": "発注者の設計審査結果を記録"
+  },
+  {
+    "key": "log.action.design-review.comment",
+    "category": "log",
+    "vi": "Góp ý thiết kế",
+    "en": "Comment on design",
+    "zh": "提交设计意见",
+    "ja": "設計にコメント"
+  },
+  {
+    "key": "log.action.design-review.consolidate",
+    "category": "log",
+    "vi": "Tổng hợp ý kiến về thiết kế",
+    "en": "Consolidate design comments",
+    "zh": "汇总设计意见",
+    "ja": "設計意見を集約"
+  },
+  {
+    "key": "log.action.design-review.create",
+    "category": "log",
+    "vi": "Tạo hồ sơ duyệt thiết kế",
+    "en": "Create design review",
+    "zh": "创建设计评审",
+    "ja": "設計審査を作成"
+  },
+  {
+    "key": "log.action.design-review.download",
+    "category": "log",
+    "vi": "Tải xuống hồ sơ duyệt thiết kế",
+    "en": "Download design review",
+    "zh": "下载设计评审",
+    "ja": "設計審査をダウンロード"
+  },
+  {
+    "key": "log.action.design-review.return-internal",
+    "category": "log",
+    "vi": "Trả hồ sơ thiết kế để chỉnh sửa nội bộ",
+    "en": "Return design for internal revision",
+    "zh": "退回设计文件内部修改",
+    "ja": "設計図書を社内修正に差し戻し"
+  },
+  {
+    "key": "log.action.design-review.submit-client",
+    "category": "log",
+    "vi": "Trình chủ đầu tư duyệt thiết kế",
+    "en": "Submit design to client",
+    "zh": "提交业主审批设计",
+    "ja": "設計を発注者に承認申請"
+  },
+  {
+    "key": "log.action.design-review.submit-internal",
+    "category": "log",
+    "vi": "Trình duyệt thiết kế nội bộ",
+    "en": "Submit design for internal review",
+    "zh": "提交设计内部审核",
+    "ja": "設計を社内審査に提出"
+  },
+  {
+    "key": "log.action.design-schedule.initialize",
+    "category": "log",
+    "vi": "Khởi tạo tiến độ thiết kế",
+    "en": "Set up design schedule",
+    "zh": "初始化设计进度计划",
+    "ja": "設計工程表を作成"
+  },
+  {
+    "key": "log.action.design-schedule.phase.update",
+    "category": "log",
+    "vi": "Cập nhật giai đoạn thiết kế",
+    "en": "Update design phase",
+    "zh": "更新设计阶段",
+    "ja": "設計段階を更新"
+  },
+  {
+    "key": "log.action.design-schedule.task.create",
+    "category": "log",
+    "vi": "Tạo công việc thiết kế",
+    "en": "Create design task",
+    "zh": "创建设计任务",
+    "ja": "設計作業を作成"
+  },
+  {
+    "key": "log.action.design-schedule.task.priority",
+    "category": "log",
+    "vi": "Đổi mức ưu tiên của công việc thiết kế",
+    "en": "Change priority of design task",
+    "zh": "调整设计任务优先级",
+    "ja": "設計作業の優先度を変更"
+  },
+  {
+    "key": "log.action.design-schedule.task.progress",
+    "category": "log",
+    "vi": "Cập nhật tiến độ công việc thiết kế",
+    "en": "Update progress of design task",
+    "zh": "更新设计任务进度",
+    "ja": "設計作業の進捗を更新"
+  },
+  {
+    "key": "log.action.design-schedule.task.review",
+    "category": "log",
+    "vi": "Xét duyệt công việc thiết kế",
+    "en": "Review design task",
+    "zh": "审核设计任务",
+    "ja": "設計作業を審査"
+  },
+  {
+    "key": "log.action.design-schedule.task.submit",
+    "category": "log",
+    "vi": "Trình duyệt công việc thiết kế",
+    "en": "Submit design task",
+    "zh": "提交审批设计任务",
+    "ja": "設計作業を承認申請"
+  },
+  {
+    "key": "log.action.design-schedule.task.update",
+    "category": "log",
+    "vi": "Cập nhật công việc thiết kế",
+    "en": "Update design task",
+    "zh": "更新设计任务",
+    "ja": "設計作業を更新"
+  },
+  {
+    "key": "log.action.drawing-revision.create",
+    "category": "log",
+    "vi": "Tạo phiên bản bản vẽ",
+    "en": "Create drawing revision",
+    "zh": "创建图纸版本",
+    "ja": "図面改訂版を作成"
+  },
+  {
+    "key": "log.action.drive.folder-access.failed",
+    "category": "log",
+    "vi": "Cập nhật quyền truy cập thư mục thất bại",
+    "en": "Folder access update failed",
+    "zh": "更新文件夹权限失败",
+    "ja": "フォルダー権限の更新に失敗"
+  },
+  {
+    "key": "log.action.drive.folder-access.grant",
+    "category": "log",
+    "vi": "Cấp quyền truy cập thư mục",
+    "en": "Grant folder access",
+    "zh": "授予文件夹访问权限",
+    "ja": "フォルダーへのアクセスを許可"
+  },
+  {
+    "key": "log.action.drive.folder-access.revoke",
+    "category": "log",
+    "vi": "Thu hồi quyền truy cập thư mục",
+    "en": "Revoke folder access",
+    "zh": "撤销文件夹访问权限",
+    "ja": "フォルダーのアクセス権を解除"
+  },
+  {
+    "key": "log.action.drive.folder-access.still-shared",
+    "category": "log",
+    "vi": "Ghi nhận thư mục vẫn được chia sẻ",
+    "en": "Record continued folder sharing",
+    "zh": "记录文件夹仍在共享",
+    "ja": "フォルダーの共有継続を記録"
+  },
+  {
+    "key": "log.action.drive.folder-access.switch",
+    "category": "log",
+    "vi": "Thay đổi chế độ chia sẻ thư mục",
+    "en": "Change folder sharing mode",
+    "zh": "更改文件夹共享模式",
+    "ja": "フォルダーの共有設定を変更"
+  },
+  {
+    "key": "log.action.equipment.returned_to_warehouse",
+    "category": "log",
+    "vi": "Trả thiết bị về kho",
+    "en": "Return equipment to warehouse",
+    "zh": "设备退库",
+    "ja": "機器を倉庫に返却"
+  },
+  {
+    "key": "log.action.equipment_transfer.project_unlinked",
+    "category": "log",
+    "vi": "Gỡ liên kết dự án trên phiếu điều chuyển thiết bị",
+    "en": "Unlink project from equipment transfer",
+    "zh": "解除设备调拨单与项目的关联",
+    "ja": "機器移管票とプロジェクトの関連を解除"
+  },
+  {
+    "key": "log.action.file.download",
+    "category": "log",
+    "vi": "Tải tệp xuống",
+    "en": "Download file",
+    "zh": "下载文件",
+    "ja": "ファイルをダウンロード"
+  },
+  {
+    "key": "log.action.finance.cashflow.opening",
+    "category": "log",
+    "vi": "Cập nhật số dư đầu kỳ",
+    "en": "Update opening cash balance",
+    "zh": "更新期初现金余额",
+    "ja": "期首資金残高を更新"
+  },
+  {
+    "key": "log.action.finance.correction.create",
+    "category": "log",
+    "vi": "Tạo phiếu điều chỉnh kế toán",
+    "en": "Create accounting correction",
+    "zh": "创建会计调整单",
+    "ja": "会計修正伝票を作成"
+  },
+  {
+    "key": "log.action.finance.correction.decision",
+    "category": "log",
+    "vi": "Xét duyệt phiếu điều chỉnh kế toán",
+    "en": "Review accounting correction",
+    "zh": "审批会计调整单",
+    "ja": "会計修正伝票を審査"
+  },
+  {
+    "key": "log.action.finance.correction.reverse",
+    "category": "log",
+    "vi": "Đảo bút toán điều chỉnh",
+    "en": "Reverse accounting correction",
+    "zh": "冲销会计调整单",
+    "ja": "会計修正伝票を取り消し"
+  },
+  {
+    "key": "log.action.finance.correction.submit",
+    "category": "log",
+    "vi": "Trình duyệt phiếu điều chỉnh kế toán",
+    "en": "Submit accounting correction",
+    "zh": "提交审批会计调整单",
+    "ja": "会計修正伝票を承認申請"
+  },
+  {
+    "key": "log.action.finance.correction.update",
+    "category": "log",
+    "vi": "Cập nhật phiếu điều chỉnh kế toán",
+    "en": "Update accounting correction",
+    "zh": "更新会计调整单",
+    "ja": "会計修正伝票を更新"
+  },
+  {
+    "key": "log.action.finance.payment-batch.decision",
+    "category": "log",
+    "vi": "Xét duyệt đợt thanh toán",
+    "en": "Review payment batch",
+    "zh": "审批付款批次",
+    "ja": "一括支払を審査"
+  },
+  {
+    "key": "log.action.finance.payment-batch.reassign",
+    "category": "log",
+    "vi": "Đổi người duyệt đợt thanh toán",
+    "en": "Reassign payment batch approver",
+    "zh": "更换付款批次审批人",
+    "ja": "一括支払の承認者を変更"
+  },
+  {
+    "key": "log.action.finance.payment-batch.submit",
+    "category": "log",
+    "vi": "Trình duyệt đợt thanh toán",
+    "en": "Submit payment batch",
+    "zh": "提交审批付款批次",
+    "ja": "一括支払を承認申請"
+  },
+  {
+    "key": "log.action.finance.payment.cancel",
+    "category": "log",
+    "vi": "Hủy đề nghị thanh toán",
+    "en": "Cancel payment request",
+    "zh": "取消付款申请",
+    "ja": "支払申請をキャンセル"
+  },
+  {
+    "key": "log.action.finance.payment.create",
+    "category": "log",
+    "vi": "Tạo đề nghị thanh toán",
+    "en": "Create payment request",
+    "zh": "创建付款申请",
+    "ja": "支払申請を作成"
+  },
+  {
+    "key": "log.action.finance.payment.decision",
+    "category": "log",
+    "vi": "Xét duyệt đề nghị thanh toán",
+    "en": "Review payment request",
+    "zh": "审批付款申请",
+    "ja": "支払申請を審査"
+  },
+  {
+    "key": "log.action.finance.payment.pay",
+    "category": "log",
+    "vi": "Ghi nhận thanh toán",
+    "en": "Record payment",
+    "zh": "登记付款",
+    "ja": "支払を記録"
+  },
+  {
+    "key": "log.action.finance.payment.reverse",
+    "category": "log",
+    "vi": "Đảo bút toán thanh toán",
+    "en": "Reverse payment",
+    "zh": "冲销付款",
+    "ja": "支払を取り消し"
+  },
+  {
+    "key": "log.action.finance.payment.revise",
+    "category": "log",
+    "vi": "Sửa lại đề nghị thanh toán",
+    "en": "Revise payment request",
+    "zh": "修订付款申请",
+    "ja": "支払申請を修正"
+  },
+  {
+    "key": "log.action.finance.payment.submit",
+    "category": "log",
+    "vi": "Trình duyệt đề nghị thanh toán",
+    "en": "Submit payment request",
+    "zh": "提交审批付款申请",
+    "ja": "支払申請を承認申請"
+  },
+  {
+    "key": "log.action.finance.payment.update",
+    "category": "log",
+    "vi": "Cập nhật đề nghị thanh toán",
+    "en": "Update payment request",
+    "zh": "更新付款申请",
+    "ja": "支払申請を更新"
+  },
+  {
+    "key": "log.action.finance.payment.validate",
+    "category": "log",
+    "vi": "Kiểm tra đề nghị thanh toán",
+    "en": "Validate payment request",
+    "zh": "核验付款申请",
+    "ja": "支払申請を確認"
+  },
+  {
+    "key": "log.action.finance.period.close",
+    "category": "log",
+    "vi": "Khóa sổ kế toán",
+    "en": "Close accounting period",
+    "zh": "关闭会计期间",
+    "ja": "会計期間を終了"
+  },
+  {
+    "key": "log.action.finance.period.create",
+    "category": "log",
+    "vi": "Tạo kỳ kế toán",
+    "en": "Create accounting period",
+    "zh": "创建会计期间",
+    "ja": "会計期間を作成"
+  },
+  {
+    "key": "log.action.finance.period.start-closing",
+    "category": "log",
+    "vi": "Bắt đầu khóa sổ kế toán",
+    "en": "Start closing accounting period",
+    "zh": "开始会计结账",
+    "ja": "会計期間の締め処理を開始"
+  },
+  {
+    "key": "log.action.finance.receipt.record",
+    "category": "log",
+    "vi": "Ghi nhận khoản thu",
+    "en": "Record receipt",
+    "zh": "登记收款",
+    "ja": "入金を記録"
+  },
+  {
+    "key": "log.action.finance.receipt.reverse",
+    "category": "log",
+    "vi": "Đảo bút toán thu tiền",
+    "en": "Reverse receipt",
+    "zh": "冲销收款",
+    "ja": "入金を取り消し"
+  },
+  {
+    "key": "log.action.finance.receipt.verify",
+    "category": "log",
+    "vi": "Xác minh khoản thu",
+    "en": "Verify receipt",
+    "zh": "核实收款",
+    "ja": "入金を確認"
+  },
+  {
+    "key": "log.action.handover-record.archive",
+    "category": "log",
+    "vi": "Lưu trữ biên bản bàn giao",
+    "en": "Archive handover record",
+    "zh": "归档移交记录",
+    "ja": "引渡記録を保管"
+  },
+  {
+    "key": "log.action.handover-record.complete",
+    "category": "log",
+    "vi": "Hoàn tất biên bản bàn giao",
+    "en": "Complete handover record",
+    "zh": "完成移交记录",
+    "ja": "引渡記録を完了"
+  },
+  {
+    "key": "log.action.handover-record.create",
+    "category": "log",
+    "vi": "Tạo biên bản bàn giao",
+    "en": "Create handover record",
+    "zh": "创建移交记录",
+    "ja": "引渡記録を作成"
+  },
+  {
+    "key": "log.action.handover-record.export",
+    "category": "log",
+    "vi": "Xuất biên bản bàn giao",
+    "en": "Export handover record",
+    "zh": "导出移交记录",
+    "ja": "引渡記録を出力"
+  },
+  {
+    "key": "log.action.handover-record.purge",
+    "category": "log",
+    "vi": "Xóa vĩnh viễn biên bản bàn giao",
+    "en": "Permanently delete handover record",
+    "zh": "永久删除移交记录",
+    "ja": "引渡記録を完全に削除"
+  },
+  {
+    "key": "log.action.handover-record.restore",
+    "category": "log",
+    "vi": "Khôi phục biên bản bàn giao",
+    "en": "Restore handover record",
+    "zh": "恢复移交记录",
+    "ja": "引渡記録を復元"
+  },
+  {
+    "key": "log.action.handover-record.status.cancelled",
+    "category": "log",
+    "vi": "Hủy biên bản bàn giao",
+    "en": "Cancel handover record",
+    "zh": "取消移交记录",
+    "ja": "引渡記録を取り消し"
+  },
+  {
+    "key": "log.action.handover-record.status.draft",
+    "category": "log",
+    "vi": "Chuyển biên bản bàn giao về bản nháp",
+    "en": "Return handover record to draft",
+    "zh": "将移交记录转回草稿",
+    "ja": "引渡記録を下書きに戻す"
+  },
+  {
+    "key": "log.action.handover-record.status.handedover",
+    "category": "log",
+    "vi": "Xác nhận đã bàn giao",
+    "en": "Mark as handed over",
+    "zh": "确认已移交",
+    "ja": "引渡済みに変更"
+  },
+  {
+    "key": "log.action.handover-record.status.readyforhandover",
+    "category": "log",
+    "vi": "Xác nhận sẵn sàng bàn giao",
+    "en": "Mark ready for handover",
+    "zh": "确认可以移交",
+    "ja": "引渡準備の完了を確認"
+  },
+  {
+    "key": "log.action.handover-record.status.reopened",
+    "category": "log",
+    "vi": "Mở lại biên bản bàn giao",
+    "en": "Reopen handover record",
+    "zh": "重新打开移交记录",
+    "ja": "引渡記録を再開"
+  },
+  {
+    "key": "log.action.handover-record.status.returnedbyclient",
+    "category": "log",
+    "vi": "Ghi nhận chủ đầu tư trả hồ sơ bàn giao",
+    "en": "Record handover returned by client",
+    "zh": "记录业主退回移交资料",
+    "ja": "発注者による引渡書類の差し戻しを記録"
+  },
+  {
+    "key": "log.action.handover-record.update",
+    "category": "log",
+    "vi": "Cập nhật biên bản bàn giao",
+    "en": "Update handover record",
+    "zh": "更新移交记录",
+    "ja": "引渡記録を更新"
+  },
+  {
+    "key": "log.action.hr-request.access-locked",
+    "category": "log",
+    "vi": "Khóa tài khoản khi nghỉ việc",
+    "en": "Lock departing employee’s account",
+    "zh": "锁定离职人员账号",
+    "ja": "退職者のアカウントを停止"
+  },
+  {
+    "key": "log.action.hr-request.approve",
+    "category": "log",
+    "vi": "Duyệt phiếu nhân sự",
+    "en": "Approve HR request",
+    "zh": "批准人事申请",
+    "ja": "人事申請を承認"
+  },
+  {
+    "key": "log.action.hr-request.cancel",
+    "category": "log",
+    "vi": "Hủy phiếu nhân sự",
+    "en": "Cancel HR request",
+    "zh": "取消人事申请",
+    "ja": "人事申請をキャンセル"
+  },
+  {
+    "key": "log.action.hr-request.decision",
+    "category": "log",
+    "vi": "Ghi nhận quyết định nghỉ việc",
+    "en": "Record resignation decision",
+    "zh": "记录离职决定",
+    "ja": "退職決定を記録"
+  },
+  {
+    "key": "log.action.hr-request.drive-removed",
+    "category": "log",
+    "vi": "Xác nhận đã gỡ quyền truy cập kho tài liệu",
+    "en": "Confirm document access removal",
+    "zh": "确认已撤销文档访问权限",
+    "ja": "文書へのアクセス権解除を確認"
+  },
+  {
+    "key": "log.action.hr-request.leave-cancel",
+    "category": "log",
+    "vi": "Hủy đơn nghỉ phép đã duyệt",
+    "en": "Cancel approved leave",
+    "zh": "取消已批准的休假",
+    "ja": "承認済み休暇を取り消し"
+  },
+  {
+    "key": "log.action.hr-request.leave-return",
+    "category": "log",
+    "vi": "Trả lại đơn nghỉ phép đã duyệt",
+    "en": "Return approved leave request",
+    "zh": "退回已批准的休假申请",
+    "ja": "承認済み休暇申請を差し戻し"
+  },
+  {
+    "key": "log.action.hr-request.receiver",
+    "category": "log",
+    "vi": "Chọn người nhận bàn giao công việc",
+    "en": "Assign handover recipient",
+    "zh": "指定工作交接人",
+    "ja": "業務の引継先を指定"
+  },
+  {
+    "key": "log.action.hr-request.reject",
+    "category": "log",
+    "vi": "Từ chối phiếu nhân sự",
+    "en": "Reject HR request",
+    "zh": "拒绝人事申请",
+    "ja": "人事申請を却下"
+  },
+  {
+    "key": "log.action.hr-request.resubmit",
+    "category": "log",
+    "vi": "Trình duyệt lại phiếu nhân sự",
+    "en": "Resubmit HR request",
+    "zh": "重新提交人事申请",
+    "ja": "人事申請を再提出"
+  },
+  {
+    "key": "log.action.hr-request.return",
+    "category": "log",
+    "vi": "Trả lại phiếu nhân sự",
+    "en": "Return HR request",
+    "zh": "退回人事申请",
+    "ja": "人事申請を差し戻し"
+  },
+  {
+    "key": "log.action.hr-request.submit",
+    "category": "log",
+    "vi": "Trình duyệt phiếu nhân sự",
+    "en": "Submit HR request",
+    "zh": "提交审批人事申请",
+    "ja": "人事申請を承認申請"
+  },
+  {
+    "key": "log.action.hr-request.withdraw",
+    "category": "log",
+    "vi": "Rút lại phiếu nhân sự",
+    "en": "Withdraw HR request",
+    "zh": "撤回人事申请",
+    "ja": "人事申請を取り下げ"
+  },
+  {
+    "key": "log.action.hse-violation.alert",
+    "category": "log",
+    "vi": "Gửi lại cảnh báo vi phạm an toàn",
+    "en": "Resend safety alert",
+    "zh": "重发安全违规警报",
+    "ja": "安全違反警告を再送"
+  },
+  {
+    "key": "log.action.hse-violation.cancel",
+    "category": "log",
+    "vi": "Hủy vi phạm an toàn",
+    "en": "Cancel safety violation",
+    "zh": "取消安全违规",
+    "ja": "安全違反をキャンセル"
+  },
+  {
+    "key": "log.action.hse-violation.close",
+    "category": "log",
+    "vi": "Đóng vi phạm an toàn",
+    "en": "Close safety violation",
+    "zh": "关闭安全违规",
+    "ja": "安全違反を終了"
+  },
+  {
+    "key": "log.action.hse-violation.confirm",
+    "category": "log",
+    "vi": "Xác nhận vi phạm an toàn",
+    "en": "Confirm safety violation",
+    "zh": "确认安全违规",
+    "ja": "安全違反を確認"
+  },
+  {
+    "key": "log.action.hse-violation.correct",
+    "category": "log",
+    "vi": "Đính chính thông tin vi phạm an toàn",
+    "en": "Correct safety violation details",
+    "zh": "更正安全违规信息",
+    "ja": "安全違反の記録を訂正"
+  },
+  {
+    "key": "log.action.hse-violation.create",
+    "category": "log",
+    "vi": "Tạo vi phạm an toàn",
+    "en": "Create safety violation",
+    "zh": "创建安全违规",
+    "ja": "安全違反を作成"
+  },
+  {
+    "key": "log.action.hse-violation.declaration",
+    "category": "log",
+    "vi": "Ghi nhận khai báo vi phạm an toàn",
+    "en": "Record safety declaration",
+    "zh": "登记安全违规申报",
+    "ja": "安全違反の申告を記録"
+  },
+  {
+    "key": "log.action.hse-violation.evidence.add",
+    "category": "log",
+    "vi": "Thêm bằng chứng vi phạm an toàn",
+    "en": "Add safety violation evidence",
+    "zh": "添加安全违规证据",
+    "ja": "安全違反の証拠を追加"
+  },
+  {
+    "key": "log.action.hse-violation.reject",
+    "category": "log",
+    "vi": "Từ chối báo cáo vi phạm an toàn",
+    "en": "Reject safety violation report",
+    "zh": "驳回安全违规报告",
+    "ja": "安全違反報告を却下"
+  },
+  {
+    "key": "log.action.hse-violation.remediate",
+    "category": "log",
+    "vi": "Ghi nhận khắc phục vi phạm an toàn",
+    "en": "Record corrective action",
+    "zh": "记录安全整改措施",
+    "ja": "安全違反の是正を記録"
+  },
+  {
+    "key": "log.action.hse-violation.reopen",
+    "category": "log",
+    "vi": "Mở lại vi phạm an toàn",
+    "en": "Reopen safety violation",
+    "zh": "重新打开安全违规",
+    "ja": "安全違反を再開"
+  },
+  {
+    "key": "log.action.hse-violation.report",
+    "category": "log",
+    "vi": "Báo cáo vi phạm an toàn",
+    "en": "Report safety violation",
+    "zh": "报告安全违规",
+    "ja": "安全違反を報告"
+  },
+  {
+    "key": "log.action.hse-violation.update",
+    "category": "log",
+    "vi": "Cập nhật vi phạm an toàn",
+    "en": "Update safety violation",
+    "zh": "更新安全违规",
+    "ja": "安全違反を更新"
+  },
+  {
+    "key": "log.action.ifc-release.acknowledge",
+    "category": "log",
+    "vi": "Xác nhận đã nhận hồ sơ IFC",
+    "en": "Acknowledge IFC package",
+    "zh": "确认收到IFC文件",
+    "ja": "IFC図書の受領を確認"
+  },
+  {
+    "key": "log.action.ifc-release.add-items",
+    "category": "log",
+    "vi": "Thêm tài liệu vào đợt phát hành IFC",
+    "en": "Add documents to IFC release",
+    "zh": "向IFC发布批次添加文件",
+    "ja": "IFC発行分に資料を追加"
+  },
+  {
+    "key": "log.action.ifc-release.approve",
+    "category": "log",
+    "vi": "Duyệt hồ sơ IFC",
+    "en": "Approve IFC package",
+    "zh": "批准IFC文件包",
+    "ja": "IFC図書を承認"
+  },
+  {
+    "key": "log.action.ifc-release.cancel",
+    "category": "log",
+    "vi": "Hủy hồ sơ IFC",
+    "en": "Cancel IFC package",
+    "zh": "取消IFC文件包",
+    "ja": "IFC図書をキャンセル"
+  },
+  {
+    "key": "log.action.ifc-release.create",
+    "category": "log",
+    "vi": "Tạo đợt phát hành IFC",
+    "en": "Create IFC release",
+    "zh": "创建IFC发布批次",
+    "ja": "IFC発行分を作成"
+  },
+  {
+    "key": "log.action.ifc-release.release",
+    "category": "log",
+    "vi": "Phát hành hồ sơ IFC",
+    "en": "Release IFC package",
+    "zh": "发布IFC文件",
+    "ja": "IFC図書を発行"
+  },
+  {
+    "key": "log.action.ifc-release.return",
+    "category": "log",
+    "vi": "Trả lại hồ sơ IFC",
+    "en": "Return IFC package",
+    "zh": "退回IFC文件",
+    "ja": "IFC図書を差し戻し"
+  },
+  {
+    "key": "log.action.ifc-release.submit",
+    "category": "log",
+    "vi": "Trình duyệt hồ sơ IFC",
+    "en": "Submit IFC package",
+    "zh": "提交审批IFC文件包",
+    "ja": "IFC図書を承認申請"
+  },
+  {
+    "key": "log.action.ifc-release.update",
+    "category": "log",
+    "vi": "Cập nhật hồ sơ IFC",
+    "en": "Update IFC package",
+    "zh": "更新IFC文件包",
+    "ja": "IFC図書を更新"
+  },
+  {
+    "key": "log.action.ifc-release.withdraw",
+    "category": "log",
+    "vi": "Rút lại hồ sơ IFC",
+    "en": "Withdraw IFC package",
+    "zh": "撤回IFC文件包",
+    "ja": "IFC図書を取り下げ"
+  },
+  {
+    "key": "log.action.ifc.procurement.received",
+    "category": "log",
+    "vi": "Xác nhận bộ phận cung ứng đã nhận hồ sơ IFC",
+    "en": "Confirm procurement received IFC documents",
+    "zh": "确认采购部门已收到IFC文件",
+    "ja": "調達部門のIFC図書受領を確認"
+  },
+  {
+    "key": "log.action.kpi.calculate",
+    "category": "log",
+    "vi": "Tính KPI",
+    "en": "Calculate KPIs",
+    "zh": "计算KPI",
+    "ja": "KPIを計算"
+  },
+  {
+    "key": "log.action.kpi.calculate-all",
+    "category": "log",
+    "vi": "Tính KPI cho toàn bộ nhân viên",
+    "en": "Calculate KPIs for all employees",
+    "zh": "计算全员KPI",
+    "ja": "全員のKPIを計算"
+  },
+  {
+    "key": "log.action.kpi.catalogue.save",
+    "category": "log",
+    "vi": "Lưu danh mục KPI",
+    "en": "Save KPI catalogue",
+    "zh": "保存KPI目录",
+    "ja": "KPI一覧を保存"
+  },
+  {
+    "key": "log.action.kpi.complaint.file",
+    "category": "log",
+    "vi": "Gửi khiếu nại KPI",
+    "en": "File KPI appeal",
+    "zh": "提交KPI申诉",
+    "ja": "KPI異議を申し立て"
+  },
+  {
+    "key": "log.action.kpi.complaint.resolve",
+    "category": "log",
+    "vi": "Giải quyết khiếu nại KPI",
+    "en": "Resolve KPI appeal",
+    "zh": "处理KPI申诉",
+    "ja": "KPI異議申立てに対応"
+  },
+  {
+    "key": "log.action.kpi.criteria.update",
+    "category": "log",
+    "vi": "Cập nhật tiêu chí đánh giá của quản lý",
+    "en": "Update manager rating criteria",
+    "zh": "更新主管评分标准",
+    "ja": "上司評価基準を更新"
+  },
+  {
+    "key": "log.action.kpi.exclusion.approve",
+    "category": "log",
+    "vi": "Duyệt đề nghị loại trừ khỏi KPI",
+    "en": "Approve KPI exclusion",
+    "zh": "批准KPI排除申请",
+    "ja": "KPI除外を承認"
+  },
+  {
+    "key": "log.action.kpi.exclusion.reject",
+    "category": "log",
+    "vi": "Từ chối đề nghị loại trừ khỏi KPI",
+    "en": "Reject KPI exclusion",
+    "zh": "驳回KPI排除申请",
+    "ja": "KPI除外を却下"
+  },
+  {
+    "key": "log.action.kpi.exclusion.request",
+    "category": "log",
+    "vi": "Đề nghị loại trừ khỏi KPI",
+    "en": "Request KPI exclusion",
+    "zh": "申请排除KPI考核项",
+    "ja": "KPI除外を申請"
+  },
+  {
+    "key": "log.action.kpi.export",
+    "category": "log",
+    "vi": "Xuất báo cáo KPI",
+    "en": "Export KPI report",
+    "zh": "导出KPI报告",
+    "ja": "KPIレポートを出力"
+  },
+  {
+    "key": "log.action.kpi.period.lock",
+    "category": "log",
+    "vi": "Khóa kỳ đánh giá KPI",
+    "en": "Lock KPI period",
+    "zh": "锁定KPI考核期",
+    "ja": "KPI評価期間をロック"
+  },
+  {
+    "key": "log.action.kpi.period.lock-all",
+    "category": "log",
+    "vi": "Khóa kỳ KPI cho toàn bộ nhân viên",
+    "en": "Lock KPI period for all employees",
+    "zh": "锁定全员KPI考核期",
+    "ja": "全員のKPI評価期間をロック"
+  },
+  {
+    "key": "log.action.kpi.position.update",
+    "category": "log",
+    "vi": "Cập nhật vị trí đánh giá KPI",
+    "en": "Update KPI position",
+    "zh": "更新KPI考核岗位",
+    "ja": "KPI評価対象職種を更新"
+  },
+  {
+    "key": "log.action.kpi.review.save",
+    "category": "log",
+    "vi": "Lưu đánh giá KPI",
+    "en": "Save KPI review",
+    "zh": "保存KPI评分",
+    "ja": "KPI評価を保存"
+  },
+  {
+    "key": "log.action.kpi.settings.update",
+    "category": "log",
+    "vi": "Cập nhật cài đặt KPI",
+    "en": "Update KPI settings",
+    "zh": "更新KPI设置",
+    "ja": "KPI設定を更新"
+  },
+  {
+    "key": "log.action.lead.activity.create",
+    "category": "log",
+    "vi": "Ghi nhận hoạt động tiếp cận khách hàng tiềm năng",
+    "en": "Log lead activity",
+    "zh": "记录潜客跟进",
+    "ja": "見込み客への対応を記録"
+  },
+  {
+    "key": "log.action.lead.convert",
+    "category": "log",
+    "vi": "Chuyển đổi khách hàng tiềm năng",
+    "en": "Convert lead",
+    "zh": "转换潜在客户",
+    "ja": "見込み客を変換"
+  },
+  {
+    "key": "log.action.lead.create",
+    "category": "log",
+    "vi": "Tạo khách hàng tiềm năng",
+    "en": "Create lead",
+    "zh": "创建潜在客户",
+    "ja": "見込み客を作成"
+  },
+  {
+    "key": "log.action.lead.delete",
+    "category": "log",
+    "vi": "Xóa khách hàng tiềm năng",
+    "en": "Delete lead",
+    "zh": "删除潜在客户",
+    "ja": "見込み客を削除"
+  },
+  {
+    "key": "log.action.lead.unconvert",
+    "category": "log",
+    "vi": "Hủy chuyển đổi khách hàng tiềm năng",
+    "en": "Undo lead conversion",
+    "zh": "撤销潜客转换",
+    "ja": "見込み客の変換を取り消し"
+  },
+  {
+    "key": "log.action.lead.update",
+    "category": "log",
+    "vi": "Cập nhật khách hàng tiềm năng",
+    "en": "Update lead",
+    "zh": "更新潜在客户",
+    "ja": "見込み客を更新"
+  },
+  {
+    "key": "log.action.legal.permitType.updated",
+    "category": "log",
+    "vi": "Cập nhật loại giấy phép",
+    "en": "Update permit type",
+    "zh": "更新许可类型",
+    "ja": "許認可の種類を更新"
+  },
+  {
+    "key": "log.action.legal.template.DraftCreated",
+    "category": "log",
+    "vi": "Tạo bản nháp mẫu danh sách giấy phép",
+    "en": "Create draft permit checklist template",
+    "zh": "创建许可清单模板草稿",
+    "ja": "許認可一覧のひな形の下書きを作成"
+  },
+  {
+    "key": "log.action.legal.template.DraftUpdated",
+    "category": "log",
+    "vi": "Sửa bản nháp mẫu danh sách giấy phép",
+    "en": "Edit draft permit checklist template",
+    "zh": "修改许可清单模板草稿",
+    "ja": "許認可一覧のひな形の下書きを編集"
+  },
+  {
+    "key": "log.action.legal.template.Published",
+    "category": "log",
+    "vi": "Ban hành mẫu danh sách giấy phép",
+    "en": "Publish permit checklist template",
+    "zh": "发布许可清单模板",
+    "ja": "許認可一覧のひな形を公開"
+  },
+  {
+    "key": "log.action.legal.template.Retired",
+    "category": "log",
+    "vi": "Ngừng sử dụng mẫu danh sách giấy phép",
+    "en": "Retire permit checklist template",
+    "zh": "停用许可清单模板",
+    "ja": "許認可一覧のひな形を廃止"
+  },
+  {
+    "key": "log.action.legal.template.VersionCreated",
+    "category": "log",
+    "vi": "Tạo phiên bản mẫu danh sách giấy phép",
+    "en": "Create permit checklist template version",
+    "zh": "创建许可清单模板新版本",
+    "ja": "許認可一覧のひな形を改訂"
+  },
+  {
+    "key": "log.action.masterData.create",
+    "category": "log",
+    "vi": "Tạo mục dữ liệu chuẩn",
+    "en": "Create master data item",
+    "zh": "创建基础数据项",
+    "ja": "マスタ項目を作成"
+  },
+  {
+    "key": "log.action.masterData.delete",
+    "category": "log",
+    "vi": "Xóa mục dữ liệu chuẩn",
+    "en": "Delete master data item",
+    "zh": "删除基础数据项",
+    "ja": "マスタ項目を削除"
+  },
+  {
+    "key": "log.action.masterData.update",
+    "category": "log",
+    "vi": "Cập nhật mục dữ liệu chuẩn",
+    "en": "Update master data item",
+    "zh": "更新基础数据项",
+    "ja": "マスタ項目を更新"
+  },
+  {
+    "key": "log.action.material-rate-boq-template.create",
+    "category": "log",
+    "vi": "Tạo mẫu bảng đơn giá BOQ",
+    "en": "Create BOQ rate template",
+    "zh": "创建清单单价模板",
+    "ja": "BOQ単価表のひな形を作成"
+  },
+  {
+    "key": "log.action.material-rate-boq-workbook.import",
+    "category": "log",
+    "vi": "Nhập bảng đơn giá BOQ",
+    "en": "Import BOQ rate sheet",
+    "zh": "导入清单单价表",
+    "ja": "BOQ単価表を取り込み"
+  },
+  {
+    "key": "log.action.material-rate-catalog.create",
+    "category": "log",
+    "vi": "Tạo bảng định mức và đơn giá",
+    "en": "Create material rate catalogue",
+    "zh": "创建材料定额与单价表",
+    "ja": "資材歩掛・単価表を作成"
+  },
+  {
+    "key": "log.action.material-rate-catalog.delete",
+    "category": "log",
+    "vi": "Xóa bảng định mức và đơn giá",
+    "en": "Delete material rate catalogue",
+    "zh": "删除材料定额与单价表",
+    "ja": "資材歩掛・単価表を削除"
+  },
+  {
+    "key": "log.action.material-rate-catalog.update",
+    "category": "log",
+    "vi": "Cập nhật bảng định mức và đơn giá",
+    "en": "Update material rate catalogue",
+    "zh": "更新材料定额与单价表",
+    "ja": "資材歩掛・単価表を更新"
+  },
+  {
+    "key": "log.action.material-rate-line.create",
+    "category": "log",
+    "vi": "Tạo dòng đơn giá",
+    "en": "Create rate sheet line",
+    "zh": "创建单价明细",
+    "ja": "単価明細を作成"
+  },
+  {
+    "key": "log.action.material-rate-line.delete",
+    "category": "log",
+    "vi": "Xóa dòng đơn giá",
+    "en": "Delete rate sheet line",
+    "zh": "删除单价明细",
+    "ja": "単価明細を削除"
+  },
+  {
+    "key": "log.action.material-rate-line.update",
+    "category": "log",
+    "vi": "Cập nhật dòng đơn giá",
+    "en": "Update rate sheet line",
+    "zh": "更新单价明细",
+    "ja": "単価明細を更新"
+  },
+  {
+    "key": "log.action.material-rate-revision.approve",
+    "category": "log",
+    "vi": "Duyệt phiên bản bảng đơn giá",
+    "en": "Approve rate sheet revision",
+    "zh": "批准单价表版本",
+    "ja": "単価表改訂版を承認"
+  },
+  {
+    "key": "log.action.material-rate-revision.create",
+    "category": "log",
+    "vi": "Tạo phiên bản bảng đơn giá",
+    "en": "Create rate sheet revision",
+    "zh": "创建单价表版本",
+    "ja": "単価表改訂版を作成"
+  },
+  {
+    "key": "log.action.material-rate-revision.import",
+    "category": "log",
+    "vi": "Nhập phiên bản bảng đơn giá",
+    "en": "Import rate sheet revision",
+    "zh": "导入单价表版本",
+    "ja": "単価表改訂版を取り込み"
+  },
+  {
+    "key": "log.action.material-rate-revision.reject",
+    "category": "log",
+    "vi": "Từ chối phiên bản bảng đơn giá",
+    "en": "Reject rate sheet revision",
+    "zh": "拒绝单价表版本",
+    "ja": "単価表改訂版を却下"
+  },
+  {
+    "key": "log.action.material-rate-revision.retire",
+    "category": "log",
+    "vi": "Ngừng sử dụng phiên bản bảng đơn giá",
+    "en": "Retire rate sheet revision",
+    "zh": "停用单价表版本",
+    "ja": "単価表改訂版を廃止"
+  },
+  {
+    "key": "log.action.material-sample.close",
+    "category": "log",
+    "vi": "Đóng mẫu vật tư",
+    "en": "Close material sample",
+    "zh": "关闭材料样品",
+    "ja": "資材サンプルを終了"
+  },
+  {
+    "key": "log.action.news.create",
+    "category": "log",
+    "vi": "Tạo bài viết",
+    "en": "Create news article",
+    "zh": "创建新闻稿",
+    "ja": "記事を作成"
+  },
+  {
+    "key": "log.action.news.delete",
+    "category": "log",
+    "vi": "Xóa bài viết",
+    "en": "Delete news article",
+    "zh": "删除新闻稿",
+    "ja": "記事を削除"
+  },
+  {
+    "key": "log.action.news.update",
+    "category": "log",
+    "vi": "Cập nhật bài viết",
+    "en": "Update news article",
+    "zh": "更新新闻稿",
+    "ja": "記事を更新"
+  },
+  {
+    "key": "log.action.operational-project.code-change",
+    "category": "log",
+    "vi": "Đổi mã dự án",
+    "en": "Change project code",
+    "zh": "更改项目编号",
+    "ja": "プロジェクトコードを変更"
+  },
+  {
+    "key": "log.action.operational-project.create",
+    "category": "log",
+    "vi": "Tạo dự án triển khai",
+    "en": "Create operational project",
+    "zh": "创建实施项目",
+    "ja": "実施プロジェクトを作成"
+  },
+  {
+    "key": "log.action.operational-project.delete",
+    "category": "log",
+    "vi": "Xóa dự án triển khai",
+    "en": "Delete operational project",
+    "zh": "删除实施项目",
+    "ja": "実施プロジェクトを削除"
+  },
+  {
+    "key": "log.action.operational-project.drive-folders",
+    "category": "log",
+    "vi": "Thiết lập thư mục dự án",
+    "en": "Set up project folders",
+    "zh": "设置项目文件夹",
+    "ja": "プロジェクトフォルダーを設定"
+  },
+  {
+    "key": "log.action.operational-project.drive-rename-retry",
+    "category": "log",
+    "vi": "Thử lại việc đổi tên thư mục dự án",
+    "en": "Retry project folder rename",
+    "zh": "重试重命名项目文件夹",
+    "ja": "プロジェクトフォルダー名の変更を再試行"
+  },
+  {
+    "key": "log.action.operational-project.reopen",
+    "category": "log",
+    "vi": "Mở lại dự án triển khai",
+    "en": "Reopen operational project",
+    "zh": "重新打开实施项目",
+    "ja": "実施プロジェクトを再開"
+  },
+  {
+    "key": "log.action.operational-project.update",
+    "category": "log",
+    "vi": "Cập nhật dự án triển khai",
+    "en": "Update operational project",
+    "zh": "更新实施项目",
+    "ja": "実施プロジェクトを更新"
+  },
+  {
+    "key": "log.action.opportunity.activity.create",
+    "category": "log",
+    "vi": "Ghi nhận hoạt động theo dõi cơ hội",
+    "en": "Create opportunity activity",
+    "zh": "创建商机跟进记录",
+    "ja": "商談活動を作成"
+  },
+  {
+    "key": "log.action.opportunity.assessment-approve",
+    "category": "log",
+    "vi": "Duyệt đánh giá cơ hội kinh doanh",
+    "en": "Approve opportunity assessment",
+    "zh": "批准商机评估",
+    "ja": "商談評価を承認"
+  },
+  {
+    "key": "log.action.opportunity.assessment-return",
+    "category": "log",
+    "vi": "Trả lại đánh giá cơ hội kinh doanh",
+    "en": "Return opportunity assessment",
+    "zh": "退回商机评估",
+    "ja": "商談評価を差し戻し"
+  },
+  {
+    "key": "log.action.opportunity.assessment-save",
+    "category": "log",
+    "vi": "Lưu đánh giá cơ hội kinh doanh",
+    "en": "Save opportunity assessment",
+    "zh": "保存商机评估",
+    "ja": "商談評価を保存"
+  },
+  {
+    "key": "log.action.opportunity.assessment-stop",
+    "category": "log",
+    "vi": "Dừng theo đuổi cơ hội kinh doanh",
+    "en": "Stop pursuing opportunity",
+    "zh": "停止跟进商机",
+    "ja": "商談の追跡を終了"
+  },
+  {
+    "key": "log.action.opportunity.assessment-submit",
+    "category": "log",
+    "vi": "Trình duyệt đánh giá cơ hội kinh doanh",
+    "en": "Submit opportunity assessment",
+    "zh": "提交商机评估",
+    "ja": "商談評価を承認申請"
+  },
+  {
+    "key": "log.action.opportunity.create",
+    "category": "log",
+    "vi": "Tạo cơ hội kinh doanh",
+    "en": "Create sales opportunity",
+    "zh": "创建商机",
+    "ja": "商談を作成"
+  },
+  {
+    "key": "log.action.opportunity.delete",
+    "category": "log",
+    "vi": "Xóa cơ hội kinh doanh",
+    "en": "Delete sales opportunity",
+    "zh": "删除商机",
+    "ja": "商談を削除"
+  },
+  {
+    "key": "log.action.opportunity.design-project.create",
+    "category": "log",
+    "vi": "Tạo dự án thiết kế từ cơ hội kinh doanh",
+    "en": "Create design project from opportunity",
+    "zh": "从商机创建设计项目",
+    "ja": "商談から設計プロジェクトを作成"
+  },
+  {
+    "key": "log.action.opportunity.stage-change",
+    "category": "log",
+    "vi": "Đổi giai đoạn của cơ hội kinh doanh",
+    "en": "Change opportunity stage",
+    "zh": "变更商机阶段",
+    "ja": "商談段階を変更"
+  },
+  {
+    "key": "log.action.opportunity.update",
+    "category": "log",
+    "vi": "Cập nhật cơ hội kinh doanh",
+    "en": "Update sales opportunity",
+    "zh": "更新商机",
+    "ja": "商談を更新"
+  },
+  {
+    "key": "log.action.payment_request.qs_batch_unlinked",
+    "category": "log",
+    "vi": "Gỡ liên kết đợt xác nhận khối lượng khỏi đề nghị thanh toán",
+    "en": "Unlink quantity batch from payment request",
+    "zh": "解除付款申请与工程量批次的关联",
+    "ja": "支払申請と出来高確認分の関連を解除"
+  },
+  {
+    "key": "log.action.permit.exemption.approve",
+    "category": "log",
+    "vi": "Duyệt đề nghị miễn giấy phép",
+    "en": "Approve permit exemption request",
+    "zh": "批准许可豁免申请",
+    "ja": "許認可免除申請を承認"
+  },
+  {
+    "key": "log.action.permit.exemption.reject",
+    "category": "log",
+    "vi": "Từ chối đề nghị miễn giấy phép",
+    "en": "Reject permit exemption request",
+    "zh": "拒绝许可豁免申请",
+    "ja": "許認可免除申請を却下"
+  },
+  {
+    "key": "log.action.permit.exemption.request",
+    "category": "log",
+    "vi": "Đề nghị miễn giấy phép",
+    "en": "Request permit exemption",
+    "zh": "申请许可豁免",
+    "ja": "許認可免除を申請"
+  },
+  {
+    "key": "log.action.permit.exemption.revoke",
+    "category": "log",
+    "vi": "Thu hồi quyết định miễn giấy phép",
+    "en": "Revoke permit exemption",
+    "zh": "撤销许可豁免",
+    "ja": "許認可免除を取り消し"
+  },
+  {
+    "key": "log.action.permit.exemption.view",
+    "category": "log",
+    "vi": "Xem đề nghị miễn giấy phép",
+    "en": "View permit exemption request",
+    "zh": "查看许可豁免申请",
+    "ja": "許認可免除申請を表示"
+  },
+  {
+    "key": "log.action.permit.update",
+    "category": "log",
+    "vi": "Cập nhật giấy phép",
+    "en": "Update permit",
+    "zh": "更新许可",
+    "ja": "許認可を更新"
+  },
+  {
+    "key": "log.action.permit.upload-document",
+    "category": "log",
+    "vi": "Tải lên tài liệu giấy phép",
+    "en": "Upload permit document",
+    "zh": "上传许可文件",
+    "ja": "許認可資料をアップロード"
+  },
+  {
+    "key": "log.action.proc.boq.contract",
+    "category": "log",
+    "vi": "Chọn BOQ làm căn cứ hợp đồng",
+    "en": "Set contract BOQ",
+    "zh": "指定合同工程量清单",
+    "ja": "契約用BOQを指定"
+  },
+  {
+    "key": "log.action.proc.boq.contract-released",
+    "category": "log",
+    "vi": "Chuyển BOQ về bản dự thầu đã duyệt",
+    "en": "Restore approved tender BOQ",
+    "zh": "恢复已批准的投标清单",
+    "ja": "承認済みの入札用BOQに戻す"
+  },
+  {
+    "key": "log.action.proc.boq.create",
+    "category": "log",
+    "vi": "Tạo BOQ dự án",
+    "en": "Create project BOQ",
+    "zh": "创建项目工程量清单",
+    "ja": "プロジェクトBOQを作成"
+  },
+  {
+    "key": "log.action.proc.boq.decision",
+    "category": "log",
+    "vi": "Xét duyệt BOQ dự án",
+    "en": "Review project BOQ",
+    "zh": "审批项目工程量清单",
+    "ja": "プロジェクトBOQを審査"
+  },
+  {
+    "key": "log.action.proc.boq.export",
+    "category": "log",
+    "vi": "Xuất BOQ dự án",
+    "en": "Export project BOQ",
+    "zh": "导出项目工程量清单",
+    "ja": "プロジェクトBOQを出力"
+  },
+  {
+    "key": "log.action.proc.boq.forecast",
+    "category": "log",
+    "vi": "Cập nhật dự báo chi phí BOQ",
+    "en": "Update BOQ cost forecast",
+    "zh": "更新清单成本预测",
+    "ja": "BOQ原価予測を更新"
+  },
+  {
+    "key": "log.action.proc.boq.submit",
+    "category": "log",
+    "vi": "Trình duyệt BOQ dự án",
+    "en": "Submit project BOQ",
+    "zh": "提交审批项目工程量清单",
+    "ja": "プロジェクトBOQを承認申請"
+  },
+  {
+    "key": "log.action.proc.boq.unpriced-lines-acknowledged",
+    "category": "log",
+    "vi": "Xác nhận các dòng BOQ chưa có đơn giá",
+    "en": "Acknowledge unpriced BOQ lines",
+    "zh": "确认未定价的清单明细",
+    "ja": "BOQの単価未設定明細を確認"
+  },
+  {
+    "key": "log.action.proc.boq.update",
+    "category": "log",
+    "vi": "Cập nhật BOQ dự án",
+    "en": "Update project BOQ",
+    "zh": "更新项目工程量清单",
+    "ja": "プロジェクトBOQを更新"
+  },
+  {
+    "key": "log.action.proc.boq.workbook.import",
+    "category": "log",
+    "vi": "Nhập file BOQ",
+    "en": "Import BOQ file",
+    "zh": "导入工程量清单文件",
+    "ja": "BOQファイルを取り込み"
+  },
+  {
+    "key": "log.action.proc.contract-line.create",
+    "category": "log",
+    "vi": "Tạo dòng hợp đồng",
+    "en": "Create contract line",
+    "zh": "创建合同明细",
+    "ja": "契約明細を作成"
+  },
+  {
+    "key": "log.action.proc.contract-line.update",
+    "category": "log",
+    "vi": "Cập nhật dòng hợp đồng",
+    "en": "Update contract line",
+    "zh": "更新合同明细",
+    "ja": "契約明細を更新"
+  },
+  {
+    "key": "log.action.proc.issue.create",
+    "category": "log",
+    "vi": "Tạo phiếu xuất kho",
+    "en": "Create stock issue",
+    "zh": "创建出库单",
+    "ja": "出庫伝票を作成"
+  },
+  {
+    "key": "log.action.proc.issue.post",
+    "category": "log",
+    "vi": "Ghi sổ phiếu xuất kho",
+    "en": "Post stock issue",
+    "zh": "出库单过账",
+    "ja": "出庫を計上"
+  },
+  {
+    "key": "log.action.proc.issue.reverse",
+    "category": "log",
+    "vi": "Đảo bút toán xuất kho",
+    "en": "Reverse stock issue",
+    "zh": "冲销出库单",
+    "ja": "出庫伝票を取り消し"
+  },
+  {
+    "key": "log.action.proc.issue.update",
+    "category": "log",
+    "vi": "Cập nhật phiếu xuất kho",
+    "en": "Update stock issue",
+    "zh": "更新出库单",
+    "ja": "出庫伝票を更新"
+  },
+  {
+    "key": "log.action.proc.material-alert.acknowledged",
+    "category": "log",
+    "vi": "Xác nhận đã nhận cảnh báo vật tư",
+    "en": "Acknowledge material alert",
+    "zh": "确认物料预警",
+    "ja": "資材警告を確認"
+  },
+  {
+    "key": "log.action.proc.material-alert.autoresolved",
+    "category": "log",
+    "vi": "Tự động đóng cảnh báo vật tư",
+    "en": "Automatically resolve material alert",
+    "zh": "自动解除物料预警",
+    "ja": "資材警告を自動解除"
+  },
+  {
+    "key": "log.action.proc.material-alert.detected",
+    "category": "log",
+    "vi": "Phát hiện vấn đề về vật tư",
+    "en": "Detect material issue",
+    "zh": "发现物料异常",
+    "ja": "資材の異常を検出"
+  },
+  {
+    "key": "log.action.proc.material-alert.metricsupdated",
+    "category": "log",
+    "vi": "Cập nhật số liệu cảnh báo vật tư",
+    "en": "Update material alert figures",
+    "zh": "更新物料预警数据",
+    "ja": "資材警告の数値を更新"
+  },
+  {
+    "key": "log.action.proc.material-alert.reopened",
+    "category": "log",
+    "vi": "Mở lại cảnh báo vật tư",
+    "en": "Reopen material alert",
+    "zh": "重新开启物料预警",
+    "ja": "資材警告を再開"
+  },
+  {
+    "key": "log.action.proc.material-request.cancel",
+    "category": "log",
+    "vi": "Hủy phiếu yêu cầu vật tư",
+    "en": "Cancel material request",
+    "zh": "取消物料申请单",
+    "ja": "資材依頼書をキャンセル"
+  },
+  {
+    "key": "log.action.proc.material-request.create",
+    "category": "log",
+    "vi": "Tạo phiếu yêu cầu vật tư",
+    "en": "Create material request",
+    "zh": "创建物料申请单",
+    "ja": "資材依頼書を作成"
+  },
+  {
+    "key": "log.action.proc.material-request.decision",
+    "category": "log",
+    "vi": "Xét duyệt phiếu yêu cầu vật tư",
+    "en": "Review material request",
+    "zh": "审批物料申请单",
+    "ja": "資材依頼書を審査"
+  },
+  {
+    "key": "log.action.proc.material-request.site-check",
+    "category": "log",
+    "vi": "Kiểm tra yêu cầu vật tư tại công trường",
+    "en": "Check material request on site",
+    "zh": "现场核查物料申请",
+    "ja": "資材依頼を現場で確認"
+  },
+  {
+    "key": "log.action.proc.material-request.submit",
+    "category": "log",
+    "vi": "Trình duyệt phiếu yêu cầu vật tư",
+    "en": "Submit material request",
+    "zh": "提交审批物料申请单",
+    "ja": "資材依頼書を承認申請"
+  },
+  {
+    "key": "log.action.proc.material-request.update",
+    "category": "log",
+    "vi": "Cập nhật phiếu yêu cầu vật tư",
+    "en": "Update material request",
+    "zh": "更新物料申请单",
+    "ja": "資材依頼書を更新"
+  },
+  {
+    "key": "log.action.proc.receipt.create",
+    "category": "log",
+    "vi": "Tạo phiếu nhập kho",
+    "en": "Create stock receipt",
+    "zh": "创建入库单",
+    "ja": "入庫伝票を作成"
+  },
+  {
+    "key": "log.action.proc.receipt.post",
+    "category": "log",
+    "vi": "Ghi sổ phiếu nhập kho",
+    "en": "Post stock receipt",
+    "zh": "入库单过账",
+    "ja": "入庫を計上"
+  },
+  {
+    "key": "log.action.proc.receipt.reverse",
+    "category": "log",
+    "vi": "Đảo bút toán nhập kho",
+    "en": "Reverse stock receipt",
+    "zh": "冲销入库单",
+    "ja": "入庫伝票を取り消し"
+  },
+  {
+    "key": "log.action.proc.receipt.update",
+    "category": "log",
+    "vi": "Cập nhật phiếu nhập kho",
+    "en": "Update stock receipt",
+    "zh": "更新入库单",
+    "ja": "入庫伝票を更新"
+  },
+  {
+    "key": "log.action.proc.rfqs.bid-evaluated",
+    "category": "log",
+    "vi": "Đánh giá báo giá của nhà cung cấp",
+    "en": "Assess supplier quotation",
+    "zh": "评审供应商报价",
+    "ja": "仕入先見積を評価"
+  },
+  {
+    "key": "log.action.proc.rfqs.bid-submitted",
+    "category": "log",
+    "vi": "Ghi nhận báo giá của nhà cung cấp",
+    "en": "Record supplier quotation",
+    "zh": "登记供应商报价",
+    "ja": "仕入先見積を登録"
+  },
+  {
+    "key": "log.action.proc.rfqs.bid-withdrawn",
+    "category": "log",
+    "vi": "Rút báo giá của nhà cung cấp",
+    "en": "Withdraw supplier quotation",
+    "zh": "撤回供应商报价",
+    "ja": "仕入先見積を取り下げ"
+  },
+  {
+    "key": "log.action.proc.rfqs.cancel",
+    "category": "log",
+    "vi": "Hủy RFQ",
+    "en": "Cancel RFQ",
+    "zh": "取消询价单",
+    "ja": "見積依頼書をキャンセル"
+  },
+  {
+    "key": "log.action.proc.rfqs.close",
+    "category": "log",
+    "vi": "Đóng RFQ",
+    "en": "Close RFQ",
+    "zh": "关闭询价单",
+    "ja": "見積依頼書を終了"
+  },
+  {
+    "key": "log.action.proc.rfqs.created",
+    "category": "log",
+    "vi": "Tạo yêu cầu báo giá",
+    "en": "Create request for quotation",
+    "zh": "创建询价单",
+    "ja": "見積依頼書を作成"
+  },
+  {
+    "key": "log.action.proc.rfqs.document-attached",
+    "category": "log",
+    "vi": "Đính kèm tài liệu vào RFQ",
+    "en": "Attach document to RFQ",
+    "zh": "添加询价单附件",
+    "ja": "見積依頼書に資料を添付"
+  },
+  {
+    "key": "log.action.proc.rfqs.download",
+    "category": "log",
+    "vi": "Tải tài liệu RFQ xuống",
+    "en": "Download RFQ",
+    "zh": "下载询价单",
+    "ja": "見積依頼書をダウンロード"
+  },
+  {
+    "key": "log.action.proc.rfqs.evaluate",
+    "category": "log",
+    "vi": "Đánh giá các báo giá trong RFQ",
+    "en": "Evaluate RFQ responses",
+    "zh": "评估询价结果",
+    "ja": "見積回答を評価"
+  },
+  {
+    "key": "log.action.proc.rfqs.export",
+    "category": "log",
+    "vi": "Xuất danh sách RFQ",
+    "en": "Export RFQ",
+    "zh": "导出询价单",
+    "ja": "見積依頼書を出力"
+  },
+  {
+    "key": "log.action.proc.rfqs.export-detail",
+    "category": "log",
+    "vi": "Xuất bảng so sánh báo giá",
+    "en": "Export quotation comparison",
+    "zh": "导出比价表",
+    "ja": "見積比較表を出力"
+  },
+  {
+    "key": "log.action.proc.rfqs.invitations-resent",
+    "category": "log",
+    "vi": "Gửi lại thư mời báo giá",
+    "en": "Resend quotation invitations",
+    "zh": "重发询价邀请",
+    "ja": "見積依頼を再送"
+  },
+  {
+    "key": "log.action.proc.rfqs.issue",
+    "category": "log",
+    "vi": "Phát hành yêu cầu báo giá",
+    "en": "Issue request for quotation",
+    "zh": "发布询价单",
+    "ja": "見積依頼書を発行"
+  },
+  {
+    "key": "log.action.proc.rfqs.portal-bid-submitted",
+    "category": "log",
+    "vi": "Gửi báo giá qua cổng nhà cung cấp",
+    "en": "Submit quotation through supplier portal",
+    "zh": "通过供应商门户提交报价",
+    "ja": "仕入先ポータルから見積を提出"
+  },
+  {
+    "key": "log.action.proc.rfqs.portal.download",
+    "category": "log",
+    "vi": "Tải tài liệu từ cổng nhà cung cấp",
+    "en": "Download from supplier portal",
+    "zh": "从供应商门户下载文件",
+    "ja": "仕入先ポータルから資料をダウンロード"
+  },
+  {
+    "key": "log.action.proc.rfqs.selection-decided",
+    "category": "log",
+    "vi": "Xét duyệt đề xuất chọn nhà cung cấp",
+    "en": "Review supplier selection",
+    "zh": "审批供应商选择提案",
+    "ja": "仕入先選定案を審査"
+  },
+  {
+    "key": "log.action.proc.rfqs.selection-submitted",
+    "category": "log",
+    "vi": "Trình duyệt đề xuất chọn nhà cung cấp",
+    "en": "Submit supplier selection",
+    "zh": "提交供应商选择提案",
+    "ja": "仕入先選定案を承認申請"
+  },
+  {
+    "key": "log.action.proc.rfqs.updated",
+    "category": "log",
+    "vi": "Cập nhật yêu cầu báo giá",
+    "en": "Update request for quotation",
+    "zh": "更新询价单",
+    "ja": "見積依頼書を更新"
+  },
+  {
+    "key": "log.action.proc.rfqs.upload",
+    "category": "log",
+    "vi": "Tải lên tài liệu RFQ",
+    "en": "Upload RFQ document",
+    "zh": "上传询价资料",
+    "ja": "見積依頼資料をアップロード"
+  },
+  {
+    "key": "log.action.proc.vendor-rating.create",
+    "category": "log",
+    "vi": "Tạo đánh giá nhà cung cấp",
+    "en": "Create supplier rating",
+    "zh": "创建供应商评价",
+    "ja": "仕入先評価を作成"
+  },
+  {
+    "key": "log.action.proc.vendor-rating.decision",
+    "category": "log",
+    "vi": "Xét duyệt đánh giá nhà cung cấp",
+    "en": "Review supplier rating",
+    "zh": "审批供应商评价",
+    "ja": "仕入先評価を審査"
+  },
+  {
+    "key": "log.action.proc.vendor-rating.submit",
+    "category": "log",
+    "vi": "Trình duyệt đánh giá nhà cung cấp",
+    "en": "Submit supplier rating",
+    "zh": "提交审批供应商评价",
+    "ja": "仕入先評価を承認申請"
+  },
+  {
+    "key": "log.action.proc.vendor-rating.update",
+    "category": "log",
+    "vi": "Cập nhật đánh giá nhà cung cấp",
+    "en": "Update supplier rating",
+    "zh": "更新供应商评价",
+    "ja": "仕入先評価を更新"
+  },
+  {
+    "key": "log.action.process.create",
+    "category": "log",
+    "vi": "Tạo tài liệu quy trình",
+    "en": "Create process document",
+    "zh": "创建流程文件",
+    "ja": "手順書を作成"
+  },
+  {
+    "key": "log.action.process.delete",
+    "category": "log",
+    "vi": "Xóa tài liệu quy trình",
+    "en": "Delete process document",
+    "zh": "删除流程文件",
+    "ja": "手順書を削除"
+  },
+  {
+    "key": "log.action.process.update",
+    "category": "log",
+    "vi": "Cập nhật tài liệu quy trình",
+    "en": "Update process document",
+    "zh": "更新流程文件",
+    "ja": "手順書を更新"
+  },
+  {
+    "key": "log.action.project-document.classify",
+    "category": "log",
+    "vi": "Phân loại tài liệu dự án",
+    "en": "Classify project document",
+    "zh": "分类项目文件",
+    "ja": "プロジェクト文書を分類"
+  },
+  {
+    "key": "log.action.project-document.delete_requested",
+    "category": "log",
+    "vi": "Yêu cầu xóa tài liệu dự án",
+    "en": "Request project document deletion",
+    "zh": "申请删除项目文件",
+    "ja": "プロジェクト文書の削除を依頼"
+  },
+  {
+    "key": "log.action.project-document.download",
+    "category": "log",
+    "vi": "Tải xuống tài liệu dự án",
+    "en": "Download project document",
+    "zh": "下载项目文件",
+    "ja": "プロジェクト文書をダウンロード"
+  },
+  {
+    "key": "log.action.project-document.drive_damaged",
+    "category": "log",
+    "vi": "Phát hiện tệp dự án bị hỏng",
+    "en": "Detect damaged project file",
+    "zh": "发现项目文件损坏",
+    "ja": "プロジェクトファイルの破損を検出"
+  },
+  {
+    "key": "log.action.project-document.drive_missing",
+    "category": "log",
+    "vi": "Phát hiện tệp dự án bị thiếu",
+    "en": "Detect missing project file",
+    "zh": "发现项目文件缺失",
+    "ja": "プロジェクトファイルの欠落を検出"
+  },
+  {
+    "key": "log.action.project-document.drive_recovered",
+    "category": "log",
+    "vi": "Khôi phục tệp dự án",
+    "en": "Recover project file",
+    "zh": "恢复项目文件",
+    "ja": "プロジェクトファイルを復旧"
+  },
+  {
+    "key": "log.action.project-document.drive_requeued",
+    "category": "log",
+    "vi": "Đưa tài liệu dự án vào hàng đợi đồng bộ lại",
+    "en": "Queue project document for resync",
+    "zh": "将项目文件重新加入同步队列",
+    "ja": "プロジェクト文書の再同期を予約"
+  },
+  {
+    "key": "log.action.project-document.resolve_conflict",
+    "category": "log",
+    "vi": "Xử lý xung đột tài liệu dự án",
+    "en": "Resolve project document conflict",
+    "zh": "解决项目文件冲突",
+    "ja": "プロジェクト文書の競合を解消"
+  },
+  {
+    "key": "log.action.project-document.retry",
+    "category": "log",
+    "vi": "Thử đồng bộ lại tài liệu dự án",
+    "en": "Retry project document sync",
+    "zh": "重试同步项目文件",
+    "ja": "プロジェクト文書の同期を再試行"
+  },
+  {
+    "key": "log.action.project-document.sync_failure",
+    "category": "log",
+    "vi": "Đồng bộ tài liệu dự án thất bại",
+    "en": "Project document sync failed",
+    "zh": "项目文件同步失败",
+    "ja": "プロジェクト文書の同期に失敗"
+  },
+  {
+    "key": "log.action.project-document.sync_success",
+    "category": "log",
+    "vi": "Đồng bộ tài liệu dự án thành công",
+    "en": "Project document synced",
+    "zh": "项目文件同步成功",
+    "ja": "プロジェクト文書の同期に成功"
+  },
+  {
+    "key": "log.action.project-document.upload",
+    "category": "log",
+    "vi": "Tải lên tài liệu dự án",
+    "en": "Upload project document",
+    "zh": "上传项目文件",
+    "ja": "プロジェクト文書をアップロード"
+  },
+  {
+    "key": "log.action.project-document.verify",
+    "category": "log",
+    "vi": "Kiểm tra tài liệu dự án",
+    "en": "Verify project document",
+    "zh": "核验项目文件",
+    "ja": "プロジェクト文書を確認"
+  },
+  {
+    "key": "log.action.project-drive.folder-rename",
+    "category": "log",
+    "vi": "Đổi tên thư mục dự án",
+    "en": "Rename project folder",
+    "zh": "重命名项目文件夹",
+    "ja": "プロジェクトフォルダー名を変更"
+  },
+  {
+    "key": "log.action.project-report.export",
+    "category": "log",
+    "vi": "Xuất báo cáo dự án",
+    "en": "Export project report",
+    "zh": "导出项目报告",
+    "ja": "プロジェクト報告書を出力"
+  },
+  {
+    "key": "log.action.project-team.assignment.attachment.delete",
+    "category": "log",
+    "vi": "Xóa tệp đính kèm phân công",
+    "en": "Delete assignment attachment",
+    "zh": "删除分工附件",
+    "ja": "担当割当の添付ファイルを削除"
+  },
+  {
+    "key": "log.action.project-team.assignment.attachment.upload",
+    "category": "log",
+    "vi": "Tải lên tệp đính kèm phân công",
+    "en": "Upload assignment attachment",
+    "zh": "上传分工附件",
+    "ja": "担当割当の添付ファイルをアップロード"
+  },
+  {
+    "key": "log.action.project-team.assignment.comment.create",
+    "category": "log",
+    "vi": "Bình luận về phân công",
+    "en": "Comment on assignment",
+    "zh": "评论分工",
+    "ja": "担当割当にコメント"
+  },
+  {
+    "key": "log.action.project-team.assignment.comment.delete",
+    "category": "log",
+    "vi": "Xóa bình luận về phân công",
+    "en": "Delete assignment comment",
+    "zh": "删除分工评论",
+    "ja": "担当割当のコメントを削除"
+  },
+  {
+    "key": "log.action.project-team.assignment.create",
+    "category": "log",
+    "vi": "Phân công công việc dự án",
+    "en": "Assign project work",
+    "zh": "分派项目工作",
+    "ja": "プロジェクトの作業を割り当て"
+  },
+  {
+    "key": "log.action.project-team.assignment.reassign",
+    "category": "log",
+    "vi": "Phân công lại công việc dự án",
+    "en": "Reassign project work",
+    "zh": "重新分派项目工作",
+    "ja": "プロジェクトの担当を変更"
+  },
+  {
+    "key": "log.action.project-team.assignment.update",
+    "category": "log",
+    "vi": "Cập nhật phân công dự án",
+    "en": "Update project assignment",
+    "zh": "更新项目分工",
+    "ja": "プロジェクトの担当割当を更新"
+  },
+  {
+    "key": "log.action.project-team.member.create",
+    "category": "log",
+    "vi": "Thêm thành viên dự án",
+    "en": "Add project member",
+    "zh": "添加项目成员",
+    "ja": "プロジェクトメンバーを追加"
+  },
+  {
+    "key": "log.action.project-team.member.permissions",
+    "category": "log",
+    "vi": "Đổi quyền của thành viên dự án",
+    "en": "Change project member permissions",
+    "zh": "更改项目成员权限",
+    "ja": "プロジェクトメンバーの権限を変更"
+  },
+  {
+    "key": "log.action.project-team.member.update",
+    "category": "log",
+    "vi": "Cập nhật thành viên dự án",
+    "en": "Update project member",
+    "zh": "更新项目成员",
+    "ja": "プロジェクトメンバーを更新"
+  },
+  {
+    "key": "log.action.project.create",
+    "category": "log",
+    "vi": "Tạo dự án trên trang giới thiệu",
+    "en": "Create website project",
+    "zh": "创建网站展示项目",
+    "ja": "ウェブ掲載事例を作成"
+  },
+  {
+    "key": "log.action.project.delete",
+    "category": "log",
+    "vi": "Xóa dự án trên trang giới thiệu",
+    "en": "Delete website project",
+    "zh": "删除网站展示项目",
+    "ja": "ウェブ掲載事例を削除"
+  },
+  {
+    "key": "log.action.project.update",
+    "category": "log",
+    "vi": "Cập nhật dự án trên trang giới thiệu",
+    "en": "Update website project",
+    "zh": "更新网站展示项目",
+    "ja": "ウェブ掲載事例を更新"
+  },
+  {
+    "key": "log.action.punch-item.create",
+    "category": "log",
+    "vi": "Tạo tồn tại cần khắc phục",
+    "en": "Create punch list item",
+    "zh": "创建待整改项",
+    "ja": "是正項目を作成"
+  },
+  {
+    "key": "log.action.punch-item.evidence.add",
+    "category": "log",
+    "vi": "Thêm bằng chứng khắc phục tồn tại",
+    "en": "Add punch item evidence",
+    "zh": "添加整改证据",
+    "ja": "是正項目の証拠を追加"
+  },
+  {
+    "key": "log.action.punch-item.pin",
+    "category": "log",
+    "vi": "Đánh dấu vị trí tồn tại trên bản vẽ",
+    "en": "Pin punch item on drawing",
+    "zh": "在图纸上标记整改位置",
+    "ja": "図面に是正箇所を記入"
+  },
+  {
+    "key": "log.action.punch-item.status",
+    "category": "log",
+    "vi": "Đổi trạng thái tồn tại cần khắc phục",
+    "en": "Change status of punch list item",
+    "zh": "变更待整改项状态",
+    "ja": "是正項目の状態を変更"
+  },
+  {
+    "key": "log.action.punch-item.update",
+    "category": "log",
+    "vi": "Cập nhật tồn tại cần khắc phục",
+    "en": "Update punch list item",
+    "zh": "更新待整改项",
+    "ja": "是正項目を更新"
+  },
+  {
+    "key": "log.action.quote.approve",
+    "category": "log",
+    "vi": "Duyệt báo giá",
+    "en": "Approve quotation",
+    "zh": "批准报价单",
+    "ja": "見積書を承認"
+  },
+  {
+    "key": "log.action.quote.boq_revision_unlinked",
+    "category": "log",
+    "vi": "Gỡ liên kết phiên bản BOQ khỏi báo giá",
+    "en": "Unlink BOQ revision from quotation",
+    "zh": "解除报价单与清单版本的关联",
+    "ja": "見積書とBOQ改訂版の関連を解除"
+  },
+  {
+    "key": "log.action.quote.cancel",
+    "category": "log",
+    "vi": "Hủy báo giá",
+    "en": "Cancel quotation",
+    "zh": "取消报价单",
+    "ja": "見積書をキャンセル"
+  },
+  {
+    "key": "log.action.quote.create",
+    "category": "log",
+    "vi": "Tạo báo giá",
+    "en": "Create quotation",
+    "zh": "创建报价单",
+    "ja": "見積書を作成"
+  },
+  {
+    "key": "log.action.quote.customer-approve",
+    "category": "log",
+    "vi": "Ghi nhận khách hàng đồng ý báo giá",
+    "en": "Record customer acceptance of quotation",
+    "zh": "记录客户接受报价",
+    "ja": "顧客の見積承諾を記録"
+  },
+  {
+    "key": "log.action.quote.customer-reject",
+    "category": "log",
+    "vi": "Ghi nhận khách hàng từ chối báo giá",
+    "en": "Record customer rejection of quotation",
+    "zh": "记录客户拒绝报价",
+    "ja": "顧客の見積辞退を記録"
+  },
+  {
+    "key": "log.action.quote.delete",
+    "category": "log",
+    "vi": "Xóa báo giá",
+    "en": "Delete quotation",
+    "zh": "删除报价单",
+    "ja": "見積書を削除"
+  },
+  {
+    "key": "log.action.quote.document.delete",
+    "category": "log",
+    "vi": "Xóa tài liệu báo giá",
+    "en": "Delete quotation document",
+    "zh": "删除报价文件",
+    "ja": "見積資料を削除"
+  },
+  {
+    "key": "log.action.quote.document.upload",
+    "category": "log",
+    "vi": "Tải lên tài liệu báo giá",
+    "en": "Upload quotation document",
+    "zh": "上传报价文件",
+    "ja": "見積資料をアップロード"
+  },
+  {
+    "key": "log.action.quote.export-xlsx",
+    "category": "log",
+    "vi": "Xuất bảng báo giá",
+    "en": "Export quotation spreadsheet",
+    "zh": "导出报价表",
+    "ja": "見積表を出力"
+  },
+  {
+    "key": "log.action.quote.extend-validity",
+    "category": "log",
+    "vi": "Gia hạn hiệu lực báo giá",
+    "en": "Extend quotation validity",
+    "zh": "延长报价有效期",
+    "ja": "見積有効期限を延長"
+  },
+  {
+    "key": "log.action.quote.reject-internal",
+    "category": "log",
+    "vi": "Từ chối duyệt báo giá nội bộ",
+    "en": "Reject quotation in internal review",
+    "zh": "内部审核驳回报价单",
+    "ja": "見積書を社内審査で却下"
+  },
+  {
+    "key": "log.action.quote.send",
+    "category": "log",
+    "vi": "Gửi báo giá cho khách hàng",
+    "en": "Send quotation to customer",
+    "zh": "向客户发送报价单",
+    "ja": "顧客に見積書を送付"
+  },
+  {
+    "key": "log.action.quote.submit",
+    "category": "log",
+    "vi": "Trình duyệt báo giá",
+    "en": "Submit quotation",
+    "zh": "提交审批报价单",
+    "ja": "見積書を承認申請"
+  },
+  {
+    "key": "log.action.quote.update",
+    "category": "log",
+    "vi": "Cập nhật báo giá",
+    "en": "Update quotation",
+    "zh": "更新报价单",
+    "ja": "見積書を更新"
+  },
+  {
+    "key": "log.action.quote.withdraw-approval",
+    "category": "log",
+    "vi": "Rút lại phê duyệt báo giá",
+    "en": "Withdraw quotation approval",
+    "zh": "撤销报价审批",
+    "ja": "見積承認を取り消し"
+  },
+  {
+    "key": "log.action.rbac.completion-records.scope",
+    "category": "log",
+    "vi": "Điều chỉnh phạm vi quyền nghiệm thu và bàn giao",
+    "en": "Adjust acceptance and handover access",
+    "zh": "调整验收与移交权限范围",
+    "ja": "検査・引渡の権限範囲を変更"
+  },
+  {
+    "key": "log.action.rbac.hse.review-owner",
+    "category": "log",
+    "vi": "Điều chỉnh quyền xử lý vi phạm an toàn",
+    "en": "Adjust safety review permissions",
+    "zh": "调整安全审核权限",
+    "ja": "安全違反の審査権限を変更"
+  },
+  {
+    "key": "log.action.rbac.kpi-manage.revoke",
+    "category": "log",
+    "vi": "Thu hồi quyền quản lý KPI",
+    "en": "Revoke KPI management access",
+    "zh": "撤销KPI管理权限",
+    "ja": "KPI管理権限を解除"
+  },
+  {
+    "key": "log.action.rbac.role-group.baseline.update",
+    "category": "log",
+    "vi": "Cập nhật quyền mặc định của phòng ban",
+    "en": "Update department default permissions",
+    "zh": "更新部门默认权限",
+    "ja": "部署の既定権限を更新"
+  },
+  {
+    "key": "log.action.rbac.role.create",
+    "category": "log",
+    "vi": "Tạo vai trò",
+    "en": "Create role",
+    "zh": "创建角色",
+    "ja": "役割を作成"
+  },
+  {
+    "key": "log.action.rbac.role.delete",
+    "category": "log",
+    "vi": "Xóa vai trò",
+    "en": "Delete role",
+    "zh": "删除角色",
+    "ja": "役割を削除"
+  },
+  {
+    "key": "log.action.rbac.role.group.update",
+    "category": "log",
+    "vi": "Đổi nhóm phòng ban của vai trò",
+    "en": "Change role’s department group",
+    "zh": "更改角色所属部门组",
+    "ja": "役割の所属部署グループを変更"
+  },
+  {
+    "key": "log.action.rbac.role.permissions.update",
+    "category": "log",
+    "vi": "Cập nhật quyền của vai trò",
+    "en": "Update role permissions",
+    "zh": "更新角色权限",
+    "ja": "役割の権限を更新"
+  },
+  {
+    "key": "log.action.rbac.role.update",
+    "category": "log",
+    "vi": "Cập nhật vai trò",
+    "en": "Update role",
+    "zh": "更新角色",
+    "ja": "役割を更新"
+  },
+  {
+    "key": "log.action.rbac.roleGroup.create",
+    "category": "log",
+    "vi": "Tạo nhóm phòng ban",
+    "en": "Create department group",
+    "zh": "创建部门组",
+    "ja": "部署グループを作成"
+  },
+  {
+    "key": "log.action.rbac.roleGroup.delete",
+    "category": "log",
+    "vi": "Xóa nhóm phòng ban",
+    "en": "Delete department group",
+    "zh": "删除部门组",
+    "ja": "部署グループを削除"
+  },
+  {
+    "key": "log.action.rbac.roleGroup.update",
+    "category": "log",
+    "vi": "Cập nhật nhóm phòng ban",
+    "en": "Update department group",
+    "zh": "更新部门组",
+    "ja": "部署グループを更新"
+  },
+  {
+    "key": "log.action.schedule-extension.download",
+    "category": "log",
+    "vi": "Tải xuống đề nghị gia hạn tiến độ",
+    "en": "Download schedule extension request",
+    "zh": "下载工期延期申请",
+    "ja": "工期延長申請をダウンロード"
+  },
+  {
+    "key": "log.action.settings.company-email-domain",
+    "category": "log",
+    "vi": "Đổi tên miền thư điện tử của công ty",
+    "en": "Change company email domain",
+    "zh": "更改公司邮箱域名",
+    "ja": "会社のメールドメインを変更"
+  },
+  {
+    "key": "log.action.settings.payment_demand.days",
+    "category": "log",
+    "vi": "Đổi số ngày nhắc thanh toán",
+    "en": "Change payment reminder interval",
+    "zh": "更改付款提醒天数",
+    "ja": "支払通知の日数を変更"
+  },
+  {
+    "key": "log.action.settings.payment_demand.template_reset",
+    "category": "log",
+    "vi": "Khôi phục mẫu yêu cầu thanh toán mặc định",
+    "en": "Reset payment demand template",
+    "zh": "重置付款通知模板",
+    "ja": "支払請求のひな形を初期化"
+  },
+  {
+    "key": "log.action.settings.payment_demand.template_upload",
+    "category": "log",
+    "vi": "Tải lên mẫu yêu cầu thanh toán",
+    "en": "Upload payment demand template",
+    "zh": "上传付款通知模板",
+    "ja": "支払請求のひな形をアップロード"
+  },
+  {
+    "key": "log.action.shop-drawing.cancel",
+    "category": "log",
+    "vi": "Hủy bản vẽ thi công",
+    "en": "Cancel shop drawing",
+    "zh": "取消施工详图",
+    "ja": "施工図をキャンセル"
+  },
+  {
+    "key": "log.action.shop-drawing.create",
+    "category": "log",
+    "vi": "Tạo bản vẽ thi công",
+    "en": "Create shop drawing",
+    "zh": "创建施工详图",
+    "ja": "施工図を作成"
+  },
+  {
+    "key": "log.action.shop-drawing.revision.create",
+    "category": "log",
+    "vi": "Tạo phiên bản bản vẽ thi công",
+    "en": "Create shop drawing revision",
+    "zh": "创建施工详图版本",
+    "ja": "施工図改訂版を作成"
+  },
+  {
+    "key": "log.action.shop-drawing.transition",
+    "category": "log",
+    "vi": "Đổi trạng thái bản vẽ thi công",
+    "en": "Change status of shop drawing",
+    "zh": "变更施工详图状态",
+    "ja": "施工図の状態を変更"
+  },
+  {
+    "key": "log.action.shop-drawing.update",
+    "category": "log",
+    "vi": "Cập nhật bản vẽ thi công",
+    "en": "Update shop drawing",
+    "zh": "更新施工详图",
+    "ja": "施工図を更新"
+  },
+  {
+    "key": "log.action.shop-drawing.upload",
+    "category": "log",
+    "vi": "Tải lên bản vẽ thi công",
+    "en": "Upload shop drawing",
+    "zh": "上传施工详图",
+    "ja": "施工図をアップロード"
+  },
+  {
+    "key": "log.action.site-diary.archive",
+    "category": "log",
+    "vi": "Lưu trữ nhật ký công trường",
+    "en": "Archive site diary",
+    "zh": "归档施工日志",
+    "ja": "工事日報を保管"
+  },
+  {
+    "key": "log.action.site-diary.confirm",
+    "category": "log",
+    "vi": "Xác nhận nhật ký công trường",
+    "en": "Confirm site diary",
+    "zh": "确认施工日志",
+    "ja": "工事日報を確認"
+  },
+  {
+    "key": "log.action.site-diary.create",
+    "category": "log",
+    "vi": "Tạo nhật ký công trường",
+    "en": "Create site diary",
+    "zh": "创建施工日志",
+    "ja": "工事日報を作成"
+  },
+  {
+    "key": "log.action.site-diary.purge",
+    "category": "log",
+    "vi": "Xóa vĩnh viễn nhật ký công trường",
+    "en": "Permanently delete site diary",
+    "zh": "永久删除施工日志",
+    "ja": "工事日報を完全に削除"
+  },
+  {
+    "key": "log.action.site-diary.reopen",
+    "category": "log",
+    "vi": "Mở lại nhật ký công trường",
+    "en": "Reopen site diary",
+    "zh": "重新打开施工日志",
+    "ja": "工事日報を再開"
+  },
+  {
+    "key": "log.action.site-diary.restore",
+    "category": "log",
+    "vi": "Khôi phục nhật ký công trường",
+    "en": "Restore site diary",
+    "zh": "恢复施工日志",
+    "ja": "工事日報を復元"
+  },
+  {
+    "key": "log.action.site-diary.submit",
+    "category": "log",
+    "vi": "Trình duyệt nhật ký công trường",
+    "en": "Submit site diary",
+    "zh": "提交审批施工日志",
+    "ja": "工事日報を承認申請"
+  },
+  {
+    "key": "log.action.site-diary.update",
+    "category": "log",
+    "vi": "Cập nhật nhật ký công trường",
+    "en": "Update site diary",
+    "zh": "更新施工日志",
+    "ja": "工事日報を更新"
+  },
+  {
+    "key": "log.action.survey.checklist.update",
+    "category": "log",
+    "vi": "Cập nhật danh sách kiểm tra khảo sát",
+    "en": "Update survey checklist",
+    "zh": "更新勘察检查清单",
+    "ja": "調査チェックリストを更新"
+  },
+  {
+    "key": "log.action.survey.complete",
+    "category": "log",
+    "vi": "Hoàn tất phiếu khảo sát",
+    "en": "Complete site survey",
+    "zh": "完成现场勘察单",
+    "ja": "現地調査票を完了"
+  },
+  {
+    "key": "log.action.survey.conditions.import",
+    "category": "log",
+    "vi": "Nhập điều kiện khảo sát",
+    "en": "Import survey conditions",
+    "zh": "导入勘察条件",
+    "ja": "調査条件を取り込み"
+  },
+  {
+    "key": "log.action.survey.conditions.replace",
+    "category": "log",
+    "vi": "Thay danh sách điều kiện khảo sát",
+    "en": "Replace survey conditions",
+    "zh": "替换勘察条件",
+    "ja": "調査条件を差し替え"
+  },
+  {
+    "key": "log.action.survey.create",
+    "category": "log",
+    "vi": "Tạo phiếu khảo sát",
+    "en": "Create site survey",
+    "zh": "创建现场勘察单",
+    "ja": "現地調査票を作成"
+  },
+  {
+    "key": "log.action.survey.delete",
+    "category": "log",
+    "vi": "Xóa phiếu khảo sát",
+    "en": "Delete site survey",
+    "zh": "删除现场勘察单",
+    "ja": "現地調査票を削除"
+  },
+  {
+    "key": "log.action.survey.media.add",
+    "category": "log",
+    "vi": "Thêm tư liệu khảo sát",
+    "en": "Add survey media",
+    "zh": "添加勘察影像",
+    "ja": "調査画像・動画を追加"
+  },
+  {
+    "key": "log.action.survey.media.remove",
+    "category": "log",
+    "vi": "Gỡ tư liệu khảo sát",
+    "en": "Remove survey media",
+    "zh": "移除勘察影像",
+    "ja": "調査画像・動画を削除"
+  },
+  {
+    "key": "log.action.survey.media.retry",
+    "category": "log",
+    "vi": "Thử tải lại tư liệu khảo sát",
+    "en": "Retry survey media upload",
+    "zh": "重试上传勘察影像",
+    "ja": "調査画像・動画のアップロードを再試行"
+  },
+  {
+    "key": "log.action.survey.reopen",
+    "category": "log",
+    "vi": "Mở lại phiếu khảo sát",
+    "en": "Reopen site survey",
+    "zh": "重新打开现场勘察单",
+    "ja": "現地調査票を再開"
+  },
+  {
+    "key": "log.action.survey.update",
+    "category": "log",
+    "vi": "Cập nhật phiếu khảo sát",
+    "en": "Update site survey",
+    "zh": "更新现场勘察单",
+    "ja": "現地調査票を更新"
+  },
+  {
+    "key": "log.action.task.complaint_unlinked",
+    "category": "log",
+    "vi": "Gỡ liên kết phiếu phản ánh khỏi công việc",
+    "en": "Unlink complaint from task",
+    "zh": "解除投诉单与任务的关联",
+    "ja": "苦情票と作業の関連を解除"
+  },
+  {
+    "key": "log.action.tender-estimate.approve",
+    "category": "log",
+    "vi": "Duyệt dự toán dự thầu",
+    "en": "Approve tender estimate",
+    "zh": "批准投标预算",
+    "ja": "入札積算を承認"
+  },
+  {
+    "key": "log.action.tender-estimate.import",
+    "category": "log",
+    "vi": "Nhập dự toán dự thầu",
+    "en": "Import tender estimate",
+    "zh": "导入投标预算",
+    "ja": "入札積算を取り込み"
+  },
+  {
+    "key": "log.action.tender-estimate.reject",
+    "category": "log",
+    "vi": "Từ chối dự toán dự thầu",
+    "en": "Reject tender estimate",
+    "zh": "拒绝投标预算",
+    "ja": "入札積算を却下"
+  },
+  {
+    "key": "log.action.tender-estimate.submit",
+    "category": "log",
+    "vi": "Trình duyệt dự toán dự thầu",
+    "en": "Submit tender estimate",
+    "zh": "提交审批投标预算",
+    "ja": "入札積算を承認申請"
+  },
+  {
+    "key": "log.action.tender.checklist.attach-library",
+    "category": "log",
+    "vi": "Đính kèm hồ sơ năng lực từ thư viện",
+    "en": "Attach qualification from library",
+    "zh": "从资料库添加资质文件",
+    "ja": "ライブラリから企業資格資料を添付"
+  },
+  {
+    "key": "log.action.tender.checklist.create",
+    "category": "log",
+    "vi": "Tạo mục trong danh sách dự thầu",
+    "en": "Create tender checklist item",
+    "zh": "创建投标清单项",
+    "ja": "入札チェック項目を作成"
+  },
+  {
+    "key": "log.action.tender.checklist.delete",
+    "category": "log",
+    "vi": "Xóa mục trong danh sách dự thầu",
+    "en": "Delete tender checklist item",
+    "zh": "删除投标清单项",
+    "ja": "入札チェック項目を削除"
+  },
+  {
+    "key": "log.action.tender.checklist.update",
+    "category": "log",
+    "vi": "Cập nhật mục trong danh sách dự thầu",
+    "en": "Update tender checklist item",
+    "zh": "更新投标清单项",
+    "ja": "入札チェック項目を更新"
+  },
+  {
+    "key": "log.action.tender.checklist.upload",
+    "category": "log",
+    "vi": "Tải lên tài liệu dự thầu",
+    "en": "Upload tender document",
+    "zh": "上传投标文件",
+    "ja": "入札資料をアップロード"
+  },
+  {
+    "key": "log.action.tender.create",
+    "category": "log",
+    "vi": "Tạo hồ sơ dự thầu",
+    "en": "Create tender",
+    "zh": "创建投标文件",
+    "ja": "入札書類を作成"
+  },
+  {
+    "key": "log.action.tender.delete",
+    "category": "log",
+    "vi": "Xóa hồ sơ dự thầu",
+    "en": "Delete tender",
+    "zh": "删除投标文件",
+    "ja": "入札書類を削除"
+  },
+  {
+    "key": "log.action.tender.invitation-document.upload",
+    "category": "log",
+    "vi": "Tải lên hồ sơ mời thầu",
+    "en": "Upload invitation to tender",
+    "zh": "上传招标文件",
+    "ja": "入札案内書をアップロード"
+  },
+  {
+    "key": "log.action.tender.mark-lost",
+    "category": "log",
+    "vi": "Ghi nhận trượt thầu",
+    "en": "Record lost tender",
+    "zh": "记录未中标",
+    "ja": "失注を記録"
+  },
+  {
+    "key": "log.action.tender.mark-won",
+    "category": "log",
+    "vi": "Ghi nhận trúng thầu",
+    "en": "Record tender win",
+    "zh": "记录中标",
+    "ja": "落札を記録"
+  },
+  {
+    "key": "log.action.tender.stage.approve",
+    "category": "log",
+    "vi": "Duyệt chuyển giai đoạn dự thầu",
+    "en": "Approve tender stage change",
+    "zh": "批准投标阶段变更",
+    "ja": "入札段階の変更を承認"
+  },
+  {
+    "key": "log.action.tender.stage.request",
+    "category": "log",
+    "vi": "Đề nghị chuyển giai đoạn dự thầu",
+    "en": "Request tender stage change",
+    "zh": "申请变更投标阶段",
+    "ja": "入札段階の変更を申請"
+  },
+  {
+    "key": "log.action.tender.stage.return",
+    "category": "log",
+    "vi": "Trả lại đề nghị chuyển giai đoạn dự thầu",
+    "en": "Return tender stage request",
+    "zh": "退回投标阶段变更申请",
+    "ja": "入札段階の変更申請を差し戻し"
+  },
+  {
+    "key": "log.action.tender.submit",
+    "category": "log",
+    "vi": "Trình duyệt hồ sơ dự thầu",
+    "en": "Submit tender",
+    "zh": "提交审批投标文件",
+    "ja": "入札書類を承認申請"
+  },
+  {
+    "key": "log.action.tender.transition",
+    "category": "log",
+    "vi": "Đổi trạng thái hồ sơ dự thầu",
+    "en": "Change status of tender",
+    "zh": "变更投标文件状态",
+    "ja": "入札書類の状態を変更"
+  },
+  {
+    "key": "log.action.tender.update",
+    "category": "log",
+    "vi": "Cập nhật hồ sơ dự thầu",
+    "en": "Update tender",
+    "zh": "更新投标文件",
+    "ja": "入札書類を更新"
+  },
+  {
+    "key": "log.action.user.email.dedup",
+    "category": "log",
+    "vi": "Đổi địa chỉ thư điện tử bị trùng",
+    "en": "Rename duplicate email address",
+    "zh": "更改重复邮箱地址",
+    "ja": "重複メールアドレスを変更"
+  },
+  {
+    "key": "log.action.users.two-factor.reset",
+    "category": "log",
+    "vi": "Đặt lại xác thực hai lớp",
+    "en": "Reset two-factor authentication",
+    "zh": "重置双重验证",
+    "ja": "二要素認証をリセット"
+  },
+  {
+    "key": "log.action.users.two-factor.setting",
+    "category": "log",
+    "vi": "Thay đổi cài đặt xác thực hai lớp",
+    "en": "Change two-factor authentication settings",
+    "zh": "更改双重验证设置",
+    "ja": "二要素認証の設定を変更"
+  },
+  {
+    "key": "log.action.variation_order.client_confirmation.recorded",
+    "category": "log",
+    "vi": "Ghi nhận chủ đầu tư xác nhận phát sinh",
+    "en": "Record client confirmation of variation",
+    "zh": "记录业主确认变更",
+    "ja": "発注者の変更確認を記録"
+  },
+  {
+    "key": "log.action.variation_order.client_confirmation.rerecorded",
+    "category": "log",
+    "vi": "Ghi lại xác nhận phát sinh của chủ đầu tư",
+    "en": "Replace client confirmation of variation",
+    "zh": "重新记录业主变更确认",
+    "ja": "発注者の変更確認を再登録"
+  },
+  {
+    "key": "log.action.variation_order.client_confirmation.withdrawn",
+    "category": "log",
+    "vi": "Thu hồi xác nhận phát sinh của chủ đầu tư",
+    "en": "Withdraw client confirmation of variation",
+    "zh": "撤销业主变更确认",
+    "ja": "発注者の変更確認を取り消し"
+  },
+  {
+    "key": "log.action.vendor-document.discard",
+    "category": "log",
+    "vi": "Loại bỏ hồ sơ nhà cung cấp",
+    "en": "Discard supplier document",
+    "zh": "弃用供应商资料",
+    "ja": "仕入先資料を破棄"
+  },
+  {
+    "key": "log.action.vendor-document.expire",
+    "category": "log",
+    "vi": "Ghi nhận hồ sơ nhà cung cấp hết hạn",
+    "en": "Mark supplier document as expired",
+    "zh": "标记供应商资料已过期",
+    "ja": "仕入先資料を期限切れに変更"
+  },
+  {
+    "key": "log.action.vendor-document.replace",
+    "category": "log",
+    "vi": "Thay hồ sơ nhà cung cấp",
+    "en": "Replace supplier document",
+    "zh": "替换供应商资料",
+    "ja": "仕入先資料を差し替え"
+  },
+  {
+    "key": "log.action.vendor-document.upload",
+    "category": "log",
+    "vi": "Tải lên hồ sơ nhà cung cấp",
+    "en": "Upload supplier document",
+    "zh": "上传供应商资料",
+    "ja": "仕入先資料をアップロード"
+  },
+  {
+    "key": "log.action.vendor.approve",
+    "category": "log",
+    "vi": "Duyệt nhà cung cấp",
+    "en": "Approve supplier",
+    "zh": "批准供应商",
+    "ja": "仕入先を承認"
+  },
+  {
+    "key": "log.action.vendor.create",
+    "category": "log",
+    "vi": "Tạo nhà cung cấp",
+    "en": "Create supplier",
+    "zh": "创建供应商",
+    "ja": "仕入先を作成"
+  },
+  {
+    "key": "log.action.vendor.delete",
+    "category": "log",
+    "vi": "Xóa nhà cung cấp",
+    "en": "Delete supplier",
+    "zh": "删除供应商",
+    "ja": "仕入先を削除"
+  },
+  {
+    "key": "log.action.vendor.revoke",
+    "category": "log",
+    "vi": "Thu hồi phê duyệt nhà cung cấp",
+    "en": "Revoke supplier approval",
+    "zh": "撤销供应商审批",
+    "ja": "仕入先の承認を取り消し"
+  },
+  {
+    "key": "log.action.vendor.update",
+    "category": "log",
+    "vi": "Cập nhật nhà cung cấp",
+    "en": "Update supplier",
+    "zh": "更新供应商",
+    "ja": "仕入先を更新"
+  },
+  {
+    "key": "log.action.work-package.create",
+    "category": "log",
+    "vi": "Tạo gói công việc",
+    "en": "Create work package",
+    "zh": "创建工作包",
+    "ja": "作業パッケージを作成"
+  },
+  {
+    "key": "log.action.work-package.delete",
+    "category": "log",
+    "vi": "Xóa gói công việc",
+    "en": "Delete work package",
+    "zh": "删除工作包",
+    "ja": "作業パッケージを削除"
+  },
+  {
+    "key": "log.action.work-package.deletion-preview",
+    "category": "log",
+    "vi": "Xem trước ảnh hưởng khi xóa gói công việc",
+    "en": "Preview deletion of work package",
+    "zh": "预览删除工作包影响",
+    "ja": "作業パッケージの削除による影響を確認"
+  },
+  {
+    "key": "log.action.work-package.update",
+    "category": "log",
+    "vi": "Cập nhật gói công việc",
+    "en": "Update work package",
+    "zh": "更新工作包",
+    "ja": "作業パッケージを更新"
+  },
+  {
+    "key": "log.action.work-task.attachment.delete",
+    "category": "log",
+    "vi": "Xóa tệp đính kèm công việc",
+    "en": "Delete task attachment",
+    "zh": "删除任务附件",
+    "ja": "作業の添付ファイルを削除"
+  },
+  {
+    "key": "log.action.work-task.attachment.upload",
+    "category": "log",
+    "vi": "Tải lên tệp đính kèm công việc",
+    "en": "Upload task attachment",
+    "zh": "上传任务附件",
+    "ja": "作業の添付ファイルをアップロード"
+  },
+  {
+    "key": "log.action.work-task.create",
+    "category": "log",
+    "vi": "Tạo công việc",
+    "en": "Create task",
+    "zh": "创建任务",
+    "ja": "作業を作成"
+  },
+  {
+    "key": "log.action.work-task.deletion-preview",
+    "category": "log",
+    "vi": "Xem trước ảnh hưởng khi xóa công việc",
+    "en": "Preview deletion of task",
+    "zh": "预览删除任务影响",
+    "ja": "作業の削除による影響を確認"
+  },
+  {
+    "key": "log.action.work-task.disable",
+    "category": "log",
+    "vi": "Ngừng thực hiện công việc",
+    "en": "Disable task",
+    "zh": "停用任务",
+    "ja": "作業を停止"
+  },
+  {
+    "key": "log.action.work-task.permanent-delete",
+    "category": "log",
+    "vi": "Xóa vĩnh viễn công việc",
+    "en": "Permanently delete task",
+    "zh": "永久删除任务",
+    "ja": "作業を完全に削除"
+  },
+  {
+    "key": "log.action.work-task.priority",
+    "category": "log",
+    "vi": "Đổi mức ưu tiên của công việc",
+    "en": "Change priority of task",
+    "zh": "调整任务优先级",
+    "ja": "作業の優先度を変更"
+  },
+  {
+    "key": "log.action.work-task.progress",
+    "category": "log",
+    "vi": "Cập nhật tiến độ công việc",
+    "en": "Update progress of task",
+    "zh": "更新任务进度",
+    "ja": "作業の進捗を更新"
+  },
+  {
+    "key": "log.action.work-task.update",
+    "category": "log",
+    "vi": "Cập nhật công việc",
+    "en": "Update task",
+    "zh": "更新任务",
+    "ja": "作業を更新"
+  },
+  {
+    "key": "log.action.work-task.verify",
+    "category": "log",
+    "vi": "Xác nhận kết quả công việc",
+    "en": "Verify task result",
+    "zh": "确认任务结果",
+    "ja": "作業結果を確認"
+  },
+  {
+    "key": "log.action.work.packages.boq-workbook.import",
+    "category": "log",
+    "vi": "Nhập file BOQ cho gói công việc",
+    "en": "Import work package BOQ file",
+    "zh": "导入工作包工程量清单文件",
+    "ja": "作業パッケージのBOQファイルを取り込み"
+  },
+  {
+    "key": "log.resourceType.About",
+    "category": "log",
+    "vi": "Giới thiệu công ty",
+    "en": "Company profile",
+    "zh": "公司简介",
+    "ja": "会社概要"
+  },
+  {
+    "key": "log.resourceType.AcceptanceRecord",
+    "category": "log",
+    "vi": "Biên bản nghiệm thu",
+    "en": "Acceptance record",
+    "zh": "验收记录",
+    "ja": "検査記録"
+  },
+  {
+    "key": "log.resourceType.AcceptanceRecords",
+    "category": "log",
+    "vi": "Tệp biên bản nghiệm thu",
+    "en": "Acceptance record file",
+    "zh": "验收记录文件",
+    "ja": "検査記録ファイル"
+  },
+  {
+    "key": "log.resourceType.AccountingCorrection",
+    "category": "log",
+    "vi": "Phiếu điều chỉnh kế toán",
+    "en": "Accounting correction",
+    "zh": "会计调整单",
+    "ja": "会計修正伝票"
+  },
+  {
+    "key": "log.resourceType.AccountingPeriod",
+    "category": "log",
+    "vi": "Kỳ kế toán",
+    "en": "Accounting period",
+    "zh": "会计期间",
+    "ja": "会計期間"
+  },
+  {
+    "key": "log.resourceType.Activity",
+    "category": "log",
+    "vi": "Hoạt động",
+    "en": "Activity",
+    "zh": "活动",
+    "ja": "活動"
+  },
+  {
+    "key": "log.resourceType.ActivityCategory",
+    "category": "log",
+    "vi": "Danh mục hoạt động",
+    "en": "Activity category",
+    "zh": "活动分类",
+    "ja": "活動カテゴリ"
+  },
+  {
+    "key": "log.resourceType.ApprovalDelegation",
+    "category": "log",
+    "vi": "Ủy quyền duyệt",
+    "en": "Approval delegation",
+    "zh": "审批委托",
+    "ja": "承認の委任"
+  },
+  {
+    "key": "log.resourceType.AsBuiltDocument",
+    "category": "log",
+    "vi": "Hồ sơ hoàn công",
+    "en": "As-built document",
+    "zh": "竣工资料",
+    "ja": "竣工図書"
+  },
+  {
+    "key": "log.resourceType.AsBuiltDocumentCategory",
+    "category": "log",
+    "vi": "Loại hồ sơ hoàn công",
+    "en": "As-built document category",
+    "zh": "竣工资料分类",
+    "ja": "竣工図書の種類"
+  },
+  {
+    "key": "log.resourceType.AsBuiltDocuments",
+    "category": "log",
+    "vi": "Tệp hồ sơ hoàn công",
+    "en": "As-built document file",
+    "zh": "竣工资料文件",
+    "ja": "竣工図書ファイル"
+  },
+  {
+    "key": "log.resourceType.AuditLog",
+    "category": "log",
+    "vi": "Nhật ký hoạt động",
+    "en": "Activity log",
+    "zh": "操作日志",
+    "ja": "操作履歴"
+  },
+  {
+    "key": "log.resourceType.BasicDesignDoc",
+    "category": "log",
+    "vi": "Hồ sơ thiết kế cơ sở",
+    "en": "Basic design document",
+    "zh": "初步设计文件",
+    "ja": "基本設計図書"
+  },
+  {
+    "key": "log.resourceType.BasicDesignDocs",
+    "category": "log",
+    "vi": "Tệp hồ sơ thiết kế cơ sở",
+    "en": "Basic design document file",
+    "zh": "初步设计文件文件",
+    "ja": "基本設計図書ファイル"
+  },
+  {
+    "key": "log.resourceType.BoqRevision",
+    "category": "log",
+    "vi": "Bản BOQ trình duyệt",
+    "en": "BOQ for approval",
+    "zh": "待批工程量清单",
+    "ja": "承認用BOQ"
+  },
+  {
+    "key": "log.resourceType.CapabilityDocument",
+    "category": "log",
+    "vi": "Hồ sơ năng lực",
+    "en": "Qualification document",
+    "zh": "资质文件",
+    "ja": "企業資格資料"
+  },
+  {
+    "key": "log.resourceType.CapabilityDocuments",
+    "category": "log",
+    "vi": "Tệp hồ sơ năng lực",
+    "en": "Qualification document file",
+    "zh": "资质文件文件",
+    "ja": "企業資格資料ファイル"
+  },
+  {
+    "key": "log.resourceType.ClientLogo",
+    "category": "log",
+    "vi": "Biểu trưng khách hàng",
+    "en": "Client logo",
+    "zh": "客户标志",
+    "ja": "顧客ロゴ"
+  },
+  {
+    "key": "log.resourceType.CmSchedule",
+    "category": "log",
+    "vi": "Tiến độ thi công",
+    "en": "Construction schedule",
+    "zh": "施工进度计划",
+    "ja": "施工工程表"
+  },
+  {
+    "key": "log.resourceType.Complaint",
+    "category": "log",
+    "vi": "Phiếu phản ánh",
+    "en": "Complaint",
+    "zh": "投诉单",
+    "ja": "苦情票"
+  },
+  {
+    "key": "log.resourceType.ConceptOption",
+    "category": "log",
+    "vi": "Phương án thiết kế",
+    "en": "Design concept",
+    "zh": "设计方案",
+    "ja": "設計案"
+  },
+  {
+    "key": "log.resourceType.ConstructionQsBatch",
+    "category": "log",
+    "vi": "Đợt xác nhận khối lượng",
+    "en": "Quantity verification batch",
+    "zh": "工程量确认批次",
+    "ja": "出来高確認分"
+  },
+  {
+    "key": "log.resourceType.ConstructionQuantityPlan",
+    "category": "log",
+    "vi": "Kế hoạch khối lượng",
+    "en": "Quantity plan",
+    "zh": "工程量计划",
+    "ja": "数量計画"
+  },
+  {
+    "key": "log.resourceType.ConstructionResourceRequest",
+    "category": "log",
+    "vi": "Đề nghị cấp nguồn lực",
+    "en": "Resource request",
+    "zh": "资源申请",
+    "ja": "施工リソース申請"
+  },
+  {
+    "key": "log.resourceType.ConstructionTask",
+    "category": "log",
+    "vi": "Công việc thi công",
+    "en": "Construction task",
+    "zh": "施工任务",
+    "ja": "施工作業"
+  },
+  {
+    "key": "log.resourceType.ConstructionTasks",
+    "category": "log",
+    "vi": "Tệp công việc thi công",
+    "en": "Construction task file",
+    "zh": "施工任务文件",
+    "ja": "施工作業ファイル"
+  },
+  {
+    "key": "log.resourceType.Contract",
+    "category": "log",
+    "vi": "Hợp đồng",
+    "en": "Contract",
+    "zh": "合同",
+    "ja": "契約"
+  },
+  {
+    "key": "log.resourceType.ContractAppendix",
+    "category": "log",
+    "vi": "Phụ lục hợp đồng",
+    "en": "Contract addendum",
+    "zh": "合同补充协议",
+    "ja": "契約付属書"
+  },
+  {
+    "key": "log.resourceType.ContractLine",
+    "category": "log",
+    "vi": "Dòng hợp đồng",
+    "en": "Contract line",
+    "zh": "合同明细",
+    "ja": "契約明細"
+  },
+  {
+    "key": "log.resourceType.ContractReview",
+    "category": "log",
+    "vi": "Hồ sơ xét duyệt hợp đồng",
+    "en": "Contract review",
+    "zh": "合同审批",
+    "ja": "契約審査"
+  },
+  {
+    "key": "log.resourceType.Contracts",
+    "category": "log",
+    "vi": "Tệp hợp đồng",
+    "en": "Contract file",
+    "zh": "合同文件",
+    "ja": "契約ファイル"
+  },
+  {
+    "key": "log.resourceType.Customer",
+    "category": "log",
+    "vi": "Khách hàng",
+    "en": "Customer",
+    "zh": "客户",
+    "ja": "顧客"
+  },
+  {
+    "key": "log.resourceType.CustomerActivity",
+    "category": "log",
+    "vi": "Hoạt động chăm sóc khách hàng",
+    "en": "Customer activity",
+    "zh": "客户跟进记录",
+    "ja": "顧客対応記録"
+  },
+  {
+    "key": "log.resourceType.CustomerContact",
+    "category": "log",
+    "vi": "Người liên hệ của khách hàng",
+    "en": "Customer contact",
+    "zh": "客户联系人",
+    "ja": "顧客担当者"
+  },
+  {
+    "key": "log.resourceType.CustomerDocument",
+    "category": "log",
+    "vi": "Tài liệu khách hàng",
+    "en": "Customer document",
+    "zh": "客户文件",
+    "ja": "顧客資料"
+  },
+  {
+    "key": "log.resourceType.Customers",
+    "category": "log",
+    "vi": "Tệp khách hàng",
+    "en": "Customer file",
+    "zh": "客户附件",
+    "ja": "顧客ファイル"
+  },
+  {
+    "key": "log.resourceType.DepartmentFinanceReview",
+    "category": "log",
+    "vi": "Phiếu thẩm định tài chính",
+    "en": "Financial review",
+    "zh": "财务审核单",
+    "ja": "財務審査票"
+  },
+  {
+    "key": "log.resourceType.DepartmentWorkPackage",
+    "category": "log",
+    "vi": "Gói công việc",
+    "en": "Work package",
+    "zh": "工作包",
+    "ja": "作業パッケージ"
+  },
+  {
+    "key": "log.resourceType.DepartmentWorkPackages",
+    "category": "log",
+    "vi": "Tệp gói công việc",
+    "en": "Work package file",
+    "zh": "工作包文件",
+    "ja": "作業パッケージファイル"
+  },
+  {
+    "key": "log.resourceType.DepartmentWorkTask",
+    "category": "log",
+    "vi": "Công việc trong gói",
+    "en": "Work package task",
+    "zh": "工作包任务",
+    "ja": "パッケージ内の作業"
+  },
+  {
+    "key": "log.resourceType.DepartmentWorkTaskAttachment",
+    "category": "log",
+    "vi": "Tệp đính kèm công việc",
+    "en": "Task attachment",
+    "zh": "任务附件",
+    "ja": "作業の添付ファイル"
+  },
+  {
+    "key": "log.resourceType.DesignProject",
+    "category": "log",
+    "vi": "Dự án thiết kế",
+    "en": "Design project",
+    "zh": "设计项目",
+    "ja": "設計プロジェクト"
+  },
+  {
+    "key": "log.resourceType.DesignReview",
+    "category": "log",
+    "vi": "Hồ sơ duyệt thiết kế",
+    "en": "Design review",
+    "zh": "设计评审",
+    "ja": "設計審査"
+  },
+  {
+    "key": "log.resourceType.DesignTask",
+    "category": "log",
+    "vi": "Công việc thiết kế",
+    "en": "Design task",
+    "zh": "设计任务",
+    "ja": "設計作業"
+  },
+  {
+    "key": "log.resourceType.DetailDesignSchedule",
+    "category": "log",
+    "vi": "Tiến độ thiết kế chi tiết",
+    "en": "Detailed design schedule",
+    "zh": "详细设计进度计划",
+    "ja": "詳細設計工程表"
+  },
+  {
+    "key": "log.resourceType.DrawingRevision",
+    "category": "log",
+    "vi": "Phiên bản bản vẽ",
+    "en": "Drawing revision",
+    "zh": "图纸版本",
+    "ja": "図面改訂版"
+  },
+  {
+    "key": "log.resourceType.EmploymentType",
+    "category": "log",
+    "vi": "Hình thức làm việc",
+    "en": "Employment type",
+    "zh": "用工形式",
+    "ja": "雇用形態"
+  },
+  {
+    "key": "log.resourceType.Equipment",
+    "category": "log",
+    "vi": "Thiết bị",
+    "en": "Equipment",
+    "zh": "设备",
+    "ja": "機器"
+  },
+  {
+    "key": "log.resourceType.EquipmentTransfer",
+    "category": "log",
+    "vi": "Phiếu điều chuyển thiết bị",
+    "en": "Equipment transfer",
+    "zh": "设备调拨单",
+    "ja": "機器移管票"
+  },
+  {
+    "key": "log.resourceType.FinanceReview",
+    "category": "log",
+    "vi": "Đề nghị thẩm định tài chính",
+    "en": "Financial review request",
+    "zh": "财务审核申请",
+    "ja": "財務審査依頼"
+  },
+  {
+    "key": "log.resourceType.GoogleDriveSettings",
+    "category": "log",
+    "vi": "Cài đặt kho tài liệu",
+    "en": "Document storage settings",
+    "zh": "文档存储设置",
+    "ja": "文書保管設定"
+  },
+  {
+    "key": "log.resourceType.HandoverRecord",
+    "category": "log",
+    "vi": "Biên bản bàn giao",
+    "en": "Handover record",
+    "zh": "移交记录",
+    "ja": "引渡記録"
+  },
+  {
+    "key": "log.resourceType.HandoverRecords",
+    "category": "log",
+    "vi": "Tệp biên bản bàn giao",
+    "en": "Handover record file",
+    "zh": "移交记录文件",
+    "ja": "引渡記録ファイル"
+  },
+  {
+    "key": "log.resourceType.HrRequest",
+    "category": "log",
+    "vi": "Phiếu nhân sự",
+    "en": "HR request",
+    "zh": "人事申请",
+    "ja": "人事申請"
+  },
+  {
+    "key": "log.resourceType.HseViolation",
+    "category": "log",
+    "vi": "Vi phạm an toàn, sức khỏe và môi trường",
+    "en": "Health, safety and environmental violation",
+    "zh": "安全健康与环境违规",
+    "ja": "安全衛生・環境違反"
+  },
+  {
+    "key": "log.resourceType.IfcRelease",
+    "category": "log",
+    "vi": "Đợt phát hành IFC",
+    "en": "IFC release",
+    "zh": "IFC发布批次",
+    "ja": "IFC発行分"
+  },
+  {
+    "key": "log.resourceType.IfcReleaseRecipient",
+    "category": "log",
+    "vi": "Người nhận hồ sơ IFC",
+    "en": "IFC recipient",
+    "zh": "IFC接收人",
+    "ja": "IFC受領者"
+  },
+  {
+    "key": "log.resourceType.IfcReleases",
+    "category": "log",
+    "vi": "Tệp đợt phát hành IFC",
+    "en": "IFC release file",
+    "zh": "IFC发布批次文件",
+    "ja": "IFC発行分ファイル"
+  },
+  {
+    "key": "log.resourceType.InputPriceOffer",
+    "category": "log",
+    "vi": "Đề xuất giá đầu vào",
+    "en": "Input price proposal",
+    "zh": "进价提案",
+    "ja": "仕入価格提案"
+  },
+  {
+    "key": "log.resourceType.JobApplications",
+    "category": "log",
+    "vi": "Hồ sơ ứng tuyển",
+    "en": "Job application",
+    "zh": "应聘资料",
+    "ja": "応募書類"
+  },
+  {
+    "key": "log.resourceType.JobPosition",
+    "category": "log",
+    "vi": "Vị trí tuyển dụng",
+    "en": "Job opening",
+    "zh": "招聘岗位",
+    "ja": "募集職種"
+  },
+  {
+    "key": "log.resourceType.KpiComplaint",
+    "category": "log",
+    "vi": "Khiếu nại KPI",
+    "en": "KPI appeal",
+    "zh": "KPI申诉",
+    "ja": "KPI異議申立て"
+  },
+  {
+    "key": "log.resourceType.KpiCriterion",
+    "category": "log",
+    "vi": "Tiêu chí KPI",
+    "en": "KPI criterion",
+    "zh": "KPI标准",
+    "ja": "KPI評価基準"
+  },
+  {
+    "key": "log.resourceType.KpiExclusion",
+    "category": "log",
+    "vi": "Đề nghị loại trừ khỏi KPI",
+    "en": "KPI exclusion request",
+    "zh": "KPI排除申请",
+    "ja": "KPI除外申請"
+  },
+  {
+    "key": "log.resourceType.KpiIndicator",
+    "category": "log",
+    "vi": "Chỉ số KPI",
+    "en": "KPI indicator",
+    "zh": "KPI指标",
+    "ja": "KPI指標"
+  },
+  {
+    "key": "log.resourceType.KpiManagerCriterion",
+    "category": "log",
+    "vi": "Tiêu chí đánh giá của quản lý",
+    "en": "Manager rating criterion",
+    "zh": "主管评分标准",
+    "ja": "上司評価基準"
+  },
+  {
+    "key": "log.resourceType.KpiPeriod",
+    "category": "log",
+    "vi": "Kỳ đánh giá KPI",
+    "en": "KPI period",
+    "zh": "KPI考核期",
+    "ja": "KPI評価期間"
+  },
+  {
+    "key": "log.resourceType.KpiPosition",
+    "category": "log",
+    "vi": "Vị trí đánh giá KPI",
+    "en": "KPI position",
+    "zh": "KPI考核岗位",
+    "ja": "KPI評価対象職種"
+  },
+  {
+    "key": "log.resourceType.KpiSettings",
+    "category": "log",
+    "vi": "Cài đặt KPI",
+    "en": "KPI settings",
+    "zh": "KPI设置",
+    "ja": "KPI設定"
+  },
+  {
+    "key": "log.resourceType.Lead",
+    "category": "log",
+    "vi": "Khách hàng tiềm năng",
+    "en": "Lead",
+    "zh": "潜在客户",
+    "ja": "見込み客"
+  },
+  {
+    "key": "log.resourceType.LeadActivity",
+    "category": "log",
+    "vi": "Hoạt động tiếp cận khách hàng tiềm năng",
+    "en": "Lead activity",
+    "zh": "潜客跟进记录",
+    "ja": "見込み客対応記録"
+  },
+  {
+    "key": "log.resourceType.LegalChecklistTemplate",
+    "category": "log",
+    "vi": "Mẫu danh sách giấy phép",
+    "en": "Permit checklist template",
+    "zh": "许可清单模板",
+    "ja": "許認可一覧のひな形"
+  },
+  {
+    "key": "log.resourceType.MasterDataOption",
+    "category": "log",
+    "vi": "Mục dữ liệu chuẩn",
+    "en": "Master data item",
+    "zh": "基础数据项",
+    "ja": "マスタ項目"
+  },
+  {
+    "key": "log.resourceType.MaterialAlert",
+    "category": "log",
+    "vi": "Cảnh báo vật tư",
+    "en": "Material alert",
+    "zh": "物料预警",
+    "ja": "資材警告"
+  },
+  {
+    "key": "log.resourceType.MaterialRateCatalog",
+    "category": "log",
+    "vi": "Bảng định mức và đơn giá",
+    "en": "Material rate catalogue",
+    "zh": "材料定额与单价表",
+    "ja": "資材歩掛・単価表"
+  },
+  {
+    "key": "log.resourceType.MaterialRateRevision",
+    "category": "log",
+    "vi": "Phiên bản bảng đơn giá",
+    "en": "Rate sheet revision",
+    "zh": "单价表版本",
+    "ja": "単価表改訂版"
+  },
+  {
+    "key": "log.resourceType.MaterialRequest",
+    "category": "log",
+    "vi": "Phiếu yêu cầu vật tư",
+    "en": "Material request",
+    "zh": "物料申请单",
+    "ja": "資材依頼書"
+  },
+  {
+    "key": "log.resourceType.MaterialRequestSiteCheck",
+    "category": "log",
+    "vi": "Kiểm tra yêu cầu vật tư tại công trường",
+    "en": "On-site material request check",
+    "zh": "物料申请现场核查",
+    "ja": "資材依頼の現場確認"
+  },
+  {
+    "key": "log.resourceType.MaterialSample",
+    "category": "log",
+    "vi": "Mẫu vật tư",
+    "en": "Material sample",
+    "zh": "材料样品",
+    "ja": "資材サンプル"
+  },
+  {
+    "key": "log.resourceType.MaterialSamples",
+    "category": "log",
+    "vi": "Tệp mẫu vật tư",
+    "en": "Material sample file",
+    "zh": "材料样品文件",
+    "ja": "資材サンプルファイル"
+  },
+  {
+    "key": "log.resourceType.Me",
+    "category": "log",
+    "vi": "Hồ sơ cá nhân",
+    "en": "Personal profile",
+    "zh": "个人资料",
+    "ja": "個人プロフィール"
+  },
+  {
+    "key": "log.resourceType.News",
+    "category": "log",
+    "vi": "Tin tức",
+    "en": "News",
+    "zh": "新闻",
+    "ja": "ニュース"
+  },
+  {
+    "key": "log.resourceType.NewsArticle",
+    "category": "log",
+    "vi": "Bài viết",
+    "en": "News article",
+    "zh": "新闻稿",
+    "ja": "記事"
+  },
+  {
+    "key": "log.resourceType.NewsCategory",
+    "category": "log",
+    "vi": "Danh mục tin tức",
+    "en": "News category",
+    "zh": "新闻分类",
+    "ja": "ニュースカテゴリ"
+  },
+  {
+    "key": "log.resourceType.OperationalProject",
+    "category": "log",
+    "vi": "Dự án triển khai",
+    "en": "Operational project",
+    "zh": "实施项目",
+    "ja": "実施プロジェクト"
+  },
+  {
+    "key": "log.resourceType.OperationalProjectTeam",
+    "category": "log",
+    "vi": "Nhóm dự án",
+    "en": "Project team",
+    "zh": "项目团队",
+    "ja": "プロジェクトチーム"
+  },
+  {
+    "key": "log.resourceType.Opportunity",
+    "category": "log",
+    "vi": "Cơ hội kinh doanh",
+    "en": "Sales opportunity",
+    "zh": "商机",
+    "ja": "商談"
+  },
+  {
+    "key": "log.resourceType.OpportunityActivity",
+    "category": "log",
+    "vi": "Hoạt động theo dõi cơ hội",
+    "en": "Opportunity activity",
+    "zh": "商机跟进记录",
+    "ja": "商談活動"
+  },
+  {
+    "key": "log.resourceType.OpportunityAssessment",
+    "category": "log",
+    "vi": "Đánh giá cơ hội",
+    "en": "Opportunity assessment",
+    "zh": "商机评估",
+    "ja": "商談評価"
+  },
+  {
+    "key": "log.resourceType.PaymentBatch",
+    "category": "log",
+    "vi": "Đợt thanh toán",
+    "en": "Payment batch",
+    "zh": "付款批次",
+    "ja": "一括支払"
+  },
+  {
+    "key": "log.resourceType.PaymentRequest",
+    "category": "log",
+    "vi": "Đề nghị thanh toán",
+    "en": "Payment request",
+    "zh": "付款申请",
+    "ja": "支払申請"
+  },
+  {
+    "key": "log.resourceType.PermitChecklistItem",
+    "category": "log",
+    "vi": "Mục trong danh sách giấy phép",
+    "en": "Permit checklist item",
+    "zh": "许可清单项",
+    "ja": "許認可確認項目"
+  },
+  {
+    "key": "log.resourceType.PermitExemption",
+    "category": "log",
+    "vi": "Đề nghị miễn giấy phép",
+    "en": "Permit exemption request",
+    "zh": "许可豁免申请",
+    "ja": "許認可免除申請"
+  },
+  {
+    "key": "log.resourceType.PermitType",
+    "category": "log",
+    "vi": "Loại giấy phép",
+    "en": "Permit type",
+    "zh": "许可类型",
+    "ja": "許認可の種類"
+  },
+  {
+    "key": "log.resourceType.Permits",
+    "category": "log",
+    "vi": "Tệp giấy phép",
+    "en": "Permit file",
+    "zh": "许可文件",
+    "ja": "許認可ファイル"
+  },
+  {
+    "key": "log.resourceType.ProcessDocument",
+    "category": "log",
+    "vi": "Tài liệu quy trình",
+    "en": "Process document",
+    "zh": "流程文件",
+    "ja": "手順書"
+  },
+  {
+    "key": "log.resourceType.ProcurementIfc",
+    "category": "log",
+    "vi": "Hồ sơ IFC cho cung ứng",
+    "en": "Procurement IFC documents",
+    "zh": "采购用IFC文件",
+    "ja": "調達用IFC図書"
+  },
+  {
+    "key": "log.resourceType.ProcurementInputPriceOffer",
+    "category": "log",
+    "vi": "Báo giá đầu vào",
+    "en": "Input price offer",
+    "zh": "采购报价",
+    "ja": "仕入見積"
+  },
+  {
+    "key": "log.resourceType.Project",
+    "category": "log",
+    "vi": "Dự án trên trang giới thiệu",
+    "en": "Website project",
+    "zh": "网站展示项目",
+    "ja": "ウェブ掲載事例"
+  },
+  {
+    "key": "log.resourceType.ProjectBoqForecast",
+    "category": "log",
+    "vi": "Dự báo chi phí BOQ",
+    "en": "BOQ cost forecast",
+    "zh": "工程量清单成本预测",
+    "ja": "BOQ原価予測"
+  },
+  {
+    "key": "log.resourceType.ProjectBoqLine",
+    "category": "log",
+    "vi": "Dòng BOQ",
+    "en": "BOQ line",
+    "zh": "工程量清单明细",
+    "ja": "BOQ明細"
+  },
+  {
+    "key": "log.resourceType.ProjectBoqRevision",
+    "category": "log",
+    "vi": "Phiên bản BOQ dự án",
+    "en": "Project BOQ revision",
+    "zh": "项目工程量清单版本",
+    "ja": "プロジェクトBOQ改訂版"
+  },
+  {
+    "key": "log.resourceType.ProjectBoqWorkbooks",
+    "category": "log",
+    "vi": "Tệp BOQ dự án",
+    "en": "Project BOQ file",
+    "zh": "项目工程量清单文件",
+    "ja": "プロジェクトBOQファイル"
+  },
+  {
+    "key": "log.resourceType.ProjectCategory",
+    "category": "log",
+    "vi": "Danh mục dự án",
+    "en": "Project category",
+    "zh": "项目分类",
+    "ja": "プロジェクトカテゴリ"
+  },
+  {
+    "key": "log.resourceType.ProjectClosure",
+    "category": "log",
+    "vi": "Hồ sơ đóng dự án",
+    "en": "Project closure",
+    "zh": "项目结项",
+    "ja": "プロジェクト完了手続き"
+  },
+  {
+    "key": "log.resourceType.ProjectComplaints",
+    "category": "log",
+    "vi": "Tệp phản ánh của dự án",
+    "en": "Project complaint file",
+    "zh": "项目投诉附件",
+    "ja": "プロジェクト苦情資料"
+  },
+  {
+    "key": "log.resourceType.ProjectDocument",
+    "category": "log",
+    "vi": "Tài liệu dự án",
+    "en": "Project document",
+    "zh": "项目文件",
+    "ja": "プロジェクト文書"
+  },
+  {
+    "key": "log.resourceType.ProjectReport",
+    "category": "log",
+    "vi": "Báo cáo dự án",
+    "en": "Project report",
+    "zh": "项目报告",
+    "ja": "プロジェクト報告書"
+  },
+  {
+    "key": "log.resourceType.ProjectRequiredQaQcTemplate",
+    "category": "log",
+    "vi": "Mẫu QA/QC bắt buộc của dự án",
+    "en": "Required project QA/QC template",
+    "zh": "项目必用质量检查模板",
+    "ja": "プロジェクト必須QA/QC様式"
+  },
+  {
+    "key": "log.resourceType.ProjectSchedule",
+    "category": "log",
+    "vi": "Tiến độ dự án",
+    "en": "Project schedule",
+    "zh": "项目进度计划",
+    "ja": "プロジェクト工程表"
+  },
+  {
+    "key": "log.resourceType.PunchItem",
+    "category": "log",
+    "vi": "Tồn tại cần khắc phục",
+    "en": "Punch list item",
+    "zh": "待整改项",
+    "ja": "是正項目"
+  },
+  {
+    "key": "log.resourceType.PunchItems",
+    "category": "log",
+    "vi": "Tệp tồn tại cần khắc phục",
+    "en": "Punch list item file",
+    "zh": "待整改项文件",
+    "ja": "是正項目ファイル"
+  },
+  {
+    "key": "log.resourceType.QaQcCmReview",
+    "category": "log",
+    "vi": "Xét duyệt hồ sơ QA/QC",
+    "en": "Construction QA/QC review",
+    "zh": "施工质量资料审核",
+    "ja": "施工品質書類の審査"
+  },
+  {
+    "key": "log.resourceType.QaQcDossier",
+    "category": "log",
+    "vi": "Hồ sơ QA/QC",
+    "en": "QA/QC dossier",
+    "zh": "质量检查资料",
+    "ja": "QA/QC書類"
+  },
+  {
+    "key": "log.resourceType.QaQcSiteCheck",
+    "category": "log",
+    "vi": "Kiểm tra QA/QC tại công trường",
+    "en": "On-site QA/QC check",
+    "zh": "现场质检",
+    "ja": "現場品質確認"
+  },
+  {
+    "key": "log.resourceType.QaQcTemplate",
+    "category": "log",
+    "vi": "Mẫu QA/QC",
+    "en": "QA/QC template",
+    "zh": "质量检查模板",
+    "ja": "QA/QC様式"
+  },
+  {
+    "key": "log.resourceType.QsBatch",
+    "category": "log",
+    "vi": "Đợt trình duyệt khối lượng",
+    "en": "Quantity approval batch",
+    "zh": "工程量审批批次",
+    "ja": "出来高承認分"
+  },
+  {
+    "key": "log.resourceType.QuantityPlan",
+    "category": "log",
+    "vi": "Kế hoạch khối lượng trình duyệt",
+    "en": "Quantity plan for approval",
+    "zh": "待批工程量计划",
+    "ja": "承認用数量計画"
+  },
+  {
+    "key": "log.resourceType.Quote",
+    "category": "log",
+    "vi": "Báo giá",
+    "en": "Quotation",
+    "zh": "报价单",
+    "ja": "見積書"
+  },
+  {
+    "key": "log.resourceType.QuoteDocument",
+    "category": "log",
+    "vi": "Tài liệu báo giá",
+    "en": "Quotation document",
+    "zh": "报价文件",
+    "ja": "見積資料"
+  },
+  {
+    "key": "log.resourceType.QuoteVersionSnapshot",
+    "category": "log",
+    "vi": "Bản lưu báo giá",
+    "en": "Quotation snapshot",
+    "zh": "报价存档",
+    "ja": "見積書の保存版"
+  },
+  {
+    "key": "log.resourceType.Quotes",
+    "category": "log",
+    "vi": "Tệp báo giá",
+    "en": "Quotation file",
+    "zh": "报价单文件",
+    "ja": "見積書ファイル"
+  },
+  {
+    "key": "log.resourceType.RecruitmentDropdownOption",
+    "category": "log",
+    "vi": "Lựa chọn trong biểu mẫu tuyển dụng",
+    "en": "Recruitment form option",
+    "zh": "招聘表单选项",
+    "ja": "採用フォームの選択肢"
+  },
+  {
+    "key": "log.resourceType.ResourceRequestApproval",
+    "category": "log",
+    "vi": "Xét duyệt đề nghị cấp nguồn lực",
+    "en": "Resource request approval",
+    "zh": "资源申请审批",
+    "ja": "リソース申請の承認"
+  },
+  {
+    "key": "log.resourceType.ResourceRequestSiteCheck",
+    "category": "log",
+    "vi": "Kiểm tra nguồn lực tại công trường",
+    "en": "On-site resource check",
+    "zh": "现场资源核查",
+    "ja": "現場リソース確認"
+  },
+  {
+    "key": "log.resourceType.Rfq",
+    "category": "log",
+    "vi": "Yêu cầu báo giá",
+    "en": "Request for quotation",
+    "zh": "询价单",
+    "ja": "見積依頼書"
+  },
+  {
+    "key": "log.resourceType.RfqSelection",
+    "category": "log",
+    "vi": "Đề xuất chọn nhà cung cấp",
+    "en": "Supplier selection proposal",
+    "zh": "供应商选择提案",
+    "ja": "仕入先選定案"
+  },
+  {
+    "key": "log.resourceType.RoleGroup",
+    "category": "log",
+    "vi": "Nhóm vai trò",
+    "en": "Role group",
+    "zh": "角色组",
+    "ja": "役割グループ"
+  },
+  {
+    "key": "log.resourceType.RolePermission",
+    "category": "log",
+    "vi": "Quyền của vai trò",
+    "en": "Role permission",
+    "zh": "角色权限",
+    "ja": "役割の権限"
+  },
+  {
+    "key": "log.resourceType.ScheduleExtension",
+    "category": "log",
+    "vi": "Đề nghị gia hạn tiến độ",
+    "en": "Schedule extension request",
+    "zh": "工期延期申请",
+    "ja": "工期延長申請"
+  },
+  {
+    "key": "log.resourceType.Service",
+    "category": "log",
+    "vi": "Dịch vụ",
+    "en": "Service",
+    "zh": "服务",
+    "ja": "サービス"
+  },
+  {
+    "key": "log.resourceType.ShopDrawing",
+    "category": "log",
+    "vi": "Bản vẽ thi công",
+    "en": "Shop drawing",
+    "zh": "施工详图",
+    "ja": "施工図"
+  },
+  {
+    "key": "log.resourceType.ShopDrawings",
+    "category": "log",
+    "vi": "Tệp bản vẽ thi công",
+    "en": "Shop drawing file",
+    "zh": "施工详图文件",
+    "ja": "施工図ファイル"
+  },
+  {
+    "key": "log.resourceType.SiteDiary",
+    "category": "log",
+    "vi": "Nhật ký công trường",
+    "en": "Site diary",
+    "zh": "施工日志",
+    "ja": "工事日報"
+  },
+  {
+    "key": "log.resourceType.SiteSettings",
+    "category": "log",
+    "vi": "Cài đặt hệ thống",
+    "en": "System settings",
+    "zh": "系统设置",
+    "ja": "システム設定"
+  },
+  {
+    "key": "log.resourceType.SiteSubmittals",
+    "category": "log",
+    "vi": "Hồ sơ trình duyệt tại công trường",
+    "en": "Site submittal",
+    "zh": "现场报审资料",
+    "ja": "現場提出書類"
+  },
+  {
+    "key": "log.resourceType.Slideshow",
+    "category": "log",
+    "vi": "Ảnh trình chiếu",
+    "en": "Slideshow",
+    "zh": "轮播图",
+    "ja": "スライドショー"
+  },
+  {
+    "key": "log.resourceType.Survey",
+    "category": "log",
+    "vi": "Phiếu khảo sát",
+    "en": "Site survey",
+    "zh": "现场勘察单",
+    "ja": "現地調査票"
+  },
+  {
+    "key": "log.resourceType.SurveyMedia",
+    "category": "log",
+    "vi": "Tư liệu khảo sát",
+    "en": "Survey media",
+    "zh": "勘察影像",
+    "ja": "調査画像・動画"
+  },
+  {
+    "key": "log.resourceType.Surveys",
+    "category": "log",
+    "vi": "Tệp phiếu khảo sát",
+    "en": "Site survey file",
+    "zh": "现场勘察单文件",
+    "ja": "現地調査票ファイル"
+  },
+  {
+    "key": "log.resourceType.TaskConfirmation",
+    "category": "log",
+    "vi": "Xác nhận công việc",
+    "en": "Task confirmation",
+    "zh": "任务确认",
+    "ja": "作業確認"
+  },
+  {
+    "key": "log.resourceType.Tender",
+    "category": "log",
+    "vi": "Hồ sơ dự thầu",
+    "en": "Tender",
+    "zh": "投标文件",
+    "ja": "入札書類"
+  },
+  {
+    "key": "log.resourceType.TenderEstimateRevision",
+    "category": "log",
+    "vi": "Phiên bản dự toán dự thầu",
+    "en": "Tender estimate revision",
+    "zh": "投标预算版本",
+    "ja": "入札積算改訂版"
+  },
+  {
+    "key": "log.resourceType.TenderStage",
+    "category": "log",
+    "vi": "Giai đoạn dự thầu",
+    "en": "Tender stage",
+    "zh": "投标阶段",
+    "ja": "入札段階"
+  },
+  {
+    "key": "log.resourceType.Tenders",
+    "category": "log",
+    "vi": "Tệp hồ sơ dự thầu",
+    "en": "Tender file",
+    "zh": "投标文件文件",
+    "ja": "入札書類ファイル"
+  },
+  {
+    "key": "log.resourceType.User",
+    "category": "log",
+    "vi": "Tài khoản người dùng",
+    "en": "User account",
+    "zh": "用户账号",
+    "ja": "利用者アカウント"
+  },
+  {
+    "key": "log.resourceType.VariationOrder",
+    "category": "log",
+    "vi": "Phiếu phát sinh",
+    "en": "Variation order",
+    "zh": "变更单",
+    "ja": "変更指示書"
+  },
+  {
+    "key": "log.resourceType.VariationOrderCheck",
+    "category": "log",
+    "vi": "Kiểm tra phát sinh",
+    "en": "Variation order check",
+    "zh": "变更核查",
+    "ja": "変更内容確認"
+  },
+  {
+    "key": "log.resourceType.Vendor",
+    "category": "log",
+    "vi": "Nhà cung cấp",
+    "en": "Supplier",
+    "zh": "供应商",
+    "ja": "仕入先"
+  },
+  {
+    "key": "log.resourceType.VendorRating",
+    "category": "log",
+    "vi": "Đánh giá nhà cung cấp",
+    "en": "Supplier rating",
+    "zh": "供应商评价",
+    "ja": "仕入先評価"
+  },
+  {
+    "key": "log.resourceType.Vendors",
+    "category": "log",
+    "vi": "Tệp nhà cung cấp",
+    "en": "Supplier file",
+    "zh": "供应商文件",
+    "ja": "仕入先ファイル"
+  },
+  {
+    "key": "log.resourceType.WarehouseIssue",
+    "category": "log",
+    "vi": "Phiếu xuất kho",
+    "en": "Stock issue",
+    "zh": "出库单",
+    "ja": "出庫伝票"
+  },
+  {
+    "key": "log.resourceType.WarehouseReceipt",
+    "category": "log",
+    "vi": "Phiếu nhập kho",
+    "en": "Stock receipt",
+    "zh": "入库单",
+    "ja": "入庫伝票"
+  },
+  {
+    "key": "log.resourceType.WorkPackageBoq",
+    "category": "log",
+    "vi": "BOQ gói công việc",
+    "en": "Work package BOQ",
+    "zh": "工作包工程量清单",
+    "ja": "作業パッケージBOQ"
+  },
+  {
+    "key": "log.resourceType.WorkPackageBoqWorkbooks",
+    "category": "log",
+    "vi": "Tệp BOQ gói công việc",
+    "en": "Work package BOQ file",
+    "zh": "工作包清单文件",
+    "ja": "作業パッケージBOQファイル"
+  },
+  {
+    "key": "log.resourceType.rbac.role",
+    "category": "log",
+    "vi": "Vai trò",
+    "en": "Role",
+    "zh": "角色",
+    "ja": "役割"
+  },
+  {
+    "key": "log.resourceType.rbac.role-group",
+    "category": "log",
+    "vi": "Quyền mặc định của phòng ban",
+    "en": "Department default permissions",
+    "zh": "部门默认权限",
+    "ja": "部署の既定権限"
+  },
+  {
+    "key": "log.resourceType.rbac.roleGroup",
+    "category": "log",
+    "vi": "Nhóm phòng ban",
+    "en": "Department group",
+    "zh": "部门组",
+    "ja": "部署グループ"
+  },
+  {
+    "key": "log.channel.cli",
+    "category": "log",
+    "vi": "Dòng lệnh",
+    "en": "Command line",
+    "zh": "命令行",
+    "ja": "コマンドライン"
+  },
+  {
+    "key": "log.channel.grpc",
+    "category": "log",
+    "vi": "Kết nối giữa các dịch vụ",
+    "en": "Service connection",
+    "zh": "服务间通信",
+    "ja": "サービス間通信"
+  },
+  {
+    "key": "log.channel.http",
+    "category": "log",
+    "vi": "Yêu cầu qua mạng",
+    "en": "Web request",
+    "zh": "网络请求",
+    "ja": "ウェブリクエスト"
+  },
+  {
+    "key": "log.channel.internal",
+    "category": "log",
+    "vi": "Xử lý nội bộ",
+    "en": "Internal processing",
+    "zh": "内部处理",
+    "ja": "内部処理"
+  },
+  {
+    "key": "log.channel.job",
+    "category": "log",
+    "vi": "Tác vụ định kỳ",
+    "en": "Scheduled task",
+    "zh": "定时任务",
+    "ja": "定期処理"
+  },
+  {
+    "key": "log.channel.worker",
+    "category": "log",
+    "vi": "Xử lý nền",
+    "en": "Background processing",
+    "zh": "后台处理",
+    "ja": "バックグラウンド処理"
+  },
+  {
+    "key": "log.system.GoogleDrive",
+    "category": "log",
+    "vi": "Kho tài liệu Google Drive",
+    "en": "Google Drive storage",
+    "zh": "Google 云端硬盘",
+    "ja": "Google ドライブ"
+  },
+  {
+    "key": "log.system.migration",
+    "category": "log",
+    "vi": "Chuyển đổi dữ liệu",
+    "en": "Data migration",
+    "zh": "数据迁移",
+    "ja": "データ移行"
+  },
+  {
+    "key": "log.system.nihomebackend",
+    "category": "log",
+    "vi": "Máy chủ Nihome",
+    "en": "Nihome server",
+    "zh": "Nihome 服务器",
+    "ja": "Nihome サーバー"
+  },
+  {
+    "key": "log.action.construction-task.bulk-delete",
+    "category": "log",
+    "vi": "Xoá nhiều công việc thi công",
+    "en": "Delete several construction tasks",
+    "zh": "批量删除施工任务",
+    "ja": "施工タスクを一括削除"
+  },
+  {
+    "key": "log.action.hse-violation.delete",
+    "category": "log",
+    "vi": "Xoá biên bản vi phạm an toàn",
+    "en": "Delete HSE violation record",
+    "zh": "删除安全违规记录",
+    "ja": "安全違反記録を削除"
+  },
+  {
+    "key": "log.action.contractappendix.delete",
+    "category": "log",
+    "vi": "Xoá phụ lục hợp đồng",
+    "en": "Delete contract appendix",
+    "zh": "删除合同附录",
+    "ja": "契約付属書を削除"
+  },
+  {
+    "key": "log.action.construction.resource-request.delete",
+    "category": "log",
+    "vi": "Xoá đề xuất nguồn lực",
+    "en": "Delete resource request",
+    "zh": "删除资源申请",
+    "ja": "資源依頼を削除"
+  }
+]
