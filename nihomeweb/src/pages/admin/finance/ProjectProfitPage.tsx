@@ -140,11 +140,15 @@ function ProjectList({
 }) {
   const { t } = useI18n();
   if (!projects.length) return <PageEmpty message={t("projectProfit.empty")} />;
+  // Projects with recorded work come first; the server order by code holds within each group.
+  const ordered = [...projects].sort(
+    (a, b) => Number(b.toDate.hasDocuments) - Number(a.toDate.hasDocuments),
+  );
   return (
     <div className={table}>
       <FiguresHeader label={t("register.column.project")} columns={projectColumns} />
       <ul className="divide-y">
-        {projects.map((p) => (
+        {ordered.map((p) => (
           <li key={p.projectId}>
             <button type="button" className={selectable} onClick={() => open(p.projectId)}>
               <span className="min-w-0 break-words font-semibold">
@@ -349,7 +353,7 @@ function Cost({ report }: { report: ProjectCostReport }) {
                 <div className="min-w-0 break-words">
                   <p className="font-medium">{l.description}</p>
                   <p className={muted}>
-                    {l.itemCode} · {l.unit}
+                    {[l.itemCode, l.unit].filter(Boolean).join(" · ")}
                   </p>
                   {!l.inBoq ? (
                     <p className={warning}>{t("projectProfit.cost.notInBoq")}</p>
@@ -453,7 +457,7 @@ export default function ProjectProfitPage() {
       <div className="space-y-5">
         <PageHeader
           title={t("projectProfit.title")}
-          description={t("projectProfit.subtitle")}
+          description={`${t("projectProfit.subtitle")} ${t("projectProfit.basisDetail")}`}
           actions={
             !cost && (
               <Select
@@ -475,7 +479,7 @@ export default function ProjectProfitPage() {
           }
         />
         {rate != null && (
-          <p className={muted}>{t("projectProfit.basis", { rate: groupNumber(rate) })}</p>
+          <p className={muted}>{t("projectProfit.basisShort", { rate: groupNumber(rate) })}</p>
         )}
         {!projectId ? (
           Array.isArray(data) ? (
