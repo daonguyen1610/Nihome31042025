@@ -69,7 +69,7 @@ public sealed class CmScheduleController(CmScheduleService service, IProjectAcce
         {
             logger.LogWarning("CM schedule {Operation} rejected for project {ProjectId}. Code {Code}. Correct workspace inputs. Correlation {CorrelationId}", Request.Path.Value, projectId, "CM_SCHEDULE_" + ex.Code, HttpContext.TraceIdentifier);
             var map = await translations.GetTranslationMapAsync("vi");
-            return BadRequest(new { code = "CM_SCHEDULE_" + ex.Code, message = map.GetValueOrDefault("cmSchedule.error." + ex.Code, "Không thể hoàn tất thao tác tiến độ. Kiểm tra dữ liệu và thử lại.") });
+            return BadRequest(new { code = "CM_SCHEDULE_" + ex.Code, values = ex.Values, message = map.GetValueOrDefault("cmSchedule.error." + ex.Code, "Không thể hoàn tất thao tác tiến độ. Kiểm tra dữ liệu và thử lại.") });
         }
     }
 }

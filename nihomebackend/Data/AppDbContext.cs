@@ -3910,6 +3910,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.Status).HasMaxLength(30); b.Property(x => x.ChangeReason).HasMaxLength(2000);
             b.Property(x => x.WeightBasisNote).HasMaxLength(1000);
             b.Property(x => x.ReviewNote).HasMaxLength(2000); b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne<VariationOrder>().WithMany().HasForeignKey(x => x.VariationOrderId).OnDelete(DeleteBehavior.NoAction);
         });
         modelBuilder.Entity<CmProgressSnapshot>(b =>
         {

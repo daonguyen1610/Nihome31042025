@@ -1623,6 +1623,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<int?>("VariationOrderId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Version")
                         .HasColumnType("int");
 
@@ -1638,6 +1641,8 @@ namespace nihomebackend.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ScheduleExtensionRequestId");
+
+                    b.HasIndex("VariationOrderId");
 
                     b.HasIndex("OperationalProjectId", "Version")
                         .IsUnique();
@@ -17874,6 +17879,11 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.ScheduleExtensionRequest", null)
                         .WithMany()
                         .HasForeignKey("ScheduleExtensionRequestId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.VariationOrder", null)
+                        .WithMany()
+                        .HasForeignKey("VariationOrderId")
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("OperationalProject");
