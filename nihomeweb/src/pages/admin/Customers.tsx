@@ -1482,7 +1482,7 @@ const AdminCustomers = () => {
                     {t(`customers.status.${detail.relationshipStatus}`)}
                   </Badge>
                 </DialogTitle>
-                <DialogDescription className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-start">
+                <DialogDescription className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span>
                     {t("customers.field.source")}:{" "}
                     {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode}
@@ -1492,12 +1492,12 @@ const AdminCustomers = () => {
                     {detail.ownerName ? <PersonChip name={detail.ownerName} size="xs" /> : "—"}
                   </span>
                 </DialogDescription>
+                {/* Kept in the header: the dialog grid has one row each for header, tabs and footer. */}
+                <div className="flex flex-wrap items-start gap-2 pt-1.5 text-left empty:hidden">
+                  <RecordArchiveInfo record={detail} restoreWithoutDeadline />
+                  {archiveActions(detail)}
+                </div>
               </DialogHeader>
-
-              <div className="flex flex-wrap items-start gap-2">
-                <RecordArchiveInfo record={detail} restoreWithoutDeadline />
-                {archiveActions(detail)}
-              </div>
 
               <Tabs defaultValue="general" className="flex min-h-0 flex-col">
                 <ScrollableTabsList
