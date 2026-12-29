@@ -2643,8 +2643,8 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 
 **Phát sinh từ công trường (PH-05).** Mở **Thi công → Phát sinh (VO)**, chọn dự án. Theo ma trận phê duyệt NICON:
 
-1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá). Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Giữ ô **Thay đổi giá với chủ đầu tư** khi chủ đầu tư trả tiền phần phát sinh; bỏ chọn khi phát sinh do sai sót thiết kế, sai BOQ đấu thầu hay điều kiện hiện trường. Bấm **Gửi Phòng CM**.
-2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với **hạn mức B**. Chi tiết VO hiện cả tổng này và giá trị ròng.
+1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá lớn hơn 0). Dòng BOQ có sẵn chỉ nhập được đơn giá khác khi VO thay đổi giá với chủ đầu tư; giá này đi vào phụ lục hợp đồng, còn BOQ giữ đơn giá BOQ. Dòng BOQ chưa có đơn giá thì phải nhập đơn giá lớn hơn 0. Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Giữ ô **Thay đổi giá với chủ đầu tư** khi chủ đầu tư trả tiền phần phát sinh; bỏ chọn khi phát sinh do sai sót thiết kế, sai BOQ đấu thầu hay điều kiện hiện trường. Bấm **Gửi Phòng CM**.
+2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với **hạn mức B**. Mỗi dòng lấy số lớn hơn giữa thành tiền theo VO và giá trị vào BOQ, tức phần thành tiền của dòng BOQ thay đổi sau khi duyệt. Nếu hệ thống báo một hạng mục thiếu đơn giá hoặc sai đơn giá BOQ, trả lại để người lập sửa. Chi tiết VO hiện cả tổng này và giá trị ròng.
 3. PM của dự án (VO trong hạn mức B) hoặc BGĐ (mọi VO) bấm **Phê duyệt** hoặc **Trả lại** (có lý do). PM của dự án khác không duyệt được. Người lập và người kiểm tra không tự duyệt được. VO bị trả lại được người lập sửa rồi gửi lại.
 4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với chủ đầu tư, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. Phụ lục sinh từ VO ghi người lập VO là người gửi, nên người lập VO không duyệt phụ lục này; PM hoặc BGĐ đã duyệt VO vẫn duyệt được phụ lục. Người gửi một phụ lục bất kỳ không tự duyệt hoặc từ chối phụ lục đó. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
 
@@ -2667,7 +2667,7 @@ Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → H�
 - **Hạn mức A** áp cho các loại hồ sơ sau.
   - Yêu cầu vật tư và yêu cầu nguồn lực cho máy, nhân công. Giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
   - Hợp đồng mua vào: giá trị là giá trị hợp đồng, USD đổi sang VND theo tỷ giá ADMIN.
-- **Hạn mức B** áp cho tổng trị tuyệt đối của thành tiền từng dòng VO trước VAT.
+- **Hạn mức B** áp cho tổng trị tuyệt đối của thành tiền từng dòng VO trước VAT. Mỗi dòng lấy số lớn hơn giữa thành tiền theo VO và giá trị vào BOQ.
 - Không vượt hạn mức: PM của dự án duyệt. Vượt: Ban giám đốc duyệt.
 - Hạn mức để trống thì hồ sơ đi theo luồng Ban giám đốc.
 - Luồng người dùng:
