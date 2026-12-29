@@ -265,5 +265,6 @@
     "ja": "支払申請 {request} により契約 {contract} の QS 支払総額が承認済み下請 QS の合計を {excess} {currency} 超えます（上限 {ceiling}、計上済み {counted} {currency}）。取消されたバッチへの支払済み額も含みます。下請 QS を追加で承認するか、申請を却下または取消してください。"
   },
   {"key": "finance.lookup.qsApprovalHint", "vi": "Chỉ hiện đợt QS đầu vào đã duyệt và còn hiệu lực của hợp đồng này.", "en": "Only approved and active downstream QS batches for this contract are listed.", "zh": "这里只显示本合同已批准且仍有效的分包工程量批次。", "ja": "この契約の承認済みで有効な下請数量精算バッチのみ表示します。", "category": "finance"},
-  {"key":"financeControl.error.PAYMENT_QS_REASON_REQUIRED","category":"finance","vi":"Nhập lý do từ 3 ký tự cho đề nghị không gắn QS.","en":"Enter a reason of at least 3 characters for a request without a QS batch.","zh":"未关联 QS 批次的申请需填写至少 3 个字符的原因。","ja":"QS バッチなしの申請には3文字以上の理由を入力してください。"}
+  {"key":"financeControl.error.PAYMENT_QS_REASON_REQUIRED","category":"finance","vi":"Nhập lý do từ 3 ký tự cho đề nghị không gắn QS.","en":"Enter a reason of at least 3 characters for a request without a QS batch.","zh":"未关联 QS 批次的申请需填写至少 3 个字符的原因。","ja":"QS バッチなしの申請には3文字以上の理由を入力してください。"},
+  {"key":"finance.validate.needsAttachment","category":"finance","vi":"Chưa có chứng từ đính kèm nên chưa xác nhận được. Nhờ người lập đề nghị bổ sung chứng từ.","en":"There is no attachment yet, so this cannot be confirmed. Ask the author to add the documents.","zh":"尚无附件，无法确认。请让申请人补充单据。","ja":"添付書類がないため確認できません。作成者に書類の追加を依頼してください。"}
 ]

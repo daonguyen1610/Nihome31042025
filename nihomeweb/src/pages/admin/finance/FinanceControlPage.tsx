@@ -698,7 +698,11 @@ const FinanceControlPage = () => {
                     }}
                     onValidate={(row) => {
                       const fine = row.eligibleFineAmount
-                        ? { due: row.eligibleFineAmount, currency: row.currency }
+                        ? {
+                            // One invoice never gives up more than it is worth.
+                            due: Math.min(row.eligibleFineAmount, row.invoiceAmount),
+                            currency: row.currency,
+                          }
                         : undefined;
                       const noQs = row.requiresQs && !row.constructionQsBatchId && !row.noQsReason;
                       if (noQs || fine) {
@@ -1371,6 +1375,14 @@ const PaymentsPanel = ({
                     >
                       {t("finance.action.validate")}
                     </ActionButton>
+                  )}
+                {canManage &&
+                  row.status === "UnderValidation" &&
+                  row.assignedAccountantUserId === currentUserId &&
+                  row.attachments.length === 0 && (
+                    <p className="basis-full text-sm text-muted-foreground">
+                      {t("finance.validate.needsAttachment")}
+                    </p>
                   )}
                 {canApprove &&
                   ["UnderValidation", "ReadyForApproval"].includes(row.status) &&
