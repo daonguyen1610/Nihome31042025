@@ -1339,6 +1339,8 @@ const PaymentsPanel = ({
                 )}
                 {canManage &&
                   (row.status === "Rejected" ||
+                    // A changed fine blocks approval and payment until its accountant revises.
+                    (row.fineRecheckRequired && row.assignedAccountantUserId === currentUserId) ||
                     (Boolean(row.constructionQsBatchId) &&
                       ["UnderValidation", "ReadyForApproval", "Approved"].includes(
                         row.status,
