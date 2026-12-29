@@ -154,7 +154,8 @@ public class OperationalProjectService(
 
         if (project is null || !await OpensAsync(project, callerUserId, canSeeAll, ct)) return null;
         var allContracts = project.Contracts;
-        if (!await CanReadContractsAsync(callerUserId, ct)) project.Contracts = [];
+        var canReadContracts = await CanReadContractsAsync(callerUserId, ct);
+        if (!canReadContracts) project.Contracts = [];
         var contractIds = project.Contracts.Select(contract => contract.Id).ToList();
         var approvedVoRows = await db.ContractAppendices
             .AsNoTracking()
@@ -193,7 +194,7 @@ public class OperationalProjectService(
                         .Sum(milestone => milestone.PercentValue)));
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
-        var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate, today);
+        var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate, today, canReadContracts);
         response.ContractCount = allContracts.Count;
         response.CodeLocked = allContracts.Any(LocksProjectCodeInMemory);
         response.CanManage = CanManage(project, callerUserId, canSeeAll);
@@ -601,10 +602,16 @@ public class OperationalProjectService(
             .Select(contract => contract.ContractNumber)
             .FirstOrDefaultAsync(ct);
         if (signed is not null)
+        {
+            if (!await CanReadContractsAsync(callerUserId, ct))
+                throw new OperationalProjectOperationException(
+                    "Dự án đã ký hợp đồng nên không đổi mã được nữa.",
+                    "OPERATIONAL_PROJECT_CODE_LOCKED");
             throw new OperationalProjectOperationException(
                 $"Không đổi được mã: dự án đã ký hợp đồng {signed}. Mã dự án chỉ được đổi trước khi ký hợp đồng.",
                 "OPERATIONAL_PROJECT_CODE_LOCKED",
                 new Dictionary<string, object> { ["contract"] = signed });
+        }
 
         var newCode = await ValidateProjectCodeAsync(request.NewCode, id, ct);
         if (string.Equals(project.Code, newCode, StringComparison.Ordinal))
@@ -1094,7 +1101,8 @@ public class OperationalProjectService(
         IReadOnlyDictionary<int, ContractPaymentSummary> milestoneSummaries,
         string displayCurrency,
         decimal usdVndRate,
-        DateTime today)
+        DateTime today,
+        bool canReadContracts)
     {
         var activeContracts = project.Contracts
             .Where(contract => contract.Status != ContractStatus.Cancelled)
@@ -1138,7 +1146,7 @@ public class OperationalProjectService(
                 Id = item.Id,
                 ProjectCode = item.ProjectCode,
                 Name = item.Name,
-                ContractId = item.ContractId,
+                ContractId = canReadContracts ? item.ContractId : null,
                 Status = item.Status.ToString(),
             }).ToList(),
             RowVersion = CrmConcurrency.Encode(project.RowVersion),

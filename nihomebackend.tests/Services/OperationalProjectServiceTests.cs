@@ -314,6 +314,19 @@ public class OperationalProjectServiceTests : IDisposable
     public async Task ActiveTeamMember_CanDiscoverAndReadButCannotUpdateProject()
     {
         var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var contract = new Contract
+        {
+            OperationalProjectId = created.Id,
+            CustomerId = _customerId,
+            ContractNumber = "HD-DESIGN",
+        };
+        _db.DesignProjects.Add(new DesignProject
+        {
+            OperationalProjectId = created.Id,
+            CustomerId = _customerId,
+            ProjectCode = "DP-01",
+            Contract = contract,
+        });
         _db.OperationalProjectMembers.Add(new OperationalProjectMember
         {
             OperationalProjectId = created.Id,
@@ -341,9 +354,13 @@ public class OperationalProjectServiceTests : IDisposable
         Assert.Null(update);
         // The page hides what the server would refuse.
         Assert.False(detail!.CanManage);
+        Assert.Equal(1, detail.ContractCount);
+        Assert.Empty(detail.Contracts);
+        Assert.Null(Assert.Single(detail.DesignProjects).ContractId);
         Assert.False(detail.CanAssignWork);
         var managed = await _service.GetAsync(created.Id, _managerId, false);
         Assert.True(managed!.CanManage);
+        Assert.Equal(contract.Id, Assert.Single(managed.DesignProjects).ContractId);
         Assert.True(managed.CanAssignWork);
     }
 
@@ -798,6 +815,12 @@ public class OperationalProjectServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(rename);
         Assert.Equal("OPERATIONAL_PROJECT_CODE_LOCKED", error.Code);
         Assert.Equal("HD-2026-GATE3", error.Parameters!["contract"]);
+        _permissions.Setup(item => item.HasAsync(_managerId, "crm.contracts.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var restricted = await Assert.ThrowsAsync<OperationalProjectOperationException>(rename);
+        Assert.Equal("OPERATIONAL_PROJECT_CODE_LOCKED", restricted.Code);
+        Assert.DoesNotContain("HD-2026-GATE3", restricted.Message);
+        Assert.Null(restricted.Parameters);
         Assert.Equal(created.Code, (await _db.OperationalProjects.AsNoTracking().SingleAsync(item => item.Id == created.Id)).Code);
         Assert.Empty(await _db.OperationalProjectCodeChanges.ToListAsync());
     }

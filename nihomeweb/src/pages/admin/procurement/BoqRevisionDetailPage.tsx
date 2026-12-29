@@ -731,11 +731,13 @@ const BoqRevisionDetailPage = () => {
               {t("procurement.boq.detail.businessContext")}
             </h2>
             <h3 className="text-sm font-semibold">
-              {t("procurement.boq.detail.contracts", { count: project.contracts.length })}
+              {t("procurement.boq.detail.contracts", { count: project.contractCount })}
             </h3>
             {project.contracts.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t("procurement.boq.detail.noContracts")}
+                {!canReadContracts && project.contractCount > 0
+                  ? t("operationalProjects.cancel.hiddenContracts", { count: project.contractCount })
+                  : t("procurement.boq.detail.noContracts")}
               </p>
             ) : (
               <ul className="divide-y border-y text-sm">
