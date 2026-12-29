@@ -18,6 +18,8 @@ public class LeadResponse
     public bool ResponseOverdue { get; set; }
     public DateTime? ConvertedAt { get; set; }
     public int? ConvertedCustomerId { get; set; }
+    public string? ConvertedCustomerName { get; set; }
+    public bool CustomerArchived { get; set; }
     public int? ConvertedOpportunityId { get; set; }
     /// <summary>Set on the detail only.</summary>
     public bool ConvertedOpportunityArchived { get; set; }

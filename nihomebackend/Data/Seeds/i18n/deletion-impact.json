@@ -41,6 +41,7 @@
   {"key":"deletionImpact.item.lead.activities","category":"deletionImpact","vi":"Lịch sử hoạt động của lead","en":"Lead activity history","zh":"线索活动历史","ja":"リード活動履歴"},
   {"key":"deletionImpact.item.lead.translations","category":"deletionImpact","vi":"Bản dịch nội dung lead","en":"Lead content translations","zh":"线索内容翻译","ja":"リードコンテンツの翻訳"},
   {"key":"deletionImpact.item.customer.contacts","category":"deletionImpact","vi":"Người liên hệ của khách hàng","en":"Customer contacts","zh":"客户联系人","ja":"顧客連絡先"},
+  {"key":"deletionImpact.item.customer.followUpReminders","category":"deletionImpact","vi":"Nhắc chăm sóc khách hàng","en":"Customer follow-up reminders","zh":"客户回访提醒","ja":"顧客フォローアップのリマインダー"},
   {"key":"deletionImpact.item.customer.activities","category":"deletionImpact","vi":"Lịch sử hoạt động của khách hàng","en":"Customer activity history","zh":"客户活动历史","ja":"顧客活動履歴"},
   {"key":"deletionImpact.item.customer.documents","category":"deletionImpact","vi":"Tài liệu của khách hàng","en":"Customer documents","zh":"客户文档","ja":"顧客資料"},
   {"key":"deletionImpact.item.customer.localFiles","category":"deletionImpact","vi":"Tệp do khách hàng quản lý","en":"Customer-managed files","zh":"客户管理的文件","ja":"顧客管理ファイル"},
@@ -292,5 +293,6 @@
   {"key":"deletionImpact.item.construction.siteArchive.documents","category":"deletionImpact","vi":"Tệp trong hồ sơ dự án (tệp được giữ lại)","en":"Project documents (the files are kept)","zh":"项目资料中的文件（文件保留）","ja":"プロジェクト書類のファイル（保持されます）"},
   {"key":"deletionImpact.item.construction.siteArchive.sentUpstream","category":"deletionImpact","vi":"Đợt QS chủ đầu tư đã gửi duyệt nên không xoá vĩnh viễn","en":"A sent owner QS batch is never deleted","zh":"已提交的业主QS批次不可永久删除","ja":"提出済みの施主QSバッチは削除できません"},
   {"key": "deletionImpact.item.construction.hseEvidence", "category": "deletionImpact", "vi": "Ảnh, video vi phạm an toàn lao động", "en": "HSE violation photos and videos", "zh": "安全违规照片和视频", "ja": "安全違反の写真と動画"},
-  {"key":"deletionImpact.item.operations.requiredQaQcTemplates","category":"deletionImpact","vi":"Mẫu nghiệm thu bắt buộc của dự án","en":"Project required acceptance templates","zh":"项目必需验收模板","ja":"プロジェクトの必須検収テンプレート"}
+  {"key":"deletionImpact.item.operations.requiredQaQcTemplates","category":"deletionImpact","vi":"Mẫu nghiệm thu bắt buộc của dự án","en":"Project required acceptance templates","zh":"项目必需验收模板","ja":"プロジェクトの必須検収テンプレート"},
+  {"key": "deletionImpact.item.contract.archivedCustomerReopen", "category": "deletionImpact", "vi": "Khôi phục khách hàng trước khi xóa hợp đồng. Việc xóa hợp đồng sẽ mở lại Cơ hội đã thắng.", "en": "Restore the customer before deleting the contract. Deleting this contract reopens the won opportunity.", "zh": "请先恢复客户再删除合同。删除此合同会重新打开赢单商机。", "ja": "契約を削除する前に顧客を復元してください。この契約を削除すると成約商談が再開されます。"}
 ]

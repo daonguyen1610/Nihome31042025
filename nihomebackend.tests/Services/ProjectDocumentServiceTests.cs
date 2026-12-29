@@ -23,6 +23,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         db = new FailingAppDbContext(new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         project = new OperationalProject { Code = "OP-001", Name = "Nhà mẫu", CustomerId = 10, ProjectManagerUserId = 7 };
+        db.Customers.Add(new Customer { Id = 10, Name = "Chủ đầu tư" });
         db.OperationalProjects.Add(project);
         db.SaveChanges();
         folders.Setup(item => item.EnsureAsync(project, It.IsAny<ProjectDocumentCategory>(), It.IsAny<int?>(),

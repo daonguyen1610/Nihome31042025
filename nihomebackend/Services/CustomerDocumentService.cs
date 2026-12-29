@@ -52,6 +52,7 @@ public class CustomerDocumentService(
         CancellationToken ct = default)
     {
         if (!await CustomerExistsForCallerAsync(customerId, callerUserId, canSeeAll, ct)) return null;
+        await EnsureCustomerWritableAsync(customerId, ct);
         ValidateFile(file, label);
 
         var extension = Path.GetExtension(file!.FileName).ToLowerInvariant();
@@ -126,6 +127,7 @@ public class CustomerDocumentService(
         CancellationToken ct = default)
     {
         if (!await CustomerExistsForCallerAsync(customerId, callerUserId, canSeeAll, ct)) return false;
+        await EnsureCustomerWritableAsync(customerId, ct);
 
         var entity = await db.CustomerDocuments
             .FirstOrDefaultAsync(document => document.Id == documentId && document.CustomerId == customerId, ct);
@@ -165,6 +167,10 @@ public class CustomerDocumentService(
             .SingleOrDefaultAsync(ct);
         return customer is not null && (canSeeAll || customer.OwnerUserId == callerUserId);
     }
+
+    private async Task EnsureCustomerWritableAsync(int customerId, CancellationToken ct) =>
+        RecordArchiving.EnsureActive(await db.Customers.Where(x => x.Id == customerId)
+            .Select(x => x.ArchivedAt).SingleOrDefaultAsync(ct));
 
     private static void ValidateFile(IFormFile? file, string? label)
     {

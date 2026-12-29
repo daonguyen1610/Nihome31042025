@@ -37,9 +37,21 @@ public static class SampleCrmDataSeeder
     private static readonly string[] CoreLeadNames = ["Nguyễn Văn An", "Trần Thị Bích"];
     private const string SampleOpportunityActivityMarker = "Ghi chú mẫu khởi tạo cho cơ hội demo.";
 
+    internal static Task<bool> IsCoreCustomerAsync(AppDbContext db, Customer customer, CancellationToken ct)
+    {
+        var index = Array.IndexOf(CoreCustomerNames, customer.Name);
+        return index switch
+        {
+            < 0 => Task.FromResult(false),
+            < 2 => db.CustomerContacts.AnyAsync(contact => contact.CustomerId == customer.Id
+                && (contact.Phone == "0900000201" || contact.Phone == "0900000202"), ct),
+            _ => Task.FromResult(customer.TaxId == $"010000000{index - 1}"),
+        };
+    }
+
     private static Customer?[] GetCoreCustomers(AppDbContext db)
     {
-        var customers = db.Customers.Where(customer => CoreCustomerNames.Contains(customer.Name)).ToList();
+        var customers = db.Customers.Where(customer => CoreCustomerNames.Contains(customer.Name) && customer.ArchivedAt == null).ToList();
         var personalIds = db.CustomerContacts
             .Where(contact => contact.Phone == "0900000201" || contact.Phone == "0900000202")
             .Select(contact => contact.CustomerId).ToHashSet();
@@ -366,6 +378,7 @@ public static class SampleCrmDataSeeder
                     : db.CustomerContacts.Any(item => item.CustomerId == c.Id && item.Phone == contact.Phone)));
             if (existing is not null)
             {
+                if (existing.ArchivedAt is not null) continue;
                 if (existing.Name == formerName || existing.Name == prefixedName) existing.Name = customer.Name;
                 if (!db.CustomerContacts.Any(item => item.CustomerId == existing.Id
                     && item.FullName == contact.FullName && item.Phone == contact.Phone))

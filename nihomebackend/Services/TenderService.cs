@@ -178,6 +178,7 @@ public class TenderService(
                 Name = r.Tender.Name,
                 CustomerId = r.Tender.CustomerId,
                 CustomerName = r.Tender.Customer.Name,
+                CustomerArchived = r.Tender.Customer.ArchivedAt != null,
                 OpeningDate = r.Tender.OpeningDate,
                 SubmissionDeadline = r.Tender.SubmissionDeadline,
                 DeadlineReminderDays = r.Tender.DeadlineReminderDays,
@@ -1044,9 +1045,11 @@ public class TenderService(
     public async Task<TenderResponse?> RequestStageApprovalAsync(int tenderId,
         RequestTenderStageApprovalRequest request, int callerUserId, CancellationToken ct = default)
     {
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
         var tender = await db.Tenders.FirstOrDefaultAsync(t => t.Id == tenderId, ct);
         if (tender is null) return null;
         GuardNotTerminal(tender, "gửi duyệt chuyển bước");
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, tender.CustomerId, ct);
         if (!TenderStageFlow.NeedsApproval(tender.Stage) || tender.Stage == TenderStage.Submission && !TenderStageFlow.AwaitsGateTwo(tender))
             throw new TenderOperationException(
                 "Bước hiện tại không cần duyệt chuyển bước: nộp thầu ở tab Dự toán, ghi nhận kết quả ở tab Kết quả.");
@@ -1083,6 +1086,7 @@ public class TenderService(
         var step = TenderStageFlow.StepLabel(tender);
         await approvalEmails.EnqueueRequestAsync(tender, approver.Id, callerUserId, step, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         var requesterName = await UserNameAsync(callerUserId, ct);
         await NotifyStageAsync(approver.Id, "tender.stage.approval-requested", tender, new()
         {
@@ -1402,6 +1406,7 @@ public class TenderService(
         var tender = await db.Tenders.FirstOrDefaultAsync(item => item.Id == tenderId, ct);
         if (tender is null) return null;
         RecordArchiving.EnsureActive(tender.ArchivedAt);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, tender.CustomerId, ct);
         if (tender.Status is not (TenderStatus.Preparing or TenderStatus.Submitted))
             throw new TenderOperationException("Chỉ gói thầu đang chuẩn bị hoặc đã nộp mới được tạo lần nộp bổ sung.");
         CrmConcurrency.Apply(db, tender, request.RowVersion);
@@ -1868,6 +1873,7 @@ public class TenderService(
             Name = t.Name,
             CustomerId = t.CustomerId,
             CustomerName = t.Customer?.Name ?? string.Empty,
+            CustomerArchived = t.Customer?.ArchivedAt != null,
             OperationalProjectId = t.OperationalProjectId,
             OperationalProjectCode = t.OperationalProject?.Code,
             OperationalProjectName = t.OperationalProject?.Name,

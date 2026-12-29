@@ -91,7 +91,13 @@ export function ArchivedBadge({
   );
 }
 
-export function RecordArchiveInfo({ record }: { record: ArchivableRecord }) {
+export function RecordArchiveInfo({
+  record,
+  restoreWithoutDeadline = false,
+}: {
+  record: ArchivableRecord;
+  restoreWithoutDeadline?: boolean;
+}) {
   const { t, lang } = useI18n();
   if (!record.archivedAt) return null;
   return (
@@ -100,8 +106,10 @@ export function RecordArchiveInfo({ record }: { record: ArchivableRecord }) {
       <span className="[overflow-wrap:anywhere]">
         {t("recordArchive.reasonValue", { reason: record.archiveReason ?? "" })}
         {" · "}
-        {t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}
-        {!restoreOpen(record) && (
+        {restoreWithoutDeadline
+          ? t("customers.archive.restoreAnytime")
+          : t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}
+        {!restoreWithoutDeadline && !restoreOpen(record) && (
           <>
             {" · "}
             {t("recordArchive.error.restoreExpired")}
@@ -126,12 +134,14 @@ export function ArchiveRecordDialog({
   onClose,
   onArchived,
   note,
+  restoreWithoutDeadline = false,
 }: {
   target: ArchiveTarget;
   api: Pick<RecordArchiveApi<unknown>, "archive" | "bulkArchive">;
   onClose: () => void;
   onArchived: () => void;
   note?: string;
+  restoreWithoutDeadline?: boolean;
 }) {
   const { t } = useI18n();
   const { toast } = useToast();
@@ -202,7 +212,12 @@ export function ArchiveRecordDialog({
           <DialogDescription>
             {Array.isArray(target)
               ? t("recordArchive.confirmBulkArchive", { count: groupNumber(target.length) })
-              : t("recordArchive.confirmArchive", { name: target.name })}
+              : t(
+                  restoreWithoutDeadline
+                    ? "recordArchive.confirmArchiveAnyTime"
+                    : "recordArchive.confirmArchive",
+                  { name: target.name },
+                )}
           </DialogDescription>
         </DialogHeader>
         {note && <p className="text-sm text-muted-foreground">{note}</p>}
@@ -242,7 +257,7 @@ export function ArchiveRecordDialog({
                 {t("recordArchive.reasonHint")}
               </p>
               {error && (
-                <p role="alert" className="text-destructive">
+                <p role="alert" className="whitespace-pre-line text-destructive">
                   {error}
                 </p>
               )}
@@ -273,12 +288,14 @@ export function ArchivedRecordActions({
   canRestore,
   canPurge,
   onChanged,
+  restoreWithoutDeadline = false,
 }: {
   record: ArchivableRecord;
   name: string;
   api: Pick<RecordArchiveApi<unknown>, "restore" | "deletionImpact" | "purge">;
   canRestore: boolean;
   canPurge: boolean;
+  restoreWithoutDeadline?: boolean;
   onChanged: (change: ArchiveChange) => void;
 }) {
   const { t } = useI18n();
@@ -304,7 +321,7 @@ export function ArchivedRecordActions({
 
   return (
     <>
-      {canRestore && restoreOpen(record) && (
+      {canRestore && (restoreWithoutDeadline || restoreOpen(record)) && (
         <Button
           size="sm"
           variant="outline"
@@ -357,6 +374,7 @@ export function RecordArchiveActions({
   onChanged,
   note,
   showArchivedInfo = true,
+  restoreWithoutDeadline = false,
 }: {
   record: ArchivableRecord;
   name: string;
@@ -367,18 +385,22 @@ export function RecordArchiveActions({
   onChanged: (change: ArchiveChange) => void;
   note?: string;
   showArchivedInfo?: boolean;
+  restoreWithoutDeadline?: boolean;
 }) {
   const { t } = useI18n();
   const [target, setTarget] = useState<ArchiveTarget>(null);
   if (record.archivedAt) {
     return (
       <>
-        {showArchivedInfo && <RecordArchiveInfo record={record} />}
+        {showArchivedInfo && (
+          <RecordArchiveInfo record={record} restoreWithoutDeadline={restoreWithoutDeadline} />
+        )}
         <ArchivedRecordActions
           record={record}
           name={name}
           api={api}
           canRestore={canRestore}
+          restoreWithoutDeadline={restoreWithoutDeadline}
           canPurge={canPurge}
           onChanged={onChanged}
         />
@@ -401,6 +423,7 @@ export function RecordArchiveActions({
         target={target}
         api={api}
         note={note}
+        restoreWithoutDeadline={restoreWithoutDeadline}
         onClose={() => setTarget(null)}
         onArchived={() => onChanged("archived")}
       />

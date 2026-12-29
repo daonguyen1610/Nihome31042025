@@ -238,6 +238,32 @@ public class LeadServiceTests : IDisposable
         Assert.Null(found);
     }
 
+    [Theory]
+    [InlineData(true, "Công ty A")]
+    [InlineData(false, null)]
+    public async Task GetAsync_NamesTheConvertedCustomerOnlyToSomeoneWhoMaySeeIt(bool maySee, string? expected)
+    {
+        var sales = await SeedUserAsync(UserRole.USER);
+        SeedSource("marketing");
+        _db.Customers.Add(new Customer { Id = 9, Name = "Công ty A", OwnerUserId = sales.Id });
+        _db.Leads.Add(new Lead
+        {
+            Id = 43,
+            Name = "L",
+            SourceCode = "marketing",
+            Phone = "1",
+            OwnerUserId = sales.Id,
+            ConvertedCustomerId = 9,
+        });
+        await _db.SaveChangesAsync();
+        _permissions.Setup(p => p.HasAsync(sales.Id, "crm.customers.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(maySee);
+
+        var found = await _sut.GetAsync(43, sales.Id, canSeeAll: false);
+
+        Assert.Equal(expected, found!.ConvertedCustomerName);
+    }
+
     [Fact]
     public async Task GetAsync_ReturnsActivitiesOrderedByCreatedAtDesc()
     {
@@ -509,6 +535,30 @@ public class LeadServiceTests : IDisposable
         Assert.Equal(lead.SourceCode, customer.SourceCode);
         // Verify owner is preserved from lead
         Assert.Equal(lead.OwnerUserId, customer.OwnerUserId);
+    }
+
+    [Fact]
+    public async Task ConvertAsync_ReportsAHiddenArchivedCustomerAsMissing()
+    {
+        var sales = await SeedUserAsync(UserRole.USER);
+        var other = await SeedUserAsync(UserRole.USER);
+        SeedSource("marketing");
+        var lead = await SeedLeadAsync(ownerId: sales.Id);
+        var customer = new Customer
+        {
+            Type = CustomerType.Individual,
+            Name = "Khách của người khác",
+            SourceCode = "marketing",
+            OwnerUserId = other.Id,
+            ArchivedAt = DateTime.UtcNow,
+        };
+        _db.Customers.Add(customer);
+        await _db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<LeadOperationException>(() => _sut.ConvertAsync(
+            lead.Id, new ConvertLeadRequest { CustomerId = customer.Id }, sales.Id, canConvert: true));
+
+        Assert.Contains("Không tìm thấy", ex.Message);
     }
 
     [Fact]

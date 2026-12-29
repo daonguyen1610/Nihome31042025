@@ -1037,7 +1037,9 @@ const AdminQuoteDetail = () => {
             <p className="mt-1.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">
               <User className="mr-1 inline h-3.5 w-3.5" />
               {t("quotes.field.customer")}:{" "}
-              <span className="font-medium text-foreground/90">{quote.customerName}</span>
+              <span className="font-medium text-foreground/90">
+                {quote.customerName} <ArchivedBadge archived={quote.customerArchived} />
+              </span>
             </p>
           )}
           {currentApproval && (

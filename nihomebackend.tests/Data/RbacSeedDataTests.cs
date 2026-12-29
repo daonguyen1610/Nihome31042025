@@ -134,6 +134,7 @@ public class RbacSeedDataTests
         // M1 CRM
         "crm.leads.view", "crm.leads.manage", "crm.leads.convert",
         "crm.customers.view", "crm.customers.manage", "crm.customers.export",
+        "crm.customers.archive", "crm.customers.restore", "crm.customers.purge",
         "crm.opportunities.view", "crm.opportunities.manage",
         "crm.quotes.view", "crm.quotes.manage", "crm.quotes.approve", "crm.quotes.send",
         "crm.tenders.view", "crm.tenders.manage", "crm.tenders.mark-result",

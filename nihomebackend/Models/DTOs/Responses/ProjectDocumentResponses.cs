@@ -18,6 +18,8 @@ public sealed class ProjectDocumentResponse
     public string? SourceSlot { get; set; }
     public long? SourceRecordId { get; set; }
     public int? CustomerId { get; set; }
+    public string? CustomerName { get; set; }
+    public bool CustomerArchived { get; set; }
     public int? ContractId { get; set; }
     public string OriginalFileName { get; set; } = string.Empty;
     public string ContentType { get; set; } = string.Empty;

@@ -137,6 +137,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmailService, EmailService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ILeadService, LeadService>();
+        services.AddScoped<CustomerWriteIdempotencyGuard>();
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<ICustomerDocumentService, CustomerDocumentService>();
         services.AddScoped<IVendorService, VendorService>();
@@ -304,6 +305,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISiteArchivePolicy, QsBatchArchivePolicy>();
         services.AddScoped<ISalesRecordArchiveService, SalesRecordArchiveService>();
         services.AddSingleton<QuoteSendGate>();
+        services.AddScoped<ISalesArchivePolicy, CustomerArchivePolicy>();
         services.AddScoped<ISalesArchivePolicy, LeadArchivePolicy>();
         services.AddScoped<ISalesArchivePolicy, OpportunityArchivePolicy>();
         services.AddScoped<ISalesArchivePolicy, QuoteArchivePolicy>();

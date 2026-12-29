@@ -92,6 +92,7 @@ public class OperationalProjectService(
                 Name = project.Name,
                 CustomerId = project.CustomerId,
                 CustomerName = project.Customer.Name,
+                CustomerArchived = project.Customer.ArchivedAt != null,
                 ProjectManagerUserId = project.ProjectManagerUserId,
                 ProjectManagerName = project.ProjectManager != null
                     ? project.ProjectManager.FullName
@@ -693,6 +694,7 @@ public class OperationalProjectService(
             : null;
         var project = await db.OperationalProjects.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (project is null || !CanManage(project, callerUserId, canSeeAll)) return null;
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, project.CustomerId, ct);
         if (project.Status != OperationalProjectStatus.Completed)
         {
             throw new OperationalProjectOperationException(
@@ -1106,6 +1108,7 @@ public class OperationalProjectService(
             Name = project.Name,
             CustomerId = project.CustomerId,
             CustomerName = project.Customer.Name,
+            CustomerArchived = project.Customer.ArchivedAt != null,
             ProjectManagerUserId = project.ProjectManagerUserId,
             ProjectManagerName = project.ProjectManager?.FullName,
             Status = project.Status.ToString(),

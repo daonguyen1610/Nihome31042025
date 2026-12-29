@@ -10,6 +10,7 @@ public class DesignProjectResponse
 
     public int CustomerId { get; set; }
     public string? CustomerName { get; set; }
+    public bool CustomerArchived { get; set; }
 
     public int? ContractId { get; set; }
     public string? ContractNumber { get; set; }
@@ -62,6 +63,7 @@ public class DesignProjectListItemResponse
 
     public int CustomerId { get; set; }
     public string? CustomerName { get; set; }
+    public bool CustomerArchived { get; set; }
 
     public int? ContractId { get; set; }
     public string? ContractNumber { get; set; }

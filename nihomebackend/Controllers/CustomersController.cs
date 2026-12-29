@@ -48,13 +48,15 @@ public class CustomersController(
         [FromQuery] DateTime? createdTo,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        [FromQuery] bool archived = false,
+        [FromQuery] bool includeArchived = false)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.customers.view.all", ct);
-        var result = await svc.ListAsync(userId.Value, canSeeAll, type, status, ownerUserId, sourceCode, businessSectorCode, search, createdFrom, createdTo, page, pageSize, ct);
+        var result = await svc.ListAsync(userId.Value, canSeeAll, type, status, ownerUserId, sourceCode, businessSectorCode, search, createdFrom, createdTo, page, pageSize, ct, archived, includeArchived);
         return Ok(result);
     }
 
@@ -125,7 +127,7 @@ public class CustomersController(
 
     [HttpPut("{id:int}")]
     [RequirePermission("crm.customers", "manage")]
-    [Idempotency("crm.customers.update")]
+    [Idempotency("crm.customers.update", typeof(CustomerWriteIdempotencyGuard))]
     public async Task<ActionResult<CustomerResponse>> Update(
         int id,
         [FromBody] UpdateCustomerRequest request,
@@ -172,50 +174,39 @@ public class CustomersController(
         }
     }
 
-    [HttpDelete("{id:int}")]
-    [RequirePermission("crm.customers", "manage")]
-    public async Task<IActionResult> Delete(
-        int id,
-        [FromBody] ConfirmDeletionRequest request,
-        CancellationToken ct)
+    [HttpPost("{id:int}/archive"), RequirePermission("crm.customers", "archive"), RequirePermission("crm.customers", "view")]
+    public async Task<IActionResult> Archive(
+        int id, ArchiveRecordRequest request, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-
-        var canManage = await permissions.HasAsync(userId.Value, "crm.customers.manage", ct);
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.customers.view.all", ct);
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(request.RowVersion))
-                request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
-            var result = await svc.DeleteAsync(
-                id, request, userId.Value, canManage, canSeeAll, ct);
-            if (result is null) return NotFound();
-            return result.IsComplete ? NoContent() : AcceptedOperation(result);
-        }
-        catch (CustomerOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (DeletionPlanChangedException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
-        catch (HardDeleteOperationConflictException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.ArchiveAsync<Customer>(id, userId, request.Reason, ct) ? NoContent() : NotFound();
     }
 
-    [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("crm.customers", "manage")]
+    [HttpPost("{id:int}/restore"), RequirePermission("crm.customers", "restore"), RequirePermission("crm.customers", "view")]
+    public async Task<IActionResult> Restore(
+        int id, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.RestoreAsync<Customer>(id, userId, ct) ? NoContent() : NotFound();
+    }
+
+    [HttpDelete("{id:int}"), RequirePermission("crm.customers", "purge"), RequirePermission("crm.customers", "view")]
+    public async Task<IActionResult> Delete(int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        var canSeeAll = await permissions.HasAsync(userId, "crm.customers.view.all", ct);
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        var result = await svc.DeleteAsync(id, request, userId, true, canSeeAll, ct);
+        if (result is null) return NotFound();
+        return result.IsComplete ? NoContent() : AcceptedOperation(result);
+    }
+
+    [HttpGet("{id:int}/deletion-impact"), RequirePermission("crm.customers", "purge"), RequirePermission("crm.customers", "view")]
     public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        var canManage = await permissions.HasAsync(userId.Value, "crm.customers.manage", ct);
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.customers.view.all", ct);
-        var impact = await svc.GetDeletionImpactAsync(id, userId.Value, canManage, canSeeAll, ct);
+        if (GetUserId() is not int userId) return Unauthorized();
+        var canSeeAll = await permissions.HasAsync(userId, "crm.customers.view.all", ct);
+        var impact = await svc.GetDeletionImpactAsync(id, userId, true, canSeeAll, ct);
         return impact is null ? NotFound() : Ok(impact);
     }
 
@@ -348,7 +339,7 @@ public class CustomersController(
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MaxFileSize)]
     [RequirePermission("crm.customers", "manage")]
-    [Idempotency("crm.customer-documents.upload")]
+    [Idempotency("crm.customer-documents.upload", typeof(CustomerWriteIdempotencyGuard))]
     public async Task<ActionResult<CustomerDocumentResponse>> UploadDocument(
         int id,
         [FromForm] IFormFile? file,

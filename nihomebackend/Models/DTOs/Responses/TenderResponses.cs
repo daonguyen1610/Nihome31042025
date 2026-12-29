@@ -110,6 +110,7 @@ public class TenderResponse
 
     public int CustomerId { get; set; }
     public string CustomerName { get; set; } = string.Empty;
+    public bool CustomerArchived { get; set; }
     public int? OperationalProjectId { get; set; }
     public string? OperationalProjectCode { get; set; }
     public string? OperationalProjectName { get; set; }
@@ -215,6 +216,7 @@ public class TenderListItemResponse
 
     public int CustomerId { get; set; }
     public string CustomerName { get; set; } = string.Empty;
+    public bool CustomerArchived { get; set; }
 
     public DateTime? OpeningDate { get; set; }
     public DateTime SubmissionDeadline { get; set; }

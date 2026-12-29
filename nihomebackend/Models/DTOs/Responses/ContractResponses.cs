@@ -22,6 +22,7 @@ public class ContractResponse
 
     public int CustomerId { get; set; }
     public string? CustomerName { get; set; }
+    public bool CustomerArchived { get; set; }
 
     public ContractDirection Direction { get; set; }
     public ContractType Type { get; set; }

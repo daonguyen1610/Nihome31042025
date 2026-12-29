@@ -460,7 +460,9 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
       try {
         const [customersResponse, projectsResponse] = await Promise.all([
           customers.length === 0
-            ? collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page }))
+            ? collectLookupPages((page) =>
+                adminApi.listCustomers({ pageSize: 200, page, includeArchived: true }),
+              )
             : null,
           projects.length === 0
             ? collectLookupPages((page) =>
@@ -803,7 +805,9 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                     <EditInfoTab
                       savedVendorId={contract.vendorId ?? null}
                       form={form}
-                      customers={customers}
+                      customers={customers.filter(
+                        (customer) => !customer.archivedAt || customer.id === contract.customerId,
+                      )}
                       projects={projects}
                       classification={classification}
                       lockDirection={scopedDirection !== undefined}

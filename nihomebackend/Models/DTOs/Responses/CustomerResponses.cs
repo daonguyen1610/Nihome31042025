@@ -64,6 +64,9 @@ public class CustomerResponse
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public string RowVersion { get; set; } = string.Empty;
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public List<CustomerContactResponse> Contacts { get; set; } = new();
     public List<CustomerActivityResponse> Activities { get; set; } = new();
 }
@@ -89,7 +92,9 @@ public class CustomerDuplicateResponse
 {
     public string Field { get; set; } = string.Empty;   // "TaxId" | "Phone"
     public string Value { get; set; } = string.Empty;
-    public int ExistingCustomerId { get; set; }
-    public string ExistingCustomerName { get; set; } = string.Empty;
+    public int? ExistingCustomerId { get; set; }
+    public string? ExistingCustomerName { get; set; }
+    public bool ExistingCustomerArchived { get; set; }
+    public bool ExistingCustomerPurgeBlocking { get; set; }
     public string Message { get; set; } = string.Empty;
 }

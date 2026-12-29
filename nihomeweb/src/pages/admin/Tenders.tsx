@@ -191,7 +191,10 @@ const AdminTenders = () => {
   const [search, setSearch] = useState("");
   const [reportScope, setReportScope] = useState<TenderStatisticsParams | null>(null);
   const [statisticsRevision, setStatisticsRevision] = useState(0);
-  const [reportCustomer, setReportCustomer] = useState<{ id: number; name: string } | null>(null);
+  const [reportCustomer, setReportCustomer] = useState<Pick<
+    CustomerResponse,
+    "id" | "name" | "archivedAt"
+  > | null>(null);
   const inspectReport = useCallback(
     (params: TenderStatisticsParams | null, customer?: { id: number; name: string }) => {
       if (customer) setReportCustomer(customer);
@@ -264,7 +267,9 @@ const AdminTenders = () => {
       try {
         const [customerResponse, projectResponse] = await Promise.all([
           canViewCustomers
-            ? collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page }))
+            ? collectLookupPages((page) =>
+                adminApi.listCustomers({ pageSize: 200, page, includeArchived: true }),
+              )
             : emptyLookup(),
           collectLookupPages((page) => adminApi.listOperationalProjects({ pageSize: 200, page })),
         ]);
@@ -281,7 +286,11 @@ const AdminTenders = () => {
     };
   }, [lookupRevision, canViewCustomers]);
   const customerOptions = useMemo(
-    () => customerSelectOptions(customers, t("customers.field.taxId")),
+    () =>
+      customerSelectOptions(
+        customers.filter((customer) => !customer.archivedAt),
+        t("customers.field.taxId"),
+      ),
     [customers, t],
   );
 
@@ -695,6 +704,7 @@ const AdminTenders = () => {
                         {filterCustomers.map((c) => (
                           <SelectItem key={c.id} value={String(c.id)}>
                             {c.name}
+                            <ArchivedBadge record={c} />
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -752,7 +762,8 @@ const AdminTenders = () => {
                                 <ArchivedBadge record={r} />
                                 <RecordArchiveInfo record={r} />
                                 <p className="mt-0.5 break-words text-xs text-muted-foreground">
-                                  {r.code} · {r.customerName}
+                                  {r.code} · {r.customerName}{" "}
+                                  <ArchivedBadge archived={r.customerArchived} />
                                 </p>
                               </div>
                             </div>
@@ -878,6 +889,7 @@ const AdminTenders = () => {
                                     `${t("tenders.field.updatedAt")} ${formatDate(r.updatedAt, lang)}`,
                                   ]}
                                 />
+                                <ArchivedBadge archived={r.customerArchived} />
                                 <ArchivedBadge record={r} />
                                 <RecordArchiveInfo record={r} />
                               </td>
