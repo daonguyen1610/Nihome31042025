@@ -26,7 +26,8 @@ public class ResourceApprovalChainTests
         void Grant(string module, string action) => role.RolePermissions.Add(
             new RolePermission { Permission = new Permission { Module = module, Action = action } });
         Grant("proc.material-requests", "approve");
-        Grant("approval.material-requests", "over-limit");
+        // Within limit A the board may decide too, so that case uses someone who is neither PM nor board.
+        if (requiresBoard) Grant("approval.material-requests", "over-limit");
         if (canView) Grant("proc.material-requests", "view");
         var approver = new ApplicationUser { Email = "approver@nicon.vn", RoleEntity = role };
         db.Users.Add(approver);
@@ -49,7 +50,7 @@ public class ResourceApprovalChainTests
         Assert.False(await service.MayDecideStoredMaterialRequestAsync(request.OperationalProjectId, request.Id, approver.Id, default));
         var error = await Assert.ThrowsAsync<ProcurementOperationException>(() => service.DecideMaterialRequestAsync(
             request.OperationalProjectId, request.Id, new ProcurementDecisionRequest { Approved = true }, approver.Id));
-        Assert.Equal("RESOURCE_APPROVAL_WRONG_DECIDER", error.Code);
+        Assert.Equal(requiresBoard ? "RESOURCE_APPROVAL_WRONG_DECIDER" : "PROJECT_RECORD_PM_OR_BOARD_ONLY", error.Code);
         Assert.Equal(MaterialRequestStatus.Submitted, request.Status);
     }
 

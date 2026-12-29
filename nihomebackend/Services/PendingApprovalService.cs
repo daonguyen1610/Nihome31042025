@@ -761,7 +761,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         var board = await permissions.HasAsync(userId, ApprovalDecisionRules.OverLimitPermission, ct);
         var waiting = await db.MaterialRequests.AsNoTracking()
             .Where(request => request.Status == MaterialRequestStatus.Submitted
-                && (request.ApprovalStepsJson != null || board && request.RequiresBoardApproval ||
+                && (request.ApprovalStepsJson != null || board ||
                     request.OperationalProject.ProjectManagerUserId == userId && !request.RequiresBoardApproval))
             .Select(request => new
             {

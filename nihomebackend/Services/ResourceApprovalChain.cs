@@ -85,7 +85,14 @@ internal static class ResourceApprovalChain
             .Select(u => u.Id).ToListAsync(ct);
         var holders = await permissions.FilterByRolePermissionsAsync(candidates,
             FinalPermissions(MaterialModule, request.RequiresBoardApproval), ct);
-        return (await InProjectAsync(db, permissions, request.OperationalProjectId, request.RequiresBoardApproval, holders, ct)).ToList();
+        var eligible = await InProjectAsync(db, permissions, request.OperationalProjectId, request.RequiresBoardApproval, holders, ct);
+        // Within limit A the board may also decide these, in the PM's place.
+        if (!request.RequiresBoardApproval)
+        {
+            var board = await permissions.FilterByRolePermissionsAsync(candidates, FinalPermissions(MaterialModule, true), ct);
+            eligible.UnionWith(await InProjectAsync(db, permissions, request.OperationalProjectId, true, board, ct));
+        }
+        return eligible.ToList();
     }
 
     /// <summary>
