@@ -12,6 +12,7 @@ public interface ICashFlowService
     Task<List<CashFlowProject>> ListAsync(int year, int userId, CancellationToken ct);
     Task<CashFlowReport?> GetAsync(int projectId, int year, int userId, CancellationToken ct);
     Task<CashOpeningResponse?> SaveOpeningAsync(int projectId, CashOpeningRequest request, int userId, CancellationToken ct);
+    Task<List<AccountingVoucher>> VouchersAsync(DateOnly from, DateOnly to, int userId, CancellationToken ct);
 }
 
 public sealed class CashFlowService(AppDbContext db, IPermissionService permissions) : ICashFlowService
@@ -62,6 +63,49 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
 
     public async Task<CashFlowReport?> GetAsync(int projectId, int year, int userId, CancellationToken ct) =>
         (await ReportsAsync(projectId, year, userId, ct)).SingleOrDefault();
+
+    public async Task<List<AccountingVoucher>> VouchersAsync(DateOnly from, DateOnly to, int userId, CancellationToken ct)
+    {
+        if (to < from || from.Year != to.Year)
+            throw new FinanceOperationException("Chọn khoảng ngày trong cùng một năm, ngày đầu không sau ngày cuối.",
+                "ACCOUNTING_RANGE_INVALID");
+        // A backfilled receipt is an estimate until someone verifies it, so the books never get it.
+        var lines = (await ReportsAsync(null, from.Year, userId, ct))
+            .SelectMany(report => report.Transactions.Select(line => (report.Project, Line: line)))
+            .Where(x => x.Line.Date >= from && x.Line.Date <= to && !x.Line.Unverified)
+            .ToList();
+        var contractIds = lines.Where(x => IsReceipt(x.Line)).Select(x => x.Line.ContractId).Distinct().ToArray();
+        var customerTaxes = await db.Contracts.AsNoTracking().Where(x => contractIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Customer.TaxId }).ToDictionaryAsync(x => x.Id, x => x.TaxId, ct);
+        var requestIds = lines.Where(x => !IsReceipt(x.Line)).Select(x => x.Line.SourceId).Distinct().ToArray();
+        var requests = await db.PaymentRequests.AsNoTracking().Where(x => requestIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Vendor.TaxCode, x.SupplierInvoiceNumber }).ToDictionaryAsync(x => x.Id, ct);
+
+        return lines.OrderBy(x => x.Line.Date).ThenBy(x => x.Line.SourceCode).Select(x =>
+        {
+            var line = x.Line;
+            var receipt = IsReceipt(line);
+            var request = receipt ? null : requests[line.SourceId];
+            var kind = line.Kind switch
+            {
+                "Receipt" => "Thu",
+                "ReceiptReversal" => "Đảo khoản thu",
+                "Payment" => "Chi",
+                _ => "Đảo khoản chi",
+            };
+            // Accounting software refuses a voucher number it already holds.
+            var reversal = line.Kind.EndsWith("Reversal", StringComparison.Ordinal);
+            var number = reversal ? line.SourceCode + ReversalSuffix : line.SourceCode;
+            var subject = reversal ? $"{kind} số {line.SourceCode}" : kind;
+            return new AccountingVoucher(receipt, line.Date, number, kind, line.Counterparty,
+                receipt ? customerTaxes[line.ContractId] : request!.TaxCode, line.ContractNumber,
+                request?.SupplierInvoiceNumber, x.Project.ProjectCode, x.Project.ProjectName,
+                $"{subject} theo hợp đồng {line.ContractNumber}", line.Amount, line.Currency,
+                line.ExchangeRateToVnd, line.AmountVnd);
+        }).ToList();
+    }
+
+    private const string ReversalSuffix = "-DAO";
 
     private sealed record Source(int ProjectId, int ContractId, string ContractNumber, string Counterparty,
         int Id, string Code, decimal Amount, string Currency, decimal Rate, DateOnly? BookedOn,

@@ -20,5 +20,13 @@ public sealed record CashFlowTransaction(DateOnly Date, string Kind, decimal Amo
     decimal ExchangeRateToVnd, decimal AmountVnd, string Counterparty, int ContractId, string ContractNumber,
     int SourceId, string SourceCode, bool Unverified, bool CountedInBalance);
 
+public sealed record AccountingColumn(string Name, string Field);
+
+public sealed record AccountingLayout(List<AccountingColumn> Receipt, List<AccountingColumn> Payment);
+
+public sealed record AccountingVoucher(bool IsReceipt, DateOnly Date, string VoucherNumber, string Kind,
+    string Counterparty, string? TaxCode, string ContractNumber, string? InvoiceNumber, string ProjectCode,
+    string ProjectName, string Description, decimal Amount, string Currency, decimal ExchangeRate, decimal AmountVnd);
+
 public sealed record CashFlowReport(CashFlowProject Project, int Year, CashOpeningResponse? OpeningBalance,
     List<CashFlowMonth> Months, List<CashFlowTransaction> Transactions);

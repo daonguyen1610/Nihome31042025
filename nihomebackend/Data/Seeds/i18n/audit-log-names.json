@@ -1160,6 +1160,14 @@
     "ja": "ファイルをダウンロード"
   },
   {
+    "key": "log.action.finance.accounting-layout.update",
+    "category": "log",
+    "vi": "Cấu hình cột xuất cho phần mềm kế toán",
+    "en": "Configure accounting export columns",
+    "zh": "配置会计导出列",
+    "ja": "会計出力の列を設定"
+  },
+  {
     "key": "log.action.finance.cashflow.opening",
     "category": "log",
     "vi": "Cập nhật số dư đầu kỳ",

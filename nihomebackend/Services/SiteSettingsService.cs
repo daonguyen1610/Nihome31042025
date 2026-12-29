@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
 
@@ -36,6 +37,19 @@ public class SiteSettingsService(AppDbContext db)
         settings.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return (settings.DisplayTimeZoneId, settings.CurrencyCode, settings.UsdVndRate);
+    }
+
+    public async Task<AccountingLayout> GetAccountingLayoutAsync(CancellationToken ct) =>
+        AccountingExport.Read((await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(ct))?.AccountingExportLayout);
+
+    public async Task<AccountingLayout> UpdateAccountingLayoutAsync(AccountingLayout? layout, CancellationToken ct)
+    {
+        var clean = AccountingExport.Validate(layout);
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.AccountingExportLayout = System.Text.Json.JsonSerializer.Serialize(clean);
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return clean;
     }
 
     public async Task<decimal> UpdateCmScheduleThresholdAsync(decimal threshold, CancellationToken ct)
