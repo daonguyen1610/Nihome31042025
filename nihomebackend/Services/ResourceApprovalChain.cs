@@ -62,12 +62,16 @@ internal static class ResourceApprovalChain
         return eligible;
     }
 
+    public static Task<bool> CanViewMaterialRequestAsync(IPermissionService permissions, int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, MaterialModule + ".view", ct);
+
     public static async Task<List<int>> MaterialRequestDeciderIdsAsync(AppDbContext db, IPermissionService permissions,
-        MaterialRequest request, CancellationToken ct)
+        MaterialRequest request, CancellationToken ct, int? candidateId = null)
     {
         var steps = QuoteApprovalChain.Read(request.ApprovalStepsJson);
-        if (steps.Count == 2)
+        if (request.ApprovalStepsJson is not null)
         {
+            if (steps.Count != 2 || candidateId.HasValue && steps[1].ApproverUserId != candidateId) return [];
             var step = steps[1];
             return await MayDecideAsync(db, permissions, MaterialModule, request.OperationalProjectId,
                 step.ApproverUserId, request.RequiresBoardApproval, step.RuleKey, [request.SiteRequesterUserId], ct)
@@ -75,9 +79,11 @@ internal static class ResourceApprovalChain
         }
 
         // Legacy requests have no configured step to match. Keep the branch saved at submission.
-        var active = await db.Users.AsNoTracking().Where(u => u.IsActive && u.Id != request.SiteRequesterUserId)
+        if (candidateId == request.SiteRequesterUserId) return [];
+        List<int> candidates = candidateId is int id ? [id] : await db.Users.AsNoTracking()
+            .Where(u => u.IsActive && u.Id != request.SiteRequesterUserId)
             .Select(u => u.Id).ToListAsync(ct);
-        var holders = await permissions.FilterByRolePermissionsAsync(active,
+        var holders = await permissions.FilterByRolePermissionsAsync(candidates,
             FinalPermissions(MaterialModule, request.RequiresBoardApproval), ct);
         return (await InProjectAsync(db, permissions, request.OperationalProjectId, request.RequiresBoardApproval, holders, ct)).ToList();
     }

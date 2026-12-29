@@ -1011,11 +1011,7 @@ public sealed partial class ProcurementService(
 
     private async Task<bool> CanDecideMaterialRequestAsync(MaterialRequest entity, int userId, CancellationToken ct)
     {
-        var steps = QuoteApprovalChain.Read(entity.ApprovalStepsJson);
-        return steps.Count == 2 && steps[1].ApproverUserId == userId &&
-            await ResourceApprovalChain.MayDecideAsync(db, permissions, ResourceApprovalChain.MaterialModule,
-                entity.OperationalProjectId, userId, entity.RequiresBoardApproval, steps[1].RuleKey,
-                [entity.SiteRequesterUserId], ct);
+        return (await ResourceApprovalChain.MaterialRequestDeciderIdsAsync(db, permissions, entity, ct, userId)).Contains(userId);
     }
 
     public async Task<bool> MayDecideStoredMaterialRequestAsync(int projectId, int id, int userId, CancellationToken ct)
@@ -1066,13 +1062,17 @@ public sealed partial class ProcurementService(
             .ThenInclude(line => line.ProjectBoqLine).ThenInclude(line => line.ProjectBoqRevision)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
-        // Only the requester sends a material request, so the requester is also its sender.
-        if (entity.ApprovalStepsJson is null)
-            await EnsureProjectRecordDeciderAsync(projectId, entity.SiteRequesterUserId, null, entity.RequiresBoardApproval,
-                entity.ApprovalLimit, userId, ct);
-        else if (actedByUserId == entity.SiteRequesterUserId || !await CanDecideMaterialRequestAsync(entity, userId, ct))
+        if (actedByUserId == entity.SiteRequesterUserId ||
+            actedByUserId is int actor && actor != userId && !await ResourceApprovalChain.CanViewMaterialRequestAsync(permissions, actor, ct) ||
+            !await CanDecideMaterialRequestAsync(entity, userId, ct))
+        {
+            // Preserve the legacy author and limit errors when the shared eligibility check fails.
+            if (entity.ApprovalStepsJson is null)
+                await EnsureProjectRecordDeciderAsync(projectId, entity.SiteRequesterUserId, null, entity.RequiresBoardApproval,
+                    entity.ApprovalLimit, userId, ct);
             throw new ProcurementOperationException("Chỉ người đã được chọn hoặc người được ủy quyền hợp lệ mới được duyệt phiếu.",
                 "RESOURCE_APPROVAL_WRONG_DECIDER");
+        }
         var target = request.Approved ? MaterialRequestStatus.Approved : MaterialRequestStatus.Rejected;
         if (entity.Status == target) return await GetRequestAsync(projectId, id, ct);
         if (entity.Status != MaterialRequestStatus.Submitted)

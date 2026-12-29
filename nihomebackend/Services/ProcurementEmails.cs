@@ -50,10 +50,10 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
     /// <summary>Blocks the submit when nobody may decide the request or one decider has no valid email (FR-042).</summary>
     public async Task EnsureRequestDecidersAsync(MaterialRequest request, CancellationToken ct) =>
         await Emails.EnsureDecidersAsync(RequestRequested, await RequestDeciderIdsAsync(request, ct),
-            request.RequiresBoardApproval ? "approvalEmail.noDecider.materialRequestBoard" : "approvalEmail.noDecider.materialRequest",
+            request.RequiresBoardApproval ? "approvalEmail.noDecider.materialRequestBoard" : "approvalEmail.noDecider.materialRequestPm",
             request.RequiresBoardApproval
                 ? "thành viên Ban Giám đốc có quyền duyệt yêu cầu vật tư (vượt hạn mức A)"
-                : "PM dự án hoặc thành viên Ban Giám đốc có quyền duyệt yêu cầu vật tư", ct);
+                : "PM dự án có quyền xem và duyệt yêu cầu vật tư", ct);
 
     public async Task EnqueueSiteCheckAsync(MaterialRequest request, int checker, CancellationToken ct)
     {

@@ -358,6 +358,56 @@ public class ApprovalEmailDeliveryTests : IDisposable
         Assert.DoesNotContain(outsider.Email, row.CcEmailsJson);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MaterialRequest_CopiesOnlyDelegatesWhoCanView(bool canView)
+    {
+        Template(true, ProcurementEmails.RequestRequested);
+        var role = new Role { Code = "MR_DELEGATE", Name = "Delegate" };
+        if (canView)
+            role.RolePermissions.Add(new RolePermission { Permission = new Permission { Module = "proc.material-requests", Action = "view" } });
+        var approver = new ApplicationUser { Email = "approver@nicon.vn", RoleEntity = role };
+        var deputy = new ApplicationUser { Email = "delegate@nicon.vn", RoleEntity = role };
+        _db.ApprovalDelegations.Add(new ApprovalDelegation
+        {
+            DelegatorUser = approver,
+            DelegateUser = deputy,
+            StartDate = DateOnly.MinValue,
+            EndDate = DateOnly.MaxValue,
+        });
+        await _db.SaveChangesAsync();
+
+        await _sut.EnqueueGroupRequestAsync(ProcurementEmails.RequestRequested, ProcurementEmails.RequestRefType,
+            1, [approver.Id], _user, new HashSet<int> { _user },
+            new() { ["senderName"] = "An", ["requestCode"] = "MR1", ["projectName"] = "Site" },
+            "https://nicon.example.test/mr/1", default);
+
+        var row = Assert.Single(_db.ApprovalEmails.Local);
+        Assert.Equal(canView, JsonSerializer.Deserialize<string[]>(row.CcEmailsJson)!.Contains(deputy.Email));
+    }
+
+    [Fact]
+    public async Task MissingProjectManager_NamesOnlyThePmInEveryLanguage()
+    {
+        var emails = new ProcurementEmails(_db, _sut, new PermissionService(_db),
+            TestHttpContext.ServedFrom("https://nicon.example.test"), NullLogger<ProcurementEmails>.Instance);
+        var error = await Assert.ThrowsAsync<ApprovalNoDeciderException>(() =>
+            emails.EnsureRequestDecidersAsync(new MaterialRequest { SiteRequesterUserId = _user }, default));
+
+        using var stream = typeof(AppDbContext).Assembly.GetManifestResourceStream(
+            "nihomebackend.Data.Seeds.i18n.approval-email-queue.json")!;
+        using var doc = JsonDocument.Parse(stream);
+        var label = doc.RootElement.EnumerateArray().Single(item => item.GetProperty("key").GetString() == error.RoleLabelKey);
+        Assert.Contains(label.GetProperty("vi").GetString()!, error.Message);
+        foreach (var (language, board) in new[] { ("vi", "Ban Giám đốc"), ("en", "Board"), ("zh", "董事会"), ("ja", "取締役会") })
+        {
+            var text = label.GetProperty(language).GetString()!;
+            Assert.Contains("PM", text);
+            Assert.DoesNotContain(board, text);
+        }
+    }
+
     private void Template(bool enabled, string code = "contract.review-requested")
     {
         var definition = ApprovalEmailCatalog.Find(code)!;
