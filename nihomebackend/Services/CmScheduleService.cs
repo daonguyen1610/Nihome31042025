@@ -38,22 +38,29 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
     /// <summary>In construction, a version that adds or drops scope against the published one needs an approved VO.</summary>
     private async Task RequireVariationOrderAsync(int projectId, int? variationOrderId, IReadOnlyCollection<CmScheduleLine> lines, CancellationToken ct)
     {
-        if (variationOrderId is { } id)
-        {
-            Require(await BaselineVariationOrder.IsUsableAsync(db, projectId, id, ct), "variationOrderInvalid");
-            return;
-        }
-        if (!await BaselineVariationOrder.InConstructionAsync(db, projectId, ct)) return;
-        var published = await db.CmScheduleBaselines.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Status == "Published")
+        if (variationOrderId is { } id && await BaselineVariationOrder.IsUsableAsync(db, projectId, id, ct)) return;
+        var scope = await ChangedScopeAsync(projectId, lines, ct);
+        if (variationOrderId != null) throw new CmScheduleException("variationOrderInvalid", scope);
+        if (scope != null) throw new CmScheduleException("variationOrderRequired", scope);
+    }
+
+    /// <summary>The tasks that make this version need a VO, or null when it needs none.</summary>
+    private async Task<object?> ChangedScopeAsync(int projectId, IReadOnlyCollection<CmScheduleLine> lines,
+        CancellationToken ct)
+    {
+        if (!await BaselineVariationOrder.InConstructionAsync(db, projectId, ct)) return null;
+        var published = await db.CmScheduleBaselines.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == "Published")
             .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
-        if (published is null) return;
+        if (published is null) return null;
         var change = CmScheduleScope.Diff(Lines(published), lines);
-        if (change.RequiresVariationOrder)
-            throw new CmScheduleException("variationOrderRequired", new
+        return change.RequiresVariationOrder
+            ? new
             {
                 addedTasks = change.AddedTasks.Select(x => $"{x.Wbs} {x.Name}").ToList(),
                 removedTasks = change.RemovedTasks.Select(x => $"{x.Wbs} {x.Name}").ToList()
-            });
+            }
+            : null;
     }
 
     public async Task<object> WorkspaceAsync(int projectId, int actor, CancellationToken ct)

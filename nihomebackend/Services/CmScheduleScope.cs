@@ -13,7 +13,8 @@ public static class CmScheduleScope
 
     /// <summary>
     /// Compares the weighted leaf tasks of two versions by task id (FR-004b). Splitting a task keeps the scope
-    /// when the old task remains, the new tasks sit under its WBS and the branch keeps its weight.
+    /// when the old task remains, only new tasks sit under its WBS and the branch keeps its weight. An old task
+    /// moved under it is a merge.
     /// </summary>
     public static CmScheduleScopeChange Diff(IReadOnlyCollection<CmScheduleLine> previous, IReadOnlyCollection<CmScheduleLine> next)
     {
@@ -29,9 +30,10 @@ public static class CmScheduleScope
             var parent = next.FirstOrDefault(x => x.TaskId == old.TaskId && !x.IsLeaf);
             if (parent is null) continue;
             var branch = after.Values.Where(x => x.Wbs.StartsWith(parent.Wbs + ".", StringComparison.Ordinal)).ToList();
-            if (branch.Count == 0 || Math.Abs(branch.Sum(x => x.Weight) - old.Weight) > WeightTolerance) continue;
+            if (branch.Count == 0 || branch.Any(x => before.ContainsKey(x.TaskId)) ||
+                Math.Abs(branch.Sum(x => x.Weight) - old.Weight) > WeightTolerance) continue;
             explained.Add(old.TaskId);
-            explained.UnionWith(branch.Where(x => !before.ContainsKey(x.TaskId)).Select(x => x.TaskId));
+            explained.UnionWith(branch.Select(x => x.TaskId));
         }
         var weights = after.Values
             .Where(x => before.TryGetValue(x.TaskId, out var old) && Math.Abs(old.Weight - x.Weight) > WeightTolerance)

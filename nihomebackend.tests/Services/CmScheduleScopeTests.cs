@@ -41,6 +41,16 @@ public class CmScheduleScopeTests
     }
 
     [Fact]
+    public void Diff_OldTaskMovedUnderAnother_IsAMergeAndRequiresVariationOrder()
+    {
+        var change = CmScheduleScope.Diff([Line(1, "1", 40), Line(2, "2", 40), Line(3, "3", 20)],
+            [Line(1, "1", 0, leaf: false), Line(2, "1.1", 40), Line(3, "3", 60)]);
+
+        Assert.True(change.RequiresVariationOrder);
+        Assert.Equal(1, Assert.Single(change.RemovedTasks).TaskId);
+    }
+
+    [Fact]
     public void Diff_MergeAndMilestoneSwitch_RequireVariationOrder()
     {
         Assert.True(CmScheduleScope.Diff(Published, [Line(9, "1", 100), Published[2]]).RequiresVariationOrder);

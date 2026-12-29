@@ -119,7 +119,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             var scope = Scope(delegation);
             if (scope.Count == 0) continue;
             foreach (var entry in await WaitingForAsync(delegation.DelegatorUserId, scope, ct))
-                if (!entry.IsAuthor(userId) && (entry.Item.Source is not (PendingApprovalSources.RfqSelection or PendingApprovalSources.HseFine) ||
+                if (!entry.IsAuthor(userId) && (entry.Item.Source is not (PendingApprovalSources.RfqSelection
+                        or PendingApprovalSources.HseFine or PendingApprovalSources.CmPreparationChange) ||
                     await projectAccess.CanViewOperationalProjectAsync(userId, entry.ProjectId!.Value, ct)) &&
                     listed.Add((entry.Item.Source, entry.Key)))
                     result.Add(new OnBehalfEntry(entry, delegation));
