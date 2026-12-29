@@ -860,6 +860,8 @@ public class OperationalProjectServiceTests : IDisposable
     [Fact]
     public async Task GetAsync_AggregatesLinkedBusinessRecords()
     {
+        foreach (var code in new[] { "crm.opportunities.view", "crm.quotes.view" })
+            _permissions.Setup(item => item.HasAsync(_managerId, code, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
         var opportunity = new Opportunity
         {

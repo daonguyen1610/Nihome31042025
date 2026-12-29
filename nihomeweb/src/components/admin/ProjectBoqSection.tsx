@@ -136,7 +136,9 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
                   <span className="font-medium">R{row.revisionNumber}</span>
                   <Badge variant="outline">{t(`procurement.status.${row.status}`)}</Badge>
                   <span className="text-muted-foreground">
-                    {row.upstreamContractNumber ?? t("boqWorkbook.tenderStage")}
+                    {row.upstreamContractId
+                      ? row.upstreamContractNumber
+                      : t("boqWorkbook.tenderStage")}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">

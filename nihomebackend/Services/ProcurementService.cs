@@ -35,6 +35,7 @@ public sealed partial class ProcurementService(
     public async Task<ProjectBoqRevisionListResponse> ListBoqRevisionsAsync(
         int projectId,
         ProjectBoqRevisionListQuery query,
+        int userId,
         CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
@@ -42,7 +43,7 @@ public sealed partial class ProcurementService(
         var total = await filtered.CountAsync(ct);
         var items = await SelectBoqListItems(ApplyBoqListSort(filtered, query)
             .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize))
+            .Take(query.PageSize), await CanReadContractsAsync(userId, ct))
             .ToListAsync(ct);
         return new ProjectBoqRevisionListResponse
         {
@@ -60,15 +61,15 @@ public sealed partial class ProcurementService(
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
         return await SelectBoqListItems(
-            ApplyBoqListSort(ApplyBoqListFilters(projectId, query), query))
+            ApplyBoqListSort(ApplyBoqListFilters(projectId, query), query), canReadContracts: false)
             .ToListAsync(ct);
     }
 
     public async Task<ProjectBoqRevisionResponse?> GetBoqRevisionAsync(
-        int projectId, int id, CancellationToken ct = default)
+        int projectId, int id, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
-        return await GetBoqAsync(projectId, id, ct);
+        return await GetBoqAsync(projectId, id, userId, ct);
     }
 
     public async Task<BoqLinesResponse?> GetBoqLinesAsync(int projectId, int id, CancellationToken ct = default)
@@ -97,14 +98,15 @@ public sealed partial class ProcurementService(
             .ToListAsync(ct);
     }
 
-    public async Task<ProcurementWorkspaceResponse> GetWorkspaceAsync(int projectId, CancellationToken ct = default)
+    public async Task<ProcurementWorkspaceResponse> GetWorkspaceAsync(int projectId, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
         var finalRevisionId = await db.OperationalProjects.AsNoTracking()
             .Where(item => item.Id == projectId)
             .Select(item => item.FinalProjectBoqRevisionId)
             .SingleAsync(ct);
-        var boq = await BoqQuery().Where(item => item.OperationalProjectId == projectId)
+        var canReadContracts = await CanReadContractsAsync(userId, ct);
+        var boq = await BoqQuery(canReadContracts).Where(item => item.OperationalProjectId == projectId)
             .OrderByDescending(item => item.RevisionNumber).ToListAsync(ct);
         var requests = await RequestQuery().Where(item => item.OperationalProjectId == projectId)
             .OrderByDescending(item => item.CreatedAt).ToListAsync(ct);
@@ -113,7 +115,7 @@ public sealed partial class ProcurementService(
         var materialRequests = await MapRequestsAsync(requests, currentBoq, ct);
         var contractLines = await ContractLineQuery().Where(item => item.Contract.OperationalProjectId == projectId)
             .OrderByDescending(item => item.Id).ToListAsync(ct);
-        var receipts = await ReceiptQuery().Where(item => item.OperationalProjectId == projectId)
+        var receipts = await ReceiptQuery(canReadContracts).Where(item => item.OperationalProjectId == projectId)
             .OrderByDescending(item => item.Id).ToListAsync(ct);
         var issues = await IssueQuery().Where(item => item.OperationalProjectId == projectId)
             .OrderByDescending(item => item.Id).ToListAsync(ct);
@@ -207,39 +209,19 @@ public sealed partial class ProcurementService(
     }
 
     public async Task<MaterialRequestDetailResponse?> GetMaterialRequestAsync(
-        int projectId, int id, CancellationToken ct = default)
+        int projectId, int id, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
         var request = await RequestQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (request is null) return null;
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct, request);
         var response = MapRequestDetail(request, (await MapRequestsAsync([request], currentBoq, ct)).Single());
-        var project = await db.OperationalProjects.AsNoTracking()
-            .Where(item => item.Id == projectId)
-            .Select(item => new
-            {
-                item.Code,
-                item.Name,
-                item.CustomerId,
-                CustomerName = item.Customer.Name,
-            }).SingleAsync(ct);
-        response.OperationalProjectCode = project.Code;
-        response.OperationalProjectName = project.Name;
-        response.CustomerId = project.CustomerId;
-        response.CustomerName = project.CustomerName;
-        response.Contracts = await db.Contracts.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId)
-            .OrderBy(item => item.ContractNumber)
-            .Select(item => new MaterialRequestContractContextResponse
-            {
-                Id = item.Id,
-                ContractNumber = item.ContractNumber,
-                Direction = item.Direction.ToString(),
-                Type = item.Type.ToString(),
-                VendorId = item.VendorId,
-                VendorName = item.Vendor != null ? item.Vendor.CompanyName : null,
-                Status = item.Status.ToString(),
-            }).ToListAsync(ct);
+        var context = await GetProjectContextAsync(projectId, await CanReadContractsAsync(userId, ct), ct);
+        response.OperationalProjectCode = context.ProjectCode;
+        response.OperationalProjectName = context.ProjectName;
+        response.CustomerId = context.CustomerId;
+        response.CustomerName = context.CustomerName;
+        response.Contracts = context.Contracts;
         return response;
     }
 
@@ -311,7 +293,7 @@ public sealed partial class ProcurementService(
         ApplyBoq(entity, request);
         db.ProjectBoqRevisions.Add(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        var response = (await GetBoqAsync(projectId, entity.Id, ct))!;
+        var response = (await GetBoqAsync(projectId, entity.Id, userId, ct))!;
         if (transaction is not null) await transaction.CommitAsync(ct);
         return response;
     }
@@ -334,7 +316,7 @@ public sealed partial class ProcurementService(
 
     // A repeated confirm of the same file returns the Draft it already created.
     public async Task<ProjectBoqRevisionResponse?> FindDraftWorkbookRevisionAsync(
-        int projectId, string templateCode, string sha256, int? upstreamContractId, CancellationToken ct = default,
+        int projectId, string templateCode, string sha256, int? upstreamContractId, int userId, CancellationToken ct = default,
         int? sourceWorkPackageId = null, decimal? costTotal = null)
     {
         var id = await db.ProjectBoqRevisions.AsNoTracking()
@@ -342,7 +324,7 @@ public sealed partial class ProcurementService(
                 item.TemplateCode == templateCode && item.SourceSha256 == sha256 && item.UpstreamContractId == upstreamContractId &&
                 item.SourceWorkPackageId == sourceWorkPackageId && (costTotal == null || item.CostTotal == costTotal))
             .Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
-        return id.HasValue ? await GetBoqAsync(projectId, id.Value, ct) : null;
+        return id.HasValue ? await GetBoqAsync(projectId, id.Value, userId, ct) : null;
     }
 
     public async Task<ProjectBoqRevisionResponse> CreateBoqRevisionFromWorkbookAsync(
@@ -396,7 +378,7 @@ public sealed partial class ProcurementService(
         };
         db.ProjectBoqRevisions.Add(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        var response = (await GetBoqAsync(projectId, entity.Id, ct))!;
+        var response = (await GetBoqAsync(projectId, entity.Id, userId, ct))!;
         if (transaction is not null) await transaction.CommitAsync(ct);
         return response;
     }
@@ -431,7 +413,7 @@ public sealed partial class ProcurementService(
         ApplyBoq(entity, request);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return await GetBoqAsync(projectId, id, ct);
+        return await GetBoqAsync(projectId, id, userId, ct);
     }
 
     public async Task<ProjectBoqRevisionResponse?> SubmitBoqRevisionAsync(
@@ -442,7 +424,7 @@ public sealed partial class ProcurementService(
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
         if (entity.SourceWorkPackageId.HasValue) throw new BoqWorkbookException("workPackageReview");
-        if (entity.Status == ProjectBoqRevisionStatus.Submitted) return await GetBoqAsync(projectId, id, ct);
+        if (entity.Status == ProjectBoqRevisionStatus.Submitted) return await GetBoqAsync(projectId, id, userId, ct);
         if (entity.Status is not (ProjectBoqRevisionStatus.Draft or ProjectBoqRevisionStatus.Rejected))
             throw new ProcurementOperationException("BOQ không thể được gửi từ trạng thái hiện tại.");
         // A BOQ kept as a file only ("Mẫu BOQ khác", FR-004b) has no lines by design.
@@ -476,7 +458,7 @@ public sealed partial class ProcurementService(
                 Metadata = new { operationalProjectId = projectId },
             });
         await NotifyBoqSubmittedAsync(entity, userId, ct);
-        return await GetBoqAsync(projectId, id, ct);
+        return await GetBoqAsync(projectId, id, userId, ct);
     }
 
     /// <summary>
@@ -533,7 +515,7 @@ public sealed partial class ProcurementService(
             ? ProjectBoqRevisionStatus.TenderApproved
             : ProjectBoqRevisionStatus.Approved;
         if (entity.Status == (request.Approved ? approvedStatus : ProjectBoqRevisionStatus.Rejected))
-            return await GetBoqAsync(projectId, id, ct);
+            return await GetBoqAsync(projectId, id, userId, ct);
         if (entity.Status != ProjectBoqRevisionStatus.Submitted)
             throw new ProcurementOperationException("Chỉ BOQ đã gửi mới có thể được phê duyệt hoặc từ chối.");
         if (!request.Approved && (request.Reason?.Trim().Length ?? 0) < 3)
@@ -553,7 +535,7 @@ public sealed partial class ProcurementService(
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await NotifyBoqDecisionAsync(entity, userId, ct);
         if (entity.Status == ProjectBoqRevisionStatus.Approved) await EvaluateAlertsBestEffortAsync(projectId, userId, ct);
-        return await GetBoqAsync(projectId, id, ct);
+        return await GetBoqAsync(projectId, id, userId, ct);
     }
 
     // MoM 31/10: the won tender BOQ becomes the contract BOQ without a new file. Only the latest approved
@@ -566,7 +548,7 @@ public sealed partial class ProcurementService(
             item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
         if (entity.Status == ProjectBoqRevisionStatus.Approved && entity.UpstreamContractId == request.UpstreamContractId)
-            return await GetBoqAsync(projectId, id, ct);
+            return await GetBoqAsync(projectId, id, userId, ct);
         if (entity.Status != ProjectBoqRevisionStatus.TenderApproved) throw new BoqWorkbookException("notTender");
         if (await db.ProjectBoqRevisions.AnyAsync(item => item.OperationalProjectId == projectId &&
                 item.Status == ProjectBoqRevisionStatus.Approved, ct))
@@ -582,7 +564,7 @@ public sealed partial class ProcurementService(
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await EvaluateAlertsBestEffortAsync(projectId, userId, ct);
-        return await GetBoqAsync(projectId, id, ct);
+        return await GetBoqAsync(projectId, id, userId, ct);
     }
 
     private async Task NotifyBoqSubmittedAsync(ProjectBoqRevision entity, int submittingUserId, CancellationToken ct)
@@ -1245,7 +1227,7 @@ public sealed partial class ProcurementService(
         db.WarehouseReceipts.Add(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return (await GetReceiptAsync(projectId, entity.Id, ct))!;
+        return (await GetReceiptAsync(projectId, entity.Id, userId, ct))!;
     }
 
     public async Task<WarehouseTransactionListResponse> ListWarehouseTransactionsAsync(
@@ -1344,10 +1326,12 @@ public sealed partial class ProcurementService(
     }
 
     public async Task<WarehouseReceiptDetailResponse?> GetWarehouseReceiptAsync(
-        int projectId, int id, CancellationToken ct = default)
+        int projectId, int id, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
-        var item = await ReceiptQuery().SingleOrDefaultAsync(entity => entity.Id == id && entity.OperationalProjectId == projectId, ct);
+        var canReadContracts = await CanReadContractsAsync(userId, ct);
+        var item = await ReceiptQuery(canReadContracts)
+            .SingleOrDefaultAsync(entity => entity.Id == id && entity.OperationalProjectId == projectId, ct);
         if (item is null) return null;
         var netReceived = new Dictionary<int, decimal>();
         foreach (var line in item.Lines)
@@ -1362,7 +1346,7 @@ public sealed partial class ProcurementService(
             result.ReversalTransactionId = reversal?.Id;
             result.ReversalReason = reversal?.ReversalReason;
         }
-        await PopulateWarehouseContextAsync(projectId, result, ct);
+        await PopulateWarehouseContextAsync(projectId, result, canReadContracts, ct);
         return result;
     }
 
@@ -1394,7 +1378,7 @@ public sealed partial class ProcurementService(
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return await GetReceiptAsync(projectId, id, ct);
+        return await GetReceiptAsync(projectId, id, userId, ct);
     }
 
     public async Task<WarehouseReceiptResponse?> PostReceiptAsync(
@@ -1406,7 +1390,7 @@ public sealed partial class ProcurementService(
         var entity = await db.WarehouseReceipts.Include(item => item.Lines)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
-        if (entity.Status == WarehouseLedgerStatus.Posted) return await GetReceiptAsync(projectId, id, ct);
+        if (entity.Status == WarehouseLedgerStatus.Posted) return await GetReceiptAsync(projectId, id, userId, ct);
         if (entity.Status != WarehouseLedgerStatus.Draft)
             throw new ProcurementOperationException("Chỉ phiếu nhập kho ở trạng thái Nháp mới được ghi sổ.");
         await EnsureReceiptDoesNotOverfillAsync(entity, ct);
@@ -1423,7 +1407,7 @@ public sealed partial class ProcurementService(
         if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
         pdf?.Keep();
         await EvaluateAlertsBestEffortAsync(projectId, userId, ct);
-        return await GetReceiptAsync(projectId, id, ct);
+        return await GetReceiptAsync(projectId, id, userId, ct);
     }
 
     public async Task<WarehouseReceiptResponse?> ReverseReceiptAsync(
@@ -1437,7 +1421,8 @@ public sealed partial class ProcurementService(
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (original is null) return null;
         if (original.Status == WarehouseLedgerStatus.Reversed)
-            return await ReceiptQuery().Where(item => item.ReversalOfReceiptId == id).Select(item => MapReceipt(item)).SingleAsync(ct);
+            return await ReceiptQuery(await CanReadContractsAsync(userId, ct))
+                .Where(item => item.ReversalOfReceiptId == id).Select(item => MapReceipt(item)).SingleAsync(ct);
         if (original.Status != WarehouseLedgerStatus.Posted || original.ReversalOfReceiptId.HasValue)
             throw new ProcurementOperationException("Chỉ phiếu nhập kho gốc đã ghi sổ mới được đảo.");
         CrmConcurrency.Apply(db, original, request.RowVersion);
@@ -1479,7 +1464,7 @@ public sealed partial class ProcurementService(
         if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
         pdf?.Keep();
         await EvaluateAlertsBestEffortAsync(projectId, userId, ct);
-        return await GetReceiptAsync(projectId, reversal.Id, ct);
+        return await GetReceiptAsync(projectId, reversal.Id, userId, ct);
     }
 
     public async Task<WarehouseIssueResponse> CreateIssueAsync(
@@ -1517,7 +1502,7 @@ public sealed partial class ProcurementService(
     }
 
     public async Task<WarehouseIssueDetailResponse?> GetWarehouseIssueAsync(
-        int projectId, int id, CancellationToken ct = default)
+        int projectId, int id, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
         var item = await IssueQuery().SingleOrDefaultAsync(entity => entity.Id == id && entity.OperationalProjectId == projectId, ct);
@@ -1533,7 +1518,7 @@ public sealed partial class ProcurementService(
             result.ReversalTransactionId = reversal?.Id;
             result.ReversalReason = reversal?.ReversalReason;
         }
-        await PopulateWarehouseContextAsync(projectId, result, ct);
+        await PopulateWarehouseContextAsync(projectId, result, await CanReadContractsAsync(userId, ct), ct);
         return result;
     }
 
@@ -2120,9 +2105,9 @@ public sealed partial class ProcurementService(
     }
 
     private async Task PopulateWarehouseContextAsync(
-        int projectId, WarehouseReceiptDetailResponse response, CancellationToken ct)
+        int projectId, WarehouseReceiptDetailResponse response, bool canReadContracts, CancellationToken ct)
     {
-        var context = await GetWarehouseContextAsync(projectId, ct);
+        var context = await GetProjectContextAsync(projectId, canReadContracts, ct);
         response.OperationalProjectCode = context.ProjectCode;
         response.OperationalProjectName = context.ProjectName;
         response.CustomerId = context.CustomerId;
@@ -2131,9 +2116,9 @@ public sealed partial class ProcurementService(
     }
 
     private async Task PopulateWarehouseContextAsync(
-        int projectId, WarehouseIssueDetailResponse response, CancellationToken ct)
+        int projectId, WarehouseIssueDetailResponse response, bool canReadContracts, CancellationToken ct)
     {
-        var context = await GetWarehouseContextAsync(projectId, ct);
+        var context = await GetProjectContextAsync(projectId, canReadContracts, ct);
         response.OperationalProjectCode = context.ProjectCode;
         response.OperationalProjectName = context.ProjectName;
         response.CustomerId = context.CustomerId;
@@ -2142,12 +2127,14 @@ public sealed partial class ProcurementService(
     }
 
     private async Task<(string ProjectCode, string ProjectName, int CustomerId, string CustomerName,
-        List<MaterialRequestContractContextResponse> Contracts)> GetWarehouseContextAsync(int projectId, CancellationToken ct)
+        List<MaterialRequestContractContextResponse> Contracts)> GetProjectContextAsync(
+            int projectId, bool canReadContracts, CancellationToken ct)
     {
         var project = await db.OperationalProjects.AsNoTracking()
             .Where(item => item.Id == projectId)
             .Select(item => new { item.Code, item.Name, item.CustomerId, CustomerName = item.Customer.Name })
             .SingleAsync(ct);
+        if (!canReadContracts) return (project.Code, project.Name, project.CustomerId, project.CustomerName, []);
         var contracts = await db.Contracts.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId)
             .OrderBy(item => item.ContractNumber)
@@ -2283,10 +2270,14 @@ public sealed partial class ProcurementService(
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
 
-    private IQueryable<ProjectBoqRevision> BoqQuery() => db.ProjectBoqRevisions.AsNoTracking()
-        .Include(item => item.PreparedBy).Include(item => item.UpstreamContract)
-        .Include(item => item.Sheets)
-        .Include(item => item.Lines.OrderBy(line => line.SortOrder));
+    private IQueryable<ProjectBoqRevision> BoqQuery(bool canReadContracts = false)
+    {
+        var query = db.ProjectBoqRevisions.AsNoTracking()
+            .Include(item => item.PreparedBy)
+            .Include(item => item.Sheets)
+            .Include(item => item.Lines.OrderBy(line => line.SortOrder));
+        return canReadContracts ? query.Include(item => item.UpstreamContract) : query;
+    }
 
     private IQueryable<ProjectBoqRevision> ApplyBoqListFilters(
         int projectId,
@@ -2324,7 +2315,8 @@ public sealed partial class ProcurementService(
         };
     }
 
-    private static IQueryable<ProjectBoqRevisionListItemResponse> SelectBoqListItems(IQueryable<ProjectBoqRevision> query)
+    private static IQueryable<ProjectBoqRevisionListItemResponse> SelectBoqListItems(
+        IQueryable<ProjectBoqRevision> query, bool canReadContracts)
     {
         // The template catalog lives in code, so the query gets the codes that allow unpriced lines (FR-045).
         var unpricedAllowed = ProjectBoqTemplateCatalog.All.Where(template => template.AllowUnpricedSubmit)
@@ -2334,7 +2326,7 @@ public sealed partial class ProcurementService(
             Id = item.Id,
             OperationalProjectId = item.OperationalProjectId,
             UpstreamContractId = item.UpstreamContractId,
-            UpstreamContractNumber = item.UpstreamContract == null ? null : item.UpstreamContract.ContractNumber,
+            UpstreamContractNumber = canReadContracts && item.UpstreamContract != null ? item.UpstreamContract.ContractNumber : null,
             RevisionNumber = item.RevisionNumber,
             Currency = item.Currency,
             Status = item.Status,
@@ -2362,22 +2354,34 @@ public sealed partial class ProcurementService(
         .Include(item => item.Lines.OrderBy(line => line.SortOrder)).ThenInclude(line => line.ProjectBoqLine);
     private IQueryable<ContractLine> ContractLineQuery() => db.ContractLines.AsNoTracking()
         .Include(item => item.Contract).Include(item => item.ProjectBoqLine).Include(item => item.ProcurementOwner);
-    private IQueryable<WarehouseReceipt> ReceiptQuery() => db.WarehouseReceipts.AsNoTracking()
-        .Include(item => item.ReceivedBy).Include(item => item.PostedBy)
-        .Include(item => item.Lines).ThenInclude(line => line.MaterialRequestLine).ThenInclude(line => line.MaterialRequest)
-        .Include(item => item.Lines).ThenInclude(line => line.MaterialRequestLine).ThenInclude(line => line.ProjectBoqLine)
-        .Include(item => item.Lines).ThenInclude(line => line.ContractLine).ThenInclude(line => line!.Contract).ThenInclude(contract => contract.Vendor);
+
+    private Task<bool> CanReadContractsAsync(int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, "crm.contracts.view", ct);
+
+    private IQueryable<WarehouseReceipt> ReceiptQuery(bool canReadContracts = false)
+    {
+        var query = db.WarehouseReceipts.AsNoTracking()
+            .Include(item => item.ReceivedBy).Include(item => item.PostedBy)
+            .Include(item => item.Lines).ThenInclude(line => line.MaterialRequestLine).ThenInclude(line => line.MaterialRequest)
+            .Include(item => item.Lines).ThenInclude(line => line.MaterialRequestLine).ThenInclude(line => line.ProjectBoqLine);
+        return canReadContracts
+            ? query.Include(item => item.Lines).ThenInclude(line => line.ContractLine)
+                .ThenInclude(line => line!.Contract).ThenInclude(contract => contract.Vendor)
+            : query;
+    }
+
     private IQueryable<WarehouseIssue> IssueQuery() => db.WarehouseIssues.AsNoTracking()
         .Include(item => item.ResponsibleSiteUser).Include(item => item.IssuedBy).Include(item => item.PostedBy)
         .Include(item => item.Lines).ThenInclude(line => line.ProjectBoqLine);
     private IQueryable<VendorRating> RatingQuery() => db.VendorRatings.AsNoTracking()
         .Include(item => item.Contract).Include(item => item.Vendor).Include(item => item.ProcurementOwner);
 
-    private async Task<ProjectBoqRevisionResponse?> GetBoqAsync(int projectId, int id, CancellationToken ct)
+    private async Task<ProjectBoqRevisionResponse?> GetBoqAsync(int projectId, int id, int userId, CancellationToken ct)
     {
         var finalId = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == projectId)
             .Select(item => item.FinalProjectBoqRevisionId).SingleAsync(ct);
-        var item = await BoqQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
+        var item = await BoqQuery(await CanReadContractsAsync(userId, ct))
+            .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (item is null) return null;
         var response = MapBoq(item, finalId);
         if (item.Status == ProjectBoqRevisionStatus.Approved && id == await CurrentApprovedRevisionIdAsync(projectId, ct))
@@ -2425,9 +2429,10 @@ public sealed partial class ProcurementService(
         var item = await ContractLineQuery().SingleOrDefaultAsync(item => item.Id == id && item.Contract.OperationalProjectId == projectId, ct);
         return item is null ? null : MapContractLine(item);
     }
-    private async Task<WarehouseReceiptResponse?> GetReceiptAsync(int projectId, int id, CancellationToken ct)
+    private async Task<WarehouseReceiptResponse?> GetReceiptAsync(int projectId, int id, int userId, CancellationToken ct)
     {
-        var item = await ReceiptQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
+        var item = await ReceiptQuery(await CanReadContractsAsync(userId, ct))
+            .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         return item is null ? null : MapReceipt(item);
     }
     private async Task<WarehouseIssueResponse?> GetIssueAsync(int projectId, int id, CancellationToken ct)

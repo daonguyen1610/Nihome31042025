@@ -202,6 +202,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         receiptCreated.StatusCode.Should().Be(HttpStatusCode.Created, await receiptCreated.Content.ReadAsStringAsync());
         var receiptDraft = await ReadJsonAsync(receiptCreated);
         var receiptId = receiptDraft.GetProperty("id").GetInt32();
+        receiptDraft.GetProperty("lines")[0].GetProperty("contractNumber").ValueKind.Should().Be(JsonValueKind.Null);
         var receiptReplay = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{context.ProjectId}/procurement/receipts",
             new
@@ -235,11 +236,11 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
 
         var receiptDetail = await ReadJsonAsync(await Client.GetAsync(
             $"/api/operational-projects/{context.ProjectId}/procurement/receipts/{receiptId}"));
-        // The project also carries the upstream contract that unlocks its
-        // Execution BOQ, so count only the downstream supplier contract.
-        receiptDetail.GetProperty("contracts").EnumerateArray()
-            .Count(item => item.GetProperty("direction").GetString() == "Downstream")
-            .Should().Be(1);
+        receiptDetail.GetProperty("contracts").GetArrayLength().Should().Be(0);
+        var receivedLine = receiptDetail.GetProperty("lines")[0];
+        receivedLine.GetProperty("contractLineId").GetInt32().Should().Be(contractLineId);
+        receivedLine.GetProperty("contractNumber").ValueKind.Should().Be(JsonValueKind.Null);
+        receivedLine.GetProperty("vendorName").ValueKind.Should().Be(JsonValueKind.Null);
         receiptDetail.GetProperty("lines")[0].GetProperty("materialRequestCode").GetString()
             .Should().Be(requestDraft.GetProperty("code").GetString());
         var warehousePayload = receiptDetail.GetRawText();
@@ -258,6 +259,34 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         issueCreated.StatusCode.Should().Be(HttpStatusCode.Created, await issueCreated.Content.ReadAsStringAsync());
         var issueDraft = await ReadJsonAsync(issueCreated);
         var issueId = issueDraft.GetProperty("id").GetInt32();
+        var procurementUrl = $"/api/operational-projects/{context.ProjectId}/procurement";
+        var issueDetail = await ReadJsonAsync(await Client.GetAsync($"{procurementUrl}/issues/{issueId}"));
+        issueDetail.GetProperty("contracts").GetArrayLength().Should().Be(0);
+
+        var boqUrl = $"{procurementUrl}/boq-revisions";
+        var restrictedBoq = await ReadJsonAsync(await Client.GetAsync($"{boqUrl}/{boqId}"));
+        restrictedBoq.GetProperty("upstreamContractNumber").ValueKind.Should().Be(JsonValueKind.Null);
+        var restrictedList = await ReadJsonAsync(await Client.GetAsync(boqUrl));
+        restrictedList.GetProperty("items")[0].GetProperty("upstreamContractNumber").ValueKind.Should().Be(JsonValueKind.Null);
+
+        await LoginAsRoleAsync("PROCUREMENT");
+        var visibleBoq = await ReadJsonAsync(await Client.GetAsync($"{boqUrl}/{boqId}"));
+        visibleBoq.GetProperty("upstreamContractNumber").GetString().Should().NotBeNullOrEmpty();
+        var visibleList = await ReadJsonAsync(await Client.GetAsync(boqUrl));
+        visibleList.GetProperty("items")[0].GetProperty("upstreamContractNumber").GetString()
+            .Should().Be(visibleBoq.GetProperty("upstreamContractNumber").GetString());
+        foreach (var path in new[] { $"receipts/{receiptId}", $"issues/{issueId}" })
+        {
+            var detail = await ReadJsonAsync(await Client.GetAsync($"{procurementUrl}/{path}"));
+            var supplier = detail.GetProperty("contracts").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetInt32() == contractId);
+            supplier.GetProperty("vendorName").GetString().Should().Be("Pipeline Cement Supplier");
+            supplier.GetProperty("contractNumber").GetString()
+                .Should().Be(signedContract.GetProperty("contractNumber").GetString());
+            supplier.GetProperty("status").GetString().Should().Be("Signed");
+        }
+        await LoginAsRoleAsync("WAREHOUSE");
+
         // FR-023: a PDF that cannot be stored keeps the slip unposted.
         using (var broken = Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.AddScoped(_ => DispatchProxy.Create<IBusinessDocumentStorageService,

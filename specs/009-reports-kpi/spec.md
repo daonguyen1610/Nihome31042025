@@ -229,7 +229,7 @@ Người đăng nhập mở trang chủ và thấy ngay số việc đang chờ,
 
 ### Functional Requirements
 
-- **FR-001** (Partial): Báo cáo dự án MUST lấy số liệu theo quyền xem phân hệ nguồn. Nguồn thiếu quyền MUST NOT hiện số. Nguồn chưa có dữ liệu MUST hiện chưa có dữ liệu. Đã giao: lọc theo dự án người xem truy cập được; phần CM chỉ hiện số QS khi có quyền nguồn. Khoảng trống: phần thiết kế, thi công, nghiệm thu, giấy phép và giá trị hợp đồng hiện với mọi người có `reports.projects.view`, chưa ẩn theo quyền phân hệ nguồn.
+- **FR-001** (Partial): Báo cáo dự án MUST lấy số liệu theo quyền xem phân hệ nguồn. Nguồn thiếu quyền MUST NOT hiện số. Nguồn chưa có dữ liệu MUST hiện chưa có dữ liệu. Đã giao: lọc theo dự án người xem truy cập được; phần CM chỉ hiện số QS khi có quyền nguồn. Báo giá và hợp đồng theo quyền xem từng nguồn như `001-projects` FR-103. Phần thiết kế, thi công, nghiệm thu và giấy phép vẫn hiện với mọi người có `reports.projects.view`.
 - **FR-002** (Implemented): Xuất báo cáo dự án MUST cần quyền xuất riêng, theo định dạng XLSX hoặc PDF, theo bộ lọc và ngôn ngữ giao diện.
 - **FR-003** (Implemented): Điểm KPI tháng MUST gồm phần định lượng và phần quản lý chấm 5 tiêu chí (0 đến 100). Tỷ lệ mặc định 70 và 30 MUST cấu hình được, kể cả riêng từng vị trí (hiến pháp, Principle III).
 - **FR-004** (Implemented): Điểm từng chỉ số MUST là 100 khi đạt mục tiêu, sàn và trần theo cài đặt KPI (mặc định 0 và 120), theo hai công thức cao hơn là tốt và thấp hơn là tốt.

@@ -9,6 +9,35 @@ public sealed class MaterialAlertsControllerTests : IntegrationTestBase
     public MaterialAlertsControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
+    public async Task RequestAndAlerts_OnlyIncludeContractsWithContractView()
+    {
+        var fixture = await CreateAlertFixtureAsync();
+        var contractId = await CreateSignedUpstreamContractAsync(fixture.ProjectId);
+        var requestId = await WithDbAsync(db => db.MaterialRequestLines
+            .Where(line => line.Id == fixture.ShortageRequestLineId).Select(line => line.MaterialRequestId).SingleAsync());
+        var url = $"/api/operational-projects/{fixture.ProjectId}/procurement";
+        await LoginAsRoleAsync("PM");
+        var evaluated = await ReadJsonAsync(await SendAsync(HttpMethod.Post, $"{url}/material-alerts/evaluate", new { }));
+        var alertId = evaluated[0].GetProperty("id").GetInt32();
+        evaluated[0].GetProperty("contracts")[0].GetProperty("id").GetInt32().Should().Be(contractId);
+
+        foreach (var (actor, canView) in new[] { ("PM", true), ("WAREHOUSE", false) })
+        {
+            await LoginAsRoleAsync(actor);
+            foreach (var path in new[] { $"material-requests/{requestId}", $"material-alerts/{alertId}", "material-alerts" })
+            {
+                var response = await Client.GetAsync($"{url}/{path}");
+                response.StatusCode.Should().Be(HttpStatusCode.OK);
+                var body = await ReadJsonAsync(response);
+                var record = body.TryGetProperty("items", out var items) ? items[0] : body;
+                var contracts = record.GetProperty("contracts");
+                if (canView) contracts[0].GetProperty("id").GetInt32().Should().Be(contractId);
+                else contracts.GetArrayLength().Should().Be(0);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Evaluate_AcknowledgesResolvesAndReopensProjectAlerts()
     {
         var fixture = await CreateAlertFixtureAsync();

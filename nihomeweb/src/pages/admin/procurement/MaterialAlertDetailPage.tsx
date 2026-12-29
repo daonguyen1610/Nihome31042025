@@ -23,6 +23,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { HiddenProjectRecords } from "@/components/admin/HiddenProjectRecords";
 import { useI18n } from "@/lib/i18n";
 import { adminApi, type MaterialAlertResponse } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
@@ -295,38 +296,46 @@ const MaterialAlertDetailPage = () => {
               )}
             </dl>
 
-            <div>
-              <h2 className="text-base font-semibold flex items-center gap-2">
-                {t("procurement.alerts.contracts")}
-                <InfoTip>{t("procurement.alerts.contractsHint")}</InfoTip>
-              </h2>
-            </div>
-            {alert.contracts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("procurement.alerts.noContracts")}</p>
-            ) : (
-              <div className="divide-y border-y">
-                {alert.contracts.map((contract) => (
-                  <div
-                    key={contract.id}
-                    className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div>
-                      <p className="font-medium">{contract.contractNumber}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {contract.vendorName ?? t("procurement.alerts.customerContract")}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Badge variant="outline">
-                        {t(`contracts.direction.${contract.direction}`)}
-                      </Badge>
-                      <Badge variant="outline" className={contractStatusClass[contract.status]}>
-                        {t(`contracts.status.${contract.status}`)}
-                      </Badge>
-                    </div>
+            {has(ADMIN_PERMS.contracts) ? (
+              <>
+                <div>
+                  <h2 className="text-base font-semibold flex items-center gap-2">
+                    {t("procurement.alerts.contracts")}
+                    <InfoTip>{t("procurement.alerts.contractsHint")}</InfoTip>
+                  </h2>
+                </div>
+                {alert.contracts.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("procurement.alerts.noContracts")}
+                  </p>
+                ) : (
+                  <div className="divide-y border-y">
+                    {alert.contracts.map((contract) => (
+                      <div
+                        key={contract.id}
+                        className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div>
+                          <p className="font-medium">{contract.contractNumber}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {contract.vendorName ?? t("procurement.alerts.customerContract")}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Badge variant="outline">
+                            {t(`contracts.direction.${contract.direction}`)}
+                          </Badge>
+                          <Badge variant="outline" className={contractStatusClass[contract.status]}>
+                            {t(`contracts.status.${contract.status}`)}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </>
+            ) : (
+              <HiddenProjectRecords kind="contracts" />
             )}
           </section>
 

@@ -787,6 +787,9 @@ test("warehouse issue detail preserves allocation and enforces stock and permiss
   await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Post" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reverse transaction" })).toHaveCount(0);
+  await expect(
+    page.getByText("Contracts are hidden. Ask an administrator for access."),
+  ).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: "networkidle" });

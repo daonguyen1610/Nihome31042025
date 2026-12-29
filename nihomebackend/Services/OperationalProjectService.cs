@@ -195,7 +195,11 @@ public class OperationalProjectService(
                         .Sum(milestone => milestone.PercentValue)));
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
-        var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate, today, canReadContracts);
+        var canReadOpportunities = permissions is not null &&
+            await permissions.HasAsync(callerUserId, "crm.opportunities.view", ct);
+        var canReadQuotes = permissions is not null && await permissions.HasAsync(callerUserId, "crm.quotes.view", ct);
+        var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate, today,
+            canReadContracts, canReadOpportunities, canReadQuotes);
         response.ContractCount = allContracts.Count;
         response.CodeLocked = allContracts.Any(LocksProjectCodeInMemory);
         response.CanManage = CanManage(project, callerUserId, canSeeAll);
@@ -1104,7 +1108,9 @@ public class OperationalProjectService(
         string displayCurrency,
         decimal usdVndRate,
         DateTime today,
-        bool canReadContracts)
+        bool canReadContracts,
+        bool canReadOpportunities,
+        bool canReadQuotes)
     {
         var activeContracts = project.Contracts
             .Where(contract => contract.Status != ContractStatus.Cancelled)
@@ -1188,7 +1194,7 @@ public class OperationalProjectService(
                 ? 0m
                 : Math.Round(paidPaymentAmount / scheduledPaymentAmount * 100m, 2, MidpointRounding.AwayFromZero),
             },
-            Opportunities = project.Opportunities
+            Opportunities = !canReadOpportunities ? [] : project.Opportunities
                 .Where(o => o.ArchivedAt == null)
             .OrderByDescending(item => item.UpdatedAt)
             .Select(item => new OperationalProjectOpportunityResponse
@@ -1205,7 +1211,7 @@ public class OperationalProjectService(
                 LostReasonCode = item.LostReasonCode,
             })
             .ToList(),
-            Quotes = project.Quotes
+            Quotes = !canReadQuotes ? [] : project.Quotes
                 .Where(q => q.ArchivedAt == null)
             .OrderByDescending(item => item.UpdatedAt)
             .Select(item => new OperationalProjectQuoteResponse
