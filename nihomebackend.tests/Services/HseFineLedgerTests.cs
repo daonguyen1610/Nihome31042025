@@ -196,7 +196,10 @@ public sealed class HseFineLedgerTests
         paid.Status = PaymentRequestStatus.Paid;
         fine.Events.Add(new HseFineEvent
         {
-            Action = HseFineAction.Allocate, Amount = 100, PaymentRequest = paid, RevisionNumber = 1,
+            Action = HseFineAction.Allocate,
+            Amount = 100,
+            PaymentRequest = paid,
+            RevisionNumber = 1,
         });
         fine.ResolvedAmount = 40;
         fine.DisputeRound = 1;

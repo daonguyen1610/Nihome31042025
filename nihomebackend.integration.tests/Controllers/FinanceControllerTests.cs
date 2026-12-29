@@ -1296,7 +1296,10 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, default));
         fine = await Post($"{path}/notify", new
         {
-            rowVersion = Version(fine), notifiedOn = today, replyDueOn = today.AddDays(1), documentId = notice,
+            rowVersion = Version(fine),
+            notifiedOn = today,
+            replyDueOn = today.AddDays(1),
+            documentId = notice,
         });
         fine.GetProperty("eligible").GetBoolean().Should().BeFalse();
         using var reused = await SendAsync(HttpMethod.Post, $"{path}/consent",
