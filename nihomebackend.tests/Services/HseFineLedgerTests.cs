@@ -1,5 +1,6 @@
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -91,6 +92,33 @@ public sealed class HseFineLedgerTests
 
         Assert.Equal("HSE_FINE_OPEN", error.Code);
         Assert.Equal(HseViolationStatus.Confirmed, violation.Status);
+    }
+
+    [Fact]
+    public async Task PreviewCapsDeductionsBeforeApplyingRefunds()
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        var overpaid = Fine(100);
+        overpaid.Events.Add(new HseFineEvent { Action = HseFineAction.Collect, Amount = 100 });
+        overpaid.ResolvedAmount = 40;
+        db.HseFines.AddRange(Fine(150), overpaid);
+        await db.SaveChangesAsync();
+        var payment = Payment(100);
+        var preview = new PaymentRequestResponse
+        {
+            ContractId = payment.ContractId,
+            VendorId = payment.VendorId,
+            InvoiceAmount = payment.InvoiceAmount,
+            Currency = payment.Currency,
+            Status = nameof(PaymentRequestStatus.UnderValidation),
+        };
+
+        await HseFineLedger.AttachDueAsync(db, [preview], default);
+        await HseFineLedger.AllocateAsync(db, payment, new FinanceTransitionRequest(), 3, default);
+
+        Assert.Equal(100m, preview.EligibleFineAmount);
+        Assert.Equal(60m, preview.EligibleRefundAmount);
+        Assert.Equal(preview.EligibleFineAmount - preview.EligibleRefundAmount, payment.FineDeduction);
     }
 
     [Fact]

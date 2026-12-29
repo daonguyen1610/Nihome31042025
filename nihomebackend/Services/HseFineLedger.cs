@@ -99,10 +99,19 @@ public static class HseFineLedger
         var today = await DisplaySettings.TodayAsync(db, ct);
         var rate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         foreach (var payment in waiting)
-            payment.EligibleFineAmount = decimal.Round(fines
-                .Where(x => x.ContractId == payment.ContractId && x.VendorId == payment.VendorId && Eligible(x, today))
-                .Sum(x => MoneyDisplay.ConvertExact(Available(x), x.Currency, payment.Currency, rate)),
-                2, MidpointRounding.AwayFromZero);
+        {
+            decimal deductions = 0, refunds = 0;
+            foreach (var fine in fines.Where(x => x.ContractId == payment.ContractId &&
+                x.VendorId == payment.VendorId && Eligible(x, today)))
+            {
+                var amount = decimal.Round(MoneyDisplay.ConvertExact(Available(fine), fine.Currency, payment.Currency, rate),
+                    2, MidpointRounding.AwayFromZero);
+                if (amount > 0) deductions += amount;
+                else refunds -= amount;
+            }
+            payment.EligibleFineAmount = Math.Min(deductions, payment.InvoiceAmount);
+            payment.EligibleRefundAmount = refunds;
+        }
     }
 
     public static async Task<HashSet<int>> BlockedIdsAsync(AppDbContext db, int[] ids, CancellationToken ct)

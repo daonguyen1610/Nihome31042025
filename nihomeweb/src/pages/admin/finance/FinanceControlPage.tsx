@@ -109,8 +109,7 @@ type ActionKind =
   | "correctionReject"
   | "correctionReverse";
 type ActionTarget = {
-  /** Fines the accountant's check would deduct, when there are any. */
-  fine?: { due: number; currency: string };
+  fine?: { due: number; refund: number; currency: string };
   kind: ActionKind;
   id: number;
   rowVersion: string;
@@ -697,13 +696,14 @@ const FinanceControlPage = () => {
                       );
                     }}
                     onValidate={(row) => {
-                      const fine = row.eligibleFineAmount
-                        ? {
-                            // One invoice never gives up more than it is worth.
-                            due: Math.min(row.eligibleFineAmount, row.invoiceAmount),
-                            currency: row.currency,
-                          }
-                        : undefined;
+                      const fine =
+                        row.eligibleFineAmount || row.eligibleRefundAmount
+                          ? {
+                              due: row.eligibleFineAmount,
+                              refund: row.eligibleRefundAmount,
+                              currency: row.currency,
+                            }
+                          : undefined;
                       const noQs = row.requiresQs && !row.constructionQsBatchId && !row.noQsReason;
                       if (noQs || fine) {
                         openAction({
@@ -914,21 +914,30 @@ const FinanceControlPage = () => {
           ) : null}
           {action?.fine ? (
             <div className="space-y-2 rounded-md border border-border p-3">
-              <p className="text-sm font-medium">
-                {t("finance.fine.due")}: {formatMoney(action.fine.due, action.fine.currency)}
-              </p>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={reduceFine}
-                  onChange={(event) => {
-                    setReduceFine(event.target.checked);
-                    // Start from the current figure, so ticking the box never means "deduct nothing".
-                    if (event.target.checked) setFineLimit(action.fine!.due);
-                  }}
-                />
-                {t("finance.fine.reduce")}
-              </label>
+              {action.fine.refund > 0 && (
+                <p className="text-sm font-medium">
+                  {t("finance.fine.refund")}:{" "}
+                  {formatMoney(action.fine.refund, action.fine.currency)}
+                </p>
+              )}
+              {action.fine.due > 0 && (
+                <>
+                  <p className="text-sm font-medium">
+                    {t("finance.fine.due")}: {formatMoney(action.fine.due, action.fine.currency)}
+                  </p>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={reduceFine}
+                      onChange={(event) => {
+                        setReduceFine(event.target.checked);
+                        if (event.target.checked) setFineLimit(action.fine!.due);
+                      }}
+                    />
+                    {t("finance.fine.reduce")}
+                  </label>
+                </>
+              )}
               {reduceFine && (
                 <>
                   <Label htmlFor="finance-fine-limit">

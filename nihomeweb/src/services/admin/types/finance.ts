@@ -63,6 +63,7 @@ export interface PaymentRequestResponse {
   fineReductionReason?: string | null;
   fineRecheckRequired: boolean;
   eligibleFineAmount: number;
+  eligibleRefundAmount: number;
   currency: string;
   status: string;
   revisionNumber: number;

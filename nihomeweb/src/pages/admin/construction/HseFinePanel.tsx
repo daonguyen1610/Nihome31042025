@@ -178,9 +178,17 @@ export function HseFinePanel({
 
   const set = (patch: Partial<ReturnType<typeof emptyValues>>) =>
     setValues((current) => ({ ...current, ...patch }));
-  const documents = record.evidence.filter(
-    (file) => file.kind === "FineDocument" || file.kind === "Violation",
-  );
+  const fileNames = new Map(record.evidence.map((file) => [file.documentId, file.fileName]));
+  const documents = record.evidence.filter((file) => {
+    if (file.kind === "Violation") return form?.action === "propose";
+    if (file.kind !== "FineDocument") return false;
+    return !form?.fine?.events.some(
+      (event) =>
+        event.documentId === file.documentId &&
+        ((form.action === "consent" && event.action === "Notify") ||
+          (form.action === "collect" && event.action === "Collect")),
+    );
+  });
   const currency =
     form?.fine?.currency ??
     contracts.find((item) => item.id === Number(values.contractId))?.currency;
@@ -405,6 +413,9 @@ export function HseFinePanel({
                   <li key={index} className="break-words">
                     {t(`hse.fine.event.${event.action}`)}
                     {event.amount != null && ` · ${formatMoney(event.amount, fine.currency)}`}
+                    {event.documentId != null && (
+                      <span className="block">{fileNames.get(event.documentId)}</span>
+                    )}
                     <span className="block text-xs text-muted-foreground">
                       {formatDateTime(event.createdAt, lang)} · {event.userName}
                       {event.reason ? ` · ${event.reason}` : ""}

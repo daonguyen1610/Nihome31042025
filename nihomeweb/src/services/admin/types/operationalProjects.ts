@@ -1671,6 +1671,7 @@ export interface HseFine extends HseFineProposal {
     userName: string;
     createdAt: string;
     reason?: string | null;
+    documentId?: number | null;
     amount?: number | null;
   }[];
 }
