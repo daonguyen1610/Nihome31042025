@@ -1615,12 +1615,70 @@ export interface HseViolationResponse {
   evidence: HseViolationEvidence[];
 }
 
+export type HseFineAction =
+  | "submit"
+  | "approve"
+  | "reject"
+  | "cancel"
+  | "notify"
+  | "consent"
+  | "dispute"
+  | "resolve"
+  | "collect";
+export interface HseFineContract {
+  id: number;
+  contractNumber: string;
+  vendorName: string;
+  currency: string;
+}
+export interface HseFineProposal {
+  contractId: number;
+  penaltyClause: string;
+  deductionClause: string;
+  maximumAmount: number;
+  amount: number;
+  evidenceDocumentId: number;
+}
+export interface HseFineActionBody {
+  rowVersion: string;
+  approverUserId?: number;
+  approved?: boolean;
+  reason?: string;
+  notifiedOn?: string;
+  replyDueOn?: string;
+  documentId?: number;
+  amount?: number;
+}
+export interface HseFine extends HseFineProposal {
+  id: number;
+  contractNumber: string;
+  currency: string;
+  proposedByUserId: number;
+  status: string;
+  approverUserId?: number | null;
+  notifiedOn?: string | null;
+  replyDueOn?: string | null;
+  consentDocumentId?: number | null;
+  resolvedAmount?: number | null;
+  received: number;
+  outstanding: number;
+  available: number;
+  rowVersion: string;
+  events: {
+    action: string;
+    userId: number;
+    createdAt: string;
+    reason?: string | null;
+    amount?: number | null;
+  }[];
+}
+
 export interface HseViolationEvidence {
   documentId: number;
   fileName: string;
   contentType: string;
   size: number;
-  kind: "Violation" | "Remediation" | HseIncidentDuty;
+  kind: "Violation" | "Remediation" | "FineDocument" | HseIncidentDuty;
   round: number;
   createdByName?: string | null;
   createdAt: string;
@@ -1825,6 +1883,7 @@ export interface ContractExecutionProgressResponse {
 }
 
 export interface ContractResponse {
+  hasOutstandingHseFines?: boolean;
   warrantyMonths?: number | null;
   sourceContractId?: number | null;
   continuationKind?: string | null;

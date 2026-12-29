@@ -806,10 +806,16 @@ export const constructionApi = {
       rowVersion,
       reason,
     }),
-  validatePaymentRequest: (id: number, rowVersion: string, reason?: string) =>
+  validatePaymentRequest: (
+    id: number,
+    rowVersion: string,
+    reason?: string,
+    fine?: { fineDeductionLimit: number; fineReductionReason: string },
+  ) =>
     postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/validate`, {
       rowVersion,
       reason,
+      ...fine,
     }),
   decidePaymentRequest: (id: number, approved: boolean, rowVersion: string, reason?: string) =>
     postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/decision`, {

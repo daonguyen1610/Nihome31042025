@@ -101,7 +101,9 @@ const kindLabelKey = (kind: HseViolationEvidence["kind"]) =>
     ? "admin.hseViolations.evidence.violation"
     : kind === "Remediation"
       ? "admin.hseViolations.evidence.remediation"
-      : `hse.duty.${kind}`;
+      : kind === "FineDocument"
+        ? "hse.fine.document"
+        : `hse.duty.${kind}`;
 
 /** Photos of the violation and proof of each fix. Added files cannot be removed. */
 export function HseEvidence({

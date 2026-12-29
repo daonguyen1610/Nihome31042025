@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
 
@@ -84,6 +85,24 @@ public static class HseFineLedger
         }
         if (!CashRules.ValidAmount(payment.InvoiceAmount - payment.FineDeduction) || payment.FineDeduction > payment.InvoiceAmount)
             throw new FinanceOperationException("Số thực chi vượt giới hạn lưu trữ. Kiểm tra khoản hoàn.", "HSE_FINE_OVERFLOW");
+    }
+
+    public static async Task AttachDueAsync(AppDbContext db, IReadOnlyCollection<PaymentRequestResponse> payments,
+        CancellationToken ct)
+    {
+        var waiting = payments.Where(x => x.Status == nameof(PaymentRequestStatus.UnderValidation)).ToList();
+        if (waiting.Count == 0) return;
+        var contracts = waiting.Select(x => x.ContractId).Distinct().ToArray();
+        var fines = await WithHistory(db).AsNoTracking()
+            .Where(x => contracts.Contains(x.ContractId) && x.Status == HseFineStatus.Approved).ToListAsync(ct);
+        if (fines.Count == 0) return;
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        var rate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
+        foreach (var payment in waiting)
+            payment.EligibleFineAmount = decimal.Round(fines
+                .Where(x => x.ContractId == payment.ContractId && x.VendorId == payment.VendorId && Eligible(x, today))
+                .Sum(x => MoneyDisplay.ConvertExact(Available(x), x.Currency, payment.Currency, rate)),
+                2, MidpointRounding.AwayFromZero);
     }
 
     public static async Task<HashSet<int>> BlockedIdsAsync(AppDbContext db, int[] ids, CancellationToken ct)

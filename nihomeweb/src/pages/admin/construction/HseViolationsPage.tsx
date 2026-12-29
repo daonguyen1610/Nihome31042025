@@ -35,6 +35,7 @@ import { PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { HseEvidence } from "./HseEvidence";
+import { HseFinePanel } from "./HseFinePanel";
 import { HseIncidentPanel } from "./HseIncidentPanel";
 import { Checkbox } from "@/components/ui/checkbox";
 import { HSE_STATUS_TONE } from "./constructionStatus";
@@ -872,6 +873,24 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                     setRows((current) => current.map((row) => (row.id === next.id ? next : row)));
                   }}
                 />
+                {detail.recordType === "Violation" &&
+                  ["Confirmed", "Remediated", "Closed"].includes(detail.status) &&
+                  (has(ADMIN_PERMS.constructionHseConfirm) ||
+                    has(ADMIN_PERMS.constructionHseFineApprove)) && (
+                    <HseFinePanel
+                      key={`fine-${detail.id}`}
+                      projectId={projectId}
+                      record={detail}
+                      users={users}
+                      canManage={canManage}
+                      onRecordChanged={(next) => {
+                        setDetail((current) => (current?.id === next.id ? next : current));
+                        setRows((current) =>
+                          current.map((row) => (row.id === next.id ? next : row)),
+                        );
+                      }}
+                    />
+                  )}
                 <section className="pt-4">
                   <h2 className="mb-3 text-sm font-semibold text-foreground">{t("hse.history")}</h2>
                   <ol className="space-y-3 border-l border-border pl-4">

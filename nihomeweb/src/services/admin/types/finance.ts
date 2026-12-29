@@ -58,6 +58,11 @@ export interface PaymentRequestResponse {
   supplierInvoiceNumber: string;
   invoiceDate: string;
   invoiceAmount: number;
+  fineDeduction: number;
+  netAmount: number;
+  fineReductionReason?: string | null;
+  fineRecheckRequired: boolean;
+  eligibleFineAmount: number;
   currency: string;
   status: string;
   revisionNumber: number;
