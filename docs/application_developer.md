@@ -1118,8 +1118,12 @@ Chi tiết thêm:
 - Scope quản lý Survey: `crm.surveys.manage.all`, người khảo sát được giao, người
   tạo survey, quản lý hoặc người tạo Operational Project.
 - Huỷ convert Lead luôn giữ Customer, và chỉ xoá project mà lần convert đó mở
-  khi impact plan của project chỉ còn đúng opportunity đó. Customer chỉ xoá được
-  qua hợp đồng preview-and-confirm này.
+  khi impact plan của project chỉ còn đúng opportunity đó.
+- Chỉ xóa vĩnh viễn Customer đã lưu trữ. Kế hoạch chặn Cơ hội, Gói thầu, Hợp đồng,
+  Dự án thiết kế và Dự án nghiệp vụ còn liên kết, kể cả hồ sơ đã đóng. Hồ sơ đã
+  chuyển từ Lead và tài liệu dự án giữ nguyên bản ghi sau khi gỡ liên kết.
+  Tệp dùng chung hoặc chưa xác định được cách dọn an toàn chặn xóa.
+  Nếu xóa Hợp đồng làm Cơ hội Thắng mở lại, hãy khôi phục Khách hàng trước.
 - Resource có owner kiểm lại scope ở bước finalize.
 
 ### 7.4 Vòng đời durable operation
@@ -1149,6 +1153,38 @@ plan cố định: processor khôi phục file, chuyển operation sang `Cancell
 lại. Một yêu cầu xoá mới cho cùng root cũng chuyển operation `Failed` hoặc
 `ManualActionRequired` chưa xoá gì sang `Cancelled` (mã `superseded`). `Cancelled` không chặn yêu cầu xoá mới, nên người dùng mở lại hộp
 xoá, xử lý phụ thuộc rồi xoá lại.
+
+#### Triển khai lưu trữ Khách hàng
+
+Dừng backend để API và worker cùng chuyển phiên bản. Sao lưu cơ sở dữ liệu
+và `/files`. Ghi lại các tác vụ `Customer` chưa ở `Completed` hoặc `Cancelled`
+và diễn tập trên bản sao trước khi triển khai.
+
+Migration thêm `ArchivedAt` và `RestoreUntil` (`datetime2`), `ArchivedByUserId`
+(`int`) và `ArchiveReason` (`nvarchar(500)`) vào `customers`. Cả bốn cột cho
+phép `NULL`. Tạo chỉ mục trên `ArchivedByUserId` và khóa ngoại đến `users.Id`.
+`ArchivedAt` là concurrency token trong EF. Bản ghi cũ giữ trong danh sách
+Đang dùng.
+
+Migration đưa mọi tác vụ xóa Khách hàng đang chờ xử lý thủ công về hàng đợi:
+
+```sql
+UPDATE dbo.hard_delete_operations
+SET Status = N'Failed', NextAttemptAt = SYSUTCDATETIME(), AttemptCount = 0
+WHERE ResourceType = N'Customer'
+  AND Status = N'ManualActionRequired';
+```
+
+Worker quyết định từng tác vụ. Nếu dòng khách hàng không còn, worker hoàn tất
+phần dọn tệp và nhật ký. Nếu khách hàng còn và chưa xóa gì, worker hủy tác vụ
+và trả tệp về chỗ cũ. Nếu đã xóa một phần, tác vụ quay lại chờ xử lý thủ công.
+Sau khi khởi động, kiểm tra các mã tác vụ đã ghi. Nếu tác vụ cần xử lý thủ công,
+người yêu cầu dùng chức năng thử lại sau khi xử lý nguyên nhân.
+
+Khi hạ phiên bản, dừng backend. Migration phải từ chối hạ phiên bản nếu còn
+khách hàng đã lưu trữ hoặc tác vụ xóa Khách hàng chưa kết thúc. Nếu bị từ chối,
+giữ phiên bản mới hoặc khôi phục cơ sở dữ liệu và tệp từ cùng bản sao lưu.
+Khôi phục bản sao lưu sẽ bỏ các thay đổi phát sinh sau thời điểm sao lưu.
 
 ### 7.5 Frontend
 
@@ -1195,14 +1231,36 @@ Customer có `BusinessSectorCode` (tuỳ chọn, mã master data `business_secto
 
 Customer doanh nghiệp có thêm `EnglishName` (≤ 200), `RepresentativeBirthYear` (từ 1900 đến năm nay theo múi giờ hiển thị) và `RepresentativeAddress` (≤ 500), đều tuỳ chọn (NICON dòng 23). Khách cá nhân luôn lưu null. Đổi người đại diện sẽ xoá năm sinh và địa chỉ: qua upsert contact thì luôn xoá; qua form sửa (đổi tên người đại diện) thì xoá giá trị được gửi lại y nguyên, giữ giá trị người dùng nhập mới. Năm sinh sai bị từ chối trước khi kiểm tra trùng và trước khi sửa liên hệ.
 
+#### Lưu trữ và khôi phục Khách hàng
+
+- `GET /api/customers` mặc định lấy khách hàng đang dùng. `archived=true` lấy
+  khách hàng đã lưu trữ. Số đếm theo trạng thái theo cùng bộ lọc.
+  `includeArchived=true` lấy cả hai nhóm để lọc hồ sơ liên quan.
+- `POST /api/customers/{id}/archive` nhận `{ "reason": "Ngừng giao dịch" }`.
+  Lý do dài 3 đến 500 ký tự sau khi bỏ khoảng trắng ở hai đầu.
+  `POST /api/customers/{id}/restore` đưa khách hàng về danh sách Đang dùng.
+  Cả hai trả `204` và ghi nhật ký trong cùng giao dịch. `restoreUntil` của
+  Khách hàng là `null`. Khi đang có tác vụ xóa vĩnh viễn, yêu cầu khôi phục
+  có thể trả `RECORD_PURGE_IN_PROGRESS`.
+- Cả hai thao tác cần `crm.customers.view` và quyền `crm.customers.archive`
+  hoặc `crm.customers.restore`. Quyền `crm.customers.purge` dùng cho bảng
+  ảnh hưởng và lần xác nhận xóa. Phạm vi là người phụ trách hoặc người có
+  `crm.customers.view.all`.
+- Khi xác nhận xóa, gửi `rowVersion` từ bảng ảnh hưởng, `planToken` và mã
+  `CUSTOMER-{id}`. Lưu trữ lại sau khi khôi phục làm kế hoạch cũ hết hiệu lực.
+  Tác vụ đang xử lý trả `202` cùng mã tác vụ.
+- Phản hồi trùng trả `existingCustomerArchived` và `existingCustomerPurgeBlocking`.
+  Nếu người gọi không được xem khách hàng đã lưu trữ, phản hồi để mã và tên là
+  `null`. Khi có cả khách đang dùng và đã lưu trữ cùng trùng, ưu tiên khách đang dùng.
+
 `POST /api/customers/{id}/activities` nhận `occurredOn` (`DateOnly`, từ 01/01/2000 đến hôm nay) hoặc `occurredAt` (thời điểm; không kèm offset thì hiểu là UTC; không sau hiện tại, không trước 2000). `occurredOn` là hôm nay thì ghi thời điểm hiện tại; ngày trước đó lưu nguyên ngày ở cột `OccurredOn` (migration `AddCustomerActivityDateOnly`) và `OccurredAt` = 12:00 ngày đó theo múi giờ hiển thị trong Cài đặt để sắp xếp. Response trả `occurredOn`; timeline hiện đúng ngày đó, không có giờ, kể cả khi múi giờ hiển thị đổi sau này.
 
 | Method | Route | Permission | Ghi chú |
 |---|---|---|---|
 | `GET` | `/api/customers/{id}/documents` | `crm.customers.view` | Customer trong scope owner |
-| `GET` | `/api/customers/{id}/documents/{documentId}/content` | `crm.customers.view` | Xem/tải |
-| `POST` | `/api/customers/{id}/documents` | `crm.customers.manage` | PDF, Word, Excel, ảnh; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/customers` (mặc định 20 MB, 1–100 MB); nhận `Idempotency-Key`, màn hình dùng một khoá cho mỗi cặp tệp và nhãn nên gửi lại sau khi mất phản hồi không tạo bản trùng |
-| `DELETE` | `/api/customers/{id}/documents/{documentId}` | `crm.customers.manage` | Xoá metadata và file managed |
+| `GET` | `/api/customers/{id}/documents/{documentId}/content` | `crm.customers.view` | Xem hoặc tải, kể cả khi Khách hàng đã lưu trữ |
+| `POST` | `/api/customers/{id}/documents` | `crm.customers.manage` | Chỉ tải lên cho Khách hàng đang dùng. PDF, Word, Excel, ảnh. Mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/customers` (mặc định 20 MB, 1–100 MB); nhận `Idempotency-Key`, màn hình dùng một khoá cho mỗi cặp tệp và nhãn nên gửi lại sau khi mất phản hồi không tạo bản trùng |
+| `DELETE` | `/api/customers/{id}/documents/{documentId}` | `crm.customers.manage` | Xóa metadata và tệp của Khách hàng đang dùng |
 
 Metadata lưu ở `customer_documents`, file ở thư mục riêng của Customer.
 
@@ -3961,7 +4019,7 @@ của người đang đăng nhập. Cả hai thao tác cần quyền xem dự á
 |---|---|---|
 | `GET /`, `GET /{id}`, `GET /references` | `construction.variation-orders.view` | Danh sách, chi tiết; hợp đồng đầu ra đã ký, BOQ hiện hành (kèm khối lượng đã yêu cầu), hạn mức B |
 | `POST /`, `PUT /{id}`, `POST /{id}/submit` | `…create` (CHT, QS) | Lập/sửa (chỉ người lập, Draft/Returned), gửi Phòng CM |
-| `POST /{id}/cm-check` | `…cm-review` (PM = Phòng CM) | Đạt → `Checked`, chốt `RequiresBoardApproval = B null hoặc |Total| > B`; trả lại cần lý do ≥ 3 ký tự |
+| `POST /{id}/cm-check` | `…cm-review` (PM = Phòng CM) | Đạt → `Checked`, chốt `RequiresBoardApproval = B null hoặc GrossAbsoluteAmount > B`; trả lại cần lý do ≥ 3 ký tự |
 | `POST /{id}/decision` | `…approve` (PM, BGĐ); trong B chỉ `ProjectManagerUserId` của dự án hoặc người có `…approve-over-limit`; vượt B chỉ `…approve-over-limit` (BGĐ) | Duyệt hoặc trả lại; `/references` trả `ProjectManagerUserId` để UI ẩn nút |
 
 Trạng thái `Draft → Submitted → Checked → Approved`, trả lại ở bước kiểm tra/duyệt về `Returned`.
@@ -3973,7 +4031,12 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 (Approved mới nhất theo `ApprovedAt`, cùng quy tắc MR), nếu không thì từ chối. Hạn mức B ở
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
 `system.settings.view/manage`, null chuyển mọi VO lên Ban giám đốc). Khi Phòng CM xác nhận,
-`GrossAbsoluteAmount` cộng trị tuyệt đối của từng thành tiền đã làm tròn trước VAT. Phản hồi VO
+`GrossAbsoluteAmount` cộng số lớn hơn giữa `|amount|` và `|boqAmount|` của từng dòng, đã làm tròn, trước VAT
+(`specs/007-finance` FR-054). `boqAmount` là thành tiền dòng ở phiên bản BOQ mới (khối lượng mới nhân
+`BudgetUnitPrice`) trừ `Amount` đang ghi; hạng mục mới thì bằng `amount`. `unitPrice` của dòng BOQ có sẵn chỉ được khác `BudgetUnitPrice` khi `changesContractPrice = true` hoặc
+dòng chưa có đơn giá BOQ. Hạng mục mới và dòng chưa có đơn giá BOQ cần `unitPrice` lớn hơn 0 sau khi
+làm tròn bốn số lẻ. `submit`, `cm-check` và `decision` (khi đạt) kiểm tra lại đơn giá đã lưu. Mã lỗi 400, kèm
+`params.itemCode`: `VO_NEW_ITEM_PRICE_REQUIRED`, `VO_BOQ_PRICE_MISSING`, `VO_NEGATIVE_PRICE`, `VO_BOQ_PRICE_LOCKED`. Phản hồi VO
 trả `grossAbsoluteAmount` và `totalAmount`. BOQ và phụ lục vẫn dùng các số có dấu.
 
 **Xác nhận của chủ đầu tư trên VO (issue #743, `specs/007-finance` FR-038).** Chỉ cho VO `Approved` có

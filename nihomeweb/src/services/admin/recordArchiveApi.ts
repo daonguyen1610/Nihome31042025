@@ -40,6 +40,7 @@ export function recordArchiveApi<T>(base: string) {
 
 export type RecordArchiveApi<T> = ReturnType<typeof recordArchiveApi<T>>;
 
+export const customerArchiveApi = recordArchiveApi<void>("/customers");
 export const leadArchiveApi = recordArchiveApi<void>("/leads");
 export const opportunityArchiveApi = recordArchiveApi<void>("/opportunities");
 export const quoteArchiveApi = recordArchiveApi<void>("/quotes");

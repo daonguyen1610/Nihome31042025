@@ -86,6 +86,7 @@ export const EditInfoTab = ({
               {customers.map((customer) => (
                 <SelectItem key={customer.id} value={String(customer.id)}>
                   {customer.name}
+                  {customer.archivedAt && ` · ${t("recordArchive.status.archived")}`}
                 </SelectItem>
               ))}
             </SelectContent>

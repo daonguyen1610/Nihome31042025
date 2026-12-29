@@ -558,6 +558,7 @@ const AdminQuotes = () => {
                         </Link>
                         {` · V${r.version}`}
                         {r.customerName && ` · ${r.customerName}`}
+                        <ArchivedBadge archived={r.customerArchived} />
                       </span>
                       <ArchivedBadge record={r} />
                       <RecordArchiveInfo record={r} />

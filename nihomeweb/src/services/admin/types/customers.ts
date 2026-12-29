@@ -1,3 +1,5 @@
+import type { RecordArchiveFields } from "../recordArchiveApi";
+
 export type CustomerType = "Individual" | "Company";
 
 export type CustomerRelationshipStatus = "Prospect" | "InProgress" | "Signed" | "Suspended";
@@ -66,7 +68,7 @@ export interface CustomerDocumentResponse {
   uploadedByName?: string;
 }
 
-export interface CustomerResponse {
+export interface CustomerResponse extends RecordArchiveFields {
   id: number;
   type: CustomerType;
   name: string;
@@ -158,12 +160,16 @@ export interface CreateCustomerActivityRequest {
 export interface CustomerDuplicateDetail {
   field: "TaxId" | "Phone";
   value: string;
-  existingCustomerId: number;
-  existingCustomerName: string;
+  existingCustomerId: number | null;
+  existingCustomerName: string | null;
+  existingCustomerArchived?: boolean;
+  existingCustomerPurgeBlocking?: boolean;
   message: string;
 }
 
 export interface CustomerListParams {
+  archived?: boolean;
+  includeArchived?: boolean;
   type?: CustomerType;
   status?: CustomerRelationshipStatus;
   ownerUserId?: number;

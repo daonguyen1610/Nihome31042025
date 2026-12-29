@@ -305,6 +305,11 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_ARCHIVE_SENDING: "recordArchive.error.sending",
   RECORD_ARCHIVE_FILE_SYNCING: "recordArchive.error.fileSyncing",
   RECORD_PARENT_ARCHIVED: "recordArchive.error.parentArchived",
+  CUSTOMER_ARCHIVE_BLOCKED: "customers.archive.error.blocked",
+  CUSTOMER_ARCHIVE_PARENT: "customers.archive.error.parent",
+  CUSTOMER_ARCHIVE_RELATED_PURGE: "customers.archive.error.relatedPurge",
+  CUSTOMER_PURGE_FORBIDDEN: "customers.archive.error.purgePermission",
+  CUSTOMER_PURGE_CONFLICT: "customers.archive.error.purgeConflict",
   RECORD_PURGE_IN_PROGRESS: "recordArchive.error.purgeInProgress",
   RECORD_IS_GATE_EVIDENCE: "recordArchive.error.evidenceInUse",
   RECORD_DELETION_PLAN_CHANGED: "recordArchive.error.planChanged",
@@ -421,6 +426,10 @@ const CODED_ERRORS: Record<string, string> = {
   QUANTITY_PLAN_APPROVER_REQUIRED: "construction.qs.plan.error.APPROVER_REQUIRED",
   QUANTITY_PLAN_SELF_APPROVAL: "construction.qs.plan.error.SELF_APPROVAL",
   QUANTITY_PLAN_NOTE_REQUIRED: "construction.qs.plan.error.NOTE_REQUIRED",
+  VO_NEW_ITEM_PRICE_REQUIRED: "variationOrders.error.VO_NEW_ITEM_PRICE_REQUIRED",
+  VO_BOQ_PRICE_MISSING: "variationOrders.error.VO_BOQ_PRICE_MISSING",
+  VO_NEGATIVE_PRICE: "variationOrders.error.VO_NEGATIVE_PRICE",
+  VO_BOQ_PRICE_LOCKED: "variationOrders.error.VO_BOQ_PRICE_LOCKED",
   VO_CONFIRMATION_NOT_ALLOWED: "variationOrders.client.error.VO_CONFIRMATION_NOT_ALLOWED",
   VO_CONFIRMATION_DATE_INVALID: "variationOrders.client.error.VO_CONFIRMATION_DATE_INVALID",
   VO_CONFIRMATION_FILE_REQUIRED: "variationOrders.client.error.VO_CONFIRMATION_FILE_REQUIRED",
@@ -530,6 +539,34 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   else if (typeof raw.roleName === "string") params.role = raw.roleName;
   if (data.code === "RECORD_SITE_ARCHIVE_BLOCKED" && typeof params.records === "string")
     return taskBlockedMessage(t, key, params.records);
+  if (data.code === "CUSTOMER_ARCHIVE_BLOCKED") {
+    const lines = [t(key)];
+    for (const group of [
+      "opportunities",
+      "tenders",
+      "quotes",
+      "contracts",
+      "designProjects",
+      "projects",
+      "complaints",
+    ]) {
+      if (Number(params[group]) > 0)
+        lines.push(`${t(`customers.archive.blocker.${group}`)} (${params[group]})`);
+    }
+    if (params.warrantyEndsOn)
+      lines.push(
+        t("customers.archive.blocker.warranty", {
+          date: formatDate(String(params.warrantyEndsOn)),
+        }),
+      );
+    if (params.workPackageCodes)
+      lines.push(t("customers.archive.blocker.workPackages", { codes: params.workPackageCodes }));
+    if (Number(params.workPackagesHidden) > 0)
+      lines.push(
+        t("customers.archive.blocker.workPackagesHidden", { count: params.workPackagesHidden }),
+      );
+    return lines.join("\n");
+  }
   const message = t(key, params);
   return data.code === "MEETING_SCHEDULE_ITEM_INVALID" && message === key ? null : message;
 }

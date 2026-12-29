@@ -110,7 +110,7 @@ public sealed partial class ProcurementService(
             .OrderByDescending(item => item.CreatedAt).ToListAsync(ct);
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct);
         var levels = currentBoq?.Lines.ToDictionary(line => line.Id, line => line.BoqUsageLevel);
-        var requestQuantities = await GetMaterialRequestQuantitiesAsync(requests, currentBoq, ct);
+        var materialRequests = await MapRequestsAsync(requests, currentBoq, ct);
         var contractLines = await ContractLineQuery().Where(item => item.Contract.OperationalProjectId == projectId)
             .OrderByDescending(item => item.Id).ToListAsync(ct);
         var receipts = await ReceiptQuery().Where(item => item.OperationalProjectId == projectId)
@@ -119,8 +119,6 @@ public sealed partial class ProcurementService(
             .OrderByDescending(item => item.Id).ToListAsync(ct);
         var ratings = await RatingQuery().Where(item => item.OperationalProjectId == projectId)
             .OrderByDescending(item => item.Id).ToListAsync(ct);
-        var materialRequests = requests.Select(item => MapRequest(item, requestQuantities)).ToList();
-        await AddSampleWarningsAsync(materialRequests, ct);
         return new ProcurementWorkspaceResponse
         {
             BoqRevisions = boq.Select(item => MapBoq(item, finalRevisionId, levels)).ToList(),
@@ -195,11 +193,9 @@ public sealed partial class ProcurementService(
             .Take(parameters.PageSize)
             .ToListAsync(ct);
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct);
-        var quantities = await GetMaterialRequestQuantitiesAsync(items, currentBoq, ct);
+        var mapped = await MapRequestsAsync(items, currentBoq, ct);
         // A reduction to zero can still warn on a saved MR but cannot be selected for a new one.
         currentBoq?.Lines.RemoveAll(line => !BoqLimitRules.IsSelectable(line.ApprovedQuantity));
-        var mapped = items.Select(item => MapRequest(item, quantities)).ToList();
-        await AddSampleWarningsAsync(mapped, ct);
         return new MaterialRequestListResponse
         {
             Total = await query.CountAsync(ct),
@@ -217,9 +213,7 @@ public sealed partial class ProcurementService(
         var request = await RequestQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (request is null) return null;
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct, request);
-        var quantities = await GetMaterialRequestQuantitiesAsync([request], currentBoq, ct);
-        var response = MapRequestDetail(request, quantities);
-        await AddSampleWarningsAsync([response], ct);
+        var response = MapRequestDetail(request, (await MapRequestsAsync([request], currentBoq, ct)).Single());
         var project = await db.OperationalProjects.AsNoTracking()
             .Where(item => item.Id == projectId)
             .Select(item => new
@@ -2401,9 +2395,18 @@ public sealed partial class ProcurementService(
         var item = await RequestQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (item is null) return null;
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct, item);
-        var quantities = await GetMaterialRequestQuantitiesAsync([item], currentBoq, ct);
-        var mapped = MapRequest(item, quantities);
-        await AddSampleWarningsAsync([mapped], ct);
+        return (await MapRequestsAsync([item], currentBoq, ct)).Single();
+    }
+
+    private async Task<List<MaterialRequestResponse>> MapRequestsAsync(
+        IReadOnlyCollection<MaterialRequest> requests, MaterialRequestBoqContextResponse? currentBoq, CancellationToken ct)
+    {
+        var quantities = await GetMaterialRequestQuantitiesAsync(requests, currentBoq, ct);
+        var limit = requests.Any(IsEditable)
+            ? await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct)
+            : null;
+        var mapped = requests.Select(item => MapRequest(item, quantities, limit)).ToList();
+        await AddSampleWarningsAsync(mapped, ct);
         return mapped;
     }
 
@@ -2526,7 +2529,14 @@ public sealed partial class ProcurementService(
 
     private static MaterialRequestResponse MapRequest(
         MaterialRequest item,
-        IReadOnlyDictionary<int, (decimal Received, decimal Approved, decimal Remaining, BoqUsageLevel? Level)> quantities) => new()
+        IReadOnlyDictionary<int, (decimal Received, decimal Approved, decimal Remaining, BoqUsageLevel? Level)> quantities,
+        decimal? currentLimit)
+    {
+        var editable = IsEditable(item);
+        var amount = editable
+            ? ResourceApprovalChain.Amount(RequestedAmount(item))
+            : item.SubmittedAmount ?? RequestedAmount(item);
+        return new MaterialRequestResponse
         {
             Id = item.Id,
             OperationalProjectId = item.OperationalProjectId,
@@ -2543,10 +2553,12 @@ public sealed partial class ProcurementService(
             SubmittedAt = item.SubmittedAt,
             SubmittedByUserId = item.SubmittedAt.HasValue ? item.SiteRequesterUserId : null,
             SubmittedByName = item.SubmittedAt.HasValue ? item.SiteRequester.FullName : null,
-            RequestedAmount = item.SubmittedAmount ?? RequestedAmount(item),
+            RequestedAmount = amount,
             UnpricedLineCount = item.Lines.Count(line => line.ProjectBoqLine.PriceMissing || line.ProjectBoqLine.BudgetUnitPrice <= 0),
-            ApprovalLimit = item.ApprovalLimit,
-            RequiresBoardApproval = item.RequiresBoardApproval,
+            ApprovalLimit = editable ? currentLimit : item.ApprovalLimit,
+            RequiresBoardApproval = editable
+                ? ApprovalDecisionRules.RequiresBoardApproval(amount, currentLimit)
+                : item.RequiresBoardApproval,
             ApprovedAt = item.ApprovedAt,
             ApprovedByUserId = item.ApprovedByUserId,
             ApprovedByName = item.ApprovedBy?.FullName,
@@ -2576,21 +2588,22 @@ public sealed partial class ProcurementService(
                 BoqUsageLevel = quantities.GetValueOrDefault(line.Id).Level,
             }).ToList(),
         };
+    }
+
+    private static bool IsEditable(MaterialRequest item) =>
+        item.Status is MaterialRequestStatus.Draft or MaterialRequestStatus.ReturnedForRevision;
 
     // A cancelled or decided request no longer waits for anything.
     private static string? WaitingSource(MaterialRequest item) =>
-        item.Status is MaterialRequestStatus.Draft or MaterialRequestStatus.ReturnedForRevision
+        IsEditable(item)
             ? BoqExcess.WaitingSource(item.ApprovalHistoryJson)
             : null;
 
     private static decimal RequestedAmount(MaterialRequest item) =>
         item.Lines.Sum(line => line.RequestedQuantity * line.ProjectBoqLine.BudgetUnitPrice);
 
-    private static MaterialRequestDetailResponse MapRequestDetail(
-        MaterialRequest item,
-        IReadOnlyDictionary<int, (decimal Received, decimal Approved, decimal Remaining, BoqUsageLevel? Level)> quantities)
+    private static MaterialRequestDetailResponse MapRequestDetail(MaterialRequest item, MaterialRequestResponse source)
     {
-        var source = MapRequest(item, quantities);
         return new MaterialRequestDetailResponse
         {
             Id = source.Id,

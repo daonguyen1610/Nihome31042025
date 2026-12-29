@@ -1183,15 +1183,16 @@ const AdminLeads = () => {
                     <div className="col-span-2 space-y-2 rounded bg-muted p-2 text-xs text-muted-foreground">
                       <div>
                         {t("leads.convert.locked")}
-                        {detail.convertedCustomerId != null && (
+                        {detail.convertedCustomerId != null && detail.convertedCustomerName && (
                           <>
                             {" · "}
                             <Link
                               className="underline"
                               to={`/admin/customers?open=${detail.convertedCustomerId}`}
                             >
-                              {t("leads.convert.viewCustomer")}
+                              {detail.convertedCustomerName}
                             </Link>
+                            <ArchivedBadge archived={detail.customerArchived} />
                           </>
                         )}
                         {detail.convertedOpportunityId != null && (
@@ -1363,17 +1364,25 @@ const AdminLeads = () => {
           {duplicate && (
             <div className="space-y-2 rounded border border-warning/40 bg-warning-soft p-3 text-sm">
               <p className="text-warning-strong">
-                {t("leads.convert.duplicate.found")}{" "}
+                {t(
+                  duplicate.existingCustomerArchived
+                    ? duplicate.existingCustomerPurgeBlocking
+                      ? "leads.convert.duplicate.purging"
+                      : "leads.convert.duplicate.archived"
+                    : "leads.convert.duplicate.found",
+                )}{" "}
                 <span className="font-medium">{duplicate.existingCustomerName}</span>
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => void handleConvert(duplicate.existingCustomerId)}
-                  disabled={converting}
-                >
-                  {t("leads.convert.duplicate.linkExisting")}
-                </Button>
+                {!duplicate.existingCustomerArchived && duplicate.existingCustomerId != null && (
+                  <Button
+                    size="sm"
+                    onClick={() => void handleConvert(duplicate.existingCustomerId ?? undefined)}
+                    disabled={converting}
+                  >
+                    {t("leads.convert.duplicate.linkExisting")}
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" onClick={() => setDuplicate(null)}>
                   {t("common.cancel")}
                 </Button>

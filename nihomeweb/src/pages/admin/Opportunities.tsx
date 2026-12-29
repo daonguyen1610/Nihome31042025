@@ -246,7 +246,11 @@ const AdminOpportunities = () => {
   // masters
   const [customers, setCustomers] = useState<CustomerResponse[]>([]);
   const customerChoices = useMemo(
-    () => customerSelectOptions(customers, t("customers.field.taxId")),
+    () =>
+      customerSelectOptions(
+        customers.filter((customer) => !customer.archivedAt),
+        t("customers.field.taxId"),
+      ),
     [customers, t],
   );
   const [lostReasons, setLostReasons] = useState<MasterDataOption[]>([]);
@@ -353,7 +357,7 @@ const AdminOpportunities = () => {
       setLookupFailed(false);
       try {
         const { data } = await collectLookupPages((page) =>
-          adminApi.listCustomers({ pageSize: 100, page }),
+          adminApi.listCustomers({ pageSize: 100, page, includeArchived: true }),
         );
         if (!cancelled) setCustomers(data.items);
       } catch {
@@ -1065,6 +1069,7 @@ const AdminOpportunities = () => {
                     {customers.map((c) => (
                       <SelectItem key={c.id} value={String(c.id)}>
                         {c.name}
+                        <ArchivedBadge record={c} />
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1128,6 +1133,7 @@ const AdminOpportunities = () => {
                           title={o.name}
                           meta={[o.customerName ?? customerLabel.get(o.customerId)]}
                         />
+                        <ArchivedBadge archived={o.customerArchived} />
                         <ArchivedBadge record={o} />
                         <RecordArchiveInfo record={o} />
                       </>
@@ -1288,7 +1294,8 @@ const AdminOpportunities = () => {
                               {o.name}
                             </div>
                             <div className="mt-1 truncate text-xs text-muted-foreground">
-                              {o.customerName ?? "—"}
+                              {o.customerName ?? "—"}{" "}
+                              <ArchivedBadge archived={o.customerArchived} />
                             </div>
                             <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
                               <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-foreground">
@@ -1588,6 +1595,7 @@ const AdminOpportunities = () => {
                       </Link>
                     )}
                     {detail.customerName ?? customerLabel.get(detail.customerId) ?? "—"}
+                    <ArchivedBadge archived={detail.customerArchived} />
                     {" · "}
                     {t("opportunities.field.owner")}: {detail.ownerName ?? "—"}
                   </DialogDescription>
@@ -1995,7 +2003,17 @@ const AdminOpportunities = () => {
                                     operationalProjectId: null,
                                   })
                                 }
-                                options={customerChoices}
+                                options={
+                                  detail.customerArchived
+                                    ? [
+                                        ...customerChoices,
+                                        {
+                                          value: String(detail.customerId),
+                                          label: `${detail.customerName} · ${t("recordArchive.status.archived")}`,
+                                        },
+                                      ]
+                                    : customerChoices
+                                }
                                 searchPlaceholder={t("customers.picker.search")}
                               />
                             </FieldScope>

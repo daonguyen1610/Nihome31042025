@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
@@ -153,9 +154,9 @@ const AdminDesignProjects = () => {
       try {
         const [custResp, ctrResp] = await Promise.all([
           canViewCustomers
-            ? collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page })).catch(
-                emptyLookup,
-              )
+            ? collectLookupPages((page) =>
+                adminApi.listCustomers({ pageSize: 200, page, includeArchived: true }),
+              ).catch(emptyLookup)
             : emptyLookup(),
           canViewContracts
             ? collectLookupPages((page) => adminApi.listContracts({ pageSize: 200, page })).catch(
@@ -256,7 +257,11 @@ const AdminDesignProjects = () => {
   // Roles without customer access (Design Lead) still see the customer of the
   // projects they belong to, so picking a project fills a readable customer.
   const customerOptions = useMemo(() => {
-    const options = customerSelectOptions(customers, t("customers.field.taxId"));
+    const options = customerSelectOptions(
+      customers,
+      t("customers.field.taxId"),
+      t("recordArchive.status.archived"),
+    );
     const known = new Set(options.map((option) => option.value));
     for (const project of projects) {
       const value = String(project.customerId);
@@ -312,12 +317,13 @@ const AdminDesignProjects = () => {
     () =>
       contracts.filter(
         (c) =>
-          c.id === form.contractId ||
-          (c.designProjectId == null &&
-            c.direction === "Upstream" &&
-            (!form.customerId || c.customerId === form.customerId)),
+          (isEdit || !c.customerArchived) &&
+          (c.id === form.contractId ||
+            (c.designProjectId == null &&
+              c.direction === "Upstream" &&
+              (!form.customerId || c.customerId === form.customerId))),
       ),
-    [contracts, form.contractId, form.customerId],
+    [contracts, form.contractId, form.customerId, isEdit],
   );
   // With a contract chosen the project comes from that contract; without one
   // (design first, contract later) the user picks the project directly.
@@ -326,9 +332,13 @@ const AdminDesignProjects = () => {
   const projectOptions = useMemo(
     () =>
       projects
-        .filter((p) => !form.customerId || p.customerId === form.customerId)
+        .filter(
+          (p) =>
+            (!p.customerArchived || p.id === editingDetail?.operationalProjectId) &&
+            (!form.customerId || p.customerId === form.customerId),
+        )
         .map((p) => ({ value: String(p.id), label: `${p.code} · ${p.name}` })),
-    [projects, form.customerId],
+    [projects, form.customerId, editingDetail],
   );
   const contractOptions = useMemo(() => {
     const options = selectableContracts.map((c) => {
@@ -737,7 +747,10 @@ const AdminDesignProjects = () => {
                 {
                   header: t("designProjects.field.name"),
                   cell: (r) => (
-                    <RecordName title={r.name} code={r.projectCode} meta={[r.customerName]} />
+                    <>
+                      <RecordName title={r.name} code={r.projectCode} meta={[r.customerName]} />
+                      <ArchivedBadge archived={r.customerArchived} />
+                    </>
                   ),
                 },
                 {
@@ -864,7 +877,17 @@ const AdminDesignProjects = () => {
                     };
                   })
                 }
-                options={customerOptions}
+                options={customerOptions.filter(
+                  (option) =>
+                    option.value === String(editingDetail?.customerId) ||
+                    (!customers.some(
+                      (customer) => customer.archivedAt && String(customer.id) === option.value,
+                    ) &&
+                      !projects.some(
+                        (project) =>
+                          project.customerArchived && String(project.customerId) === option.value,
+                      )),
+                )}
                 searchPlaceholder={t("customers.picker.search")}
                 placeholder={t("designProjects.field.customer")}
               />

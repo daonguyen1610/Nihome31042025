@@ -1,7 +1,7 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
 public sealed record VariationOrderLineResponse(int Id, int? ProjectBoqLineId, string ItemCode, string Description,
-    string Unit, decimal? CurrentQuantity, decimal QuantityDelta, decimal UnitPrice, decimal Amount);
+    string Unit, decimal? CurrentQuantity, decimal QuantityDelta, decimal UnitPrice, decimal Amount, decimal BoqAmount);
 
 public sealed record VariationOrderResponse(int Id, int OperationalProjectId, string Code, int ContractId, string ContractNumber,
     string Title, string Reason, string Status, decimal TotalAmount, decimal GrossAbsoluteAmount, int SourceBoqRevisionId,

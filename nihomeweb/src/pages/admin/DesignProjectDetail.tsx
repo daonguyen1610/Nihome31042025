@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -286,6 +287,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
                   ) : (
                     <span className="font-medium text-foreground/85">{project.customerName}</span>
                   )}
+                  <ArchivedBadge archived={project.customerArchived} />
                 </>
               )}
               {project.designLeadName && (

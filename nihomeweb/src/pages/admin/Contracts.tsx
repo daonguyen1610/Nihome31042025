@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { contractStatusClass as STATUS_VARIANT } from "@/lib/contractStatus";
 import { cn } from "@/lib/utils";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
@@ -836,7 +837,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     const selectedProject =
       projectFilter === "all"
         ? null
-        : (projects.find((project) => project.id === projectFilter) ?? null);
+        : (projects.find((project) => project.id === projectFilter && !project.customerArchived) ??
+          null);
     const direction =
       fixedDirection ?? (directionFilter === "all" ? emptyForm.direction : directionFilter);
     setForm({
@@ -1759,7 +1761,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 <ExternalLink className="h-3 w-3 opacity-75" />
                               </Link>
                               <h3 className="mt-1.5 break-words text-sm font-semibold leading-tight text-foreground">
-                                {row.customerName ?? "—"}
+                                {row.customerName ?? "—"}{" "}
+                                <ArchivedBadge archived={row.customerArchived} />
                               </h3>
                             </div>
                           </div>
@@ -1973,7 +1976,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               <ExternalLink className="h-3 w-3 shrink-0 opacity-75" />
                             </Link>
                             <div className="mt-1.5 font-semibold text-foreground">
-                              {row.customerName ?? "—"}
+                              {row.customerName ?? "—"}{" "}
+                              <ArchivedBadge archived={row.customerArchived} />
                             </div>
                             <div className="mt-0.5 text-xs text-muted-foreground">
                               {t(`contracts.type.${row.type}`)}
