@@ -18,7 +18,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 |---|---|---|
 | Theo dõi phải thu (lọc hợp đồng đầu ra) | Implemented | |
 | Theo dõi phải trả (lọc hợp đồng đầu vào) | Implemented | |
-| Đề nghị thanh toán đầu vào, revision khi QS bị thay thế | Implemented | |
+| Đề nghị thanh toán đầu vào, tạo phiên bản mới khi QS bị thay thế hoặc khoản phạt cần kiểm tra lại | Implemented | FR-005 |
 | Đợt chi tuần: khóa đợt, duyệt từng khoản, ghi chi từ ngày chi, xuất Excel (HD-03) | Implemented | FR-026 đến FR-034. Chưa đối soát 3 bên |
 | VO ở hợp đồng (phụ lục thương mại) | Implemented | |
 | VO từ công trường PH-05, hạn mức B, phiên bản BOQ mới | Implemented | Chính sách VO chính thức còn mở |
@@ -108,11 +108,11 @@ stateDiagram-v2
   DangKiemTra --> DaTuChoi: Từ chối
   DaTuChoi --> Nhap: Tạo revision, kèm lý do
   DangKiemTra --> Nhap: Revision khi QS đã gắn<br/>không còn hợp lệ
-  SanSang --> Nhap: Revision khi QS đã gắn<br/>không còn hợp lệ
-  DaPheDuyet --> Nhap: Revision khi QS đã gắn<br/>không còn hợp lệ
+  SanSang --> Nhap: QS không còn hợp lệ hoặc<br/>khoản phạt cần kiểm tra lại
+  DaPheDuyet --> Nhap: QS không còn hợp lệ hoặc<br/>khoản phạt cần kiểm tra lại
   SanSang --> DaPheDuyet: Người được chọn duyệt<br/>khoản này trong đợt<br/>chi
   SanSang --> DaTuChoi: Trả lại trong đợt chi,<br/>hoặc từ chối khi chưa<br/>vào đợt
-  DaPheDuyet --> DaThanhToan
+  DaPheDuyet --> DaThanhToan: Ghi số thực chi vào dòng tiền
   DaPheDuyet --> DaHuy: Ban giám đốc huỷ, kèm<br/>lý do
   DaThanhToan --> DaDao: Đảo trong kỳ chưa đóng
   DaDao --> [*]
@@ -144,7 +144,7 @@ flowchart TD
   E -->|"Không"| F["Từ chối đề nghị, đề nghị<br/>đã duyệt thì hủy"]
 ```
 
-Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ điều kiện gửi kiểm tra khi không gắn QS (FR-052), điều kiện Đang kiểm tra sang Sẵn sàng phê duyệt, quy tắc duyệt độc lập và quyền huỷ của Ban giám đốc. Đề nghị chỉ được duyệt trong đợt chi tuần (sơ đồ dưới). QS đã gắn bị thay thế thì kiểm tra, duyệt và chi dừng lại. Hệ thống tạo revision của cùng đề nghị kèm lý do, giữ số hóa đơn và tài liệu, rồi duyệt lại. Đề nghị Đã từ chối luôn revision được; đề nghị Đang kiểm tra, Sẵn sàng phê duyệt hoặc Đã phê duyệt chỉ revision được khi QS đã gắn không còn hợp lệ.
+Đề nghị chỉ được duyệt trong đợt chi tuần. Khi QS đã gắn bị thay thế, hệ thống dừng kiểm tra, duyệt và chi. Nếu khoản phạt trên đề nghị có tranh chấp hoặc số dư thay đổi khiến đề nghị cần kiểm tra lại, hệ thống chặn duyệt và chi. Kế toán phụ trách tạo phiên bản mới theo FR-005, gửi kiểm tra rồi trình duyệt lại.
 
 **Implemented (FR-053)**. Với Dự án Đã hủy, dừng tạo, sửa, chuyển kiểm tra, xác nhận đạt và duyệt đề nghị. Giữ thao tác xử lý cuối theo FR-053, gồm ghi đã chi cho đề nghị đã duyệt trước khi Dự án hủy.
 
@@ -158,10 +158,14 @@ flowchart TD
   B -->|Không| D["Đợt tuần sau"]
   C --> E["Sau giờ chốt: Kế toán khóa<br/>đợt, chọn người duyệt"]
   D --> E
-  E --> F{"Người được chọn quyết từng<br/>khoản"}
-  F -->|Duyệt| G["Từ ngày chi, kế toán xác nhận<br/>và nhập tỷ giá nếu là ngoại tệ"]
-  G --> I["Lưu ngày công ty và tỷ giá<br/>trên đề nghị đã chi"]
-  F -->|"Trả lại, kèm lý do"| H["Kế toán tạo revision, kiểm<br/>tra lại"]
+  E --> K{"Khoản phạt cần kiểm tra<br/>lại trước khi duyệt?"}
+  K -->|Có| H["Kế toán phụ trách tạo phiên bản<br/>mới, ghi lý do và gửi lại"]
+  K -->|Không| F{"Người được chọn quyết từng<br/>khoản theo số thực chi"}
+  F -->|Duyệt| L{"Khoản phạt cần kiểm tra<br/>lại trước khi chi?"}
+  L -->|Có| H
+  L -->|Không| G["Từ ngày chi, kế toán xác nhận<br/>và nhập tỷ giá nếu là ngoại tệ"]
+  G --> I["Lưu ngày công ty và tỷ giá.<br/>Ghi số thực chi vào dòng tiền"]
+  F -->|"Trả lại, kèm lý do"| H
   H --> A
 ```
 
@@ -280,7 +284,7 @@ Kế toán lập đề nghị thanh toán cho hợp đồng đầu vào và ki�
 1. **Given** đề nghị Nháp, **When** chọn đợt QS đầu vào đã duyệt của đúng hợp đồng, **Then** lưu. Bỏ trống theo FR-052.
 2. **Given** người lập, sửa, gửi hoặc kiểm tra, **When** duyệt chính đề nghị đó, **Then** server từ chối.
 3. **Given** QS đã gắn bị thay thế, **Then** kiểm tra, duyệt và chi dừng lại. Tạo revision kèm lý do giữ bản trước, tài liệu và số hóa đơn.
-4. **Given** đề nghị Đã gửi hoặc Đã duyệt, **When** QS không còn hợp lệ, **Then** revision được. Đề nghị bị từ chối cũng revision được.
+4. **Given** đề nghị Đang kiểm tra, Sẵn sàng phê duyệt hoặc Đã phê duyệt, **When** QS đã gắn không còn hợp lệ, **Then** người có quyền được tạo phiên bản mới. Với đề nghị Đã từ chối, người có quyền được tạo phiên bản mới cả khi không gắn QS.
 5. **Given** liên kết QS, **Then** chỉ ghi nguồn gốc, không thay kiểm tra hóa đơn, chứng từ, hợp đồng.
 6. **Given** đợt thanh toán đã có đề nghị, **Then** không xóa được đợt đó.
 7. **Given** đề nghị được kiểm tra lúc 16:00 thứ 6, **Then** vào đợt tuần đó; kiểm tra lúc 18:00 thì vào đợt sau.
@@ -297,6 +301,9 @@ Kế toán lập đề nghị thanh toán cho hợp đồng đầu vào và ki�
 18. **Given** hợp đồng loại Cung ứng, **When** gửi đề nghị không gắn QS không lý do, **Then** được, không có cảnh báo.
 19. **Given** đề nghị Đang kiểm tra gửi trước quy tắc này, không có lý do, **When** kế toán phụ trách xác nhận, **Then** từ chối cho đến khi kế toán nhập lý do.
 20. **Given** hợp đồng thầu phụ đã có đề nghị không gắn QS 100,000,000 Đã thanh toán, **When** người duyệt xem dòng đề nghị gắn QS của hợp đồng đó, **Then** thấy "Đã tính 100,000,000 ₫ vào các đề nghị khác không gắn QS."
+21. **Given** đề nghị Sẵn sàng phê duyệt có khoản phạt bị tranh chấp, **When** người được chọn duyệt đề nghị trong đợt chi, **Then** hệ thống từ chối, kể cả khi đã có kết quả tranh chấp. Kế toán phụ trách tạo được phiên bản mới dù QS vẫn hợp lệ.
+22. **Given** đề nghị Đã phê duyệt không gắn QS, **When** số dư khoản phạt thay đổi khiến số đã tính không còn đúng, **Then** hệ thống chặn ghi chi. Kế toán phụ trách tạo được phiên bản mới để kiểm tra và trình duyệt lại. Kế toán khác không được tạo phiên bản mới vì lý do này.
+23. **Given** hóa đơn 1.000.000 đồng và khoản khấu trừ 300.000 đồng, **When** kế toán khóa đợt rồi ghi chi sau khi duyệt, **Then** đợt chi và dòng tiền đều ghi 700.000 đồng. Trần hợp đồng và trần QS vẫn tính 1.000.000 đồng.
 
 ---
 
@@ -411,7 +418,9 @@ PM và Kế toán xem dự án đang lãi hay lỗ, và hạng mục nào sẽ v
 - **FR-002** (Implemented): Hai màn hình MUST lọc, tổng hợp (giá trị hiện tại sau VO đã duyệt, khoản kế tiếp, rủi ro thu, đợt quá hạn, đợt đến hạn trong 30 ngày) và xuất CSV toàn bộ kết quả lọc. Bấm một dòng MUST mở đúng hợp đồng và cho quay lại danh sách đã lọc.
 - **FR-003** (Implemented): Đề nghị thanh toán đầu vào MUST có trạng thái Nháp, Đang kiểm tra, Sẵn sàng phê duyệt, Đã phê duyệt, Đã từ chối, Đã thanh toán, Đã hủy. Chỉ kế toán phụ trách được kiểm tra, và cần ít nhất một chứng từ. Người có quyền duyệt thanh toán từ chối được đề nghị chưa vào đợt chi (kèm lý do) và huỷ được đề nghị Đã phê duyệt (kèm lý do).
 - **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó, kể cả qua người được ủy quyền. Người khóa đợt MUST NOT duyệt đợt đó. Server MUST thực thi.
-- **FR-005** (Implemented): Khi QS đã gắn bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Revision MUST giữ bản trước, tài liệu và số hóa đơn, và MUST cần lý do.
+- **FR-005** (Implemented). Người có quyền được tạo phiên bản mới khi đề nghị bị từ chối hoặc QS đã gắn không còn hợp lệ. Khi QS bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Mỗi lần tạo phiên bản mới MUST có lý do và giữ bản trước, tài liệu và số hóa đơn.
+  - Nếu khoản phạt trên đề nghị cần kiểm tra lại do tranh chấp hoặc thay đổi số dư, hệ thống MUST chặn duyệt và chi cho đến khi kế toán phụ trách tạo phiên bản mới. Chỉ kế toán phụ trách được tạo phiên bản mới vì lý do này, kể cả khi đề nghị không gắn QS. Bản mới phải qua kiểm tra và duyệt lại.
+  - Đợt chi và dòng tiền MUST dùng số thực chi sau khi trừ hoặc hoàn tiền phạt. Trần hợp đồng và trần QS tính theo giá trị hóa đơn. Xem [005 FR-024a, tiền phạt thầu phụ](../005-construction/spec.md#tiền-phạt-thầu-phụ-fr-024a).
 - **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại. Phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối và Đã lưu trữ (FR-040). Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
 - **FR-007** (Implemented). VO từ công trường do CHT hoặc QS lập, Phòng CM kiểm tra. Hạn mức B tính bằng VND trước VAT, do ADMIN nhập trong Cài đặt. Số đem so với B là tổng trị tuyệt đối từng dòng (FR-017, FR-054). Khi B có giá trị và số đem so bằng hoặc dưới B, PM dự án hoặc người có quyền duyệt vượt B có thể duyệt. Khi vượt B hoặc B trống, chỉ người có quyền duyệt vượt B được duyệt.
 - **FR-008** (Implemented): Duyệt VO MUST tạo phiên bản BOQ mới đã duyệt. VO đổi giá với chủ đầu tư MUST tạo phụ lục Đã gửi duyệt. Phụ lục MUST chỉ cộng vào giá trị hiện tại sau khi được duyệt. VO MUST NOT sửa ngầm baseline hay BOQ gốc.
@@ -448,7 +457,7 @@ PM và Kế toán xem dự án đang lãi hay lỗ, và hạng mục nào sẽ v
 - **FR-025** (Implemented): ADMIN MUST thay được tệp mẫu Word của từng loại văn bản và trở về mẫu NICON mặc định. Văn bản đã tạo không đổi khi mẫu đổi.
 - **FR-026** (Implemented): Đề nghị Sẵn sàng phê duyệt MUST vào đợt chi theo lúc kiểm tra: trước giờ chốt thì vào đợt đó, từ giờ chốt trở đi vào đợt sau (giờ công ty). Ngày chốt, giờ chốt (1 đến 23) và ngày chi MUST đọc từ Cấu hình KPI do ADMIN đặt; mặc định thứ 6, 17:00, thứ 3. Đề nghị lỡ một đợt MUST vào đợt khóa kế tiếp.
 - **FR-027** (Implemented): Người có quyền `finance.payments.submit-batch` MUST chỉ khóa được đợt sau giờ chốt, và MUST chọn một người duyệt trong danh sách người có quyền `finance.payments.approve` không tham gia chuẩn bị khoản nào trong đợt. Mỗi giờ chốt có tối đa một đợt. Người khóa đợt đổi được người duyệt khi còn khoản chờ.
-- **FR-028** (Implemented): Đợt đã khóa MUST giữ bản chụp của từng khoản (nhà cung cấp, dự án, hợp đồng, số hóa đơn, số tiền, revision) và hiện tổng đợt, tổng theo dự án, theo từng loại tiền.
+- **FR-028** (Implemented): Đợt đã khóa MUST giữ bản chụp của từng khoản (nhà cung cấp, dự án, hợp đồng, số hóa đơn, số thực chi, revision) và hiện tổng đợt, tổng theo dự án, theo từng loại tiền.
 - **FR-029** (Implemented): Người được chọn (hoặc người được ủy quyền) MUST duyệt hoặc trả lại từng khoản; trả lại cần lý do ít nhất 3 ký tự và đề nghị chuyển Đã từ chối. Khoản trả lại MUST NOT chặn khoản khác.
 - **FR-030** (Implemented): Hệ thống MUST NOT có đường duyệt đề nghị thanh toán ngoài đợt chi.
 - **FR-031** (Implemented): Khoản đã duyệt trong đợt MUST chỉ ghi đã chi được từ ngày chi của đợt. Đề nghị đã duyệt trước khi có đợt chi ghi chi như cũ.
@@ -484,7 +493,7 @@ Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết
 - **FR-052** (Implemented, #888): Áp dụng cho đề nghị thanh toán đầu vào của hợp đồng khác loại Cung ứng (thầu phụ và loại cũ chưa phân loại). Hợp đồng Cung cấp không đổi.
   - Đề nghị không gắn đợt QS chỉ chuyển Nháp sang Đang kiểm tra khi có lý do ít nhất 3 ký tự. Lý do dùng cho tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng; "chưa kịp lập QS" không phải lý do hợp lệ. Server chỉ kiểm độ dài, kế toán và người duyệt xét nội dung.
   - Bước Đang kiểm tra sang Sẵn sàng phê duyệt kiểm lại lý do. Đề nghị đã gửi trước quy tắc này mà thiếu lý do thì kế toán phụ trách nhập ở bước đó.
-  - Lưu Nháp luôn được, form chỉ cảnh báo. Lý do, người và thời điểm nằm trong lịch sử đề nghị. Tạo revision thì phải gửi lại kèm lý do mới; đề nghị không gắn QS phải bị từ chối trước khi tạo revision.
+  - Lưu Nháp luôn được, form chỉ cảnh báo. Lý do, người và thời điểm nằm trong lịch sử đề nghị. Khi gửi lại phiên bản mới, phải nhập lý do mới. Đề nghị không gắn QS được tạo phiên bản mới khi bị từ chối hoặc khi khoản phạt cần kiểm tra lại theo FR-005.
   - Đợt QS đầu vào của hợp đồng đang chờ Phòng CM hoặc PM duyệt (còn hiệu lực, đúng dự án của hợp đồng, chưa lưu trữ, không phải đợt đảo) không chặn bước nào. Đề nghị không gắn QS đang Nháp, Đang kiểm tra, Sẵn sàng phê duyệt hoặc Đã phê duyệt, kể cả dòng đợt chi còn chờ duyệt của nó, MUST hiện mã các đợt đó.
   - Chống trả trùng: dòng đợt chi còn chờ duyệt hiện tổng tiền các đề nghị khác của hợp đồng đang Sẵn sàng phê duyệt, Đã phê duyệt hoặc Đã thanh toán, cộng riêng theo từng loại tiền và hiển thị theo tiền tệ hiển thị của hệ thống như mọi số tiền khác. Dòng gắn QS hiện tổng không gắn QS; dòng không gắn QS hiện tổng có gắn QS. Chỉ cảnh báo vì tạm ứng được thu hồi dần.
   - Danh sách đề nghị và dòng đợt chi hiện mã QS, hoặc "Không gắn QS" kèm lý do nếu có (đề nghị Nháp, và đề nghị đã qua bước kiểm tra trước quy tắc này, chưa có lý do). Dòng cũ của đề nghị đã tạo revision không hiện hai thông tin này. File Excel của đợt chi không đổi. Bước duyệt và ghi đã chi không thêm điều kiện. Hợp đồng thầu phụ đã có đề nghị thanh toán MUST NOT đổi sang loại Cung ứng, vì đổi loại sẽ bỏ được kiểm soát này.
@@ -590,7 +599,8 @@ Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2
 - **Target**: Đối soát 3 bên (hợp đồng, phiếu nhập kho hoặc nghiệm thu khối lượng, hóa đơn). Đề nghị không khớp bị trả lại kèm lý do và không vào đợt chi.
 - **Target**: Bộ chứng từ theo loại gói (vật tư, nhân công, thuê máy, hỗn hợp, quyết toán). Bảng trong câu 13 là bản nháp, chờ Kế toán xác nhận (**Open decision**).
 - **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
-- **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
+- **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05).
+- **Implemented**: Khấu trừ và hoàn tiền phạt thầu phụ theo FR-005.
 - **Implemented**: Xuất dữ liệu cho phần mềm kế toán (Q-05, FR-062). Lãi lỗ dự án (Q-04) ở FR-055 đến FR-061.
 - **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên); quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
 

@@ -234,7 +234,11 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
                         "Chọn văn bản đồng ý của thầu phụ khác tệp thông báo.", "HSE_FINE_CONSENT");
                 fine.ConsentDocumentId = entry.DocumentId;
                 break;
-            case HseFineAction.Dispute when fine.Status == HseFineStatus.Approved:
+            case HseFineAction.Dispute when fine.Status == HseFineStatus.Approved &&
+                fine.HseViolation.Status != HseViolationStatus.Cancelled:
+                // Compete with cancellation on the violation's row version.
+                fine.HseViolation.UpdatedAt = entry.CreatedAt;
+                fine.HseViolation.UpdatedByUserId = userId;
                 fine.Status = HseFineStatus.Disputed;
                 fine.DisputeRound++;
                 break;

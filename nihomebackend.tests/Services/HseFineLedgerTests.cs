@@ -157,6 +157,34 @@ public sealed class HseFineLedgerTests
     }
 
     [Fact]
+    public async Task PartialVndLimitReservesOnlyWholeUsdCents()
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        db.SiteSettings.Add(new SiteSettings { UsdVndRate = 26_000m });
+        var fine = Fine(10m);
+        fine.Currency = "USD";
+        db.HseFines.Add(fine);
+        await db.SaveChangesAsync();
+        var payment = Payment(300_000m);
+        payment.Currency = "VND";
+        db.PaymentRequests.Add(payment);
+        var request = new FinanceTransitionRequest
+        {
+            FineDeductionLimit = 104_259m,
+            FineReductionReason = "Partial recovery",
+        };
+
+        await HseFineLedger.AllocateAsync(db, payment, request, 3, default);
+        await db.SaveChangesAsync();
+
+        var allocation = Assert.Single(fine.Events);
+        Assert.Equal(4m, allocation.Amount);
+        Assert.Equal(104_000m, allocation.PaymentAmount);
+        Assert.Equal(104_000m, payment.FineDeduction);
+        Assert.Equal(6m, HseFineLedger.Available(fine));
+    }
+
+    [Fact]
     public async Task ReducedLimitRequiresAReason()
     {
         using var db = DbContextFactory.Create();

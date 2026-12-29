@@ -1907,7 +1907,26 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 
 Ảnh, video đã thêm không xóa được. Vi phạm có ảnh chỉ lưu trữ, không xóa vĩnh viễn. Quá hạn khắc phục thì hồ sơ có nhãn cảnh báo.
 
-**Tiền phạt thầu phụ.** Nhập mức phạt tối đa và số tiền theo tiền tệ của hợp đồng. Khi kiểm tra đề nghị thanh toán, nhập mức trừ tối đa theo tiền tệ của đề nghị. Xem mã tiền tệ cạnh tên từng ô. Nếu đề nghị chờ duyệt hoặc chờ chi đã giữ toàn bộ số còn lại, bạn không thể ghi khoản thu riêng.
+**Tiền phạt thầu phụ.**
+
+Nhân viên Phòng CM
+
+1. Mở vi phạm đã xác nhận, chọn **Đề xuất phạt**. Chọn hợp đồng đầu vào đã ký. Nhập điều khoản phạt, điều khoản khấu trừ, mức phạt tối đa và số tiền theo tiền tệ của hợp đồng. Đính kèm bằng chứng.
+2. Chọn **Gửi duyệt**, chọn người duyệt rồi gửi.
+3. Sau khi duyệt, chọn **Ghi đã thông báo**. Nhập ngày gửi, hạn phản hồi và đính kèm thông báo đã gửi cho thầu phụ.
+4. Nếu thầu phụ đồng ý bằng văn bản, chọn **Ghi thầu phụ đồng ý** và đính kèm văn bản đó. Nếu thầu phụ phản đối, chọn **Ghi tranh chấp** và nhập lý do.
+5. Khi thu tiền ngoài đợt thanh toán, chọn **Ghi khoản thu riêng**. Nhập số đã thu và đính kèm chứng từ chưa dùng. Chỉ thu phần còn lại sau khi trừ số mà các đề nghị chờ duyệt hoặc chờ chi đã giữ.
+
+Người duyệt
+
+1. Kiểm tra hợp đồng, số tiền và bằng chứng rồi chọn **Duyệt**.
+2. Khi có kết quả tranh chấp, chọn **Ghi kết quả tranh chấp**. Nhập số tiền theo kết quả và đính kèm văn bản.
+
+Kế toán phụ trách
+
+1. Mở đề nghị thanh toán, kiểm tra khoản trừ hoặc hoàn và số thực chi.
+2. Nếu cần giảm số trừ, chọn **Trừ ít hơn trong kỳ này**. Nhập mức trừ tối đa theo tiền tệ của đề nghị và lý do giảm trừ. Chọn **Xác nhận hợp lệ** khi số tiền đã đúng.
+3. Nếu đề nghị báo khoản phạt cần kiểm tra lại, chọn **Tạo revision** và nhập lý do. Gửi lại phiên bản mới để kiểm tra và trình duyệt trước khi chi.
 
 Muốn hủy vi phạm có khoản phạt đã duyệt, chọn **Ghi tranh chấp** kể cả khi đã trừ hết. Người duyệt ghi kết quả là 0 và đính kèm văn bản. Nếu đã thu tiền, cần hoàn hết số thu thừa trước khi hủy vi phạm.
 

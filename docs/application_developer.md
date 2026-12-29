@@ -4344,19 +4344,20 @@ quyền xem tiền phạt. Lý do bắt buộc dài 3 đến 2000 ký tự.
 Mỗi POST trả về khoản phạt gồm `id, hseViolationId, contractId, contractNumber, vendorId, currency,
 penaltyClause, deductionClause, maximumAmount, amount, evidenceDocumentId, proposedByUserId, status,
 approverUserId, approvedAt, notifiedOn, replyDueOn, consentDocumentId, resolvedAmount, received,
-outstanding, available, eligible, rowVersion, events`. Mỗi dòng lịch sử có `action, userId, createdAt,
+outstanding, available, eligible, rowVersion, events`. Mỗi dòng lịch sử có `action, userId, userName, createdAt,
 reason, documentId, amount, paymentRequestId, revisionNumber, paymentStatus`.
 Trạng thái gồm `Proposed, PendingApproval, Approved, Disputed, Collected, Cancelled, Rejected`.
 `received` gồm số đã trừ trên đề nghị đã chi và khoản thu riêng. `outstanding` là số còn thiếu.
 `available` đã loại phần giữ cho đề nghị khác. Số âm là khoản cần hoàn. `eligible` cho biết đã đủ
-điều kiện thông báo và không tranh chấp. Trường `penaltyAmount` cũ không tạo khoản trừ.
+điều kiện thông báo và không tranh chấp, hoặc đang có khoản cần hoàn. Trường `penaltyAmount` cũ không tạo khoản trừ.
 
 **Đề nghị thanh toán.** Kế toán phụ trách có `finance.payments.manage` gọi
 `POST /api/finance/payment-requests/{id}/validate`. Máy chủ trừ theo thứ tự duyệt, chỉ trong cùng
 hợp đồng và bên ký. Có thể gửi `fineDeductionLimit` từ 0 đến giá trị hóa đơn và
 `fineReductionReason` khi giảm mức trừ. Nếu khác tiền tệ, máy chủ dùng tỷ giá cấu hình tại lúc
 kiểm tra và lưu cả hai số tiền. Đề nghị trả về `invoiceAmount, fineDeduction, netAmount,
-fineReductionReason, fineRecheckRequired`. Trần hợp đồng, trần QS và quyết toán dùng `invoiceAmount`.
+fineReductionReason, fineRecheckRequired`. `eligibleFineAmount` và `eligibleRefundAmount` chỉ
+có giá trị khi đề nghị đang kiểm tra. `validate` và `revise` cần `Idempotency-Key`. Trần hợp đồng, trần QS và quyết toán dùng `invoiceAmount`.
 Đợt chi và dòng tiền dùng `netAmount`. Từ chối, hủy, đảo hoặc tạo phiên bản mới giải phóng khoản giữ.
 Khi `fineRecheckRequired` là đúng, kế toán gọi `POST /api/finance/payment-requests/{id}/revise` với
 `reason, rowVersion`, rồi gửi kiểm tra và duyệt lại. Chi tiết hợp đồng trả `hasOutstandingHseFines`
@@ -4367,7 +4368,8 @@ Muốn hủy vi phạm, phải giải quyết tranh chấp về 0 cho cả kho�
 Lỗi nghiệp vụ trả `code` và `message`. Với tiền tố `HSE_FINE_`, các mã gồm
 `VIOLATION, CONTRACT, CLAUSES, AMOUNT, DOCUMENT, STATE, REASON, WORKFLOW, NO_APPROVER, APPROVER,
 DECISION, NOTICE, CONSENT, RECEIPT_USED, OPEN, LINKED, LIMIT_INVALID, RECHECK_REQUIRED,
-RESTORE_REQUIRED, OVERFLOW`. Thiếu quyền trả 403, gồm `FORBIDDEN` và `NOT_APPROVER`.
+RESTORE_REQUIRED, OVERFLOW`. `HSE_FINE_LINKED` xảy ra khi xóa hợp đồng có hồ sơ phạt, đổi dự
+án, chiều hoặc bên ký của hợp đồng đó, hoặc đổi vi phạm có hồ sơ phạt thành sự cố. Thiếu quyền trả 403, gồm `FORBIDDEN` và `NOT_APPROVER`.
 Hồ sơ ngoài phạm vi trả 404. Cần tạo migration EF cho `hse_fines`, `hse_fine_events` và
 `PaymentRequest.FineDeduction` (mặc định 0), `PaymentRequest.FineReductionReason` trước khi triển khai.
 

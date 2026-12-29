@@ -375,8 +375,9 @@ export function HseFinePanel({
             </div>
             <p className="break-words text-sm text-muted-foreground">
               {fine.contractNumber} · {t("hse.fine.received")}{" "}
-              {formatMoney(fine.received, fine.currency)} · {t("hse.fine.outstanding")}{" "}
-              {formatMoney(fine.outstanding, fine.currency)}
+              {formatMoney(fine.received, fine.currency)} ·{" "}
+              {t(fine.outstanding < 0 ? "hse.fine.toRefund" : "hse.fine.outstanding")}{" "}
+              {formatMoney(Math.abs(fine.outstanding), fine.currency)}
             </p>
             {fine.notifiedOn && (
               <p className="text-sm text-muted-foreground">

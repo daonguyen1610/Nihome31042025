@@ -4378,6 +4378,7 @@
   {"key":"hse.fine.details","category":"hse","vi":"Điều khoản và lịch sử","en":"Clauses and history","zh":"条款与记录","ja":"条項と履歴"},
   {"key":"hse.fine.received","category":"hse","vi":"Đã thu","en":"Collected","zh":"已收","ja":"回収済み"},
   {"key":"hse.fine.outstanding","category":"hse","vi":"Còn lại","en":"Outstanding","zh":"未收","ja":"残額"},
+  {"key":"hse.fine.toRefund","category":"hse","vi":"Còn phải hoàn","en":"To refund","zh":"待退还","ja":"返金予定"},
   {"key":"hse.fine.maximumHint","category":"hse","vi":"Theo hợp đồng. Dự án đầu tư công và PPP: không quá 12% giá trị phần hợp đồng bị vi phạm.","en":"As the contract states. Public investment and PPP projects: at most 12% of the breached part's value.","zh":"以合同为准。公共投资和 PPP 项目：不超过违约部分价值的 12%。","ja":"契約に基づきます。公共投資・PPP 事業は違反部分の価額の 12% までです。"},
   {"key":"hse.fine.button.propose","category":"hse","vi":"Đề xuất phạt","en":"Propose a fine","zh":"提出罚款","ja":"罰金を提案"},
   {"key":"hse.fine.button.submit","category":"hse","vi":"Gửi duyệt","en":"Send for approval","zh":"提交审批","ja":"承認を依頼"},
