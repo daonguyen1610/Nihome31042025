@@ -14,6 +14,9 @@ import {
   useProjectDocumentActions,
 } from "@/hooks/useProjectDocumentActions";
 import { ListTabs, type ListTab } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
+import { useListPage } from "@/hooks/useListPage";
+import { lastPageForTotal } from "@/lib/pagination";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
@@ -48,6 +51,7 @@ import {
 import { formatDateTime as formatDateTimeInZone, DATE_TIME_2DIGIT } from "@/lib/displaySettings";
 
 const MAX_FILES = 20;
+const PAGE_SIZE = 6;
 const BLOCKED_EXTENSIONS = new Set([
   "exe",
   "dll",
@@ -394,6 +398,13 @@ export default function ProjectDocumentsPanel({
     [documents, folderFilter, statusView, searchQuery, categoryLabel, t],
   );
 
+  const [page, setPage] = useListPage(
+    JSON.stringify([projectId, designProjectId, folderFilter, statusView, searchQuery]),
+  );
+  const lastPage = lastPageForTotal(filteredDocuments.length, PAGE_SIZE);
+  if (page > lastPage) setPage(lastPage);
+  const pageDocuments = filteredDocuments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   const hasActiveFilter =
     searchQuery.trim().length > 0 || folderFilter !== "all" || statusView !== "all";
 
@@ -609,7 +620,7 @@ export default function ProjectDocumentsPanel({
       ) : documents.length === 0 ? (
         <PageEmpty message={t("operationalProjects.documents.empty")} />
       ) : (
-        <div className="space-y-3" data-testid="project-documents-list">
+        <div className="space-y-3 [&>[role=group]]:flex-wrap" data-testid="project-documents-list">
           {documents.some(isLostOnDrive) && (
             <div
               role="alert"
@@ -685,7 +696,7 @@ export default function ProjectDocumentsPanel({
                 aria-label={t("operationalProjects.documents.field.category")}
                 className="hidden xl:block"
               >
-                <ul className="space-y-0.5 rounded-md border bg-muted/20 p-2">
+                <ul className="max-h-80 space-y-0.5 overflow-y-auto rounded-md border bg-muted/20 p-2">
                   <li>
                     <button
                       type="button"
@@ -735,13 +746,21 @@ export default function ProjectDocumentsPanel({
               </aside>
             )}
 
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-3">
               {filteredDocuments.length === 0 ? (
                 <PageNoMatches onClear={clearDocumentFilters} />
               ) : (
                 <>
+                  {lastPage > 1 && (
+                    <ListPagination
+                      page={page}
+                      pageSize={PAGE_SIZE}
+                      total={filteredDocuments.length}
+                      onPageChange={setPage}
+                    />
+                  )}
                   <div className="divide-y rounded-md border xl:hidden">
-                    {filteredDocuments.map((document) => (
+                    {pageDocuments.map((document) => (
                       <article key={document.id} className="space-y-3 p-4">
                         <div className="flex items-start gap-2">
                           <FileText
@@ -814,7 +833,7 @@ export default function ProjectDocumentsPanel({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {filteredDocuments.map((document) => (
+                        {pageDocuments.map((document) => (
                           <Fragment key={document.id}>
                             <TableRow
                               className={cn(

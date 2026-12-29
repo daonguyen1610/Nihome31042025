@@ -191,6 +191,7 @@ Người có quyền quản lý tải tệp lên một danh mục. Hệ thống 
 6. **Given** tệp đang đồng bộ, **When** thử lại hoặc xóa, **Then** server từ chối.
 7. **Given** tệp lớn hơn 8 MB, **When** mất mạng giữa chừng, **Then** hệ thống tự gửi lại phần đang dở. Chọn lại đúng tệp trong 24 giờ và giữ nguyên nội dung các ô thì gửi tiếp phần còn thiếu. Tệp đã lưu xong thì trả đúng tài liệu đã lưu, không tạo bản trùng. Đã sửa một ô hoặc đổi một tệp đính kèm thì tải lại từ đầu và lưu thành lần gửi mới.
 8. **Given** tệp thuộc Báo giá, Hợp đồng, Khảo sát, Thiết kế, Giấy phép, Nghiệm thu, Hoàn công, Bàn giao, **When** xóa ở Tài liệu dự án, **Then** server từ chối. Phải xóa hoặc thay ở màn hình gốc.
+9. **Given** dự án có nhiều tệp và thư mục, **When** mở Tài liệu dự án, **Then** mỗi trang hiện tối đa 6 tệp. Tìm kiếm và bộ lọc áp dụng cho toàn bộ danh sách rồi đưa người xem về trang đầu. Số tệp gặp sự cố và số tệp chờ hoặc đang đồng bộ tính trên mọi thư mục người xem được phép đọc ([#921](https://github.com/daonguyen1610/Nihome31042025/issues/921)).
 
 ---
 
