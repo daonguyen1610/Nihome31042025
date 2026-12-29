@@ -523,6 +523,8 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
     ? { ...(data as Record<string, unknown>), ...nested }
     : nested;
   if (data.code === "PROJECT_CANCEL_BLOCKED") return cancelBlockedMessage(t, raw);
+  if (data.code === "OPERATIONAL_PROJECT_CODE_LOCKED" && !raw.contract)
+    return t("operationalProjects.rename.locked");
   const params: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(raw))
     if (typeof value === "string" || typeof value === "number") params[name] = value;

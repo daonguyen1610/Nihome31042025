@@ -1997,6 +1997,95 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         (await second.Content.ReadAsStringAsync()).Should().Be(await first.Content.ReadAsStringAsync());
     }
 
+    // 001 FR-102: opening a project does not open its contracts.
+    [Fact]
+    public async Task DetailAndTimeline_ShowContractsOnlyWithTheContractViewPermission()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var pmId = UserIdOf(Client);
+        var tag = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var customerId = await CreateCustomerAsync();
+        var projectId = await WithDbAsync(async db =>
+        {
+            var architectId = await db.Users
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"])
+                .Select(user => user.Id)
+                .SingleAsync();
+            var project = new OperationalProject
+            {
+                Code = $"PJ-{tag}",
+                Name = "Nhà xưởng có hợp đồng hai chiều",
+                CustomerId = customerId,
+                ProjectManagerUserId = pmId,
+                CreatedByUserId = pmId,
+                UpdatedByUserId = pmId,
+            };
+            project.TeamMembers.Add(new OperationalProjectMember
+            {
+                UserId = architectId,
+                Position = "Kiến trúc sư",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = pmId,
+                UpdatedByUserId = pmId,
+            });
+            var sale = new Contract
+            {
+                ContractNumber = $"HD-B-{tag}",
+                CustomerId = customerId,
+                OperationalProject = project,
+                Direction = ContractDirection.Upstream,
+                Status = ContractStatus.Signed,
+                StartDate = new DateTime(2026, 9, 1),
+                Value = 10_000,
+            };
+            db.Contracts.AddRange(sale, new Contract
+            {
+                ContractNumber = $"HD-M-{tag}",
+                CustomerId = customerId,
+                OperationalProject = project,
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Supply,
+                Value = 4_000,
+            });
+            db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+            {
+                Contract = sale,
+                Order = 1,
+                Name = "Tạm ứng",
+                PercentValue = 20,
+            });
+            await db.SaveChangesAsync();
+            return project.Id;
+        });
+        var detailUrl = $"/api/operational-projects/{projectId}";
+
+        var managed = await ReadJsonAsync(await Client.GetAsync(detailUrl));
+        var ledger = await ReadJsonAsync(await Client.GetAsync($"/api/contracts?operationalProjectId={projectId}"));
+
+        static IEnumerable<int> Ids(JsonElement rows) =>
+            rows.EnumerateArray().Select(row => row.GetProperty("id").GetInt32());
+        Ids(managed.GetProperty("contracts")).Should().HaveCount(2)
+            .And.BeEquivalentTo(Ids(ledger.GetProperty("items")));
+        (await ReadJsonAsync(await Client.GetAsync($"{detailUrl}/timeline"))).GetArrayLength().Should().Be(1);
+
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
+        var response = await Client.GetAsync(detailUrl);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = await ReadJsonAsync(response);
+        detail.GetProperty("contracts").GetArrayLength().Should().Be(0);
+        detail.GetProperty("contractCount").GetInt32().Should().Be(2);
+        var summary = detail.GetProperty("contractSummary");
+        summary.GetProperty("upstreamCurrentValue").GetDecimal().Should().Be(0);
+        summary.GetProperty("downstreamCurrentValue").GetDecimal().Should().Be(0);
+        summary.GetProperty("scheduledPaymentAmount").GetDecimal().Should().Be(0);
+        // The project's own facts that come from the contracts stay correct.
+        detail.GetProperty("codeLocked").GetBoolean().Should().BeTrue();
+        detail.GetProperty("startFromContracts").GetBoolean().Should().BeTrue();
+        (await ReadJsonAsync(await Client.GetAsync($"{detailUrl}/timeline"))).GetArrayLength().Should().Be(0);
+    }
+
     [Fact]
     public async Task Timeline_ProjectOutsideCallerScope_IsNotFound()
     {

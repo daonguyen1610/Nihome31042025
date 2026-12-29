@@ -1,9 +1,13 @@
+using System.Text.Json.Serialization;
 using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
 
 /// <summary>One thing that still blocks a gate. The client turns <see cref="Code"/> into a plain sentence.</summary>
-public sealed record ClosureMissingItem(string Code, string? Reference = null, string? LinkUrl = null);
+public sealed record ClosureMissingItem(
+    string Code, string? Reference = null, string? LinkUrl = null,
+    // The handover or complaint behind the item, to check who may read it.
+    [property: JsonIgnore] int? RecordId = null);
 
 public sealed record ClosureHandoverFact(int Id, string Code, HandoverStatus Status);
 
@@ -115,9 +119,9 @@ public static class ProjectClosureConditions
         if (!handovers.Any(item => item.Status == HandoverStatus.HandedOver))
             missing.Add(new ClosureMissingItem(HandoverMissing, null, handoverLink));
         foreach (var open in handovers.Where(item => OpenHandoverStatuses.Contains(item.Status)))
-            missing.Add(new ClosureMissingItem(HandoverOpen, open.Code, handoverLink));
+            missing.Add(new ClosureMissingItem(HandoverOpen, open.Code, handoverLink, open.Id));
         foreach (var returned in handovers.Where(item => item.Status == HandoverStatus.ReturnedByClient))
-            missing.Add(new ClosureMissingItem(HandoverReturned, returned.Code, handoverLink));
+            missing.Add(new ClosureMissingItem(HandoverReturned, returned.Code, handoverLink, returned.Id));
         // No required group means nothing was checked; the handover record refuses that setup too.
         if (readiness.RequiredAsBuiltGroups == 0)
             missing.Add(new ClosureMissingItem(AsBuiltNotConfigured, null, "/admin/construction/asbuilt-categories"));
@@ -178,7 +182,7 @@ public static class ProjectClosureConditions
         missing.AddRange(payments.Where(item => !SettledPaymentStatuses.Contains(item.Status)).Select(item =>
             new ClosureMissingItem(PaymentRequestOpen, item.Code, $"/admin/finance/input-contracts/{item.ContractId}")));
         missing.AddRange(complaints.Where(item => item.Status != ComplaintStatus.Closed).Select(item =>
-            new ClosureMissingItem(ComplaintOpen, item.Code, "/admin/complaints")));
+            new ClosureMissingItem(ComplaintOpen, item.Code, "/admin/complaints", item.Id)));
         // Liquidation needs the HD-05 file and every instalment paid, so it is also the proof that retention is released.
         missing.AddRange(contracts
             .Where(item => item.Status is not (ContractStatus.Cancelled or ContractStatus.Liquidated))

@@ -1957,7 +1957,7 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 
 | Method | Path (tương đối) | Permission | Mục đích |
 |---|---|---|---|
-| `GET` | `/`, `/{id}`, `/{id}/timeline` | `operations.projects.view` | List theo scope; chi tiết (ETag); mốc thanh toán của các hợp đồng (chỉ đọc) |
+| `GET` | `/`, `/{id}`, `/{id}/timeline` | `operations.projects.view` | List theo scope; chi tiết (ETag); mốc thanh toán của các hợp đồng (chỉ đọc). Thiếu `crm.contracts.view` thì `contracts` và timeline rỗng, `contractSummary` bằng 0; `contractCount` vẫn là tổng số |
 | `GET`/`POST`/`PUT` | `/code-suggestion`, `/`, `/{id}` | `operations.projects.manage` | Mã đề xuất; tạo dự án Planning (`PJ-YYYY-NNNN` hoặc `code` tuỳ chọn); sửa metadata/vòng đời (không sửa mã). Đổi `customerId` bị chặn `OPERATIONAL_PROJECT_CUSTOMER_IN_USE` (tham số `opportunities`, `quotes`, `tenders`, `contracts`, `designs`) khi dự án đã có các bản ghi đó |
 | `PATCH`/`POST` | `/{id}/code`, `/{id}/code/drive-retry` | `operations.projects.rename` | Đổi mã kèm lý do và lịch sử; thử lại đổi tên thư mục Drive |
 | `GET` | `/{id}/deletion-impact` | `operations.projects.delete` | Xem trước ảnh hưởng của lần xóa |

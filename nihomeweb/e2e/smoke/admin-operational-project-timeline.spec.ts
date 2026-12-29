@@ -189,7 +189,7 @@ test("project payment timeline renders empty and maximum-length content in all l
   }
 });
 
-test("project viewer without Contract permission sees a non-clickable Contract number", async ({
+test("project viewer without contract access sees guidance in both restricted sections", async ({
   page,
   loginInBrowserAs,
   baseURL,
@@ -204,7 +204,7 @@ test("project viewer without Contract permission sees a non-clickable Contract n
       route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify([longTimelineItem("vi")]),
+        body: "[]",
       }),
   );
 
@@ -212,10 +212,10 @@ test("project viewer without Contract permission sees a non-clickable Contract n
     waitUntil: "networkidle",
   });
 
-  await expect(page.getByText("HD-2026-LONG-CONTRACT-NUMBER-0455", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: /HD-2026-LONG-CONTRACT-NUMBER-0455/ })).toHaveCount(
-    0,
-  );
+  const hidden = /2 hợp đồng ngoài phạm vi xem|2 contracts are outside your viewing scope/;
+  await expect(page.locator("#project-timeline").getByText(hidden)).toBeVisible();
+  await expect(page.locator("#project-contracts").getByText(hidden)).toBeVisible();
+  await expect(page.getByText("HD-2026-LONG-CONTRACT-NUMBER-0455")).toHaveCount(0);
 });
 
 test("project contract summary drills down to multiple contract types", async ({
