@@ -30,7 +30,24 @@ export interface CmScheduleReport {
   throughDate: string;
   points: CmScheduleReportPoint[];
 }
+export interface CmVariationOrder {
+  id: number;
+  code: string;
+  title: string;
+  contractNumber: string;
+  value: number;
+  approvedAt: string | null;
+  clientConfirmationMissing: boolean;
+}
+type ScopeTask = Pick<CmScheduleLine, "taskId" | "wbs" | "name">;
 export interface CmBaseline {
+  variationOrderId: number | null;
+  scopeChange: {
+    addedTasks: ScopeTask[];
+    removedTasks: ScopeTask[];
+    weightChanges: { taskId: number; name: string; from: number; to: number }[];
+    requiresVariationOrder: boolean;
+  } | null;
   id: number;
   version: number;
   crmRevisionId: number;
@@ -82,6 +99,8 @@ export interface CmMailPreview {
   emailEnabled: boolean;
 }
 export interface CmScheduleWorkspace {
+  inConstruction: boolean;
+  variationOrders: CmVariationOrder[];
   emailDeliveries: { id: number; baselineId: number; status: string; attemptCount: number }[];
   asOfDate: string;
   actualInputs: CmActualInput[];
@@ -107,6 +126,7 @@ export const cmScheduleApi = {
       weightBasisNote: string;
       siteManagerUserId: number;
       scheduleExtensionRequestId?: number;
+      variationOrderId?: number;
       workingDaysOfWeek: number[];
       nonWorkingDates: string[];
       items: CmScheduleLine[];

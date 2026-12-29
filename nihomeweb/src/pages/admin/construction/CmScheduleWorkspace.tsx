@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw } from "lucide-react";
+import { isAxiosError } from "axios";
+import { RefreshCw, TriangleAlert } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from "recharts";
 import {
   cmScheduleApi,
   type CmScheduleWorkspace as Workspace,
   type CmScheduleLine,
   type CmBaseline,
+  type CmVariationOrder,
   type CmSnapshot,
   type CmActualInput,
   type CmMailPreview,
@@ -42,10 +44,94 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConstructionStatusBadge } from "./constructionUi";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
+import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 
 const NO_EXTENSION = "none";
+const NO_VO = "none";
+
+function orderLabel(order: CmVariationOrder) {
+  return [order.code, order.title, order.contractNumber].join(" · ");
+}
+
+function ConfirmationWarning() {
+  const { t } = useI18n();
+  return (
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-md bg-warning-soft p-2 text-sm text-warning-strong"
+    >
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {t("cmSchedule.confirmationMissing")}
+    </p>
+  );
+}
+
+function VersionChanges({ row, data }: { row: CmBaseline; data: Workspace }) {
+  const { t, lang } = useI18n();
+  const order = data.variationOrders.find((x) => x.id === row.variationOrderId);
+  const scope = row.scopeChange;
+  if (
+    !order &&
+    !scope?.addedTasks.length &&
+    !scope?.removedTasks.length &&
+    !scope?.weightChanges.length
+  )
+    return null;
+  const versions = order
+    ? data.baselines.filter((x) => x.id !== row.id && x.variationOrderId === order.id)
+    : [];
+  const weight = (value: number) => formatNumber(value, null, { maximumFractionDigits: 4 });
+  return (
+    <div className="space-y-2 text-sm [overflow-wrap:anywhere]">
+      {order && (
+        <>
+          <p className="font-medium">{orderLabel(order)}</p>
+          <p>
+            {t("cmSchedule.voValue", { value: formatMoney(order.value) })}
+            {order.approvedAt && (
+              <> · {t("cmSchedule.voApproved", { date: formatDate(order.approvedAt, lang) })}</>
+            )}
+          </p>
+          {versions.length > 0 && (
+            <p>
+              {t("cmSchedule.voVersions", { versions: versions.map((x) => x.version).join(", ") })}
+            </p>
+          )}
+          {order.clientConfirmationMissing && <ConfirmationWarning />}
+        </>
+      )}
+      {scope &&
+        (["addedTasks", "removedTasks"] as const).map(
+          (key) =>
+            scope[key].length > 0 && (
+              <div key={key}>
+                <p className="font-medium">{t(`cmSchedule.${key}`)}</p>
+                <ul>
+                  {scope[key].map((task) => (
+                    <li key={task.taskId}>
+                      {task.wbs} {task.name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ),
+        )}
+      {scope && scope.weightChanges.length > 0 && (
+        <div>
+          <p className="font-medium">{t("cmSchedule.weightChanges")}</p>
+          <ul className="tabular-nums">
+            {scope.weightChanges.map((task) => (
+              <li key={task.taskId}>
+                {task.name} · {weight(task.from)}% → {weight(task.to)}%
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const CM_STATUS_TONE = {
   Draft: "muted",
@@ -82,6 +168,8 @@ export function CmScheduleWorkspace({
   const [reason, setReason] = useState("");
   const [siteManager, setSiteManager] = useState("");
   const [extensionId, setExtensionId] = useState(NO_EXTENSION);
+  const [voId, setVoId] = useState(NO_VO);
+  const draftOrder = data?.variationOrders.find((x) => String(x.id) === voId);
   const [decision, setDecision] = useState<CmBaseline | null>(null);
   const [note, setNote] = useState("");
   const [recovery, setRecovery] = useState<CmSnapshot | null>(null);
@@ -128,7 +216,28 @@ export function CmScheduleWorkspace({
       done?.();
       refresh();
     } catch (cause) {
-      setError(uiError(cause));
+      const failure = isAxiosError<{
+        code: string;
+        values?: { addedTasks: string[]; removedTasks: string[] };
+      }>(cause)
+        ? cause.response?.data
+        : undefined;
+      if (
+        failure?.code === "CM_SCHEDULE_variationOrderRequired" ||
+        failure?.code === "CM_SCHEDULE_variationOrderInvalid"
+      ) {
+        const details = (["addedTasks", "removedTasks"] as const).map((key) => {
+          const tasks = failure.values?.[key];
+          return tasks?.length ? [t(`cmSchedule.${key}`), tasks.join(", ")].join(" · ") : null;
+        });
+        setError(
+          [uiError(cause), !createOpen && t("cmSchedule.replaceDraft"), ...details]
+            .filter(Boolean)
+            .join("\n"),
+        );
+      } else {
+        setError(uiError(cause));
+      }
     } finally {
       setBusy(false);
     }
@@ -377,6 +486,7 @@ export function CmScheduleWorkspace({
               )}
             </div>
           )}
+          {selected && <VersionChanges row={selected} data={data} />}
           <div className="flex flex-wrap gap-3 items-end">
             {data.baselines.length > 0 && (
               <div className="w-full space-y-1.5 sm:w-80">
@@ -422,6 +532,7 @@ export function CmScheduleWorkspace({
                     setReason("");
                     setSiteManager("");
                     setExtensionId(NO_EXTENSION);
+                    setVoId(NO_VO);
                     setWeightBasisNote("");
                     setWorkingDays([1, 2, 3, 4, 5, 6]);
                     setNonWorkingDates([]);
@@ -1027,6 +1138,28 @@ export function CmScheduleWorkspace({
                 ))}
               </SelectContent>
             </Select>
+            {data?.inConstruction && (
+              <div className="space-y-1.5">
+                <Label htmlFor="cm-vo">{t("cmSchedule.variationOrder")}</Label>
+                <Select value={voId} onValueChange={setVoId}>
+                  <SelectTrigger id="cm-vo" aria-describedby="cm-vo-hint" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_VO}>{t("cmSchedule.noVo")}</SelectItem>
+                    {data.variationOrders.map((order) => (
+                      <SelectItem key={order.id} value={String(order.id)}>
+                        {orderLabel(order)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p id="cm-vo-hint" className="text-sm text-muted-foreground">
+                  {t("cmSchedule.voHint")}
+                </p>
+                {draftOrder?.clientConfirmationMissing && <ConfirmationWarning />}
+              </div>
+            )}
             <Label htmlFor="cm-weight-basis">
               {t("cmSchedule.weightBasisNote")} <span aria-hidden>*</span>
             </Label>
@@ -1173,7 +1306,10 @@ export function CmScheduleWorkspace({
           </div>
           <DialogFooter className="flex-col sm:flex-col sm:items-end [overflow-wrap:anywhere]">
             {error && (
-              <p role="alert" className="w-full text-sm text-destructive">
+              <p
+                role="alert"
+                className="max-h-32 w-full overflow-y-auto whitespace-pre-line text-destructive"
+              >
                 {error}
               </p>
             )}
@@ -1191,6 +1327,7 @@ export function CmScheduleWorkspace({
                       changeReason: reason,
                       weightBasisNote,
                       siteManagerUserId: Number(siteManager),
+                      variationOrderId: data?.inConstruction ? draftOrder?.id : undefined,
                       scheduleExtensionRequestId:
                         extensionId === NO_EXTENSION ? undefined : Number(extensionId),
                       workingDaysOfWeek: workingDays,
@@ -1212,6 +1349,7 @@ export function CmScheduleWorkspace({
             <DialogTitle>{t("cmSchedule.review")}</DialogTitle>
             <DialogDescription>{t("cmSchedule.independent")}</DialogDescription>
           </DialogHeader>
+          {decision && data && <VersionChanges row={decision} data={data} />}
           <Label htmlFor="cm-review-note">{t("cmSchedule.reason")}</Label>
           <Textarea
             id="cm-review-note"

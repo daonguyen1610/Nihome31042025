@@ -380,6 +380,110 @@
     "ja": "有効な案件メンバーを現場責任者として選択してください。その本人が回復計画を入力します。"
   },
   {
+    "key": "cmSchedule.variationOrder",
+    "category": "construction",
+    "vi": "Lệnh phát sinh (VO)",
+    "en": "Variation order (VO)",
+    "zh": "变更令（VO）",
+    "ja": "変更指示書（VO）"
+  },
+  {
+    "key": "cmSchedule.noVo",
+    "category": "construction",
+    "vi": "Không chọn VO",
+    "en": "No VO selected",
+    "zh": "未选择变更令",
+    "ja": "変更指示書を選択しない"
+  },
+  {
+    "key": "cmSchedule.voHint",
+    "category": "construction",
+    "vi": "Khi thêm hoặc bỏ công việc có tỷ trọng, hãy chọn VO đã duyệt của dự án.",
+    "en": "Select an approved VO for this project when adding or removing weighted tasks.",
+    "zh": "增减有权重的任务时，请选择本项目已批准的变更令。",
+    "ja": "重み付きの作業を追加または削除する場合は、このプロジェクトで承認済みの変更指示書を選んでください。"
+  },
+  {
+    "key": "cmSchedule.confirmationMissing",
+    "category": "construction",
+    "vi": "VO này làm thay đổi giá hợp đồng. Chủ đầu tư chưa xác nhận thay đổi này.",
+    "en": "This VO changes the contract price. The client has yet to confirm the change.",
+    "zh": "此变更令会调整合同价款，业主尚未确认。",
+    "ja": "この変更指示書に伴う契約金額の変更は、発注者の確認待ちです。"
+  },
+  {
+    "key": "cmSchedule.voValue",
+    "category": "construction",
+    "vi": "Giá trị VO {value}",
+    "en": "VO value {value}",
+    "zh": "变更金额 {value}",
+    "ja": "変更金額 {value}"
+  },
+  {
+    "key": "cmSchedule.voApproved",
+    "category": "construction",
+    "vi": "Duyệt ngày {date}",
+    "en": "Approved on {date}",
+    "zh": "批准日期 {date}",
+    "ja": "承認日 {date}"
+  },
+  {
+    "key": "cmSchedule.voVersions",
+    "category": "construction",
+    "vi": "Các phiên bản khác dùng VO này: {versions}",
+    "en": "Other versions using this VO: {versions}",
+    "zh": "使用此变更令的其他版本：{versions}",
+    "ja": "この変更指示書を使用した他のバージョン：{versions}"
+  },
+  {
+    "key": "cmSchedule.addedTasks",
+    "category": "construction",
+    "vi": "Công việc thêm vào",
+    "en": "Tasks added",
+    "zh": "新增任务",
+    "ja": "追加した作業"
+  },
+  {
+    "key": "cmSchedule.removedTasks",
+    "category": "construction",
+    "vi": "Công việc đã bỏ",
+    "en": "Tasks removed",
+    "zh": "移除的任务",
+    "ja": "削除した作業"
+  },
+  {
+    "key": "cmSchedule.weightChanges",
+    "category": "construction",
+    "vi": "Thay đổi tỷ trọng",
+    "en": "Weight changes",
+    "zh": "权重变化",
+    "ja": "重みの変更"
+  },
+  {
+    "key": "cmSchedule.error.variationOrderRequired",
+    "category": "construction",
+    "vi": "Phạm vi công việc đã thay đổi. Hãy chọn một VO đã duyệt của dự án.",
+    "en": "The scope has changed. Select an approved VO for this project.",
+    "zh": "工作范围已变更。请选择本项目已批准的变更令。",
+    "ja": "作業範囲が変わりました。このプロジェクトで承認済みの変更指示書を選んでください。"
+  },
+  {
+    "key": "cmSchedule.error.variationOrderInvalid",
+    "category": "construction",
+    "vi": "Không thể dùng VO này. Hãy chọn một VO đã duyệt của dự án.",
+    "en": "This VO is unavailable. Select an approved VO for this project.",
+    "zh": "此变更令不可用。请选择本项目已批准的变更令。",
+    "ja": "この変更指示書は使用できません。このプロジェクトで承認済みの変更指示書を選んでください。"
+  },
+  {
+    "key": "cmSchedule.replaceDraft",
+    "category": "construction",
+    "vi": "Hãy hủy bản nháp và tạo bản mới với VO đã duyệt.",
+    "en": "Cancel the draft and create a new one with an approved VO.",
+    "zh": "请取消草稿并使用已批准的变更令新建草稿。",
+    "ja": "下書きを取り消し、承認済みの変更指示書を指定して新しく作成してください。"
+  },
+  {
     "key": "cmSchedule.error.reasonRequired",
     "category": "construction",
     "vi": "Nhập lý do từ 3 đến 2,000 ký tự, ví dụ: Điều chỉnh mốc bàn giao kết cấu.",
