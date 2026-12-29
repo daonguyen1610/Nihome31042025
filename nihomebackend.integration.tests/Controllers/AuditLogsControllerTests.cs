@@ -21,6 +21,43 @@ public class AuditLogsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Summary_WithoutAuditPermission_ReturnsForbidden()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsCustomerAsync);
+        (await Client.GetAsync("/api/audit-logs/summary")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Summary_CountsEventsPerActionFromTheGivenDate()
+    {
+        var action = $"test.summary.{Guid.NewGuid():N}";
+        await WithDbAsync(async db =>
+        {
+            foreach (var daysAgo in new[] { 0, 1, 40 })
+            {
+                db.AuditLogs.Add(new AuditLog
+                {
+                    AuditId = Guid.NewGuid().ToString("N"),
+                    CreatedAt = DateTime.UtcNow.AddDays(-daysAgo),
+                    Action = action,
+                });
+            }
+            await db.SaveChangesAsync();
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var summary = await Client.GetFromJsonAsync<SummaryBody>(
+            $"/api/audit-logs/summary?from={DateTime.UtcNow.AddDays(-7):yyyy-MM-dd}");
+
+        summary!.Items.Should().ContainSingle(i => i.Action == action).Which.Count.Should().Be(2);
+        summary.Total.Should().Be(summary.Items.Sum(i => i.Count));
+    }
+
+    private sealed record SummaryBody(int Total, List<SummaryItem> Items);
+
+    private sealed record SummaryItem(string Action, int Count);
+
+    [Fact]
     public async Task GetConfig_AsAdmin_ReturnsOk()
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);

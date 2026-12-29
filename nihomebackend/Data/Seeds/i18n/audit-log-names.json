@@ -5294,5 +5294,69 @@
     "en": "Delete resource request",
     "zh": "删除资源申请",
     "ja": "資源依頼を削除"
+  },
+  {
+    "key": "dash.activity.title",
+    "category": "dash",
+    "vi": "Nhật ký hoạt động",
+    "en": "Activity log",
+    "zh": "活动日志",
+    "ja": "操作ログ"
+  },
+  {
+    "key": "dash.activity.filter",
+    "category": "dash",
+    "vi": "Lọc theo hành động",
+    "en": "Filter by action",
+    "zh": "按操作筛选",
+    "ja": "操作で絞り込む"
+  },
+  {
+    "key": "dash.activity.days7",
+    "category": "dash",
+    "vi": "7 ngày",
+    "en": "7 days",
+    "zh": "7 天",
+    "ja": "7日間"
+  },
+  {
+    "key": "dash.activity.days30",
+    "category": "dash",
+    "vi": "30 ngày",
+    "en": "30 days",
+    "zh": "30 天",
+    "ja": "30日間"
+  },
+  {
+    "key": "dash.activity.other",
+    "category": "dash",
+    "vi": "Khác",
+    "en": "Other",
+    "zh": "其他",
+    "ja": "その他"
+  },
+  {
+    "key": "dash.activity.total",
+    "category": "dash",
+    "vi": "lượt thao tác",
+    "en": "events",
+    "zh": "次操作",
+    "ja": "件の操作"
+  },
+  {
+    "key": "dash.activity.empty",
+    "category": "dash",
+    "vi": "Chưa có thao tác nào trong khoảng này.",
+    "en": "No activity in this period.",
+    "zh": "此期间没有活动。",
+    "ja": "この期間の操作はありません。"
+  },
+  {
+    "key": "dash.activity.openLog",
+    "category": "dash",
+    "vi": "Mở nhật ký",
+    "en": "Open the log",
+    "zh": "打开日志",
+    "ja": "ログを開く"
   }
 ]
