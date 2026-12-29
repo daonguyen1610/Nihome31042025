@@ -51,6 +51,7 @@ const FIELDS: Record<FormAction, Field[]> = {
   dispute: ["reason"],
   resolve: ["amount", "document"],
   collect: ["amount", "document"],
+  reverse: ["reason"],
 };
 
 const emptyValues = () => ({
@@ -84,10 +85,17 @@ export function HseFinePanel({
   const onBehalfOf = useOnBehalfDecisions();
   const userId = useAppSelector((state) => state.auth.user?.userId);
   const canConfirm = has(ADMIN_PERMS.constructionHseConfirm);
+  const canCollect = has(ADMIN_PERMS.financePaymentsManage);
+  const canReverse = has(ADMIN_PERMS.financeCorrectionsReverse);
+  const readOnly = !!record.archivedAt || record.status === "Cancelled";
   const [fines, setFines] = useState<HseFine[]>([]);
   const [contracts, setContracts] = useState<HseFineContract[]>([]);
   const [approvers, setApprovers] = useState<{ id: number; name: string }[]>([]);
-  const [form, setForm] = useState<{ fine: HseFine | null; action: FormAction } | null>(null);
+  const [form, setForm] = useState<{
+    fine: HseFine | null;
+    action: FormAction;
+    collection?: HseFine["events"][number];
+  } | null>(null);
   const [values, setValues] = useState(emptyValues);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,10 +112,16 @@ export function HseFinePanel({
     void load();
   }, [load]);
 
-  const open = async (fine: HseFine | null, action: FormAction) => {
+  const open = async (
+    fine: HseFine | null,
+    action: FormAction,
+    collection?: HseFine["events"][number],
+  ) => {
     setError(null);
     setValues(emptyValues());
-    setForm({ fine, action });
+    setForm({ fine, action, collection });
+    setApprovers([]);
+    setContracts([]);
     try {
       if (action === "propose")
         setContracts((await adminApi.getHseFineContracts(projectId, record.id)).data);
@@ -138,6 +152,7 @@ export function HseFinePanel({
       } else {
         await adminApi.actOnHseFine(projectId, record.id, fine.id, action as HseFineAction, {
           rowVersion: fine.rowVersion,
+          collectionId: form.collection?.id,
           approverUserId: values.approverId ? Number(values.approverId) : undefined,
           reason: values.reason || undefined,
           notifiedOn: action === "notify" ? values.notifiedOn : undefined,
@@ -157,24 +172,30 @@ export function HseFinePanel({
     }
   };
 
+  const canDecide = (fine: HseFine) =>
+    has(ADMIN_PERMS.constructionHseFineApprove) &&
+    (fine.approverUserId === userId || onBehalfOf("HseFine", fine.id) !== null);
+
   const actionsFor = (fine: HseFine): HseFineAction[] => {
-    const decides =
-      has(ADMIN_PERMS.constructionHseFineApprove) &&
-      (fine.approverUserId === userId || onBehalfOf("HseFine", fine.id) !== null);
     const actions: HseFineAction[] = [];
-    if (fine.status === "PendingApproval" && decides) actions.push("approve", "reject");
-    if (fine.status === "Disputed" && decides) actions.push("resolve");
+    if (fine.status === "PendingApproval" && canDecide(fine)) actions.push("approve", "reject");
+    if (fine.status === "Disputed" && canDecide(fine)) actions.push("resolve");
+    if (canCollect && fine.status === "Approved" && fine.available > 0) actions.push("collect");
     if (!canConfirm) return actions;
     if (fine.status === "Proposed" && fine.proposedByUserId === userId) actions.push("submit");
     if (fine.status === "Proposed" || fine.status === "PendingApproval") actions.push("cancel");
     if (fine.status === "Approved" || fine.status === "Collected") {
-      if (!fine.notifiedOn) actions.push("notify");
-      else if (!fine.consentDocumentId) actions.push("consent");
-      if (fine.status === "Approved" && fine.available > 0) actions.push("collect");
+      if (!fine.notifiedOn || !fine.hasLiveAllocation) actions.push("notify");
+      if (fine.notifiedOn && !fine.consentDocumentId) actions.push("consent");
       actions.push("dispute");
     }
     return actions;
   };
+
+  const actionLabel = (action: FormAction, fine: HseFine | null) =>
+    action === "notify" && fine?.notifiedOn
+      ? t("hse.fine.button.renotify")
+      : t(`hse.fine.button.${action}`);
 
   const set = (patch: Partial<ReturnType<typeof emptyValues>>) =>
     setValues((current) => ({ ...current, ...patch }));
@@ -186,27 +207,25 @@ export function HseFinePanel({
       (event) =>
         event.documentId === file.documentId &&
         ((form.action === "consent" && event.action === "Notify") ||
-          (form.action === "collect" && event.action === "Collect")),
+          (form.action === "collect" && event.action === "Collect" && !event.reversed)),
     );
   });
   const currency =
     form?.fine?.currency ??
     contracts.find((item) => item.id === Number(values.contractId))?.currency;
 
-  const ready =
-    !!form &&
-    FIELDS[form.action].every((field) => {
-      if (field === "contract") return !!values.contractId;
-      if (field === "penaltyClause") return !!values.penaltyClause.trim();
-      if (field === "deductionClause") return !!values.deductionClause.trim();
-      if (field === "maximumAmount") return values.maximumAmount > 0;
-      if (field === "amount") return form.action === "resolve" || values.amount > 0;
-      if (field === "approver") return !!values.approverId;
-      if (field === "reason") return values.reason.trim().length >= 3;
-      if (field === "document") return !!values.documentId;
-      if (field === "replyDueOn") return !!values.replyDueOn;
-      return !!values.notifiedOn;
-    });
+  const repeatNotice = form?.action === "notify" && !!form.fine?.notifiedOn;
+  const fields: Field[] = form ? FIELDS[form.action] : [];
+  const required: Field[] = repeatNotice ? [...fields, "reason"] : fields;
+  const missing = required.find((field) => {
+    if (field === "contract") return !values.contractId;
+    if (field === "approver") return !values.approverId;
+    if (field === "document") return !values.documentId;
+    if (field === "reason") return values.reason.trim().length < 3;
+    if (field === "maximumAmount") return values.maximumAmount <= 0;
+    if (field === "amount") return form?.action !== "resolve" && values.amount <= 0;
+    return !values[field].trim();
+  });
 
   // The label and its control share `id`, which the field label check reads.
   const control = (field: Field, id: string) => {
@@ -256,6 +275,9 @@ export function HseFinePanel({
                 ))}
               </SelectContent>
             </Select>
+            {!canManage && !values.documentId && (
+              <p className="text-sm text-muted-foreground">{t("hse.fine.askUpload")}</p>
+            )}
             {canManage && (
               <HseUpload
                 projectId={projectId}
@@ -310,9 +332,26 @@ export function HseFinePanel({
 
   const formView = form && (
     <div className="space-y-3 rounded-md border border-border p-3">
-      <h4 className="text-sm font-semibold">{t(`hse.fine.button.${form.action}`)}</h4>
-      {FIELDS[form.action].map((field) => {
-        const id = `hse-fine-${field}`;
+      <h4 className="text-sm font-semibold">{actionLabel(form.action, form.fine)}</h4>
+      {form.action === "collect" && form.fine && (
+        <p className="text-sm text-muted-foreground">
+          {t("hse.fine.collectLimit", {
+            amount: formatMoney(form.fine.available, form.fine.currency),
+          })}{" "}
+          {t("hse.fine.cashFlowExclusion")}
+        </p>
+      )}
+      {repeatNotice && (
+        <p className="text-sm text-muted-foreground">{t("hse.fine.clearsConsent")}</p>
+      )}
+      {form.collection && form.fine && (
+        <p className="break-words text-sm">
+          {formatMoney(form.collection.amount!, form.fine.currency)} ·{" "}
+          {fileNames.get(form.collection.documentId!)}
+        </p>
+      )}
+      {required.map((field) => {
+        const id = `hse-fine-${record.id}-${field}`;
         const label = t(`hse.fine.field.${field}`);
         return (
           <div key={field} className="space-y-1.5">
@@ -334,12 +373,23 @@ export function HseFinePanel({
           {error}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      {missing && !error && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {missing === "reason"
+            ? t("hse.fine.error.REASON")
+            : missing === "contract" && !contracts.length
+              ? t("hse.fine.error.CONTRACT")
+              : missing === "amount" || missing === "maximumAmount"
+                ? t("hse.fine.error.AMOUNT")
+                : t("hse.fine.completeField", { field: t(`hse.fine.field.${missing}`) })}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" disabled={busy} onClick={() => setForm(null)}>
           {t("hse.fine.close")}
         </Button>
-        <Button type="button" disabled={busy || !ready} onClick={() => void save()}>
-          {t(`hse.fine.button.${form.action}`)}
+        <Button type="button" disabled={busy || !!missing} onClick={() => void save()}>
+          {busy ? t("common.saving") : actionLabel(form.action, form.fine)}
         </Button>
       </div>
     </div>
@@ -349,12 +399,25 @@ export function HseFinePanel({
     <section className="min-w-0 space-y-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{t("hse.fine.title")}</h3>
-        {canConfirm && !record.archivedAt && !form && (
+        {canManage && !readOnly && !form && fines.length > 0 && (
+          <HseUpload
+            projectId={projectId}
+            record={record}
+            kind="FineDocument"
+            label={t("hse.fine.upload")}
+            onChanged={onRecordChanged}
+          />
+        )}
+        {canConfirm && !readOnly && !form && (
           <Button type="button" variant="outline" size="sm" onClick={() => open(null, "propose")}>
             {t("hse.fine.button.propose")}
           </Button>
         )}
       </div>
+      {readOnly && <p className="text-sm text-muted-foreground">{t("hse.fine.readOnly")}</p>}
+      {!readOnly && !canConfirm && (
+        <p className="text-sm text-muted-foreground">{t("hse.fine.confirmPermission")}</p>
+      )}
       {!fines.length && !form && (
         <p className="text-sm text-muted-foreground">{t("hse.fine.empty")}</p>
       )}
@@ -391,6 +454,21 @@ export function HseFinePanel({
             {fine.status === "Approved" && fine.outstanding > 0 && fine.available === 0 && (
               <p className="text-sm text-muted-foreground">{t("hse.fine.held")}</p>
             )}
+            {!readOnly && fine.status === "Proposed" && fine.proposedByUserId !== userId && (
+              <p className="text-sm text-muted-foreground">{t("hse.fine.proposerOnly")}</p>
+            )}
+            {!readOnly && fine.status === "PendingApproval" && !canDecide(fine) && (
+              <p className="text-sm text-muted-foreground">{t("hse.fine.error.NOT_APPROVER")}</p>
+            )}
+            {!readOnly && fine.status === "Disputed" && (
+              <p className="text-sm text-muted-foreground">{t("hse.fine.disputeHold")}</p>
+            )}
+            {!readOnly && fine.status === "Approved" && fine.available > 0 && !canCollect && (
+              <p className="text-sm text-muted-foreground">{t("hse.fine.financeCollects")}</p>
+            )}
+            {!readOnly && canConfirm && fine.notifiedOn && fine.hasLiveAllocation && (
+              <p className="text-sm text-muted-foreground">{t("hse.fine.error.NOTICE_LOCKED")}</p>
+            )}
             <details className="text-sm">
               <summary className="cursor-pointer text-muted-foreground">
                 {t("hse.fine.details")}
@@ -410,9 +488,10 @@ export function HseFinePanel({
                 <dd>{formatMoney(fine.maximumAmount, fine.currency)}</dd>
               </dl>
               <ol className="mt-2 space-y-1 border-l border-border pl-3">
-                {fine.events.map((event, index) => (
-                  <li key={index} className="break-words">
+                {fine.events.map((event) => (
+                  <li key={event.id} className="break-words">
                     {t(`hse.fine.event.${event.action}`)}
+                    {event.reversed && <strong> · {t("hse.fine.reversed")}</strong>}
                     {event.amount != null && ` · ${formatMoney(event.amount, fine.currency)}`}
                     {event.documentId != null && (
                       <span className="block">{fileNames.get(event.documentId)}</span>
@@ -421,11 +500,30 @@ export function HseFinePanel({
                       {formatDateTime(event.createdAt, lang)} · {event.userName}
                       {event.reason ? ` · ${event.reason}` : ""}
                     </span>
+                    {event.action === "Collect" &&
+                      !event.reversed &&
+                      !readOnly &&
+                      !form &&
+                      (fine.status === "Approved" || fine.status === "Collected") &&
+                      (canReverse ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => open(fine, "reverse", event)}
+                        >
+                          {t("hse.fine.button.reverse")}
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {t("hse.fine.reversePermission")}
+                        </span>
+                      ))}
                   </li>
                 ))}
               </ol>
             </details>
-            {!record.archivedAt && !form && (
+            {!readOnly && !form && (
               <div className="flex flex-wrap gap-2">
                 {actionsFor(fine).map((action) => (
                   <Button
@@ -435,7 +533,7 @@ export function HseFinePanel({
                     variant="outline"
                     onClick={() => open(fine, action)}
                   >
-                    {t(`hse.fine.button.${action}`)}
+                    {actionLabel(action, fine)}
                   </Button>
                 ))}
               </div>

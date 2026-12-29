@@ -874,9 +874,11 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   }}
                 />
                 {detail.recordType === "Violation" &&
-                  ["Confirmed", "Remediated", "Closed"].includes(detail.status) &&
+                  ["Confirmed", "Remediated", "Closed", "Cancelled"].includes(detail.status) &&
                   (has(ADMIN_PERMS.constructionHseConfirm) ||
-                    has(ADMIN_PERMS.constructionHseFineApprove)) && (
+                    has(ADMIN_PERMS.constructionHseFineApprove) ||
+                    has(ADMIN_PERMS.financePaymentsManage) ||
+                    has(ADMIN_PERMS.financeCorrectionsReverse)) && (
                     <HseFinePanel
                       key={`fine-${detail.id}`}
                       projectId={projectId}

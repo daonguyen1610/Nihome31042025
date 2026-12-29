@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { Button } from "@/components/ui/button";
 import { useUiError } from "@/hooks/useUiError";
@@ -32,6 +32,7 @@ export function HseUpload({
   const { t } = useI18n();
   const uiError = useUiError();
   const input = useRef<HTMLInputElement>(null);
+  const inputId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Declarations and investigation minutes are papers, so they may also come as PDF.
@@ -65,13 +66,16 @@ export function HseUpload({
 
   return (
     <div className="space-y-2">
+      <label htmlFor={inputId} className="sr-only">
+        {label}
+      </label>
       <input
+        id={inputId}
         ref={input}
         type="file"
         hidden
         multiple
         accept={paper ? ".pdf,.jpg,.jpeg,.png,.mp4,.mov" : ".jpg,.jpeg,.png,.mp4,.mov"}
-        aria-label={label}
         onChange={(event) => {
           const chosen = Array.from(event.target.files ?? []);
           event.target.value = "";

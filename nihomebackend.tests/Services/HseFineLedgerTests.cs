@@ -1,3 +1,5 @@
+using Moq;
+using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
@@ -21,6 +23,133 @@ public sealed class HseFineLedgerTests
         NotifiedOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-7)),
         ConsentDocumentId = 10,
     };
+
+    private static async Task<HseFine> SavedFineAsync(AppDbContext db)
+    {
+        var fine = Fine(100);
+        fine.Contract = new Contract { Id = fine.ContractId };
+        fine.HseViolation = new HseViolation
+        {
+            OperationalProjectId = 1,
+            Status = HseViolationStatus.Confirmed,
+            Evidences = [new HseViolationEvidence { Kind = HseEvidenceKind.FineDocument, ProjectDocumentId = 5 }],
+        };
+        db.HseFines.Add(fine);
+        await db.SaveChangesAsync();
+        return fine;
+    }
+
+    private static Task<HseFineResponse?> ActAsync(
+        AppDbContext db,
+        HseFine fine,
+        HseFineAction action,
+        HseFineActionRequest request)
+    {
+        request.RowVersion = CrmConcurrency.Encode(fine.RowVersion);
+        var service = new HseFineService(db, Mock.Of<IPermissionService>(), Mock.Of<IProjectAccessService>());
+        return service.ActAsync(1, fine.HseViolationId, fine.Id, action, request, 3, 3, default);
+    }
+
+    [Fact]
+    public async Task ReversingACollectionRestoresTheBalanceAndReleasesOnlyThatUseOfTheReceipt()
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        var fine = await SavedFineAsync(db);
+        var receipt = new HseFineActionRequest { DocumentId = 5, Amount = 40 };
+        await ActAsync(db, fine, HseFineAction.Collect, receipt);
+        var original = Assert.Single(fine.Events);
+        var reverse = new HseFineActionRequest { CollectionId = original.Id, Reason = "Wrong amount" };
+        await ActAsync(db, fine, HseFineAction.Reverse, reverse);
+        Assert.Equal(0m, HseFineLedger.Received(fine));
+        Assert.Equal(40m, original.Amount);
+        Assert.True(HseFineLedger.Reversed(fine, original));
+
+        receipt.Amount = 25;
+        var corrected = await ActAsync(db, fine, HseFineAction.Collect, receipt);
+        Assert.Equal(25m, HseFineLedger.Received(fine));
+        Assert.False(corrected!.Events.Last().Reversed);
+        var duplicate = await Assert.ThrowsAsync<HseViolationOperationException>(() =>
+            ActAsync(db, fine, HseFineAction.Collect, receipt));
+        Assert.Equal("HSE_FINE_RECEIPT_USED", duplicate.Code);
+    }
+
+    [Theory]
+    [InlineData(HseViolationStatus.Confirmed, HseFineStatus.Disputed, false)]
+    [InlineData(HseViolationStatus.Cancelled, HseFineStatus.Approved, false)]
+    [InlineData(HseViolationStatus.Closed, HseFineStatus.Approved, true)]
+    public async Task ReversalRequiresAnActiveViolationAndAnUndisputedFine(
+        HseViolationStatus violationStatus,
+        HseFineStatus fineStatus,
+        bool archived)
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        var fine = await SavedFineAsync(db);
+        await ActAsync(db, fine, HseFineAction.Collect, new() { DocumentId = 5, Amount = 100 });
+        fine.Status = fineStatus;
+        fine.HseViolation.Status = violationStatus;
+        if (archived) fine.HseViolation.ArchivedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        var request = new HseFineActionRequest { CollectionId = fine.Events.Single().Id, Reason = "Wrong receipt" };
+        Task Reverse() => ActAsync(db, fine, HseFineAction.Reverse, request);
+        if (archived)
+        {
+            var error = await Assert.ThrowsAsync<RecordArchiveException>(Reverse);
+            Assert.Equal(RecordArchiving.ArchivedCode, error.Code);
+        }
+        else
+        {
+            var error = await Assert.ThrowsAsync<HseViolationOperationException>(Reverse);
+            Assert.Equal("HSE_FINE_STATE", error.Code);
+        }
+        Assert.Single(fine.Events);
+        Assert.Equal(100m, HseFineLedger.Received(fine));
+    }
+
+    [Theory]
+    [InlineData(PaymentRequestStatus.ReadyForApproval)]
+    [InlineData(PaymentRequestStatus.Approved)]
+    [InlineData(PaymentRequestStatus.Paid)]
+    public async Task NoticeCannotBeReplacedUntilTheAllocationIsSuperseded(PaymentRequestStatus status)
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        var fine = await SavedFineAsync(db);
+        var payment = Payment(40);
+        payment.Status = status;
+        fine.Events.Add(new HseFineEvent
+        {
+            Action = HseFineAction.Allocate,
+            PaymentRequest = payment,
+            RevisionNumber = payment.RevisionNumber,
+            Amount = 40,
+        });
+        await db.SaveChangesAsync();
+        var today = await DisplaySettings.TodayAsync(db, default);
+        var notice = new HseFineActionRequest
+        {
+            DocumentId = 5,
+            NotifiedOn = today,
+            ReplyDueOn = today.AddDays(2),
+            Reason = "Wrong deadline",
+        };
+
+        var locked = await Assert.ThrowsAsync<HseViolationOperationException>(() =>
+            ActAsync(db, fine, HseFineAction.Notify, notice));
+        Assert.Equal("HSE_FINE_NOTICE_LOCKED", locked.Code);
+        Assert.Equal(10L, fine.ConsentDocumentId);
+
+        payment.RevisionNumber++;
+        await db.SaveChangesAsync();
+        notice.Reason = " ";
+        var missing = await Assert.ThrowsAsync<HseViolationOperationException>(() =>
+            ActAsync(db, fine, HseFineAction.Notify, notice));
+        Assert.Equal("HSE_FINE_REASON", missing.Code);
+        notice.Reason = "Wrong deadline";
+        var result = await ActAsync(db, fine, HseFineAction.Notify, notice);
+        Assert.Null(result!.ConsentDocumentId);
+        Assert.False(result.Eligible);
+        Assert.Equal(notice.ReplyDueOn, result.ReplyDueOn);
+    }
 
     [Fact]
     public void DeductionNeedsNoticeAndConsentOrAnExpiredDeadline()

@@ -1915,7 +1915,8 @@ Nhân viên Phòng CM
 2. Chọn **Gửi duyệt**, chọn người duyệt rồi gửi.
 3. Sau khi duyệt, chọn **Ghi đã thông báo**. Nhập ngày gửi, hạn phản hồi và đính kèm thông báo đã gửi cho thầu phụ.
 4. Nếu thầu phụ đồng ý bằng văn bản, chọn **Ghi thầu phụ đồng ý** và đính kèm văn bản đó. Nếu thầu phụ phản đối, chọn **Ghi tranh chấp** và nhập lý do.
-5. Khi thu tiền ngoài đợt thanh toán, chọn **Ghi khoản thu riêng**. Nhập số đã thu và đính kèm chứng từ chưa dùng. Chỉ thu phần còn lại sau khi trừ số mà các đề nghị chờ duyệt hoặc chờ chi đã giữ.
+5. Nếu ghi sai thông báo, chọn **Ghi lại thông báo** và nhập lý do. Ghi lại sẽ bỏ đồng ý cũ. Nếu đề nghị chờ duyệt, đã duyệt hoặc đã chi còn phân bổ khoản phạt, bạn không thể ghi lại.
+6. Khi thầu phụ tự trả tiền, chọn **Tải tệp mới** trong mục tiền phạt để Kế toán có chứng từ ghi thu.
 
 Người duyệt
 
@@ -1927,6 +1928,11 @@ Kế toán phụ trách
 1. Mở đề nghị thanh toán, kiểm tra khoản trừ hoặc hoàn và số thực chi.
 2. Nếu cần giảm số trừ, chọn **Trừ ít hơn trong kỳ này**. Nhập mức trừ tối đa theo tiền tệ của đề nghị và lý do giảm trừ. Chọn **Xác nhận hợp lệ** khi số tiền đã đúng.
 3. Nếu đề nghị báo khoản phạt cần kiểm tra lại, chọn **Tạo revision** và nhập lý do. Gửi lại phiên bản mới để kiểm tra và trình duyệt trước khi chi.
+4. Mở vi phạm và chọn **Ghi khoản thu riêng**. Sau khi duyệt phạt, bạn có thể ghi thu ngay cả khi chưa thông báo nếu không có tranh chấp. Chọn chứng từ HSE đã tải lên. Chỉ ghi số đã thu trong phần còn lại sau khi trừ số các đề nghị chờ duyệt hoặc chờ chi đã giữ. Khoản thu riêng chưa vào báo cáo dòng tiền và chưa có phiếu thu.
+
+Người có quyền đảo khoản thu
+
+Mở **Điều khoản và lịch sử**, chọn **Đảo khoản thu riêng** ở dòng ghi sai và nhập lý do. Mỗi lần thu chỉ đảo được một lần. Lịch sử giữ dòng gốc và thêm dòng số âm. Kế toán có thể dùng lại chứng từ. Không thể đảo khi vi phạm đã lưu trữ, đã hủy hoặc khoản phạt đang tranh chấp.
 
 Muốn hủy vi phạm có khoản phạt đã duyệt, chọn **Ghi tranh chấp** kể cả khi đã trừ hết. Người duyệt ghi kết quả là 0 và đính kèm văn bản. Nếu đã thu tiền, cần hoàn hết số thu thừa trước khi hủy vi phạm.
 

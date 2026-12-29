@@ -402,6 +402,8 @@ const CODED_ERRORS: Record<string, string> = {
   HSE_FINE_DECISION: "hse.fine.error.DECISION",
   HSE_FINE_NOTICE: "hse.fine.error.NOTICE",
   HSE_FINE_CONSENT: "hse.fine.error.CONSENT",
+  HSE_FINE_NOTICE_LOCKED: "hse.fine.error.NOTICE_LOCKED",
+  HSE_FINE_COLLECTION_INVALID: "hse.fine.error.COLLECTION_INVALID",
   HSE_FINE_RECEIPT_USED: "hse.fine.error.RECEIPT_USED",
   HSE_FINE_OPEN: "hse.fine.error.CANCEL_VIOLATION",
   HSE_FINE_LINKED: "hse.fine.error.LINKED",

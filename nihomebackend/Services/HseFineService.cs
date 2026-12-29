@@ -25,7 +25,10 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
     private const string Approval = "fine.approve";
 
     internal static bool CanRead(IReadOnlySet<string> codes) => codes.Contains("construction.hse.view") &&
-        (codes.Contains("construction.hse.confirm") || codes.Contains("construction.hse.fine.approve"));
+        (codes.Contains("construction.hse.confirm") ||
+         codes.Contains("construction.hse.fine.approve") ||
+         codes.Contains("finance.payments.manage") ||
+         codes.Contains("finance.corrections.reverse"));
 
     private static readonly IReadOnlyList<string> Rights = ApprovalRecordPermissions.For(Module, Approval);
 
@@ -183,8 +186,15 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
                 throw new HseViolationOperationException("Chỉ người duyệt đã chọn hoặc người được ủy quyền mới được quyết định.",
                     "HSE_FINE_NOT_APPROVER");
         }
-        if (action is HseFineAction.Reject or HseFineAction.Cancel or HseFineAction.Dispute &&
-            entry.Reason is not { Length: >= 3 })
+        var previousNotice = action == HseFineAction.Notify && fine.NotifiedOn != null
+            ? new { fine.NotifiedOn, fine.ReplyDueOn, fine.ConsentDocumentId }
+            : null;
+        var needsReason = action is HseFineAction.Reject
+            or HseFineAction.Cancel
+            or HseFineAction.Dispute
+            or HseFineAction.Reverse ||
+            previousNotice != null;
+        if (needsReason && entry.Reason is not { Length: >= 3 })
             throw new HseViolationOperationException("Nhập lý do từ 3 đến 2000 ký tự.", "HSE_FINE_REASON");
         if (action is HseFineAction.Notify or HseFineAction.Consent or HseFineAction.Resolve or HseFineAction.Collect)
         {
@@ -217,13 +227,18 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
                 fine.ApprovedAt = entry.CreatedAt;
                 fine.Status = HseFineStatus.Approved;
                 break;
-            case HseFineAction.Notify when fine.Status == HseFineStatus.Approved && fine.NotifiedOn == null:
+            case HseFineAction.Notify when fine.Status == HseFineStatus.Approved:
+                if (previousNotice != null && HseFineLedger.HasLiveAllocation(fine))
+                    throw new HseViolationOperationException(
+                        "Đề nghị thanh toán còn phân bổ khoản phạt này. Không thể ghi lại thông báo.",
+                        "HSE_FINE_NOTICE_LOCKED");
                 var approved = CashRules.LocalDate(DateTime.SpecifyKind(fine.ApprovedAt!.Value, DateTimeKind.Utc),
                     await DisplaySettings.ZoneAsync(db, ct));
                 if (request.NotifiedOn is not { } sent || sent < approved || sent > today ||
                     request.ReplyDueOn is not { } due || due < sent)
                     throw new HseViolationOperationException(
                         "Ngày gửi phải từ ngày duyệt đến hôm nay. Hạn phản hồi không được trước ngày gửi.", "HSE_FINE_NOTICE");
+                fine.ConsentDocumentId = null;
                 fine.NotifiedOn = sent;
                 fine.ReplyDueOn = due;
                 break;
@@ -250,9 +265,24 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
             case HseFineAction.Collect when fine.Status == HseFineStatus.Approved:
                 if (request.Amount is not decimal amount || !Money(amount) || amount <= 0 ||
                     amount > HseFineLedger.Available(fine)) throw AmountError();
-                if (fine.Events.Any(x => x.Action == HseFineAction.Collect && x.DocumentId == request.DocumentId))
+                if (fine.Events.Any(x => x.Action == HseFineAction.Collect &&
+                    x.DocumentId == request.DocumentId &&
+                    !HseFineLedger.Reversed(fine, x)))
                     throw new HseViolationOperationException("Chứng từ này đã ghi thu.", "HSE_FINE_RECEIPT_USED");
                 entry.Amount = amount;
+                break;
+            case HseFineAction.Reverse when fine.Status == HseFineStatus.Approved &&
+                fine.HseViolation.Status != HseViolationStatus.Cancelled:
+                var collection = fine.Events.SingleOrDefault(x =>
+                    x.Id == request.CollectionId && x.Action == HseFineAction.Collect);
+                if (collection == null || HseFineLedger.Reversed(fine, collection))
+                    throw new HseViolationOperationException(
+                        "Chọn khoản thu riêng chưa đảo trong lịch sử.",
+                        "HSE_FINE_COLLECTION_INVALID");
+                entry.Amount = -collection.Amount;
+                entry.DocumentId = collection.DocumentId;
+                fine.HseViolation.UpdatedAt = entry.CreatedAt;
+                fine.HseViolation.UpdatedByUserId = userId;
                 break;
             default:
                 throw WrongState();
@@ -262,7 +292,7 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
         fine.Events.Add(entry);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx != null) await tx.CommitAsync(ct);
-        return Map(fine, today, await ActorNamesAsync([fine], ct));
+        return Map(fine, today, await ActorNamesAsync([fine], ct)) with { PreviousNotice = previousNotice };
     }
 
     private async Task<Dictionary<int, string>> ActorNamesAsync(IEnumerable<HseFine> fines, CancellationToken ct)
@@ -273,16 +303,47 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
             .ToDictionaryAsync(x => x.Id, x => x.Name ?? "", ct);
     }
 
-    private static HseFineResponse Map(HseFine x, DateOnly today, Dictionary<int, string> names) => new(x.Id, x.HseViolationId, x.ContractId,
-        x.Contract.ContractNumber, x.VendorId, x.Currency, x.PenaltyClause, x.DeductionClause, x.MaximumAmount,
-        x.Amount, x.EvidenceDocumentId, x.ProposedByUserId,
-        x.Status == HseFineStatus.Approved && !HseFineLedger.Open(x) ? "Collected" : x.Status.ToString(),
-        x.ApproverUserId, x.ApprovedAt, x.NotifiedOn, x.ReplyDueOn, x.ConsentDocumentId, x.ResolvedAmount,
-        HseFineLedger.Received(x), HseFineLedger.Outstanding(x), HseFineLedger.Available(x),
-        HseFineLedger.Eligible(x, today), CrmConcurrency.Encode(x.RowVersion),
-        x.Events.OrderBy(e => e.Id).Select(e => new HseFineEventResponse(e.Action.ToString(), e.UserId,
-            names.GetValueOrDefault(e.UserId, ""),
-            e.CreatedAt, e.Reason, e.DocumentId, e.Amount, e.PaymentRequestId, e.RevisionNumber,
-            e.PaymentRequest is null ? null : e.PaymentRequest.RevisionNumber != e.RevisionNumber
-                ? "Superseded" : e.PaymentRequest.Status.ToString())).ToList());
+    private static HseFineResponse Map(
+        HseFine x,
+        DateOnly today,
+        Dictionary<int, string> names) => new(
+            x.Id,
+            x.HseViolationId,
+            x.ContractId,
+            x.Contract.ContractNumber,
+            x.VendorId,
+            x.Currency,
+            x.PenaltyClause,
+            x.DeductionClause,
+            x.MaximumAmount,
+            x.Amount,
+            x.EvidenceDocumentId,
+            x.ProposedByUserId,
+            x.Status == HseFineStatus.Approved && !HseFineLedger.Open(x) ? "Collected" : x.Status.ToString(),
+            x.ApproverUserId,
+            x.ApprovedAt,
+            x.NotifiedOn,
+            x.ReplyDueOn,
+            x.ConsentDocumentId,
+            x.ResolvedAmount,
+            HseFineLedger.Received(x),
+            HseFineLedger.Outstanding(x),
+            HseFineLedger.Available(x),
+            HseFineLedger.Eligible(x, today),
+            HseFineLedger.HasLiveAllocation(x),
+            CrmConcurrency.Encode(x.RowVersion),
+            x.Events.OrderBy(e => e.Id).Select(e => new HseFineEventResponse(
+                e.Id,
+                e.Action.ToString(),
+                HseFineLedger.Reversed(x, e),
+                e.UserId,
+                names.GetValueOrDefault(e.UserId, ""),
+                e.CreatedAt,
+                e.Reason,
+                e.DocumentId,
+                e.Amount,
+                e.PaymentRequestId,
+                e.RevisionNumber,
+                e.PaymentRequest is null ? null : e.PaymentRequest.RevisionNumber != e.RevisionNumber
+                    ? "Superseded" : e.PaymentRequest.Status.ToString())).ToList());
 }

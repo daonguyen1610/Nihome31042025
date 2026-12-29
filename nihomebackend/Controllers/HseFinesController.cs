@@ -65,10 +65,25 @@ public sealed class HseFinesController(IHseFineService service, IProjectAccessSe
     public Task<IActionResult> Dispute(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Dispute, request, ct);
 
-    [HttpPost("{id:int}/collect"), RequirePermission(Module, "confirm")]
+    [HttpPost("{id:int}/collect"), RequirePermission("finance.payments", "manage")]
     [Idempotency("hse.fine.collect", typeof(RfqIdempotencyGuard), requireKey: true)]
-    public Task<IActionResult> Collect(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
+    public Task<IActionResult> Collect(
+        int projectId,
+        int violationId,
+        int id,
+        HseFineActionRequest request,
+        CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Collect, request, ct);
+
+    [HttpPost("{id:int}/reverse"), RequirePermission("finance.corrections", "reverse")]
+    [Idempotency("hse.fine.reverse", typeof(RfqIdempotencyGuard), requireKey: true)]
+    public Task<IActionResult> Reverse(
+        int projectId,
+        int violationId,
+        int id,
+        HseFineActionRequest request,
+        CancellationToken ct) =>
+        Act(projectId, violationId, id, HseFineAction.Reverse, request, ct);
 
     [HttpPost("{id:int}/decision"), RequirePermission(Module, "fine.approve")]
     [Idempotency("hse.fine.decision", typeof(RfqIdempotencyGuard), requireKey: true)]
@@ -115,6 +130,10 @@ public sealed class HseFinesController(IHseFineService service, IProjectAccessSe
                 audit.Log(new AuditEvent
                 {
                     Action = "hse.fine." + action.ToString()!.ToLowerInvariant(),
+                    OldValue = fine.PreviousNotice,
+                    NewValue = action == HseFineAction.Notify
+                        ? new { fine.NotifiedOn, fine.ReplyDueOn, fine.ConsentDocumentId }
+                        : null,
                     ResourceType = nameof(HseFine),
                     ResourceId = fine.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     Message = $"HSE fine {fine.Id} changed in project {projectId}.",

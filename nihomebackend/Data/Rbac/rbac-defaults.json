@@ -747,7 +747,7 @@
       ]
     },
     "ACCOUNTANT": {
-      "patterns": ["finance.cashflow.view", "finance.cashflow.view.all", "finance.profit.view", "finance.profit.view.all", "finance.payments.be-accountant", "work.packages.review-finance",
+      "patterns": ["construction.hse.view", "finance.cashflow.view", "finance.cashflow.view.all", "finance.profit.view", "finance.profit.view.all", "finance.payments.be-accountant", "work.packages.review-finance",
         "finance.payment-demands.view",
         "dashboard.view",
         "contacts.view",

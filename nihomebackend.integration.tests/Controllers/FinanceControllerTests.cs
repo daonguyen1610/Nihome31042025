@@ -1352,6 +1352,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var (_, url, path, fine) = await EligibleFineAsync();
         var receipt = await Upload(url, "receipt.pdf");
         var other = await Upload(url, "second.pdf");
+        await LoginAsAccountantAsync();
         fine = await Post($"{path}/collect", new
         {
             rowVersion = Version(fine),
@@ -1373,6 +1374,55 @@ public sealed class FinanceControllerTests : IntegrationTestBase
 
         await Refused(other, 201m, "HSE_FINE_AMOUNT");
         await Refused(receipt, 100m, "HSE_FINE_RECEIPT_USED");
+    }
+
+    [Fact]
+    public async Task HseFine_AccountantCollectsBeforeNoticeAndBoardReversesOnlyTheOriginalEntry()
+    {
+        var (_, url, path, fine) = await SubmitFineAsync();
+        fine = await Post($"{path}/decision", new { rowVersion = Version(fine), approved = true });
+        await Login(ConstructionHead);
+        var receipt = await Upload(url, "receipt.pdf");
+        object Collect() => new { rowVersion = Version(fine), documentId = receipt, amount = 300m };
+        using var denied = await SendAsync(HttpMethod.Post, $"{path}/collect", Collect());
+        denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsAccountantAsync();
+        using var list = await Client.GetAsync($"{url}/fines");
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+        fine = await Post($"{path}/collect", Collect());
+        fine.GetProperty("status").GetString().Should().Be("Collected");
+        var collectionId = fine.GetProperty("events").EnumerateArray().Last().GetProperty("id").GetInt32();
+        object Reverse() => new { rowVersion = Version(fine), collectionId, reason = "Wrong receipt" };
+        using var forbidden = await SendAsync(HttpMethod.Post, $"{path}/reverse", Reverse());
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await Login("BGD");
+        using var history = await Client.GetAsync($"{url}/fines");
+        history.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var noReason = await SendAsync(
+            HttpMethod.Post,
+            $"{path}/reverse",
+            new { rowVersion = Version(fine), collectionId });
+        noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(noReason)).GetProperty("code").GetString().Should().Be("HSE_FINE_REASON");
+        fine = await Post($"{path}/reverse", Reverse());
+        fine.GetProperty("received").GetDecimal().Should().Be(0m);
+        fine.GetProperty("available").GetDecimal().Should().Be(300m);
+        var events = fine.GetProperty("events").EnumerateArray().ToArray();
+        events[^2].GetProperty("reversed").GetBoolean().Should().BeTrue();
+        events[^1].GetProperty("action").GetString().Should().Be("Reverse");
+        events[^1].GetProperty("amount").GetDecimal().Should().Be(-300m);
+        events[^1].GetProperty("documentId").GetInt64().Should().Be(receipt);
+        events[^1].GetProperty("reason").GetString().Should().Be("Wrong receipt");
+
+        await LoginAsAccountantAsync();
+        fine = await Post($"{path}/collect", Collect());
+        fine.GetProperty("received").GetDecimal().Should().Be(300m);
+        await Login("BGD");
+        using var again = await SendAsync(HttpMethod.Post, $"{path}/reverse", Reverse());
+        again.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(again)).GetProperty("code").GetString().Should().Be("HSE_FINE_COLLECTION_INVALID");
     }
 
     [Fact]

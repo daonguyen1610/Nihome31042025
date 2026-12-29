@@ -5385,5 +5385,6 @@
   {"key":"log.action.hse.fine.dispute","category":"dash","vi":"Ghi tranh chấp tiền phạt","en":"Recorded a fine dispute","zh":"记录罚款争议","ja":"罰金への異議を記録"},
   {"key":"log.action.hse.fine.resolve","category":"dash","vi":"Ghi kết quả tranh chấp tiền phạt","en":"Recorded the dispute result","zh":"记录争议结果","ja":"異議の結果を記録"},
   {"key":"log.action.hse.fine.collect","category":"dash","vi":"Ghi khoản thu tiền phạt","en":"Recorded a fine collection","zh":"记录罚款收款","ja":"罰金の回収を記録"},
+  {"key":"log.action.hse.fine.reverse","category":"dash","vi":"Đảo khoản thu tiền phạt","en":"Reversed a fine collection","zh":"冲销罚款收款","ja":"罰金の回収記録を取消"},
   {"key":"log.resourceType.HseFine","category":"dash","vi":"Tiền phạt thầu phụ","en":"Subcontractor fine","zh":"分包商罚款","ja":"下請業者の罰金"}
 ]

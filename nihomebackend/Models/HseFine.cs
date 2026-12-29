@@ -33,7 +33,21 @@ public sealed class HseFine : IConcurrencyTracked
     public List<HseFineEvent> Events { get; set; } = [];
 }
 
-public enum HseFineAction { Propose, Submit, Approve, Reject, Cancel, Notify, Consent, Dispute, Resolve, Collect, Allocate }
+public enum HseFineAction
+{
+    Propose,
+    Submit,
+    Approve,
+    Reject,
+    Cancel,
+    Notify,
+    Consent,
+    Dispute,
+    Resolve,
+    Collect,
+    Allocate,
+    Reverse
+}
 
 public sealed class HseFineEvent
 {

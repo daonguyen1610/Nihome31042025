@@ -4315,25 +4315,29 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
 
 **Tiền phạt thầu phụ (FR-024a, #895).** Gốc API là
 `/api/operational-projects/{projectId}/hse-violations/{violationId}/fines`. Có thể dùng tiền tố
-`/api/v1`. Cần quyền xem dự án và `construction.hse.view`. Các quyền dưới đây có tiền tố
+`/api/v1`. Cần quyền xem dự án và `construction.hse.view`. Quyền viết tắt có tiền tố
 `construction.hse.`. Mọi lệnh POST dưới gốc này cần `Idempotency-Key`. Máy chủ kiểm tra lại
 quyền xem dự án trước khi trả kết quả đã lưu. Khi đổi trạng thái,
 gửi thêm `rowVersion` hoặc `If-Match`. Nếu nhận lỗi đồng thời, đọc lại hồ sơ trước khi thử lại.
 
 | Phương thức và đường dẫn | Quyền | Dữ liệu và kết quả |
 |---|---|---|
-| `GET /` | `confirm` hoặc `fine.approve` | Danh sách khoản phạt của vi phạm |
+| `GET /` | `confirm`, `fine.approve`, `finance.payments.manage` hoặc `finance.corrections.reverse` | Danh sách khoản phạt của vi phạm |
 | `GET /contracts` | `confirm` | Hợp đồng đầu vào đã ký trong dự án, gồm `id, contractNumber, vendorName, currency` |
 | `POST /` | `confirm` | Gửi `contractId, penaltyClause, deductionClause, maximumAmount, amount, evidenceDocumentId`. Ghi điều khoản theo hợp đồng. Mỗi điều khoản tối đa 2000 ký tự. Số tiền dương, tối đa hai chữ số thập phân và không vượt mức tối đa |
 | `GET /{id}/approval-candidates` | `confirm` | Người đề xuất nhận một bước gồm `order, name, slaHours, candidates`. Dùng `id` và `name` của từng người, không chọn sẵn |
 | `POST /{id}/submit` | `confirm` | Người đề xuất chọn một `approverUserId`. Luồng `construction.hse / fine.approve` có một bước, mặc định PM. Loại người lập, người gửi vi phạm và người đề xuất |
 | `POST /{id}/decision` | `fine.approve` | Người được chọn hoặc người được ủy quyền gửi `approved`. Từ chối cần `reason`. Nguồn ủy quyền là `HseFine` |
 | `POST /{id}/cancel` | `confirm` | Gửi `reason` khi còn đề xuất hoặc chờ duyệt |
-| `POST /{id}/notify` | `confirm` | Gửi `notifiedOn, replyDueOn, documentId`. Ngày theo múi giờ công ty, dạng `YYYY-MM-DD`. Ngày gửi từ ngày duyệt đến hôm nay. Hạn phản hồi từ ngày gửi trở đi |
+| `POST /{id}/notify` | `confirm` | Gửi `notifiedOn, replyDueOn, documentId`. Ngày theo múi giờ công ty, dạng `YYYY-MM-DD`. Ngày gửi từ ngày duyệt đến hôm nay. Hạn phản hồi từ ngày gửi trở đi. Ghi lại cần `reason`, xóa `consentDocumentId` và chỉ cho phép khi khoản phạt đã duyệt, không có phân bổ trên phiên bản hiện tại ở trạng thái `ReadyForApproval`, `Approved` hoặc `Paid` |
 | `POST /{id}/consent` | `confirm` | Gửi `documentId` của văn bản đồng ý, khác tệp thông báo. Nếu chưa có đồng ý, phải qua ngày hết hạn mới được trừ |
 | `POST /{id}/dispute` | `confirm` | Gửi `reason`. Dừng khấu trừ, chặn duyệt và chi các đề nghị còn giữ khoản này |
 | `POST /{id}/resolve` | `fine.approve` | Người duyệt hoặc người được ủy quyền gửi `documentId, amount`. Kết quả từ 0 đến số đã duyệt. Hoàn phần thu thừa vào đề nghị kế tiếp |
-| `POST /{id}/collect` | `confirm` | Gửi `documentId, amount` để ghi thu riêng. Số thu dương và không vượt phần chưa giữ cho đề nghị khác. Mỗi chứng từ chỉ ghi thu một lần trên khoản phạt |
+| `POST /{id}/collect` | `finance.payments.manage` | Gửi `documentId, amount` sau khi duyệt nếu không tranh chấp. Không cần thông báo. Số thu dương và không vượt phần chưa giữ cho đề nghị khác. Mỗi chứng từ chỉ có một lần thu chưa đảo trên khoản phạt |
+| `POST /{id}/reverse` | `finance.corrections.reverse` | Gửi `collectionId` là `id` của dòng `Collect` và `reason`. Chỉ đảo một lần, giữ dòng gốc và thêm dòng `Reverse` cùng chứng từ với số âm. Chặn khi vi phạm đã lưu trữ, đã hủy hoặc khoản phạt đang tranh chấp |
+
+Khi phát hiện `construction.hse.fine.approve` lần đầu, `RbacSeeder` cấp `construction.hse.view` cho
+`ACCOUNTANT`. Sau đó ADMIN có thể thu hồi quyền này. Khoản thu riêng chưa vào báo cáo dòng tiền và chưa có phiếu thu.
 
 Tải chứng từ qua `POST /{violationId}/evidence` dưới gốc vi phạm, cần `manage` và quyền xem tiền phạt.
 Gửi multipart `file, round, kind=FineDocument` với `round` bằng `remediationRound`. Dùng `evidence[].documentId`
@@ -4344,10 +4348,10 @@ quyền xem tiền phạt. Lý do bắt buộc dài 3 đến 2000 ký tự.
 Mỗi POST trả về khoản phạt gồm `id, hseViolationId, contractId, contractNumber, vendorId, currency,
 penaltyClause, deductionClause, maximumAmount, amount, evidenceDocumentId, proposedByUserId, status,
 approverUserId, approvedAt, notifiedOn, replyDueOn, consentDocumentId, resolvedAmount, received,
-outstanding, available, eligible, rowVersion, events`. Mỗi dòng lịch sử có `action, userId, userName, createdAt,
+outstanding, available, eligible, hasLiveAllocation, rowVersion, events`. Mỗi dòng lịch sử có `id, action, reversed, userId, userName, createdAt,
 reason, documentId, amount, paymentRequestId, revisionNumber, paymentStatus`.
 Trạng thái gồm `Proposed, PendingApproval, Approved, Disputed, Collected, Cancelled, Rejected`.
-`received` gồm số đã trừ trên đề nghị đã chi và khoản thu riêng. `outstanding` là số còn thiếu.
+`received` gồm số đã trừ trên đề nghị đã chi và các khoản thu riêng sau khi trừ số đã đảo. `outstanding` là số còn thiếu.
 `available` đã loại phần giữ cho đề nghị khác. Số âm là khoản cần hoàn. `eligible` cho biết đã đủ
 điều kiện thông báo và không tranh chấp, hoặc đang có khoản cần hoàn. Trường `penaltyAmount` cũ không tạo khoản trừ.
 
@@ -4367,11 +4371,12 @@ Muốn hủy vi phạm, phải giải quyết tranh chấp về 0 cho cả kho�
 
 Lỗi nghiệp vụ trả `code` và `message`. Với tiền tố `HSE_FINE_`, các mã gồm
 `VIOLATION, CONTRACT, CLAUSES, AMOUNT, DOCUMENT, STATE, REASON, WORKFLOW, NO_APPROVER, APPROVER,
-DECISION, NOTICE, CONSENT, RECEIPT_USED, OPEN, LINKED, LIMIT_INVALID, RECHECK_REQUIRED,
+DECISION, NOTICE, NOTICE_LOCKED, CONSENT, RECEIPT_USED, COLLECTION_INVALID, OPEN, LINKED, LIMIT_INVALID, RECHECK_REQUIRED,
 RESTORE_REQUIRED, OVERFLOW`. `HSE_FINE_LINKED` xảy ra khi xóa hợp đồng có hồ sơ phạt, đổi dự
 án, chiều hoặc bên ký của hợp đồng đó, hoặc đổi vi phạm có hồ sơ phạt thành sự cố. Thiếu quyền trả 403, gồm `FORBIDDEN` và `NOT_APPROVER`.
-Hồ sơ ngoài phạm vi trả 404. Cần tạo migration EF cho `hse_fines`, `hse_fine_events` và
-`PaymentRequest.FineDeduction` (mặc định 0), `PaymentRequest.FineReductionReason` trước khi triển khai.
+Hồ sơ ngoài phạm vi trả 404. Migration `AddHseFines` đã tạo bảng và cột cho tiền phạt.
+Cột `Action` lưu tên thao tác dạng chuỗi nên `Reverse` không cần migration mới.
+Nhật ký lưu ngày gửi, hạn phản hồi và mã văn bản đồng ý trước và sau khi ghi lại thông báo.
 
 **Sự cố nghiêm trọng (FR-024a, #896).** Cùng gốc route.
 

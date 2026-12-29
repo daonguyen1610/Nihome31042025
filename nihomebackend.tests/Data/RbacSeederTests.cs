@@ -356,6 +356,28 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void HseView_ReachesAccountantOnceWhenFineApprovalIsDiscovered()
+    {
+        RbacSeeder.Seed(_db);
+        var accountant = _db.Roles.Single(x => x.Code == "ACCOUNTANT").Id;
+        var view = _db.Permissions.Single(x => x.Module == "construction.hse" && x.Action == "view").Id;
+        var approve = _db.Permissions.Single(x => x.Module == "construction.hse" && x.Action == "fine.approve");
+        var grants = _db.RolePermissions.Where(x => x.RoleId == accountant && x.PermissionId == view);
+
+        _db.RolePermissions.Remove(grants.Single());
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(x => x.PermissionId == approve.Id));
+        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(x => x.PermissionId == approve.Id));
+        _db.Permissions.Remove(approve);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+        _db.RolePermissions.Remove(grants.Single());
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+        Assert.Empty(grants);
+    }
+
+    [Fact]
     public void PermitExemptionApproval_ReachesExistingDatabasesOnce()
     {
         RbacSeeder.Seed(_db);

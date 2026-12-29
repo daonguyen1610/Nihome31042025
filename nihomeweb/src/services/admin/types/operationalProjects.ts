@@ -1624,7 +1624,8 @@ export type HseFineAction =
   | "consent"
   | "dispute"
   | "resolve"
-  | "collect";
+  | "collect"
+  | "reverse";
 export interface HseFineContract {
   id: number;
   contractNumber: string;
@@ -1640,6 +1641,7 @@ export interface HseFineProposal {
   evidenceDocumentId: number;
 }
 export interface HseFineActionBody {
+  collectionId?: number;
   rowVersion: string;
   approverUserId?: number;
   approved?: boolean;
@@ -1664,9 +1666,12 @@ export interface HseFine extends HseFineProposal {
   outstanding: number;
   available: number;
   eligible: boolean;
+  hasLiveAllocation: boolean;
   rowVersion: string;
   events: {
+    id: number;
     action: string;
+    reversed: boolean;
     userId: number;
     userName: string;
     createdAt: string;

@@ -14,8 +14,24 @@ public static class HseFineLedger
     // A return, cancellation, reversal or new revision releases the allocation by changing
     // its request. The original line stays intact for history and reversal cash flows.
     public static decimal Received(HseFine fine) => fine.Events.Where(x =>
-        x.Action == HseFineAction.Collect || x.PaymentRequest is { Status: PaymentRequestStatus.Paid } payment &&
+        x.Action is HseFineAction.Collect or HseFineAction.Reverse ||
+        x.PaymentRequest is { Status: PaymentRequestStatus.Paid } payment &&
         payment.RevisionNumber == x.RevisionNumber).Sum(x => x.Amount ?? 0m);
+
+    // The same receipt can be used again after reversal. Only later reversals cancel a collection.
+    public static bool Reversed(HseFine fine, HseFineEvent entry) =>
+        entry.Action == HseFineAction.Collect &&
+        fine.Events.Any(x => x.Action == HseFineAction.Reverse &&
+            x.DocumentId == entry.DocumentId &&
+            x.Id > entry.Id);
+
+    public static bool HasLiveAllocation(HseFine fine) => fine.Events.Any(x =>
+        x.Action == HseFineAction.Allocate &&
+        x.PaymentRequest is { } payment &&
+        payment.RevisionNumber == x.RevisionNumber &&
+        payment.Status is PaymentRequestStatus.ReadyForApproval
+            or PaymentRequestStatus.Approved
+            or PaymentRequestStatus.Paid);
 
     public static decimal Outstanding(HseFine fine) => (fine.ResolvedAmount ?? fine.Amount) - Received(fine);
 

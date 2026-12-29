@@ -15,6 +15,7 @@ public sealed class ProposeHseFineRequest
 public sealed class HseFineActionRequest : IConcurrencyRequest
 {
     public string? RowVersion { get; set; }
+    public int? CollectionId { get; set; }
     public int? ApproverUserId { get; set; }
     public bool? Approved { get; set; }
     [MaxLength(2000)] public string? Reason { get; set; }

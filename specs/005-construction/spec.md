@@ -274,11 +274,14 @@ stateDiagram-v2
     ChoPMDuyet --> DaHuy: hủy, có lý do
     ChoPMDuyet --> DaDuyet: người được chọn duyệt
     ChoPMDuyet --> BiTuChoi: người được chọn từ chối, có lý do
-    DaDuyet --> DaDuyet: thông báo, đồng ý, trừ vào thanh toán, thu riêng
-    DaDuyet --> TranhChap: ghi tranh chấp, dừng trừ
+    DaDuyet --> DaDuyet: thông báo, đồng ý, trừ vào thanh toán
+    DaDuyet --> DaDuyet: ghi lại thông báo khi không có khoản trừ còn hiệu lực, nêu lý do và bỏ đồng ý cũ
+    DaDuyet --> DaDuyet: Kế toán ghi thu riêng ngay cả khi chưa thông báo
+    DaDuyet --> DaDuyet: đảo một lần từng khoản thu riêng, có lý do
+    DaDuyet --> TranhChap: dừng trừ, thu riêng và đảo khoản thu riêng
     TranhChap --> DaDuyet: người duyệt ghi kết quả kèm văn bản
     DaDuyet --> DaTruHet: không còn số phải thu hoặc phải hoàn
-    DaTruHet --> DaDuyet: đảo thanh toán
+    DaTruHet --> DaDuyet: đảo thanh toán hoặc đảo khoản thu riêng
     DaTruHet --> TranhChap: ghi tranh chấp
     DaHuy --> [*]
     BiTuChoi --> [*]
@@ -952,7 +955,11 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
   7. Số thực chi không âm, phần chưa trừ chuyển kỳ sau. Kế toán được giảm số trừ của kỳ khi nhập lý do, không đổi tổng tiền phạt. Đề nghị bị từ chối, hủy, đảo hoặc được tạo phiên bản mới trả khoản trừ về đúng một lần. Muốn đảo khoản chi của vi phạm đã lưu trữ thì phải khôi phục vi phạm trước. Tổng đã trừ không vượt số đã duyệt.
   8. Ghi nhận tranh chấp dừng mọi lần trừ mới và chặn duyệt, chi đề nghị đang có khoản đó cho đến khi Kế toán phụ trách tạo phiên bản mới, kể cả sau khi đã có kết quả. PM ghi kết quả kèm văn bản; số đã trừ vượt kết quả được hoàn ở đề nghị kế tiếp.
   9. Khoản phạt chưa xử lý xong chặn hủy và lưu trữ vi phạm. Hợp đồng có hồ sơ phạt không xóa được và giữ nguyên dự án, chiều, bên ký; vi phạm có hồ sơ phạt không đổi thành sự cố. Khi lưu trữ, hệ thống liệt kê số hợp đồng có khoản phạt chưa xử lý xong. Riêng khi hủy, khoản đã duyệt phải có kết quả tranh chấp là 0, kể cả khi đã thu đủ, vì đảo thanh toán có thể làm phát sinh lại số phải thu. Quyết toán còn tiền phạt chưa thu chỉ cảnh báo và cho ghi khoản thu riêng kèm chứng từ.
-  - NICON nêu (góp ý): PM duyệt, trừ vào đề nghị thanh toán kế tiếp. Chỉnh: chỉ trừ khi hợp đồng cho phép, đã thông báo và không tranh chấp.
+  10. Người có `construction.hse.confirm` được ghi lại thông báo cho khoản đã duyệt nếu nêu lý do. Chặn khi khoản phạt có phân bổ trên phiên bản hiện tại của đề nghị chờ duyệt, đã duyệt hoặc đã chi. Ghi lại thông báo xóa hiệu lực đồng ý cũ và giữ lịch sử.
+  11. Thầu phụ tự trả tiền nên người có `finance.payments.manage` được ghi thu riêng bất cứ lúc nào sau khi duyệt, kể cả khi chưa thông báo, miễn là không có tranh chấp. HSE tải chứng từ lên. Chỉ thu số dương trong phần còn lại sau khi trừ số đã giữ. Mỗi chứng từ chỉ có một lần thu chưa đảo trên cùng khoản phạt.
+  12. Người có `finance.corrections.reverse` được đảo từng khoản thu riêng đúng một lần và phải ghi lý do. Giữ dòng gốc, ghi số âm cùng chứng từ, tính lại số còn phải thu và cho dùng lại chứng từ. Chặn đảo khi vi phạm đã lưu trữ, đã hủy hoặc khoản phạt đang tranh chấp.
+  13. Xem tiền phạt cần quyền xem dự án, `construction.hse.view` và một trong bốn quyền xác nhận, duyệt phạt, ghi thu hoặc đảo thu. Khi thêm quyền duyệt phạt, hệ thống cấp `construction.hse.view` một lần cho Kế toán. ADMIN thu hồi thì hệ thống không cấp lại.
+  - NICON góp ý PM duyệt và trừ vào đề nghị thanh toán kế tiếp. Chỉ trừ khi hợp đồng cho phép, đã thông báo và không tranh chấp. Góp ý dòng 275 và 301, PRD v2 dòng 200 (`docs/Nicon/MoMs/2026-11-19/Gop_y_lap_trinh_v2_NICON_Management_System.md`, `docs/Nicon/MoMs/2026-11-19/PRD_v2_NICON_Management_System.md`).
   - Nguồn đã đọc: Procore [Change Order từ Commitment](https://support.procore.com/products/online/user-guide/project-level/commitments/tutorials/create-a-commitment-potential-change-order) (lý do Back Charge) và [back charges](https://www.procore.com/library/construction-back-charges); [Oracle JD Edwards, Backcharges](https://docs.oracle.com/cd/E26228_01/doc.93/e21945/ch_enter_backcharg.htm); văn bản chính thức trên vanban.chinhphu.vn, đọc ngày 29/12/2026: [Luật Xây dựng 135/2025/QH15](https://vanban.chinhphu.vn/?pageid=27160&docid=216514&classid=1) (hiệu lực 01/07/2026) Điều 86, 87; [Bộ luật Dân sự 91/2015/QH13](https://vanban.chinhphu.vn/?pageid=27160&docid=183188&classid=1) (hiệu lực 01/01/2017) Điều 378, 379, 418; [Bộ luật Lao động 45/2019/QH14](https://vanban.chinhphu.vn/?pageid=27160&docid=198540&classid=1) (hiệu lực 01/01/2021) Điều 127 khoản 2.
   - Dự án đầu tư công và PPP: mức phạt không quá 12% giá trị phần hợp đồng bị vi phạm (Luật Xây dựng 135/2025 Điều 86 khoản 3). Hệ thống chưa phân loại nguồn vốn nên không tự kiểm trần này; màn hình nhập mức tối đa nhắc người nhập.
 - **FR-024a, chọn nhà cung cấp** (Implemented, [#884](https://github.com/daonguyen1610/Nihome31042025/issues/884)): Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt đến hết hạn mức A. Ban giám đốc duyệt khi vượt A hoặc A để trống. Xem luồng và cách xử lý hồ sơ cũ ở [006 FR-018](../006-procurement-boq/spec.md).
