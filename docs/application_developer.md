@@ -4373,7 +4373,8 @@ Lỗi nghiệp vụ trả `code` và `message`. Với tiền tố `HSE_FINE_`, c
 `VIOLATION, CONTRACT, CLAUSES, AMOUNT, DOCUMENT, STATE, REASON, WORKFLOW, NO_APPROVER, APPROVER,
 DECISION, NOTICE, NOTICE_LOCKED, CONSENT, RECEIPT_USED, COLLECTION_INVALID, OPEN, LINKED, LIMIT_INVALID, RECHECK_REQUIRED,
 RESTORE_REQUIRED, OVERFLOW`. `HSE_FINE_CONTRACT_LOCKED` xảy ra khi xóa hợp đồng có hồ sơ phạt, đổi dự
-án, chiều hoặc bên ký của hợp đồng đó, hoặc đổi vi phạm có hồ sơ phạt thành sự cố. Thiếu quyền trả 403, gồm `FORBIDDEN` và `NOT_APPROVER`.
+án, chiều hoặc bên ký của hợp đồng đó. Đổi vi phạm có hồ sơ phạt thành sự cố trả về
+`HSE_FINE_LINKED`. Thiếu quyền trả 403, gồm `FORBIDDEN` và `NOT_APPROVER`.
 Hồ sơ ngoài phạm vi trả 404. Migration `AddHseFines` đã tạo bảng và cột cho tiền phạt.
 Cột `Action` lưu tên thao tác dạng chuỗi nên `Reverse` không cần migration mới.
 Nhật ký lưu ngày gửi, hạn phản hồi và mã văn bản đồng ý trước và sau khi ghi lại thông báo.

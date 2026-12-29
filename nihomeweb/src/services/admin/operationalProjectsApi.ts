@@ -904,8 +904,12 @@ export const operationalProjectsApi = {
     api.get<QuoteApprovalChainStep>(
       `/operational-projects/${projectId}/hse-violations/${id}/fines/${fineId}/approval-candidates`,
     ),
-  proposeHseFine: (projectId: number, id: number, body: HseFineProposal) =>
-    postIdempotent<HseFine>(`/operational-projects/${projectId}/hse-violations/${id}/fines`, body),
+  proposeHseFine: (projectId: number, id: number, body: HseFineProposal, key?: string) =>
+    postIdempotent<HseFine>(
+      `/operational-projects/${projectId}/hse-violations/${id}/fines`,
+      body,
+      key,
+    ),
   actOnHseFine: (
     projectId: number,
     id: number,

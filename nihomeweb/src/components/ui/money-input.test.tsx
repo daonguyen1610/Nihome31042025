@@ -14,3 +14,14 @@ it("does not multiply by ten when a digit is typed in front of a shown zero", ()
   expect(input.value).toBe("5");
   expect(onChange).toHaveBeenLastCalledWith(5);
 });
+
+it("keeps the trailing zero when pasting over a shown zero", () => {
+  const onChange = vi.fn();
+  render(<MoneyInput aria-label="amount" value={0} showZero onChange={onChange} />);
+  const input = screen.getByLabelText<HTMLInputElement>("amount");
+
+  fireEvent.focus(input);
+  fireEvent.input(input, { inputType: "insertFromPaste", target: { value: "50" } });
+  expect(input.value).toBe("50");
+  expect(onChange).toHaveBeenLastCalledWith(50);
+});

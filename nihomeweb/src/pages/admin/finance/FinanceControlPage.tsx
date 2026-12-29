@@ -1045,7 +1045,7 @@ const ActionButton = ({
 
 const FinePart = ({ label, amount }: { label: string; amount: string }) => (
   <>
-    {label}: {amount} ·{" "}
+    {label}: <span className="font-mono">{amount}</span> ·{" "}
   </>
 );
 
@@ -1187,7 +1187,7 @@ const PaymentsPanel = ({
                         />
                       )}
                       {t("finance.fine.net")}:{" "}
-                      <span className="font-semibold text-foreground">
+                      <span className="font-mono font-semibold text-foreground">
                         {formatMoney(row.netAmount, row.currency)}
                       </span>
                     </p>

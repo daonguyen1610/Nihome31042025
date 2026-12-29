@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +18,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, formatDateTime, formatMoney, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
+import { randomId } from "@/lib/randomId";
 import {
   adminApi,
   type HseFine,
@@ -39,6 +41,16 @@ type Field =
   | "notifiedOn"
   | "replyDueOn"
   | "document";
+
+const FINE_TONES: Record<string, StatusTone> = {
+  Proposed: "neutral",
+  PendingApproval: "warning",
+  Approved: "info",
+  Disputed: "danger",
+  Collected: "success",
+  Cancelled: "neutral",
+  Rejected: "danger",
+};
 
 const FIELDS: Record<FormAction, Field[]> = {
   propose: ["contract", "penaltyClause", "deductionClause", "maximumAmount", "amount", "document"],
@@ -88,7 +100,8 @@ export function HseFinePanel({
   const canCollect = has(ADMIN_PERMS.financePaymentsManage);
   const canReverse = has(ADMIN_PERMS.financeCorrectionsReverse);
   const readOnly = !!record.archivedAt || record.status === "Cancelled";
-  const [fines, setFines] = useState<HseFine[]>([]);
+  const [fines, setFines] = useState<HseFine[] | null>(null);
+  const proposal = useRef<{ body: string; key: string } | null>(null);
   const [contracts, setContracts] = useState<HseFineContract[]>([]);
   const [approvers, setApprovers] = useState<{ id: number; name: string }[]>([]);
   const [form, setForm] = useState<{
@@ -102,7 +115,13 @@ export function HseFinePanel({
 
   const load = useCallback(async () => {
     try {
-      setFines((await adminApi.getHseFines(projectId, record.id)).data);
+      const { data } = await adminApi.getHseFines(projectId, record.id);
+      setFines(data);
+      setForm((current) => {
+        if (!current?.fine) return current;
+        const fine = data.find((item) => item.id === current.fine?.id);
+        return fine ? { ...current, fine } : null;
+      });
     } catch (cause) {
       setError(uiError(cause));
     }
@@ -119,6 +138,7 @@ export function HseFinePanel({
   ) => {
     setError(null);
     setValues(emptyValues());
+    proposal.current = null;
     setForm({ fine, action, collection });
     setApprovers([]);
     setContracts([]);
@@ -141,14 +161,19 @@ export function HseFinePanel({
     setError(null);
     try {
       if (!fine) {
-        await adminApi.proposeHseFine(projectId, record.id, {
+        const body = {
           contractId: Number(values.contractId),
           penaltyClause: values.penaltyClause,
           deductionClause: values.deductionClause,
           maximumAmount: values.maximumAmount,
           amount: values.amount,
           evidenceDocumentId: Number(values.documentId),
-        });
+        };
+        const serialized = JSON.stringify(body);
+        if (proposal.current?.body !== serialized) {
+          proposal.current = { body: serialized, key: randomId() };
+        }
+        await adminApi.proposeHseFine(projectId, record.id, body, proposal.current.key);
       } else {
         await adminApi.actOnHseFine(projectId, record.id, fine.id, action as HseFineAction, {
           rowVersion: fine.rowVersion,
@@ -405,7 +430,7 @@ export function HseFinePanel({
             {t("hse.fine.button.propose")}
           </Button>
         )}
-        {canManage && !readOnly && !form && fines.length > 0 && (
+        {canManage && !readOnly && !form && fines && fines.length > 0 && (
           <HseUpload
             projectId={projectId}
             record={record}
@@ -419,7 +444,7 @@ export function HseFinePanel({
       {!readOnly && !canConfirm && (
         <p className="text-sm text-muted-foreground">{t("hse.fine.confirmPermission")}</p>
       )}
-      {!fines.length && !form && !error && (
+      {fines?.length === 0 && !form && !error && (
         <p className="text-sm text-muted-foreground">{t("hse.fine.empty")}</p>
       )}
       {form && !form.fine && formView}
@@ -429,13 +454,15 @@ export function HseFinePanel({
         </p>
       )}
       <ul className="divide-y">
-        {fines.map((fine) => (
+        {fines?.map((fine) => (
           <li key={fine.id} className="space-y-2 py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <p className="font-semibold tabular-nums">
                 {formatMoney(fine.resolvedAmount ?? fine.amount, fine.currency)}
               </p>
-              <p className="text-sm font-medium">{t(`hse.fine.status.${fine.status}`)}</p>
+              <StatusPill tone={FINE_TONES[fine.status] ?? "neutral"}>
+                {t(`hse.fine.status.${fine.status}`)}
+              </StatusPill>
             </div>
             <p className="break-words text-sm text-muted-foreground">
               {fine.contractNumber}

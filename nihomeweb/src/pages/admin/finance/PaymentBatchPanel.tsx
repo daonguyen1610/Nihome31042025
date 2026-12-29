@@ -530,7 +530,14 @@ function BatchDialog({
                 <li key={item.id} className="space-y-2 p-3">
                   <BatchLine item={item} />
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline" className={DECISION_CLASSES[item.decision]}>
+                    <Badge
+                      variant="outline"
+                      className={
+                        item.paymentStatus === "Superseded"
+                          ? STATUS_TONE_CLASSES.neutral
+                          : DECISION_CLASSES[item.decision]
+                      }
+                    >
                       {["Paid", "Reversed", "Cancelled", "Superseded"].includes(item.paymentStatus)
                         ? t(`finance.status.${item.paymentStatus}`)
                         : t(`finance.batch.decision.${item.decision}`)}

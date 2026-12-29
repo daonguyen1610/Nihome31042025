@@ -104,8 +104,10 @@ export const MoneyInput = ({
       onFocus={() => setFocused(true)}
       onChange={(e) => {
         // A digit typed in front of a shown zero replaces it: "50" there would mean ten times more.
-        const raw =
-          text === "0" && /^[1-9]0$/.test(e.target.value) ? e.target.value[0] : e.target.value;
+        const { inputType } = e.nativeEvent as InputEvent;
+        const typed = !inputType || inputType === "insertText";
+        const replaceZero = typed && text === "0" && /^[1-9]0$/.test(e.target.value);
+        const raw = replaceZero ? e.target.value[0] : e.target.value;
         // Grouping while typing keeps the amount readable (1000 shows as 1,000).
         const grouped = groupTyped(text, raw, decimalScale, allowNegative);
         keepCaret(text, raw, grouped, e.target.selectionStart);
