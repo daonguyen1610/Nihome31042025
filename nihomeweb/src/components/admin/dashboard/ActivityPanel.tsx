@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useUiError } from "@/hooks/useUiError";
 import { auditName } from "@/lib/auditNames";
-import { formatNumber, getDisplaySettings } from "@/lib/displaySettings";
+import { formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { adminApi } from "@/services/adminApi";
 import type { AuditSummary } from "@/services/admin/types/usersAudit";
@@ -16,10 +16,11 @@ const TOP = 5;
 const OTHER_COLOR = "hsl(var(--muted-foreground) / 0.45)";
 
 /** First day of the period as yyyy-MM-dd, the same value the activity log date filter takes. */
-const firstDay = (days: number) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: getDisplaySettings().timeZoneId }).format(
-    new Date(Date.now() - (days - 1) * 86_400_000),
-  );
+const firstDay = (days: number) => {
+  const day = new Date(`${todayIsoDate()}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - (days - 1));
+  return day.toISOString().slice(0, 10);
+};
 
 export function ActivityPanel() {
   const { t, lang } = useI18n();
@@ -148,7 +149,9 @@ export function ActivityPanel() {
       ) : !data ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
       ) : total === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">{t("dash.activity.empty")}</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          {t(picked.length ? "dash.activity.emptyFiltered" : "dash.activity.empty")}
+        </p>
       ) : (
         <div className="grid items-center gap-6 md:grid-cols-[12rem_minmax(0,36rem)]">
           <div className="relative mx-auto h-48 w-48">

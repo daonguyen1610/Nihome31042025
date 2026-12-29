@@ -5358,5 +5358,13 @@
     "en": "Open the log",
     "zh": "打开日志",
     "ja": "ログを開く"
+  },
+  {
+    "key": "dash.activity.emptyFiltered",
+    "category": "dash",
+    "vi": "Hành động đã chọn không có trong khoảng này. Bỏ bớt bộ lọc để xem.",
+    "en": "The chosen actions have no events in this period. Remove a filter to see more.",
+    "zh": "所选操作在此期间没有记录。请移除筛选条件。",
+    "ja": "選択した操作はこの期間にありません。絞り込みを外してください。"
   }
 ]

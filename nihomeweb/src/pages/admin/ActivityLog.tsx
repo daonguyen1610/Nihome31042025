@@ -248,6 +248,13 @@ const ActivityLog = () => {
   const [retentionUnit, setRetentionUnit] = useState<RetentionUnit>("days");
   const [savingConfig, setSavingConfig] = useState(false);
 
+  // The sidebar link to this page keeps it mounted, so the filters follow the URL.
+  useEffect(() => {
+    setFrom(urlParams.get("from") ?? "");
+    setActionFilter(urlParams.get("action") ?? "");
+    setPage(1);
+  }, [urlParams]);
+
   const startListRequest = useRequestGuard();
   const fetchLogs = useCallback(async () => {
     const isCurrent = startListRequest();
