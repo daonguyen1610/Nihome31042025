@@ -484,7 +484,9 @@ const MaterialRequestDetailPage = () => {
                   <WaitingForVariationBadge sourceCode={request.waitingSourceCode} />
                 )}
                 {boardReason && nextStepKey !== "Submitted" && (
-                  <Badge variant="outline">{boardReason}</Badge>
+                  <Badge variant="outline" className="max-w-full whitespace-normal text-left">
+                    {boardReason}
+                  </Badge>
                 )}
               </div>
               <ControlProject
