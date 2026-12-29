@@ -83,7 +83,7 @@ export function ConstructionDeletionControl({
             const response = await deleteRecord({
               confirmation,
               planToken: impact.planToken,
-              rowVersion,
+              rowVersion: impact.rowVersion ?? rowVersion,
             });
             return response.status === 204 || !response.data?.operationId ? null : response.data;
           } catch (cause) {

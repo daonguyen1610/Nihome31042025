@@ -100,6 +100,8 @@ export const crmApi = {
     if (params.createdTo) q.append("createdTo", params.createdTo);
     if (params.page) q.append("page", String(params.page));
     if (params.pageSize) q.append("pageSize", String(params.pageSize));
+    if (params.archived) q.append("archived", "true");
+    if (params.includeArchived) q.append("includeArchived", "true");
     const qs = q.toString();
     return api.get<CustomerListResponse>(`/customers${qs ? `?${qs}` : ""}`);
   },

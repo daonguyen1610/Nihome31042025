@@ -551,6 +551,8 @@ public sealed class BusinessRootHardDeletePlanService(
                 wonOpportunities.Add((opportunity.Id, opportunity.Name));
         }
 
+        var archivedCustomerReopen = wonOpportunities.Count > 0 && await db.Customers
+            .AnyAsync(x => x.Id == root.CustomerId && x.ArchivedAt != null, ct);
         var detail = $"/admin/contracts/{id}";
         var constructionResources = await db.ConstructionResourceRequests.AsNoTracking()
             .Where(x => x.ProcurementContractId == id || x.HandoffEvents.Any(e => e.ContractId == id || e.PreviousContractId == id))
@@ -598,6 +600,9 @@ public sealed class BusinessRootHardDeletePlanService(
             detail, [Link(root.ContractNumber, detail)]);
         Add(items, "contract.boqReleased", contractBoqs.Select(Id).ToList(), DeletionImpactActions.Unlink,
             null, [Link(root.ContractNumber, detail)]);
+        Add(items, "contract.archivedCustomerReopen",
+            archivedCustomerReopen ? wonOpportunities.Select(item => Id(item.Id)).ToList() : [],
+            DeletionImpactActions.Block);
         Add(items, "contract.wonOpportunityLosesContract", wonOpportunities.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
             null, wonOpportunities.Select(item => Link(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
         Add(items, "contract.workPackages", workPackages.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
@@ -629,11 +634,12 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("legal-activations", legalActivations),
             Part("construction-resources", constructionResources.Select(x => x.Id)),
         };
+        if (archivedCustomerReopen) identities = [.. identities, "customer-archived"];
         var definitions = localPaths.Select((path, index) =>
                 new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index))
             .Concat(driveDefinitions).ToList();
         return Plan(EntityTypes.Contract, id, root.ContractNumber, root.ContractNumber,
-            root.RowVersion, rfqs.Count == 0 && blockers.Count == 0 && sidecarBlockers.Count == 0 &&
+            root.RowVersion, !archivedCustomerReopen && rfqs.Count == 0 && blockers.Count == 0 && sidecarBlockers.Count == 0 &&
                 procurementLines.Count == 0 && vendorRatings.Count == 0 && committedPayments.Count == 0 && receipts.Count == 0 && boqRevisions.Count == 0 && constructionResources.Count == 0 && sentDemands.Count == 0 &&
                 !reminders.Any(item => item.Status == "Sending") &&
                 !approvalEmails.Any(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending) && continuationContracts.Count == 0 && continuationOpportunities.Count == 0,
@@ -1133,8 +1139,15 @@ public sealed class ContractHardDeleteHandler(
         }
         await AddSeedTombstoneAsync(EntityTypes.Contract, root.ContractNumber,
             root.ContractNumber.StartsWith("HD-SAMPLE-", StringComparison.Ordinal), requestedBy, ct);
-        await closureInvariant.ReopenWonWithoutContractAsync(
-            root, $"hợp đồng {root.ContractNumber} bị xoá vĩnh viễn", requestedBy, now, ct);
+        try
+        {
+            await closureInvariant.ReopenWonWithoutContractAsync(
+                root, $"hợp đồng {root.ContractNumber} bị xoá vĩnh viễn", requestedBy, now, ct);
+        }
+        catch (RecordArchiveException ex) when (ex.Code == CustomerArchivePolicy.ParentCode)
+        {
+            throw new DeletionPlanChangedException(ex.Message);
+        }
         Db.ContractAppendices.RemoveRange(appendices);
         Db.Contracts.Remove(root);
         // M-04: the project dates follow the signed sale contracts, so the frame is read after the delete.

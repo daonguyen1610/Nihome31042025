@@ -39,6 +39,7 @@ public class OpportunityResponse
     public string Name { get; set; } = string.Empty;
     public int CustomerId { get; set; }
     public string? CustomerName { get; set; }
+    public bool CustomerArchived { get; set; }
     public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public string? DesignProjectCode { get; set; }

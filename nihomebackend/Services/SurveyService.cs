@@ -251,6 +251,10 @@ public class SurveyService(
             UpdatedAt = DateTime.UtcNow,
             Participants = participantIds.Select(userId => new SurveyParticipant { UserId = userId }).ToList(),
         };
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+        await CustomerArchivePolicy.EnsureProjectCustomerActiveAsync(db, entity.OperationalProjectId, ct);
+        if (entity.LinkedOpportunityId is int opportunityId)
+            await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, opportunityId, ct);
         db.Surveys.Add(entity);
         await db.SaveChangesAsync(ct);
 
@@ -271,6 +275,7 @@ public class SurveyService(
         }));
         await db.SaveChangesAsync(ct);
 
+        if (tx is not null) await tx.CommitAsync(ct);
         logger.LogInformation("Survey {Id} ({Code}) created by user {UserId}",
             entity.Id, entity.Code, callerUserId);
         await NotifyAssignedAsync(entity, [.. participantIds, .. OptionalId(entity.SurveyorUserId)], callerUserId);
@@ -337,6 +342,10 @@ public class SurveyService(
             throw new SurveyOperationException(
                 "Bạn chỉ có thể chuyển phiếu khảo sát sang dự án do mình tạo hoặc phụ trách.");
         }
+        if (previousProjectId != newProjectId)
+            await CustomerArchivePolicy.EnsureProjectCustomerActiveAsync(db, newProjectId!.Value, ct);
+        if (request.LinkedOpportunityId is int opportunityId && request.LinkedOpportunityId != entity.LinkedOpportunityId)
+            await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, opportunityId, ct);
         if (request.SurveyorUserId != entity.SurveyorUserId)
         {
             await ValidateSurveyorAssignmentAsync(
@@ -438,7 +447,13 @@ public class SurveyService(
             .FirstOrDefaultAsync(s => s.Id == id, ct);
         if (entity is null) return null;
         RecordArchiving.EnsureActive(entity.ArchivedAt);
-        if (!completed) await EnsureNotGateEvidenceAsync(entity, ct);
+        if (!completed)
+        {
+            if (entity.LinkedOpportunityId is int opportunityId)
+                await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, opportunityId, ct);
+            await CustomerArchivePolicy.EnsureProjectCustomerActiveAsync(db, entity.OperationalProjectId, ct);
+            await EnsureNotGateEvidenceAsync(entity, ct);
+        }
         var target = completed ? SurveyStatus.Completed : SurveyStatus.Planned;
         if (entity.Status == target)
         {

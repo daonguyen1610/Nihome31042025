@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
@@ -205,10 +206,17 @@ const OperationalProjects = () => {
     },
     [],
   );
-  const [customers, setCustomers] = useState<CustomerResponse[]>([]);
+  const [customers, setCustomers] = useState<CustomerResponse[]>();
   const customerChoices = useMemo(
-    () => customerSelectOptions(customers, t("customers.field.taxId")),
-    [customers, t],
+    () =>
+      customerSelectOptions(
+        (customers ?? []).filter(
+          (customer) => !customer.archivedAt || customer.id === detail?.customerId,
+        ),
+        t("customers.field.taxId"),
+        t("recordArchive.status.archived"),
+      ),
+    [customers, detail?.customerId, t],
   );
   // Loaded on its own (a user who may not read master data still gets customers and people),
   // switched-off sectors included so a project that keeps one still shows its name.
@@ -267,13 +275,16 @@ const OperationalProjects = () => {
   useEffect(() => {
     if (!canViewCustomers) return;
     let cancelled = false;
-    void collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page }))
+    void collectLookupPages((page) =>
+      adminApi.listCustomers({ pageSize: 200, page, includeArchived: true }),
+    )
       .then((customerResponse) => {
         if (cancelled) return;
         setCustomers(customerResponse.data.items ?? []);
       })
       .catch(() => {
         // Lookup access is secondary; the main request reports its own error.
+        if (!cancelled) setCustomers([]);
       });
     return () => {
       cancelled = true;
@@ -401,7 +412,8 @@ const OperationalProjects = () => {
   }, [detail, linkedSection]);
 
   const openCreate = useCallback(async () => {
-    setForm({ ...emptyForm(), customerId: customerFilter ?? 0 });
+    const customer = customers?.find((c) => c.id === customerFilter && !c.archivedAt);
+    setForm({ ...emptyForm(), customerId: customer?.id ?? 0 });
     setFormError(null);
     setCodeTyped(false);
     setDialogOpen(true);
@@ -411,13 +423,14 @@ const OperationalProjects = () => {
     } catch (reason) {
       setFormError(uiError(reason));
     }
-  }, [customerFilter, uiError]);
+  }, [customerFilter, customers, uiError]);
 
   useEffect(() => {
     if (openedFromQuery.current || searchParams.get("create") !== "1" || !canCreate) return;
+    if (customerFilter && canViewCustomers && !customers) return;
     openedFromQuery.current = true;
     void openCreate();
-  }, [searchParams, canCreate, openCreate]);
+  }, [searchParams, canCreate, openCreate, customerFilter, canViewCustomers, customers]);
 
   const openEdit = (project: OperationalProjectResponse) => {
     setForm({
@@ -692,7 +705,9 @@ const OperationalProjects = () => {
                   </div>
                   <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                     <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span className="font-medium text-foreground/85">{detail.customerName}</span>
+                    <span className="font-medium text-foreground/85">
+                      {detail.customerName} <ArchivedBadge archived={detail.customerArchived} />
+                    </span>
                   </p>
                 </div>
                 {(canManage || canManageWorkPackages || canRename) && (
@@ -717,19 +732,25 @@ const OperationalProjects = () => {
                         {t("workPackages.action.viewProjectWork")}
                       </Link>
                     </Button>
-                    {has(ADMIN_PERMS.projectClosureApprove) && detail.status === "Completed" && (
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setReopenReason("");
-                          setReopenError(null);
-                          setReopenOpen(true);
-                        }}
-                      >
-                        <RotateCcw className="mr-2 h-4 w-4" />
-                        {t("operationalProjects.reopen.action")}
-                      </Button>
-                    )}
+                    {has(ADMIN_PERMS.projectClosureApprove) &&
+                      detail.status === "Completed" &&
+                      (detail.customerArchived ? (
+                        <span className="self-center text-sm text-muted-foreground">
+                          {t("customers.archive.error.parent")}
+                        </span>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setReopenReason("");
+                            setReopenError(null);
+                            setReopenOpen(true);
+                          }}
+                        >
+                          <RotateCcw className="mr-2 h-4 w-4" />
+                          {t("operationalProjects.reopen.action")}
+                        </Button>
+                      ))}
                     {canManage && (
                       <Button
                         variant="outline"
@@ -1835,7 +1856,8 @@ const OperationalProjects = () => {
                               {project.name}
                             </span>
                             <span className="mt-0.5 block text-muted-foreground">
-                              {project.customerName}
+                              {project.customerName}{" "}
+                              <ArchivedBadge archived={project.customerArchived} />
                             </span>
                           </Link>
                           <p className="mt-1 text-xs text-muted-foreground tabular-nums md:hidden">
@@ -1972,7 +1994,7 @@ const OperationalProjects = () => {
                     // The project's sector starts as its customer's.
                     businessSectorCode:
                       current.businessSectorCode ??
-                      customers.find((c) => c.id === Number(value))?.businessSectorCode ??
+                      customers?.find((c) => c.id === Number(value))?.businessSectorCode ??
                       null,
                   }))
                 }

@@ -31,6 +31,8 @@ export interface LeadResponse extends RecordArchiveFields {
   responseOverdue?: boolean;
   convertedAt?: string;
   convertedCustomerId?: number;
+  convertedCustomerName?: string | null;
+  customerArchived?: boolean;
   convertedOpportunityArchived?: boolean;
   convertedOpportunityId?: number;
   createdAt: string;
