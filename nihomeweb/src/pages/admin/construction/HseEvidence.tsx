@@ -20,12 +20,14 @@ export function HseUpload({
   projectId,
   record,
   kind,
+  multiple = true,
   label,
   onChanged,
 }: {
   projectId: number;
   record: HseViolationResponse;
   kind?: HseViolationEvidence["kind"];
+  multiple?: boolean;
   label: string;
   onChanged: (next: HseViolationResponse) => void;
 }) {
@@ -74,7 +76,7 @@ export function HseUpload({
         ref={input}
         type="file"
         hidden
-        multiple
+        multiple={multiple}
         accept={paper ? ".pdf,.jpg,.jpeg,.png,.mp4,.mov" : ".jpg,.jpeg,.png,.mp4,.mov"}
         onChange={(event) => {
           const chosen = Array.from(event.target.files ?? []);
@@ -91,6 +93,9 @@ export function HseUpload({
       >
         {busy ? t("common.loading") : label}
       </Button>
+      {kind === "FineDocument" && !error && (
+        <p className="text-xs text-muted-foreground">{t("hse.duty.fileHint")}</p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

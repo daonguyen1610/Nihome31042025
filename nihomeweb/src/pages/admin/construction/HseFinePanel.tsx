@@ -283,6 +283,7 @@ export function HseFinePanel({
                 projectId={projectId}
                 record={record}
                 kind="FineDocument"
+                multiple={false}
                 label={t("hse.fine.upload")}
                 onChanged={(next) => {
                   // The file just uploaded is the one the person means to attach.
@@ -379,9 +380,7 @@ export function HseFinePanel({
             ? t("hse.fine.error.REASON")
             : missing === "contract" && !contracts.length
               ? t("hse.fine.error.CONTRACT")
-              : missing === "amount" || missing === "maximumAmount"
-                ? t("hse.fine.error.AMOUNT")
-                : t("hse.fine.completeField", { field: t(`hse.fine.field.${missing}`) })}
+              : t("hse.fine.completeField", { field: t(`hse.fine.field.${missing}`) })}
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
@@ -418,7 +417,7 @@ export function HseFinePanel({
       {!readOnly && !canConfirm && (
         <p className="text-sm text-muted-foreground">{t("hse.fine.confirmPermission")}</p>
       )}
-      {!fines.length && !form && (
+      {!fines.length && !form && !error && (
         <p className="text-sm text-muted-foreground">{t("hse.fine.empty")}</p>
       )}
       {form && !form.fine && formView}
@@ -470,7 +469,7 @@ export function HseFinePanel({
               <p className="text-sm text-muted-foreground">{t("hse.fine.error.NOTICE_LOCKED")}</p>
             )}
             <details className="text-sm">
-              <summary className="cursor-pointer text-muted-foreground">
+              <summary className="cursor-pointer text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:py-3">
                 {t("hse.fine.details")}
               </summary>
               <dl className="mt-2 space-y-1">

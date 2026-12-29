@@ -1934,7 +1934,7 @@ Người có quyền đảo khoản thu
 
 Mở **Điều khoản và lịch sử**, chọn **Đảo khoản thu riêng** ở dòng ghi sai và nhập lý do. Mỗi lần thu chỉ đảo được một lần. Lịch sử giữ dòng gốc và thêm dòng số âm. Kế toán có thể dùng lại chứng từ. Không thể đảo khi vi phạm đã lưu trữ, đã hủy hoặc khoản phạt đang tranh chấp.
 
-Muốn hủy vi phạm có khoản phạt đã duyệt, chọn **Ghi tranh chấp** kể cả khi đã trừ hết. Người duyệt ghi kết quả là 0 và đính kèm văn bản. Nếu đã thu tiền, cần hoàn hết số thu thừa trước khi hủy vi phạm.
+Muốn hủy vi phạm có khoản phạt đã duyệt, chọn **Ghi tranh chấp** kể cả khi đã thu đủ. Người duyệt ghi kết quả là 0 và đính kèm văn bản. Nếu đã thu tiền, cần hoàn hết số thu thừa trước khi hủy vi phạm.
 
 **Sự cố và sự cố nghiêm trọng.** Khi lập hồ sơ, chọn Loại hồ sơ là **Sự cố**. Tích ít nhất một mục (có người chết, người bị thương nặng, sự cố máy, sự cố công trình, cháy nổ) thì đó là sự cố nghiêm trọng.
 
