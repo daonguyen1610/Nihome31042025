@@ -135,12 +135,6 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
     {
         var fixture = await SeedAsync();
         var path = $"/api/operational-projects/{fixture.ProjectId}/construction/variation-orders";
-        async Task SetLimitAsync(decimal? limit)
-        {
-            await LoginAsync("ADMIN");
-            using var response = await Client.PutAsJsonAsync("/api/site-settings/variation-order-limit", new { limit });
-            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
-        }
         async Task<bool> IsWaitingForAsync(string role, int recordId)
         {
             await LoginAsync(role);
@@ -206,6 +200,90 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
             var appendixId = approved.GetProperty("contractAppendixId").GetInt32();
             (await WithDbAsync(db => db.ContractAppendices.AsNoTracking().SingleAsync(x => x.Id == appendixId)))
                 .ValueDelta.Should().Be(2_000_000m, "the appendix keeps the signed net");
+        }
+        finally
+        {
+            // The class shares one database, and the other tests expect a blank B.
+            await SetLimitAsync(null);
+        }
+    }
+
+    // 007 FR-054: a VO sent before the price rule holds a stored zero; Phòng CM can only send it back.
+    [Fact]
+    public async Task AStoredZeroPrice_CannotPassTheCmCheck()
+    {
+        var fixture = await SeedAsync();
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/variation-orders";
+        object Draft(decimal unitPrice) => new
+        {
+            contractId = fixture.ContractId,
+            title = "Thêm rãnh thoát nước",
+            reason = "Chủ đầu tư yêu cầu",
+            lines = new[] { new { itemCode = "DRAIN", description = "Rãnh thoát nước", unit = "m", quantityDelta = 6m, unitPrice } },
+        };
+        await LoginAsync("SITE_COMMANDER");
+        using (var tooSmall = await PostAsync(path, Draft(0.00001m), HttpStatusCode.BadRequest))
+            (await ReadJsonAsync(tooSmall)).GetProperty("code").GetString().Should().Be("VO_NEW_ITEM_PRICE_REQUIRED");
+        var created = await ReadJsonAsync(await PostAsync(path, Draft(1_000_000m), HttpStatusCode.Created));
+        var id = created.GetProperty("id").GetInt32();
+        var submitted = await ReadJsonAsync(await PostAsync($"{path}/{id}/submit", new { rowVersion = Version(created) }));
+        await WithDbAsync(async db =>
+        {
+            var line = await db.Set<VariationOrderLine>().SingleAsync(x => x.VariationOrderId == id);
+            line.UnitPrice = 0m;
+            line.Amount = 0m;
+            return await db.SaveChangesAsync();
+        });
+
+        await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+        using (var refused = await PostAsync($"{path}/{id}/cm-check",
+            new { approved = true, rowVersion = Version(submitted) }, HttpStatusCode.BadRequest))
+            (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("VO_NEW_ITEM_PRICE_REQUIRED");
+        var returned = await ReadJsonAsync(await PostAsync($"{path}/{id}/cm-check",
+            new { approved = false, reason = "Thiếu đơn giá", rowVersion = Version(submitted) }));
+        returned.GetProperty("status").GetString().Should().Be("Returned");
+    }
+
+    // 007 FR-054: a zero client price leaves the BOQ value, so the PM cannot approve above B.
+    [Fact]
+    public async Task ZeroPriceOnABoqLine_StillGoesToTheBoardAboveB()
+    {
+        var fixture = await SeedAsync();
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/variation-orders";
+        object Draft(bool changesContractPrice) => new
+        {
+            contractId = fixture.ContractId,
+            title = "Tăng khối lượng móng",
+            reason = "Địa chất khác hồ sơ khảo sát",
+            changesContractPrice,
+            lines = new[] { new { projectBoqLineId = fixture.LineId, quantityDelta = 8m, unitPrice = 0m } },
+        };
+
+        try
+        {
+            await SetLimitAsync(5_000_000m);
+            await LoginAsync("SITE_COMMANDER");
+            using (var locked = await PostAsync(path, Draft(changesContractPrice: false), HttpStatusCode.BadRequest))
+            {
+                var error = await ReadJsonAsync(locked);
+                error.GetProperty("code").GetString().Should().Be("VO_BOQ_PRICE_LOCKED");
+                error.GetProperty("params").GetProperty("itemCode").GetString().Should().Be("CONCRETE");
+            }
+            var created = await ReadJsonAsync(await PostAsync(path, Draft(changesContractPrice: true), HttpStatusCode.Created));
+            var id = created.GetProperty("id").GetInt32();
+            var submitted = await ReadJsonAsync(await PostAsync($"{path}/{id}/submit", new { rowVersion = Version(created) }));
+            await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+            var checkedVo = await ReadJsonAsync(await PostAsync($"{path}/{id}/cm-check",
+                new { approved = true, rowVersion = Version(submitted) }));
+
+            checkedVo.GetProperty("totalAmount").GetDecimal().Should().Be(0m);
+            checkedVo.GetProperty("grossAbsoluteAmount").GetDecimal().Should().Be(8_000_000m);
+            checkedVo.GetProperty("lines")[0].GetProperty("boqAmount").GetDecimal().Should().Be(8_000_000m);
+            checkedVo.GetProperty("requiresBoardApproval").GetBoolean().Should().BeTrue();
+            await LoginAsync("PM");
+            using var refused = await PostAsync($"{path}/{id}/decision",
+                new { approved = true, rowVersion = Version(checkedVo) }, HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("BOARD_APPROVAL_LIMIT_EXCEEDED");
         }
         finally
         {
@@ -402,6 +480,13 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
     {
         Client.DefaultRequestHeaders.Authorization = null;
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
+    }
+
+    private async Task SetLimitAsync(decimal? limit)
+    {
+        await LoginAsync("ADMIN");
+        using var response = await Client.PutAsJsonAsync("/api/site-settings/variation-order-limit", new { limit });
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
     private sealed record Fixture(int ProjectId, int ContractId, int LineId);
