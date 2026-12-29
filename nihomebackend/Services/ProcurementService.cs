@@ -1027,29 +1027,22 @@ public sealed partial class ProcurementService(
     }
 
     /// <summary>
-    /// Tells who decides a sent request: the project PM, or every active BGĐ member when it is above
-    /// limit A. The sender and the Procurement user already told are left out.
+    /// Notify eligible legacy approvers, skipping the sender and the buyer already notified.
     /// </summary>
     private async Task NotifyMaterialRequestDecidersAsync(MaterialRequest entity, int actorUserId, CancellationToken ct)
     {
-        var project = await db.OperationalProjects.AsNoTracking()
-            .Where(item => item.Id == entity.OperationalProjectId)
-            .Select(item => new { item.Code, item.ProjectManagerUserId })
-            .SingleAsync(ct);
-        var deciders = entity.RequiresBoardApproval
-            ? (await permissions.ActiveHoldersAsync(db, ApprovalDecisionRules.OverLimitPermission, ct)).ToList()
-            : await db.Users.AsNoTracking()
-                .Where(user => user.Id == project.ProjectManagerUserId && user.IsActive)
-                .Select(user => user.Id).ToListAsync(ct);
-        var recipients = deciders.Where(id => id != actorUserId && id != entity.AssignedProcurementUserId).Distinct().ToList();
-        if (recipients.Count == 0) return;
         try
         {
+            var deciders = await ResourceApprovalChain.MaterialRequestDeciderIdsAsync(db, permissions, entity, ct);
+            var recipients = deciders.Where(id => id != actorUserId && id != entity.AssignedProcurementUserId).ToList();
+            if (recipients.Count == 0) return;
+            var projectCode = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == entity.OperationalProjectId)
+                .Select(item => item.Code).SingleAsync(ct);
             await notifications.NotifyManyFromTemplateAsync(recipients, MaterialRequestSubmittedTemplate,
                 new Dictionary<string, string>
                 {
                     ["requestCode"] = entity.Code,
-                    ["projectCode"] = project.Code,
+                    ["projectCode"] = projectCode,
                     ["reason"] = "-",
                 },
                 EntityTypes.MaterialRequest, entity.Id,

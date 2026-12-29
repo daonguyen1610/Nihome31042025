@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
 using NihomeBackend.Data;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
@@ -90,6 +93,50 @@ public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicati
         finally
         {
             await AdminSetsLimitAsync(null);
+        }
+    }
+
+    [Fact]
+    public async Task LegacySubmission_ExcludesOutsiderFromNotificationsAndEmailIncludingCc()
+    {
+        (await AdminSetsLimitAsync(null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var fixture = await SeedProjectAsync();
+        var draft = await DraftRequestAsync(fixture, 10m);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var eligible = await PendingApprovalFixture.UserIdAsync(db, "BGD");
+        string[] codes = ["proc.material-requests.view", "proc.material-requests.approve", ApprovalDecisionRules.OverLimitPermission];
+        var grants = await db.Permissions.Where(p => codes.Contains(p.Module + RbacConventions.CodeSeparator + p.Action)).ToListAsync();
+        var outsider = new ApplicationUser
+        {
+            Email = "mr-outsider@nicon.vn", PhoneNumber = "0900911911", PasswordHash = "unused",
+            RoleEntity = new Role
+            {
+                Code = "MR_OUTSIDER", Name = "MR outsider",
+                RolePermissions = grants.Select(p => new RolePermission { Permission = p }).ToList(),
+            },
+        };
+        db.Users.Add(outsider);
+        await db.SaveChangesAsync();
+        var http = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        var previous = http.HttpContext;
+        try
+        {
+            var permissions = scope.ServiceProvider.GetRequiredService<IPermissionService>();
+            (await permissions.FilterByRolePermissionsAsync([outsider.Id], codes)).Should().Contain(outsider.Id);
+            http.HttpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+            http.HttpContext.Request.Scheme = "https";
+            http.HttpContext.Request.Host = new HostString("nicon.example.test");
+            await scope.ServiceProvider.GetRequiredService<IProcurementService>().SubmitLegacyConstructionMaterialRequestAsync(
+                fixture.ProjectId, Id(draft), new ProcurementTransitionRequest { RowVersion = Version(draft) }, fixture.ProcurementUserId);
+
+            (await NotifiedAsync(Id(draft))).Should().Contain(eligible).And.NotContain(outsider.Id);
+            (await EmailedAsync(Id(draft), ProcurementEmails.RequestRequested)).Should().Contain(eligible).And.NotContain(outsider.Id);
+        }
+        finally
+        {
+            http.HttpContext = previous;
+            await SetActiveAsync([outsider.Id], false);
         }
     }
 

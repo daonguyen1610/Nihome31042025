@@ -312,9 +312,51 @@ public class ApprovalEmailDeliveryTests : IDisposable
             It.Is<IReadOnlyCollection<string>>(cc => cc.Single() == "binh@nicon.vn"), "s", "b", It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    private void Template(bool enabled)
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task LegacyMaterialRequest_OnlyEmailsApproversWithViewAndProjectAccess(bool onProject, bool canView)
     {
-        var definition = ApprovalEmailCatalog.Find("contract.review-requested")!;
+        Template(true, ProcurementEmails.RequestRequested);
+        var approve = new Permission { Module = "proc.material-requests", Action = "approve" };
+        var view = new Permission { Module = "proc.material-requests", Action = "view" };
+        var board = new Permission { Module = "approval.material-requests", Action = "over-limit" };
+        ApplicationUser Approver(string name, params Permission[] grants) => new()
+        {
+            Email = $"{name}@nicon.vn",
+            RoleEntity = new Role
+            {
+                Code = name, Name = name,
+                RolePermissions = grants.Select(p => new RolePermission { Permission = p }).ToList(),
+            },
+        };
+        var eligible = Approver("eligible", approve, board, view);
+        var outsider = canView ? Approver("outsider", approve, board, view) : Approver("outsider", approve, board);
+        _db.AddRange(eligible, outsider);
+        await _db.SaveChangesAsync();
+        var project = new OperationalProject
+        {
+            ProjectManagerUserId = eligible.Id,
+            CreatedByUserId = onProject ? outsider.Id : _user,
+        };
+        _db.Add(project);
+        await _db.SaveChangesAsync();
+        var emails = new ProcurementEmails(_db, _sut, new PermissionService(_db),
+            TestHttpContext.ServedFrom("https://nicon.example.test"), NullLogger<ProcurementEmails>.Instance);
+
+        await emails.EnqueueRequestRequestsAsync(new MaterialRequest
+        {
+            Id = 1, OperationalProjectId = project.Id, SiteRequesterUserId = _user, RequiresBoardApproval = true,
+        }, default);
+
+        var row = Assert.Single(_db.ApprovalEmails.Local);
+        Assert.Equal(eligible.Id, row.ToUserId);
+        Assert.DoesNotContain(outsider.Email, row.CcEmailsJson);
+    }
+
+    private void Template(bool enabled, string code = "contract.review-requested")
+    {
+        var definition = ApprovalEmailCatalog.Find(code)!;
         _db.ApprovalEmailTemplates.Add(new ApprovalEmailTemplate
         {
             Code = definition.Code,

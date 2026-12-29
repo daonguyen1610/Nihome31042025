@@ -7,10 +7,7 @@ using NihomeBackend.Models.Rbac;
 namespace NihomeBackend.Services;
 
 /// <summary>
-/// The approval emails of a project BOQ revision and a material request (issue #571, phase 3). Both are decided by the
-/// project's PM or a BGĐ member holding the flow's approve right, never by the person who made or sent the record; a
-/// material request above limit A by BGĐ only. Each of them gets the request, the same people who see it in Chờ tôi
-/// duyệt. Rows are added to the context; the caller's save commits them with the step.
+/// Queues BOQ and material request approval emails. The caller saves them with the approval step.
 /// </summary>
 public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emails, IPermissionService permissions,
     IHttpContextAccessor httpContext, ILogger<ProcurementEmails> logger) : ApprovalEmailNotifier(emails, httpContext, logger)
@@ -26,7 +23,6 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
     public const string RequestRejected = "material-request.rejected";
     public const string RequestCancelled = "material-request.cancelled";
     private const string BoqApprovePermission = "proc.boq.approve";
-    private const string RequestApprovePermission = "proc.material-requests.approve";
 
     /// <summary>Blocks the submit when nobody may decide the BOQ or one decider has no valid email (FR-042).</summary>
     public async Task EnsureBoqDecidersAsync(ProjectBoqRevision revision, int submitterId, CancellationToken ct) =>
@@ -101,29 +97,19 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
             tellsDeciders ? await RequestDeciderIdsAsync(request, ct) : null);
     }
 
-    private async Task<List<int>> BoqDeciderIdsAsync(ProjectBoqRevision revision, int submitterId, CancellationToken ct) =>
-        await DeciderIdsAsync(revision.OperationalProjectId, BoqApprovePermission, revision.PreparedByUserId, submitterId,
-            false, ct);
-
-    private async Task<List<int>> RequestDeciderIdsAsync(MaterialRequest request, CancellationToken ct)
-    {
-        var steps = QuoteApprovalChain.Read(request.ApprovalStepsJson);
-        if (steps.Count == 2) return [steps[1].ApproverUserId];
-        return await DeciderIdsAsync(request.OperationalProjectId, RequestApprovePermission, request.SiteRequesterUserId, null,
-            request.RequiresBoardApproval, ct);
-    }
+    private Task<List<int>> RequestDeciderIdsAsync(MaterialRequest request, CancellationToken ct) =>
+        ResourceApprovalChain.MaterialRequestDeciderIdsAsync(db, permissions, request, ct);
 
     /// <summary>Active holders of the right who pass <see cref="ApprovalDecisionRules.ProjectRecordDecisionBlockOf"/>.</summary>
-    private async Task<List<int>> DeciderIdsAsync(int projectId, string permission, int authorId, int? submitterId,
-        bool boardOnly, CancellationToken ct)
+    private async Task<List<int>> BoqDeciderIdsAsync(ProjectBoqRevision revision, int submitterId, CancellationToken ct)
     {
-        var projectManager = await db.OperationalProjects.AsNoTracking().Where(p => p.Id == projectId)
+        var projectManager = await db.OperationalProjects.AsNoTracking().Where(p => p.Id == revision.OperationalProjectId)
             .Select(p => p.ProjectManagerUserId).FirstOrDefaultAsync(ct);
         var active = await db.Users.AsNoTracking().Where(u => u.IsActive).Select(u => u.Id).ToListAsync(ct);
         var board = await permissions.FilterByRolePermissionAsync(active, ApprovalDecisionRules.OverLimitPermission, ct);
-        return (await permissions.FilterByRolePermissionAsync(active, permission, ct))
-            .Where(id => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(projectManager, board.Contains(id), authorId,
-                submitterId, boardOnly, id) == ProjectRecordDecisionBlock.None)
+        return (await permissions.FilterByRolePermissionAsync(active, BoqApprovePermission, ct))
+            .Where(id => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(projectManager, board.Contains(id),
+                revision.PreparedByUserId, submitterId, false, id) == ProjectRecordDecisionBlock.None)
             .ToList();
     }
 
