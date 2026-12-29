@@ -30,7 +30,7 @@ public interface IProjectClosureService
 /// <summary>Gates 6 (bàn giao và quyết toán) and 7 (đóng dự án): the project manager submits, one chosen approver decides (#529).</summary>
 public sealed class ProjectClosureService(
     AppDbContext db, IPermissionService permissions, IProjectAccessService access, IOperationalProjectService projects,
-    ProjectClosureEmails approvalEmails, IHandoverRecordService handoverRecords)
+    ProjectClosureEmails approvalEmails, IHandoverRecordService handoverRecords, IProjectComplaintService complaints)
     : IProjectClosureService
 {
     public const string Module = "operations.closure";
@@ -50,7 +50,7 @@ public sealed class ProjectClosureService(
             .Where(x => x.OperationalProjectId == projectId && x.Gate == gate)
             .OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id).ToListAsync(ct);
         var pending = rows.FirstOrDefault(x => x.Status == ProjectClosureGateStatus.Pending);
-        var missing = await MissingAsync(project, gate, ct);
+        var missing = await MissingAsync(project, gate, userId, ct);
         var canSubmit = pending is null && !IsPassed(project, gate, rows) && await permissions.HasAsync(userId, SubmitPermission, ct);
         var canDecide = pending is not null && await CanDecideAsync(pending, userId, ct);
         return new ProjectClosureResponse(projectId, project.Status.ToString(), missing, canSubmit, canDecide,
@@ -77,7 +77,7 @@ public sealed class ProjectClosureService(
         var existing = await db.ProjectClosureGates.Where(x => x.OperationalProjectId == projectId && x.Gate == gate).ToListAsync(ct);
         if (existing.Any(x => x.Status == ProjectClosureGateStatus.Pending) || IsPassed(project, gate, existing))
             throw Error("CLOSURE_GATE_ALREADY_OPEN", "Cổng này đã có đề nghị đang chờ hoặc đã được duyệt.");
-        var missing = await MissingAsync(project, gate, ct);
+        var missing = await MissingAsync(project, gate, userId, ct);
         if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Dự án chưa đủ điều kiện qua cổng. Xem danh sách các mục còn thiếu.", missing);
         var lessons = request.LessonsLearned?.Trim();
         if (gate == ProjectClosureGateKind.ProjectClose)
@@ -127,7 +127,8 @@ public sealed class ProjectClosureService(
         CrmConcurrency.Apply(db, row, request.RowVersion);
         if (request.Approve)
         {
-            var missing = await MissingAsync(row.OperationalProject, row.Gate, ct);
+            // A delegate reads the reply, so the blockers follow the rights of the person who clicked.
+            var missing = await MissingAsync(row.OperationalProject, row.Gate, actedByUserId ?? actor, ct);
             if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Điều kiện qua cổng đã thay đổi từ lúc trình. Xem danh sách các mục còn thiếu.", missing);
             await AddApprovalEvidenceAsync(row, ct);
             if (row.Gate == ProjectClosureGateKind.ProjectClose) await CompleteProjectAsync(row.OperationalProject, actor, ct);
@@ -142,7 +143,9 @@ public sealed class ProjectClosureService(
         await approvalEmails.EnqueueResultAsync(row, row.OperationalProject, actor, actedByUserId, request.Approve, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return await GetAsync(projectId, row.Gate, actor, ct);
+        var state = await GetAsync(projectId, row.Gate, actor, ct);
+        if (state is null || actedByUserId is not { } viewer || viewer == actor) return state;
+        return state with { Missing = await HideUnreadableAsync(state.Missing, projectId, viewer, ct) };
     }
 
     /// <summary>Keeps the submit snapshot and adds what was checked when the gate was approved.</summary>
@@ -192,8 +195,39 @@ public sealed class ProjectClosureService(
         rows.Any(x => x.Status == ProjectClosureGateStatus.Approved)
         && (gate == ProjectClosureGateKind.HandoverSettlement || project.Status == OperationalProjectStatus.Completed);
 
-    private async Task<List<ClosureMissingItem>> MissingAsync(OperationalProject project, ProjectClosureGateKind gate, CancellationToken ct) =>
-        gate == ProjectClosureGateKind.ProjectClose ? await CloseMissingAsync(project, ct) : await HandoverMissingAsync(project, ct);
+    private async Task<List<ClosureMissingItem>> MissingAsync(
+        OperationalProject project, ProjectClosureGateKind gate, int viewerId, CancellationToken ct) =>
+        await HideUnreadableAsync(
+            gate == ProjectClosureGateKind.ProjectClose ? await CloseMissingAsync(project, ct) : await HandoverMissingAsync(project, ct),
+            project.Id, viewerId, ct);
+
+    /// <summary>001 FR-102: every blocker stays; a record the viewer may not read loses its code and link.</summary>
+    private async Task<List<ClosureMissingItem>> HideUnreadableAsync(
+        IReadOnlyList<ClosureMissingItem> missing, int projectId, int viewerId, CancellationToken ct)
+    {
+        var contracts = await permissions.HasAsync(viewerId, "crm.contracts.view", ct);
+        var payments = await permissions.HasAsync(viewerId, "finance.payments.view", ct) &&
+            (await access.GetAccessibleOperationalProjectIdsAsync(viewerId, ct)).Contains(projectId);
+        var handovers = await permissions.HasAsync(viewerId, "construction.handover.view", ct);
+        var allHandovers = handovers && await permissions.HasAsync(viewerId, ConstructionProjectKey.HandoverViewAll, ct);
+        var result = new List<ClosureMissingItem>(missing.Count);
+        foreach (var item in missing)
+        {
+            var readable = item.Code switch
+            {
+                ProjectClosureConditions.ContractNotSettled or ProjectClosureConditions.WarrantyMonthsMissing or
+                    ProjectClosureConditions.PurchaseContractNotSettled or ProjectClosureConditions.ContractNotLiquidated or
+                    ProjectClosureConditions.ReceivableOpen or ProjectClosureConditions.PayableOpen => contracts,
+                ProjectClosureConditions.PaymentRequestOpen => payments,
+                ProjectClosureConditions.ComplaintOpen => await complaints.CanViewAsync(viewerId, item.RecordId!.Value, ct),
+                ProjectClosureConditions.HandoverOpen or ProjectClosureConditions.HandoverReturned =>
+                    handovers && await handoverRecords.GetAsync(item.RecordId!.Value, viewerId, allHandovers, ct) is not null,
+                _ => true,
+            };
+            result.Add(readable ? item : item with { Reference = null, LinkUrl = null });
+        }
+        return result;
+    }
 
     private async Task<List<ClosureMissingItem>> HandoverMissingAsync(OperationalProject project, CancellationToken ct)
     {

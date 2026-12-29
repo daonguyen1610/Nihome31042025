@@ -23,6 +23,7 @@ public sealed class ProjectClosureServiceTests : IDisposable
         (Pm, ProjectClosureService.SubmitPermission),
         (Creator, ProjectClosureService.ApprovePermission), (Bgd, ProjectClosureService.ApprovePermission),
         (OtherBgd, ProjectClosureService.ApprovePermission), (Pm, ProjectClosureService.ApprovePermission),
+        (Pm, "crm.contracts.view"), (Bgd, "crm.contracts.view"),
     ];
     private readonly Mock<IOperationalProjectService> _projects = new();
     private readonly ProjectClosureService _sut;
@@ -39,7 +40,8 @@ public sealed class ProjectClosureServiceTests : IDisposable
         _access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         _sut = new ProjectClosureService(_db, _permissions.Object, _access.Object, _projects.Object,
-            ProjectClosureEmailsFactory.Create(_db), HandoverRecordServiceFactory.Create(_db));
+            ProjectClosureEmailsFactory.Create(_db), HandoverRecordServiceFactory.Create(_db),
+            Mock.Of<IProjectComplaintService>());
         Seed();
     }
 
@@ -316,6 +318,24 @@ public sealed class ProjectClosureServiceTests : IDisposable
         Assert.Equal(ProjectClosureGateStatus.Pending, _db.ProjectClosureGates.Single().Status);
         var state = await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Bgd, default);
         Assert.Equal("HDM-01", Assert.Single(state!.Missing).Reference);
+    }
+
+    [Fact]
+    public async Task A_viewer_without_contract_rights_sees_every_blocker_but_no_contract_number()
+    {
+        await AddPurchaseContractAsync("HDM-01", ContractStatus.InProgress);
+        _projects.Setup(x => x.CompletionBlockersAsync(_projectId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        var missing = (await _sut.GetAsync(_projectId, ProjectClosureGateKind.ProjectClose, OtherBgd, default))!.Missing;
+        var full = (await _sut.GetAsync(_projectId, ProjectClosureGateKind.ProjectClose, Bgd, default))!.Missing;
+
+        Assert.Equal(full.Select(x => x.Code), missing.Select(x => x.Code));
+        Assert.Contains(full, x => x.Reference == "HDM-01");
+        Assert.All(missing.Where(x => x.Code == ProjectClosureConditions.ContractNotLiquidated), x =>
+        {
+            Assert.Null(x.Reference);
+            Assert.Null(x.LinkUrl);
+        });
     }
 
     [Fact]

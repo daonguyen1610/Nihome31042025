@@ -165,14 +165,15 @@ export function ProjectClosureSection({
     <div data-testid="project-closure-missing">
       <p className="font-medium">{text(titleKey)}</p>
       <ul className="mt-1 list-disc space-y-1 pl-5">
-        {missing.map((item) => (
-          <li key={`${item.code}-${item.reference ?? ""}`}>
+        {missing.map((item, index) => (
+          // Hidden records share one code and no reference, so the position tells them apart.
+          <li key={`${item.code}-${item.reference ?? index}`}>
             {t(`projectClosure.missing.${item.code}`, {
               // The warranty item refers to a date, the others to a record code.
               ref:
                 item.code === "warrantyNotOver" && item.reference
                   ? formatDate(item.reference)
-                  : (item.reference ?? ""),
+                  : (item.reference ?? t("projectClosure.hiddenRef")),
             })}{" "}
             {item.linkUrl && (
               <Link
