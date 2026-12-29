@@ -149,6 +149,7 @@
   {"key":"finance.success.paymentUpdated","category":"finance","vi":"Đã cập nhật đề nghị thanh toán nháp.","en":"Draft payment request updated.","zh":"付款申请草稿已更新。","ja":"支払申請の下書きを更新しました。"},
   {"key":"finance.success.paymentRevise","category":"finance","vi":"Đã tạo revision nháp; cập nhật QS và chứng từ trước khi trình lại.","en":"Draft revision created; update QS and documents before resubmitting.","zh":"已创建修订草稿；重新提交前请更新QS和凭证。","ja":"改訂版の下書きを作成しました。再提出前にQSと書類を更新してください。"},
   {"key":"finance.success.paymentSubmitted","category":"finance","vi":"Đã gửi đề nghị để kiểm tra.","en":"Payment request submitted for validation.","zh":"付款申请已提交审核。","ja":"支払申請を確認に提出しました。"},
+  {"key":"finance.success.paymentValidateFine","category":"finance","vi":"Đã xác nhận hồ sơ hợp lệ.","en":"Payment request validated.","zh":"付款申请已确认有效。","ja":"支払申請の有効性を確認しました。"},
   {"key":"finance.success.paymentValidated","category":"finance","vi":"Đã xác nhận hồ sơ hợp lệ.","en":"Payment request validated.","zh":"付款申请已确认有效。","ja":"支払申請の有効性を確認しました。"},
   {"key":"finance.success.paymentSubmitNoQs","category":"finance","vi":"Đã lưu lý do và gửi đề nghị để kiểm tra.","en":"Reason saved and payment request submitted for validation.","zh":"原因已保存，付款申请已提交审核。","ja":"理由を保存し、支払申請を確認に提出しました。"},
   {"key":"finance.success.paymentValidateNoQs","category":"finance","vi":"Đã lưu lý do và xác nhận hồ sơ hợp lệ.","en":"Reason saved and payment request validated.","zh":"原因已保存，付款申请已确认有效。","ja":"理由を保存し、支払申請の有効性を確認しました。"},
