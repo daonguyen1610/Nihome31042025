@@ -124,7 +124,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
-| Vi phạm HSE | Một phần. Phòng CM đã xác nhận và đóng được vi phạm. Sự cố nghiêm trọng đã ghi và cảnh báo được. Còn thiếu tiền phạt thầu phụ (#895). |
+| Vi phạm HSE | Phòng CM xác nhận và đóng vi phạm. Hệ thống cảnh báo sự cố nghiêm trọng và theo dõi tiền phạt thầu phụ (#895). |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
 | Tài chính | Đã có dòng tiền, lãi lỗ và so chi phí với BOQ. Còn thiếu hồ sơ thanh toán hai chiều và xuất dữ liệu cho phần mềm kế toán. |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
@@ -1906,6 +1906,10 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 5. Đóng khi lần khắc phục này chưa có ảnh: nhập lý do 3 đến 500 ký tự. Người lập, người gửi, người khắc phục và người ghi đã khắc phục không tự đóng được.
 
 Ảnh, video đã thêm không xóa được. Vi phạm có ảnh chỉ lưu trữ, không xóa vĩnh viễn. Quá hạn khắc phục thì hồ sơ có nhãn cảnh báo.
+
+**Tiền phạt thầu phụ.** Nhập mức phạt tối đa và số tiền theo tiền tệ của hợp đồng. Khi kiểm tra đề nghị thanh toán, nhập mức trừ tối đa theo tiền tệ của đề nghị. Xem mã tiền tệ cạnh tên từng ô. Nếu đề nghị chờ duyệt hoặc chờ chi đã giữ toàn bộ số còn lại, bạn không thể ghi khoản thu riêng.
+
+Muốn hủy vi phạm có khoản phạt đã duyệt, chọn **Ghi tranh chấp** kể cả khi đã trừ hết. Người duyệt ghi kết quả là 0 và đính kèm văn bản. Nếu đã thu tiền, cần hoàn hết số thu thừa trước khi hủy vi phạm.
 
 **Sự cố và sự cố nghiêm trọng.** Khi lập hồ sơ, chọn Loại hồ sơ là **Sự cố**. Tích ít nhất một mục (có người chết, người bị thương nặng, sự cố máy, sự cố công trình, cháy nổ) thì đó là sự cố nghiêm trọng.
 

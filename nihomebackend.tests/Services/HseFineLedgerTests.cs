@@ -62,6 +62,37 @@ public sealed class HseFineLedgerTests
         Status = PaymentRequestStatus.ReadyForApproval,
     };
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(40)]
+    public async Task FullyCollectedFineStillBlocksViolationCancellation(int? resolvedAmount)
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        var violation = new HseViolation { OperationalProjectId = 1, Status = HseViolationStatus.Confirmed };
+        var fine = Fine(100);
+        fine.HseViolation = violation;
+        fine.ResolvedAmount = resolvedAmount;
+        var payment = Payment(100);
+        payment.Status = PaymentRequestStatus.Paid;
+        fine.Events.Add(new HseFineEvent
+        {
+            Action = HseFineAction.Allocate,
+            Amount = fine.ResolvedAmount ?? fine.Amount,
+            PaymentRequest = payment,
+            RevisionNumber = payment.RevisionNumber,
+        });
+        db.HseFines.Add(fine);
+        await db.SaveChangesAsync();
+        Assert.False(HseFineLedger.Open(fine));
+
+        var error = await Assert.ThrowsAsync<HseViolationOperationException>(() =>
+            new HseViolationService(db).TransitionAsync(1, violation.Id, HseViolationStatus.Cancelled,
+                new TransitionHseViolationRequest { Reason = "Duplicate report" }, 3));
+
+        Assert.Equal("HSE_FINE_OPEN", error.Code);
+        Assert.Equal(HseViolationStatus.Confirmed, violation.Status);
+    }
+
     [Fact]
     public async Task ValidationReservesOldestFirstAndCarriesOnlyUnusedAmounts()
     {

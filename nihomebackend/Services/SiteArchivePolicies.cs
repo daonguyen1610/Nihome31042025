@@ -135,9 +135,12 @@ internal sealed class HseViolationArchivePolicy(AppDbContext db) : SiteArchivePo
     protected override string? ApprovalPermission(HseViolation row) =>
         row.ReportedAt.HasValue || row.Status != HseViolationStatus.Draft ? "construction.hse.confirm" : null;
 
-    protected override async Task<List<string>> ArchiveBlockersAsync(HseViolation row, CancellationToken ct) =>
-        await HseFineLedger.HasOpenAsync(HseFineLedger.WithHistory(db).Where(x => x.HseViolationId == row.Id), ct)
-            ? ["Tiền phạt thầu phụ"] : [];
+    protected override async Task<List<string>> ArchiveBlockersAsync(HseViolation row, CancellationToken ct)
+    {
+        var fines = await HseFineLedger.WithHistory(db).AsNoTracking().Include(x => x.Contract)
+            .Where(x => x.HseViolationId == row.Id).ToListAsync(ct);
+        return fines.Where(HseFineLedger.Open).Select(x => x.Contract.ContractNumber).Distinct().Order().ToList();
+    }
 
     protected override async Task AddImpactAsync(HseViolation row, List<PlanItem> items, CancellationToken ct)
     {

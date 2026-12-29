@@ -171,8 +171,8 @@ export function HseFinePanel({
       if (!fine.notifiedOn) actions.push("notify");
       else if (!fine.consentDocumentId) actions.push("consent");
       if (fine.status === "Approved" && fine.available > 0) actions.push("collect");
+      actions.push("dispute");
     }
-    if (fine.status === "Approved") actions.push("dispute");
     return actions;
   };
 
@@ -181,6 +181,9 @@ export function HseFinePanel({
   const documents = record.evidence.filter(
     (file) => file.kind === "FineDocument" || file.kind === "Violation",
   );
+  const currency =
+    form?.fine?.currency ??
+    contracts.find((item) => item.id === Number(values.contractId))?.currency;
 
   const ready =
     !!form &&
@@ -302,9 +305,15 @@ export function HseFinePanel({
       <h4 className="text-sm font-semibold">{t(`hse.fine.button.${form.action}`)}</h4>
       {FIELDS[form.action].map((field) => {
         const id = `hse-fine-${field}`;
+        const label = t(`hse.fine.field.${field}`);
         return (
           <div key={field} className="space-y-1.5">
-            <Label htmlFor={id}>{t(`hse.fine.field.${field}`)} *</Label>
+            <Label htmlFor={id}>
+              {currency && (field === "maximumAmount" || field === "amount")
+                ? t("hse.fine.moneyLabel", { label, currency })
+                : label}{" "}
+              *
+            </Label>
             {control(field, id)}
             {field === "maximumAmount" && (
               <p className="text-xs text-muted-foreground">{t("hse.fine.maximumHint")}</p>
@@ -369,6 +378,9 @@ export function HseFinePanel({
             )}
             {fine.eligible && fine.available > 0 && (
               <p className="text-sm text-muted-foreground">{t("hse.fine.eligible")}</p>
+            )}
+            {fine.status === "Approved" && fine.outstanding > 0 && fine.available === 0 && (
+              <p className="text-sm text-muted-foreground">{t("hse.fine.held")}</p>
             )}
             <details className="text-sm">
               <summary className="cursor-pointer text-muted-foreground">

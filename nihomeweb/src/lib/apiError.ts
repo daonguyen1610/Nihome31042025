@@ -403,7 +403,7 @@ const CODED_ERRORS: Record<string, string> = {
   HSE_FINE_NOTICE: "hse.fine.error.NOTICE",
   HSE_FINE_CONSENT: "hse.fine.error.CONSENT",
   HSE_FINE_RECEIPT_USED: "hse.fine.error.RECEIPT_USED",
-  HSE_FINE_OPEN: "hse.fine.error.OPEN",
+  HSE_FINE_OPEN: "hse.fine.error.CANCEL_VIOLATION",
   HSE_FINE_LINKED: "hse.fine.error.LINKED",
   HSE_FINE_LIMIT_INVALID: "hse.fine.error.LIMIT_INVALID",
   HSE_FINE_RECHECK_REQUIRED: "hse.fine.error.RECHECK_REQUIRED",

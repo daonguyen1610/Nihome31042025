@@ -4316,7 +4316,8 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
 **Tiền phạt thầu phụ (FR-024a, #895).** Gốc API là
 `/api/operational-projects/{projectId}/hse-violations/{violationId}/fines`. Có thể dùng tiền tố
 `/api/v1`. Cần quyền xem dự án và `construction.hse.view`. Các quyền dưới đây có tiền tố
-`construction.hse.`. Mọi lệnh POST dưới gốc này cần `Idempotency-Key`. Khi đổi trạng thái,
+`construction.hse.`. Mọi lệnh POST dưới gốc này cần `Idempotency-Key`. Máy chủ kiểm tra lại
+quyền xem dự án trước khi trả kết quả đã lưu. Khi đổi trạng thái,
 gửi thêm `rowVersion` hoặc `If-Match`. Nếu nhận lỗi đồng thời, đọc lại hồ sơ trước khi thử lại.
 
 | Phương thức và đường dẫn | Quyền | Dữ liệu và kết quả |
@@ -4337,7 +4338,8 @@ gửi thêm `rowVersion` hoặc `If-Match`. Nếu nhận lỗi đồng thời, �
 Tải chứng từ qua `POST /{violationId}/evidence` dưới gốc vi phạm, cần `manage` và quyền xem tiền phạt.
 Gửi multipart `file, round, kind=FineDocument` với `round` bằng `remediationRound`. Dùng `evidence[].documentId`
 để tham chiếu và mở tệp theo đường dẫn bằng chứng HSE. Khi đề xuất có thể dùng cả tệp loại
-`Violation`. Các tệp phải thuộc cùng vi phạm. Lý do bắt buộc dài 3 đến 2000 ký tự.
+`Violation`. Các tệp phải thuộc cùng vi phạm. Thử lại đồng bộ tệp `FineDocument` cũng cần
+quyền xem tiền phạt. Lý do bắt buộc dài 3 đến 2000 ký tự.
 
 Mỗi POST trả về khoản phạt gồm `id, hseViolationId, contractId, contractNumber, vendorId, currency,
 penaltyClause, deductionClause, maximumAmount, amount, evidenceDocumentId, proposedByUserId, status,
@@ -4359,6 +4361,8 @@ fineReductionReason, fineRecheckRequired`. Trần hợp đồng, trần QS và q
 Khi `fineRecheckRequired` là đúng, kế toán gọi `POST /api/finance/payment-requests/{id}/revise` với
 `reason, rowVersion`, rồi gửi kiểm tra và duyệt lại. Chi tiết hợp đồng trả `hasOutstandingHseFines`
 để cảnh báo khi quyết toán. Khoản chưa xử lý chặn hủy và lưu trữ vi phạm, vẫn cho đóng vi phạm.
+Muốn hủy vi phạm, phải giải quyết tranh chấp về 0 cho cả khoản đã thu đủ (`Collected`).
+Đề nghị có lịch sử khấu trừ chặn xóa hợp đồng hiện tại, kể cả khi khoản phạt thuộc hợp đồng cũ.
 
 Lỗi nghiệp vụ trả `code` và `message`. Với tiền tố `HSE_FINE_`, các mã gồm
 `VIOLATION, CONTRACT, CLAUSES, AMOUNT, DOCUMENT, STATE, REASON, WORKFLOW, NO_APPROVER, APPROVER,

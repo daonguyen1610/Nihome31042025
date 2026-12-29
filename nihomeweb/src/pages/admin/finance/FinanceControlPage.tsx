@@ -931,7 +931,12 @@ const FinanceControlPage = () => {
               </label>
               {reduceFine && (
                 <>
-                  <Label htmlFor="finance-fine-limit">{t("finance.fine.limit")}</Label>
+                  <Label htmlFor="finance-fine-limit">
+                    {t("hse.fine.moneyLabel", {
+                      label: t("finance.fine.limit"),
+                      currency: action.fine.currency,
+                    })}
+                  </Label>
                   <MoneyInput
                     id="finance-fine-limit"
                     decimalScale={2}

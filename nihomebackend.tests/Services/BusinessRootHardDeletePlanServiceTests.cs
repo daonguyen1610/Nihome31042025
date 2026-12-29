@@ -302,6 +302,41 @@ public sealed class BusinessRootHardDeletePlanServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ForContractAsync_PaymentWithFineOnPreviousRevisionBlocksDeletion()
+    {
+        var (contract, _, project) = await CreateContractAttachmentAsync("revised-payment");
+        var original = new Contract { ContractNumber = "HD-1", Customer = contract.Customer, OperationalProject = project };
+        var fine = new HseFine
+        {
+            Contract = original,
+            HseViolation = new HseViolation { Code = "HSE-1", OperationalProject = project },
+            Status = HseFineStatus.Approved,
+            Amount = 100,
+        };
+        var payment = new PaymentRequest { Code = "PAY-2", ContractId = contract.Id, RevisionNumber = 2 };
+        db.HseFineEvents.Add(new HseFineEvent
+        {
+            HseFine = fine,
+            Action = HseFineAction.Allocate,
+            PaymentRequest = payment,
+            RevisionNumber = 1,
+            Amount = 100,
+        });
+        await db.SaveChangesAsync();
+
+        var plan = (await service.ForContractAsync(contract.Id))!;
+
+        Assert.False(plan.Impact.CanDelete);
+        AssertImpact(plan, "contract.financeCommittedPayments", DeletionImpactActions.Block,
+            payment.Id, "/admin/finance-control");
+        Assert.DoesNotContain(plan.Impact.Items, item => item.Key == "contract.financeOpenPayments");
+        var originalPlan = (await service.ForContractAsync(original.Id))!;
+        Assert.False(originalPlan.Impact.CanDelete);
+        AssertImpact(originalPlan, "construction.hseFines", DeletionImpactActions.Block,
+            fine.Id, $"/admin/contracts/{original.Id}");
+    }
+
+    [Fact]
     public async Task ForContractAsync_DesignProjectUnlinksWonOpportunityBlocksAndManagedFilesAreSafe()
     {
         var customer = new Customer { Name = "Contract customer" };

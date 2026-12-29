@@ -213,6 +213,30 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         Assert.Equal(allowed ? ProjectDocumentSyncStatus.Pending : ProjectDocumentSyncStatus.Failed, copy.SyncStatus);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RetryAsync_FineDocumentRequiresFineAccessEvenWithCanSeeAll(bool canConfirm)
+    {
+        var scoped = canConfirm
+            ? await MemberServiceAsync("construction.hse.view", "construction.hse.confirm")
+            : await MemberServiceAsync("construction.hse.view");
+        var document = AddDocument(ProjectDocumentCategory.Hse);
+        document.SyncStatus = ProjectDocumentSyncStatus.Failed;
+        db.HseViolationEvidences.Add(new HseViolationEvidence
+        {
+            HseViolationId = 1,
+            ProjectDocumentId = document.Id,
+            Kind = HseEvidenceKind.FineDocument,
+        });
+        await db.SaveChangesAsync();
+
+        var result = await scoped.RetryAsync(project.Id, document.Id, 50, canSeeAll: true);
+
+        Assert.Equal(canConfirm, result is not null);
+        Assert.Equal(canConfirm ? ProjectDocumentSyncStatus.Pending : ProjectDocumentSyncStatus.Failed, document.SyncStatus);
+    }
+
     [Fact]
     public async Task RetryAsync_FailedBeforeMaximum_QueuesSameGeneration()
     {
@@ -673,7 +697,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         Assert.Equal(category == ProjectDocumentCategory.Finance, seen.Contains(nameof(ProjectDocumentCategory.Finance)));
     }
 
-    private async Task<ProjectDocumentService> MemberServiceAsync(string permission)
+    private async Task<ProjectDocumentService> MemberServiceAsync(params string[] codes)
     {
         db.Users.Add(new ApplicationUser { Id = 50, FullName = "Thành viên", PhoneNumber = "0900000050", PasswordHash = "x" });
         db.OperationalProjectMembers.Add(new OperationalProjectMember
@@ -685,7 +709,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         await db.SaveChangesAsync();
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(item => item.GetForUserAsync(50, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new HashSet<string> { permission });
+            .ReturnsAsync(codes.ToHashSet());
         var access = new Mock<IProjectAccessService>();
         access.Setup(item => item.GetAccessibleDesignProjectIdsAsync(50, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<int>());

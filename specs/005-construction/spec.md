@@ -36,7 +36,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Hồ sơ QA/QC, bằng chứng tài liệu | Partial | Có sẵn 19 mẫu BB-07; BB-06 thiếu file nguồn nên NICON tự thêm mẫu (FR-061); mẫu ISO theo loại dự án chưa được CM duyệt |
 | Nghiệm thu từng phần | Implemented | |
 | Punchlist | Partial | CM và BCH lọc theo hạn, xem số ngày trễ trên từng lỗi. Ảnh, video và ghim lỗi trên bản vẽ IFC (FR-072, issue #750) đã dùng được; chưa lưu tạm được khi mất mạng |
-| Vi phạm HSE | Partial | Luồng gửi, xác nhận, khắc phục, đóng và ảnh bằng chứng đã giao (FR-024a, #883). Sự cố nghiêm trọng đã giao (#896). Chưa có: phạt thầu phụ (#895) |
+| Vi phạm HSE | Implemented | Gửi, xác nhận, khắc phục, đóng và ảnh bằng chứng (FR-024a, #883). Sự cố nghiêm trọng (#896) và phạt thầu phụ (#895) |
 | QS hai chiều (đầu ra và đầu vào) | Partial | Chưa có điều kiện thanh toán theo QS hai chiều |
 | Khối lượng chờ VO trên đợt QS đầu ra (#743) | Implemented | FR-025, FR-025a, FR-025b |
 | Hồ sơ hoàn công | Partial | Chưa tự tổng hợp bản vẽ hoàn công, xuất gói |
@@ -247,6 +247,11 @@ stateDiagram-v2
     DaBaoCao --> BiTuChoi: từ chối, có lý do (confirm)
     DaXacNhan --> DaKhacPhuc: ghi đã khắc phục (manage)
     DaXacNhan --> DaHuy: hủy, có lý do (confirm)
+    note right of DaHuy
+        Phải xử lý xong mọi khoản phạt.
+        Khoản đã duyệt phải có kết quả tranh chấp là 0,
+        kể cả khi đã thu đủ.
+    end note
     DaKhacPhuc --> DaXacNhan: khắc phục chưa đạt, có lý do (confirm)
     DaKhacPhuc --> DaDong: đóng, có tệp hoặc lý do (close)
     note right of DaDong
@@ -917,7 +922,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
   7. Hồ sơ loại Sự cố không tính vào chỉ số KPI số vi phạm, để người báo sự cố không bị trừ điểm.
   - NICON nêu (góp ý): Góp ý v2 dòng 275, Bộ quy trình dòng 218, PRD v2 dòng 106. Chỉnh: báo "ngay khi ghi" thay cho "trong ngày"; người nhận cảnh báo theo quyền.
   - Nguồn đã đọc: Procore [cảnh báo sự cố theo mức độ](https://support.procore.com/products/online/user-guide/company-level/admin/tutorials/configure-alerts-and-severity-for-incidents) và [tạo Incident](https://support.procore.com/products/online/user-guide/project-level/incidents/tutorials/create-an-incident); [Nghị định 207/2026/NĐ-CP](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/6/207-ndcp.signed.pdf); [Văn bản hợp nhất 204](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/204-vbhn-vpqh.signed.pdf). Luật 84/2015 và Nghị định 39/2016 đọc từ bản đăng lại. Chưa tra pháp luật phòng cháy chữa cháy.
-- **FR-024a – Tiền phạt thầu phụ** (Target, [#895](https://github.com/daonguyen1610/Nihome31042025/issues/895); Quyết định ủy quyền 28/12/2026):
+- **FR-024a: Tiền phạt thầu phụ** (Implemented, [#895](https://github.com/daonguyen1610/Nihome31042025/issues/895), quyết định ủy quyền 28/12/2026)
   1. Tiền phạt là hồ sơ riêng gắn với vi phạm, có trạng thái Đề xuất, Chờ PM duyệt, Đã duyệt, Đang tranh chấp, Đã trừ hết, Đã hủy, Bị từ chối. Đóng vi phạm không chờ thu xong.
   2. Người có `construction.hse.confirm` đề xuất sau khi vi phạm đã xác nhận và chọn một người duyệt theo Luồng duyệt (mặc định PM). Người lập, người gửi, người đề xuất không được chọn. Người duyệt xem được số tiền và bằng chứng.
   3. Chặn gửi duyệt khi thiếu: hợp đồng đầu vào đã ký cùng dự án, điều khoản phạt, điều khoản khấu trừ vào thanh toán, mức phạt tối đa theo hợp đồng, số tiền lớn hơn 0 và không quá mức đó, bằng chứng. Hệ thống không tự đặt tỷ lệ phạt. Chỉ phạt bên ký hợp đồng, không phạt tiền người lao động.
@@ -926,7 +931,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
   6. Khi Kế toán kiểm tra đề nghị thanh toán của đúng hợp đồng đó, hệ thống tự thêm khoản đủ điều kiện, duyệt trước trừ trước. Đề nghị hiện giá trị hóa đơn, tổng khấu trừ và số thực chi. Trần hợp đồng, trần QS và quyết toán dùng giá trị hóa đơn; đợt chi và dòng tiền dùng số thực chi.
   7. Số thực chi không âm, phần chưa trừ chuyển kỳ sau. Kế toán được giảm số trừ của kỳ khi nhập lý do, không đổi tổng tiền phạt. Đề nghị bị từ chối, hủy hoặc đảo trả khoản trừ về đúng một lần. Tổng đã trừ không vượt số đã duyệt.
   8. Ghi nhận tranh chấp dừng mọi lần trừ mới và chặn duyệt, chi đề nghị đang có khoản đó cho đến khi bỏ khoản trừ. PM ghi kết quả kèm văn bản; số đã trừ vượt kết quả được hoàn ở đề nghị kế tiếp.
-  9. Khoản phạt chưa xử lý xong chặn hủy và lưu trữ vi phạm. Quyết toán còn tiền phạt chưa thu chỉ cảnh báo và cho ghi khoản thu riêng kèm chứng từ.
+  9. Khoản phạt chưa xử lý xong chặn hủy và lưu trữ vi phạm. Khi lưu trữ, hệ thống liệt kê số hợp đồng có khoản phạt chưa xử lý xong. Riêng khi hủy, khoản đã duyệt phải có kết quả tranh chấp là 0, kể cả khi đã thu đủ, vì đảo thanh toán có thể làm phát sinh lại số phải thu. Quyết toán còn tiền phạt chưa thu chỉ cảnh báo và cho ghi khoản thu riêng kèm chứng từ.
   - NICON nêu (góp ý): PM duyệt, trừ vào đề nghị thanh toán kế tiếp. Chỉnh: chỉ trừ khi hợp đồng cho phép, đã thông báo và không tranh chấp.
   - Nguồn đã đọc: Procore [Change Order từ Commitment](https://support.procore.com/products/online/user-guide/project-level/commitments/tutorials/create-a-commitment-potential-change-order) (lý do Back Charge) và [back charges](https://www.procore.com/library/construction-back-charges); [Oracle JD Edwards, Backcharges](https://docs.oracle.com/cd/E26228_01/doc.93/e21945/ch_enter_backcharg.htm); văn bản chính thức trên vanban.chinhphu.vn, đọc ngày 29/12/2026: [Luật Xây dựng 135/2025/QH15](https://vanban.chinhphu.vn/?pageid=27160&docid=216514&classid=1) (hiệu lực 01/07/2026) Điều 86, 87; [Bộ luật Dân sự 91/2015/QH13](https://vanban.chinhphu.vn/?pageid=27160&docid=183188&classid=1) (hiệu lực 01/01/2017) Điều 378, 379, 418; [Bộ luật Lao động 45/2019/QH14](https://vanban.chinhphu.vn/?pageid=27160&docid=198540&classid=1) (hiệu lực 01/01/2021) Điều 127 khoản 2.
   - Dự án đầu tư công và PPP: mức phạt không quá 12% giá trị phần hợp đồng bị vi phạm (Luật Xây dựng 135/2025 Điều 86 khoản 3). Hệ thống chưa phân loại nguồn vốn nên không tự kiểm trần này; màn hình nhập mức tối đa nhắc người nhập.
@@ -1060,7 +1065,7 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-05, QT-06), `Gop_y_lap_trinh
   - Bắt buộc mã vật tư duy nhất.
 - **Target**: Mẫu QA/QC BB-06 (lấy mẫu, thí nghiệm, nghiệm thu vật liệu) và các mẫu BB-07 nghiệm thu với chủ đầu tư, theo giai đoạn, chạy thử, hoàn thành: `docs/Nicon/ISO/` không có file nguồn (`TC-TCNTBG-M01` đến `M07`, `TC-NTCV`, `TC-NTGD`, `TC-NTBG`, `M11`), nên bỏ qua; NICON tự thêm mẫu còn thiếu bằng chức năng quản lý mẫu (quyết định 16/12/2026, issue #520, `FR-061`). Chạy thử thiết bị đơn lẻ và liên động có tải (M-09). Nghiệm thu hai bước nội bộ rồi chủ đầu tư đã chuyển thành `FR-044` đến `FR-050`.
 - **Implemented**: Quản lý thiết bị thi công và trắc đạc, điều chuyển giữa công trường, phiếu kho BB-09, PH-13 (M-12, QT-05 bước 7). Đã giao ở `006-procurement-boq` User Story 9, FR-021 đến FR-029 (issue #524).
-- **Target**: Phạt thầu phụ do PM duyệt, khấu trừ theo FR-024a – Tiền phạt thầu phụ (#895). Code mới có trường phạt trong vi phạm HSE.
+- **Implemented**: Phạt thầu phụ do PM duyệt, khấu trừ theo FR-024a (#895).
 - **Implemented**: Sự cố nghiêm trọng báo ngay khi ghi theo FR-024a – Sự cố nghiêm trọng (#896).
 - **Target**: Ba tầng so sánh BOQ và tiến độ: bản gốc, bản kế hoạch (CM lập, phiên bản 1), bản thực tế (BCH lập, phiên bản 2), để đo vượt hoặc đạt về tiến độ, khối lượng, chi phí (họp 31/10/2026). Phòng CM có 5 đầu mục: tiến độ, khối lượng và chi phí, chất lượng, an toàn, hợp đồng.
 - **Implemented**: Cổng 6: bàn giao BB-12 và quyết toán HD-04, ở `001-projects` FR-053. Chạy thử liên động có tải (QT-06) ghi bằng ô đánh dấu và ghi chú trên biên bản bàn giao (quyết định ủy quyền 22/12/2026).

@@ -159,9 +159,16 @@ public sealed class HseViolationService(
         RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (entity.Status == next) return await GetAsync(projectId, id, true, ct);
         EnsureTransitionAllowed(entity.Status, next, request.Reason);
-        if (next == HseViolationStatus.Cancelled &&
-            await HseFineLedger.HasOpenAsync(HseFineLedger.WithHistory(db).Where(x => x.HseViolationId == id), ct))
-            throw new HseViolationOperationException("Xử lý xong khoản phạt trước khi hủy vi phạm.", "HSE_FINE_OPEN");
+        if (next == HseViolationStatus.Cancelled)
+        {
+            var fines = await HseFineLedger.WithHistory(db).AsNoTracking().Where(x => x.HseViolationId == id).ToListAsync(ct);
+            // Reversing a payment can reopen a fully collected fine.
+            if (fines.Any(x => HseFineLedger.Open(x) ||
+                x.Status == HseFineStatus.Approved && (x.ResolvedAmount ?? x.Amount) != 0))
+                throw new HseViolationOperationException(
+                    "Xử lý xong các khoản phạt trước khi hủy vi phạm. Với khoản đã duyệt, hãy ghi tranh chấp và ghi kết quả là 0.",
+                    "HSE_FINE_OPEN");
+        }
         if ((next is HseViolationStatus.Confirmed or HseViolationStatus.Rejected) &&
             (entity.CreatedByUserId == callerUserId || entity.ReportedByUserId == callerUserId))
             throw new HseViolationOperationException(

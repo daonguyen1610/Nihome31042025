@@ -31,7 +31,8 @@ public sealed class HseFinesController(IHseFineService service, IProjectAccessSe
     public Task<IActionResult> Contracts(int projectId, int violationId, CancellationToken ct) =>
         Run(projectId, _ => service.ContractsAsync(projectId, violationId, ct), ct);
 
-    [HttpPost, RequirePermission(Module, "confirm"), Idempotency("hse.fine.propose", requireKey: true)]
+    [HttpPost, RequirePermission(Module, "confirm")]
+    [Idempotency("hse.fine.propose", typeof(RfqIdempotencyGuard), requireKey: true)]
     public Task<IActionResult> Propose(int projectId, int violationId, ProposeHseFineRequest request, CancellationToken ct) =>
         Run(projectId, uid => service.ProposeAsync(projectId, violationId, request, uid, ct), ct, HseFineAction.Propose);
 
@@ -39,31 +40,38 @@ public sealed class HseFinesController(IHseFineService service, IProjectAccessSe
     public Task<IActionResult> Candidates(int projectId, int violationId, int id, CancellationToken ct) =>
         Run(projectId, uid => service.CandidatesAsync(projectId, violationId, id, uid, ct), ct);
 
-    [HttpPost("{id:int}/submit"), RequirePermission(Module, "confirm"), Idempotency("hse.fine.submit", requireKey: true)]
+    [HttpPost("{id:int}/submit"), RequirePermission(Module, "confirm")]
+    [Idempotency("hse.fine.submit", typeof(RfqIdempotencyGuard), requireKey: true)]
     public Task<IActionResult> Submit(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Submit, request, ct);
 
-    [HttpPost("{id:int}/cancel"), RequirePermission(Module, "confirm"), Idempotency("hse.fine.cancel", requireKey: true)]
+    [HttpPost("{id:int}/cancel"), RequirePermission(Module, "confirm")]
+    [Idempotency("hse.fine.cancel", typeof(RfqIdempotencyGuard), requireKey: true)]
     public Task<IActionResult> Cancel(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Cancel, request, ct);
 
-    [HttpPost("{id:int}/notify"), RequirePermission(Module, "confirm"), Idempotency("hse.fine.notify", requireKey: true)]
+    [HttpPost("{id:int}/notify"), RequirePermission(Module, "confirm")]
+    [Idempotency("hse.fine.notify", typeof(RfqIdempotencyGuard), requireKey: true)]
     public Task<IActionResult> Notify(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Notify, request, ct);
 
-    [HttpPost("{id:int}/consent"), RequirePermission(Module, "confirm"), Idempotency("hse.fine.consent", requireKey: true)]
+    [HttpPost("{id:int}/consent"), RequirePermission(Module, "confirm")]
+    [Idempotency("hse.fine.consent", typeof(RfqIdempotencyGuard), requireKey: true)]
     public Task<IActionResult> Consent(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Consent, request, ct);
 
-    [HttpPost("{id:int}/dispute"), RequirePermission(Module, "confirm"), Idempotency("hse.fine.dispute", requireKey: true)]
+    [HttpPost("{id:int}/dispute"), RequirePermission(Module, "confirm")]
+    [Idempotency("hse.fine.dispute", typeof(RfqIdempotencyGuard), requireKey: true)]
     public Task<IActionResult> Dispute(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Dispute, request, ct);
 
-    [HttpPost("{id:int}/collect"), RequirePermission(Module, "confirm"), Idempotency("hse.fine.collect", requireKey: true)]
+    [HttpPost("{id:int}/collect"), RequirePermission(Module, "confirm")]
+    [Idempotency("hse.fine.collect", typeof(RfqIdempotencyGuard), requireKey: true)]
     public Task<IActionResult> Collect(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Collect, request, ct);
 
-    [HttpPost("{id:int}/decision"), RequirePermission(Module, "fine.approve"), Idempotency("hse.fine.decision", requireKey: true)]
+    [HttpPost("{id:int}/decision"), RequirePermission(Module, "fine.approve")]
+    [Idempotency("hse.fine.decision", typeof(RfqIdempotencyGuard), requireKey: true)]
     [DelegableDecision(PendingApprovalSources.HseFine)]
     public Task<IActionResult> Decision(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct)
     {
@@ -72,7 +80,8 @@ public sealed class HseFinesController(IHseFineService service, IProjectAccessSe
         return Act(projectId, violationId, id, approved ? HseFineAction.Approve : HseFineAction.Reject, request, ct);
     }
 
-    [HttpPost("{id:int}/resolve"), RequirePermission(Module, "fine.approve"), Idempotency("hse.fine.resolve", requireKey: true)]
+    [HttpPost("{id:int}/resolve"), RequirePermission(Module, "fine.approve")]
+    [Idempotency("hse.fine.resolve", typeof(RfqIdempotencyGuard), requireKey: true)]
     [DelegableDecision(PendingApprovalSources.HseFine)]
     public Task<IActionResult> Resolve(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Resolve, request, ct);
