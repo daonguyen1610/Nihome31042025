@@ -278,12 +278,54 @@ public sealed class VariationOrderServiceTests : IDisposable
         Assert.Equal(0.0001m, vo.Lines.Single().UnitPrice);
     }
 
+    [Fact]
+    public async Task LimitB_LegacyNewItem_UsesTheIncreaseWrittenToTheBoq()
+    {
+        await SetLimitAsync(1_000_001m);
+        var gate = Gate(50.0001m);
+        gate.QuantityDelta = 20_000m;
+        var vo = await _sut.CreateAsync(_projectId, Draft(gate), Qs, default);
+        // The old VO used 50.00005 before the database rounded the price to 50.0001.
+        var stored = await _db.VariationOrders.Include(x => x.Lines).SingleAsync(x => x.Id == vo.Id);
+        stored.TotalAmount = stored.Lines.Single().Amount = 1_000_001m;
+        await _db.SaveChangesAsync();
+
+        vo = (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+
+        Assert.True(vo.RequiresBoardApproval);
+        Assert.Equal(1_000_001m, vo.TotalAmount);
+        Assert.Equal(1_000_002m, vo.GrossAbsoluteAmount);
+        Assert.Equal(1_000_002m, vo.Lines.Single().BoqAmount);
+        vo = (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Board, default))!;
+        var added = await _db.ProjectBoqLines.SingleAsync(x => x.ProjectBoqRevisionId == vo.ResultBoqRevisionId && x.ItemCode == "GATE");
+        Assert.Equal(1_000_002m, added.Amount);
+    }
+
+    [Fact]
+    public async Task Submit_RejectsANegativeStoredClientPriceEvenOnAPricedBoqItem()
+    {
+        var vo = await _sut.CreateAsync(_projectId, Draft(new VariationOrderLineRequest
+        {
+            ProjectBoqLineId = _steelLineId,
+            QuantityDelta = 1m,
+        }), Qs, default);
+        var stored = await _db.VariationOrders.Include(x => x.Lines).SingleAsync(x => x.Id == vo.Id);
+        stored.Lines.Single().UnitPrice = -1m;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default));
+        AssertPriceError("VO_NEGATIVE_PRICE", "STEEL", error);
+    }
+
     // 007 FR-054: a VO saved before the price rule cannot pass a later step, and sending it back stays open.
     [Theory]
-    [InlineData(VariationOrderStatus.Draft)]
-    [InlineData(VariationOrderStatus.Submitted)]
-    [InlineData(VariationOrderStatus.Checked)]
-    public async Task AZeroPriceStoredBeforeTheRule_StopsTheNextStep(VariationOrderStatus status)
+    [InlineData(VariationOrderStatus.Draft, 0)]
+    [InlineData(VariationOrderStatus.Submitted, 0)]
+    [InlineData(VariationOrderStatus.Checked, 0)]
+    [InlineData(VariationOrderStatus.Checked, -1)]
+    public async Task ANonPositivePriceStoredBeforeTheRule_StopsTheNextStep(VariationOrderStatus status, int price)
     {
         await SetLimitAsync(100_000_000m);
         var vo = await _sut.CreateAsync(_projectId, Draft(Gate(5_000_000m)), Qs, default);
@@ -292,7 +334,7 @@ public sealed class VariationOrderServiceTests : IDisposable
         if (status == VariationOrderStatus.Checked)
             vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
         var stored = await _db.VariationOrders.Include(x => x.Lines).SingleAsync(x => x.Id == vo.Id);
-        stored.Lines.Single().UnitPrice = 0m;
+        stored.Lines.Single().UnitPrice = price;
         stored.Lines.Single().Amount = 0m;
         stored.TotalAmount = 0m;
         await _db.SaveChangesAsync();

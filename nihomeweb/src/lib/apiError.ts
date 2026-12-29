@@ -423,6 +423,7 @@ const CODED_ERRORS: Record<string, string> = {
   QUANTITY_PLAN_NOTE_REQUIRED: "construction.qs.plan.error.NOTE_REQUIRED",
   VO_NEW_ITEM_PRICE_REQUIRED: "variationOrders.error.VO_NEW_ITEM_PRICE_REQUIRED",
   VO_BOQ_PRICE_MISSING: "variationOrders.error.VO_BOQ_PRICE_MISSING",
+  VO_NEGATIVE_PRICE: "variationOrders.error.VO_NEGATIVE_PRICE",
   VO_BOQ_PRICE_LOCKED: "variationOrders.error.VO_BOQ_PRICE_LOCKED",
   VO_CONFIRMATION_NOT_ALLOWED: "variationOrders.client.error.VO_CONFIRMATION_NOT_ALLOWED",
   VO_CONFIRMATION_DATE_INVALID: "variationOrders.client.error.VO_CONFIRMATION_DATE_INVALID",

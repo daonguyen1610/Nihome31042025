@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { variationOrdersApi } from "@/services/variationOrdersApi";
+import { formatMoney } from "@/lib/displaySettings";
 import { VariationOrdersPage } from "./VariationOrdersPage";
 
 vi.mock("./ConstructionWorkspaceShell", () => ({
@@ -20,7 +21,8 @@ vi.mock("@/hooks/useUiError", () => {
   return { useUiError: () => uiError };
 });
 vi.mock("@/lib/i18n", () => {
-  const t = (key: string) => key;
+  const t = (key: string, values?: { itemCode?: string }) =>
+    values?.itemCode ? `${key} ${values.itemCode}` : key;
   return { useI18n: () => ({ t, lang: "en" }) };
 });
 
@@ -92,10 +94,10 @@ it("asks for a price above zero on a new item", async () => {
   type("variationOrders.line.unit", "m");
   type("variationOrders.line.delta", "6");
 
-  for (const price of ["0", "0.00001"]) {
+  for (const price of ["", "0", "0.00001"]) {
     type("variationOrders.line.price", price);
     save();
-    await screen.findByText("variationOrders.error.VO_NEW_ITEM_PRICE_REQUIRED");
+    await screen.findByText("variationOrders.error.VO_NEW_ITEM_PRICE_REQUIRED DRAIN");
   }
   expect(variationOrdersApi.create).not.toHaveBeenCalled();
 
@@ -108,10 +110,20 @@ it("asks for a price above zero on a BOQ item without a price", async () => {
   await openForm(boqLine(1, "STEEL", 0));
   fireEvent.click(screen.getByRole("button", { name: "variationOrders.addBoqLine" }));
   type("variationOrders.line.delta", "2");
-  save();
-
-  await screen.findByText("variationOrders.error.VO_BOQ_PRICE_MISSING");
+  for (const price of ["", "0", "0.00001"]) {
+    type("variationOrders.line.price", price);
+    save();
+    await screen.findByText("variationOrders.error.VO_BOQ_PRICE_MISSING STEEL");
+  }
   expect(variationOrdersApi.create).not.toHaveBeenCalled();
+});
+
+it("rounds the price to four decimals before multiplying the preview quantity", async () => {
+  await openForm(boqLine(1, "STEEL", 0));
+  fireEvent.click(screen.getByRole("button", { name: "variationOrders.addBoqLine" }));
+  type("variationOrders.line.delta", "20000");
+  type("variationOrders.line.price", "0.00005");
+  screen.getByText(`variationOrders.total: ${formatMoney(2, "VND")}`);
 });
 
 it("accepts a zero client price on a priced BOQ item", async () => {

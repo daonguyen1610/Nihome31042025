@@ -3978,7 +3978,7 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 `BudgetUnitPrice`) trừ `Amount` đang ghi; hạng mục mới thì bằng `amount`. `unitPrice` của dòng BOQ có sẵn chỉ được khác `BudgetUnitPrice` khi `changesContractPrice = true` hoặc
 dòng chưa có đơn giá BOQ. Hạng mục mới và dòng chưa có đơn giá BOQ cần `unitPrice` lớn hơn 0 sau khi
 làm tròn bốn số lẻ. `submit`, `cm-check` và `decision` (khi đạt) kiểm tra lại đơn giá đã lưu. Mã lỗi 400, kèm
-`params.itemCode`: `VO_NEW_ITEM_PRICE_REQUIRED`, `VO_BOQ_PRICE_MISSING`, `VO_BOQ_PRICE_LOCKED`. Phản hồi VO
+`params.itemCode`: `VO_NEW_ITEM_PRICE_REQUIRED`, `VO_BOQ_PRICE_MISSING`, `VO_NEGATIVE_PRICE`, `VO_BOQ_PRICE_LOCKED`. Phản hồi VO
 trả `grossAbsoluteAmount` và `totalAmount`. BOQ và phụ lục vẫn dùng các số có dấu.
 
 **Xác nhận của chủ đầu tư trên VO (issue #743, `specs/007-finance` FR-038).** Chỉ cho VO `Approved` có

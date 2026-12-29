@@ -5,6 +5,7 @@ import {
   useConstructionProjectPage,
 } from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import Decimal from "decimal.js";
 import { useSearchParams } from "react-router-dom";
 import { FilePlus2, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -653,11 +654,19 @@ function VariationOrderForm({
   const boqPrice = (line: LineState) =>
     references.boqLines.find((x) => x.id === line.projectBoqLineId)?.budgetUnitPrice ?? 0;
   const lockedPrice = (line: LineState) => (changesContractPrice ? 0 : boqPrice(line));
-  const total = lines.reduce(
-    (sum, line) =>
-      sum + (Number(line.quantityDelta) || 0) * (lockedPrice(line) || Number(line.unitPrice) || 0),
-    0,
-  );
+  const storedPrice = (line: LineState) =>
+    new Decimal(lockedPrice(line) || Number(line.unitPrice) || 0).toDecimalPlaces(4);
+  const total = lines
+    .reduce(
+      (sum, line) =>
+        sum.plus(
+          storedPrice(line)
+            .times(Number(line.quantityDelta) || 0)
+            .toDecimalPlaces(2),
+        ),
+      new Decimal(0),
+    )
+    .toNumber();
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -669,7 +678,8 @@ function VariationOrderForm({
       lines.some(
         (line) =>
           !Number(line.quantityDelta) ||
-          (!lockedPrice(line) && (line.unitPrice === "" || Number(line.unitPrice) < 0)) ||
+          (!lockedPrice(line) &&
+            ((boqPrice(line) !== 0 && line.unitPrice === "") || Number(line.unitPrice) < 0)) ||
           (!line.projectBoqLineId &&
             (!line.itemCode.trim() || !line.description.trim() || !line.unit.trim())),
       )
@@ -678,9 +688,7 @@ function VariationOrderForm({
       return;
     }
     // The server keeps four decimals, so a smaller price counts as 0.
-    const unpriced = lines.find(
-      (line) => !boqPrice(line) && Math.round(Number(line.unitPrice) * 10_000) === 0,
-    );
+    const unpriced = lines.find((line) => !boqPrice(line) && storedPrice(line).isZero());
     if (unpriced) {
       const boq = references.boqLines.find((x) => x.id === unpriced.projectBoqLineId);
       setLocalError(

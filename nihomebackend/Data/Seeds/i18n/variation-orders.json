@@ -848,6 +848,14 @@
     "ja": "項目 {itemCode} には BOQ 単価がありません。0 より大きい単価を入力してください。承認待ちの場合は作成者に差し戻してください。"
   },
   {
+    "key": "variationOrders.error.VO_NEGATIVE_PRICE",
+    "category": "variationOrders",
+    "vi": "Đơn giá của mã {itemCode} không được âm.",
+    "en": "The unit price for item {itemCode} cannot be negative.",
+    "zh": "项目 {itemCode} 的单价不能为负数。",
+    "ja": "項目 {itemCode} の単価に負の値は指定できません。"
+  },
+  {
     "key": "variationOrders.error.VO_BOQ_PRICE_LOCKED",
     "category": "variationOrders",
     "vi": "Mã {itemCode} phải giữ đơn giá BOQ vì phát sinh không thay đổi giá với chủ đầu tư. Lưu lại theo đơn giá BOQ; nếu phát sinh đang chờ duyệt, trả lại để người lập sửa.",

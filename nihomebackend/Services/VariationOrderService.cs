@@ -338,7 +338,7 @@ public sealed class VariationOrderService(
                 Unit = added.Unit,
                 ApprovedQuantity = added.QuantityDelta,
                 BudgetUnitPrice = added.UnitPrice,
-                Amount = Math.Round(added.QuantityDelta * added.UnitPrice, 4, MidpointRounding.AwayFromZero),
+                Amount = NewItemAmount(added),
                 SortOrder = nextSort++,
                 // A BOQ imported from a workbook keeps its sheets; the VO items get their own.
                 SheetName = source.Sheets.Count > 0 ? code : null,
@@ -554,9 +554,13 @@ public sealed class VariationOrderService(
     /// How much approval moves the BOQ line. The file's amount can differ from quantity × price, and approval
     /// recomputes the whole line, so this can differ from the changed quantity × price.
     /// </summary>
-    private static decimal BoqAmount(VariationOrderLine line) => line.ProjectBoqLine is { } boq
-        ? Math.Round(RevisedAmount(boq, line.QuantityDelta) - boq.Amount, 2, MidpointRounding.AwayFromZero)
-        : line.Amount;
+    private static decimal BoqAmount(VariationOrderLine line) =>
+        Math.Round(line.ProjectBoqLine is { } boq
+            ? RevisedAmount(boq, line.QuantityDelta) - boq.Amount
+            : NewItemAmount(line), 2, MidpointRounding.AwayFromZero);
+
+    private static decimal NewItemAmount(VariationOrderLine line) =>
+        RoundToStored(line.QuantityDelta * line.UnitPrice);
 
     private static decimal RevisedAmount(ProjectBoqLine line, decimal quantityDelta) =>
         RoundToStored((line.ApprovedQuantity + quantityDelta) * line.BudgetUnitPrice);
@@ -575,10 +579,12 @@ public sealed class VariationOrderService(
     private static void EnsurePrice(string itemCode, decimal unitPrice, decimal? boqPrice, bool changesContractPrice)
     {
         var values = new Dictionary<string, object> { ["itemCode"] = itemCode };
-        if (boqPrice is null && unitPrice == 0m)
+        if (boqPrice is null && unitPrice <= 0m)
             throw new ConstructionOperationException($"Hạng mục mới '{itemCode}' cần đơn giá lớn hơn 0.", "VO_NEW_ITEM_PRICE_REQUIRED", values);
-        if (boqPrice == 0m && unitPrice == 0m)
+        if (boqPrice == 0m && unitPrice <= 0m)
             throw new ConstructionOperationException($"Mã '{itemCode}' chưa có đơn giá BOQ. Nhập đơn giá lớn hơn 0.", "VO_BOQ_PRICE_MISSING", values);
+        if (unitPrice < 0m)
+            throw new ConstructionOperationException($"Đơn giá của mã '{itemCode}' không được âm.", "VO_NEGATIVE_PRICE", values);
         // Another price is what the client pays, so it needs a VO that changes the client price.
         if (!changesContractPrice && boqPrice is not null and not 0m && unitPrice != boqPrice)
             throw new ConstructionOperationException(
