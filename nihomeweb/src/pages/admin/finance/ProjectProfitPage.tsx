@@ -352,9 +352,7 @@ function Cost({ report }: { report: ProjectCostReport }) {
               <li key={JSON.stringify([l.itemCode, l.unit])} className={row}>
                 <div className="min-w-0 break-words">
                   <p className="font-medium">{l.description}</p>
-                  <p className={muted}>
-                    {[l.itemCode, l.unit].filter(Boolean).join(" · ")}
-                  </p>
+                  <p className={muted}>{[l.itemCode, l.unit].filter(Boolean).join(" · ")}</p>
                   {!l.inBoq ? (
                     <p className={warning}>{t("projectProfit.cost.notInBoq")}</p>
                   ) : (
