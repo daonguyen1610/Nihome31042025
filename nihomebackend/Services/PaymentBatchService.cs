@@ -393,7 +393,9 @@ public sealed class PaymentBatchService(
         item.Id, item.PaymentRequestId, request.Code, item.VendorName, item.ProjectCode, item.ProjectName, item.ContractNumber,
         item.SupplierInvoiceNumber, item.Amount, item.Currency,
         item.Decision?.ToString() ?? (item.Id == 0 || IsWaiting(item) ? "Pending" : "Withdrawn"),
-        item.DecisionReason, item.DecidedBy is null ? null : Name(item.DecidedBy), request.Status.ToString(),
+        item.DecisionReason, item.DecidedBy is null ? null : Name(item.DecidedBy),
+        // A newer revision's status says nothing about the amount this line was sent with.
+        item.RevisionNumber == request.RevisionNumber ? request.Status.ToString() : "Superseded",
         CrmConcurrency.Encode(request.RowVersion), false, false);
 
     /// <summary>FR-052. Read from the request, so only for a line whose sent revision is still the current one.</summary>

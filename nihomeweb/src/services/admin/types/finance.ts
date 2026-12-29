@@ -59,6 +59,7 @@ export interface PaymentRequestResponse {
   invoiceDate: string;
   invoiceAmount: number;
   fineDeduction: number;
+  fineRefund: number;
   netAmount: number;
   fineReductionReason?: string | null;
   fineRecheckRequired: boolean;

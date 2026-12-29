@@ -531,7 +531,7 @@ function BatchDialog({
                   <BatchLine item={item} />
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline" className={DECISION_CLASSES[item.decision]}>
-                      {["Paid", "Reversed", "Cancelled"].includes(item.paymentStatus)
+                      {["Paid", "Reversed", "Cancelled", "Superseded"].includes(item.paymentStatus)
                         ? t(`finance.status.${item.paymentStatus}`)
                         : t(`finance.batch.decision.${item.decision}`)}
                     </Badge>

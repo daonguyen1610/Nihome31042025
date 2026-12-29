@@ -27,6 +27,7 @@
   {"key":"finance.status.UnderValidation","category":"finance","vi":"Đang kiểm tra","en":"Under validation","zh":"审核中","ja":"確認中"},
   {"key":"finance.status.ReadyForApproval","category":"finance","vi":"Sẵn sàng phê duyệt","en":"Ready for approval","zh":"待审批","ja":"承認待ち"},
   {"key":"finance.status.Approved","category":"finance","vi":"Đã phê duyệt","en":"Approved","zh":"已批准","ja":"承認済み"},
+  {"key":"finance.status.Superseded","category":"finance","vi":"Đã thay phiên bản","en":"Superseded","zh":"已由新版本替代","ja":"新版に置換済み"},
   {"key":"finance.status.Paid","category":"finance","vi":"Đã thanh toán","en":"Paid","zh":"已付款","ja":"支払済み"},
   {"key":"finance.status.Rejected","category":"finance","vi":"Đã từ chối","en":"Rejected","zh":"已拒绝","ja":"却下"},
   {"key":"finance.status.Cancelled","category":"finance","vi":"Đã hủy","en":"Cancelled","zh":"已取消","ja":"キャンセル済み"},

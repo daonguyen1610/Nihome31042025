@@ -248,6 +248,13 @@ public sealed class HseFineLedgerTests
         Assert.Equal(100m, preview.EligibleFineAmount);
         Assert.Equal(60m, preview.EligibleRefundAmount);
         Assert.Equal(preview.EligibleFineAmount - preview.EligibleRefundAmount, payment.FineDeduction);
+
+        db.PaymentRequests.Add(payment);
+        await db.SaveChangesAsync();
+        preview.Id = payment.Id;
+        preview.RevisionNumber = payment.RevisionNumber;
+        await HseFineLedger.AttachRefundsAsync(db, [preview], default);
+        Assert.Equal(60m, preview.FineRefund);
     }
 
     [Fact]
@@ -302,6 +309,17 @@ public sealed class HseFineLedgerTests
             FineDeductionLimit = 104_259m,
             FineReductionReason = "Partial recovery",
         };
+
+        var preview = new PaymentRequestResponse
+        {
+            ContractId = payment.ContractId,
+            VendorId = payment.VendorId,
+            InvoiceAmount = 104_259m,
+            Currency = payment.Currency,
+            Status = nameof(PaymentRequestStatus.UnderValidation),
+        };
+        await HseFineLedger.AttachDueAsync(db, [preview], default);
+        Assert.Equal(104_000m, preview.EligibleFineAmount);
 
         await HseFineLedger.AllocateAsync(db, payment, request, 3, default);
         await db.SaveChangesAsync();

@@ -1166,10 +1166,20 @@ const PaymentsPanel = ({
                   <p className="font-mono text-lg font-semibold tabular-nums tracking-tight text-foreground">
                     {formatMoney(row.invoiceAmount, row.currency)}
                   </p>
-                  {row.fineDeduction !== 0 && (
+                  {(row.fineDeduction !== 0 || row.fineRefund > 0) && (
                     <p className="text-sm tabular-nums text-muted-foreground">
-                      {t(row.fineDeduction < 0 ? "finance.fine.refund" : "finance.fine.deduction")}:{" "}
-                      {formatMoney(Math.abs(row.fineDeduction), row.currency)} ·{" "}
+                      {row.fineDeduction + row.fineRefund > 0 && (
+                        <>
+                          {t("finance.fine.deduction")}:{" "}
+                          {formatMoney(row.fineDeduction + row.fineRefund, row.currency)} ·{" "}
+                        </>
+                      )}
+                      {row.fineRefund > 0 && (
+                        <>
+                          {t("finance.fine.refund")}:{" "}
+                          {formatMoney(row.fineRefund, row.currency)} ·{" "}
+                        </>
+                      )}
                       {t("finance.fine.net")}:{" "}
                       <span className="font-semibold text-foreground">
                         {formatMoney(row.netAmount, row.currency)}

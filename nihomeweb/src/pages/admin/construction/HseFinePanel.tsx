@@ -163,6 +163,8 @@ export function HseFinePanel({
       }
       setForm(null);
       await load();
+      // Proposing, disputing and reversing move the violation's row version on.
+      onRecordChanged((await adminApi.getHseViolation(projectId, record.id)).data);
     } catch (cause) {
       setError(uiError(cause));
       // Someone else may have moved the fine on; show what it is now.

@@ -59,6 +59,18 @@ public static class HseFineLedger
     public static bool Eligible(HseFine fine, DateOnly today) => fine.Status == HseFineStatus.Approved &&
         (Outstanding(fine) < 0 || fine.NotifiedOn <= today && (fine.ConsentDocumentId != null || fine.ReplyDueOn < today));
 
+    /// <summary>What one fine takes from a payment with this much invoice left: in its own currency and the payment's.</summary>
+    private static (decimal Amount, decimal Applied) Take(HseFine fine, decimal remaining, string currency, decimal rate)
+    {
+        var due = Available(fine);
+        if (due == 0 || due > 0 && remaining == 0) return default;
+        var amount = MoneyDisplay.ConvertExact(due, fine.Currency, currency, rate) > remaining
+            ? decimal.Round(MoneyDisplay.ConvertExact(remaining, currency, fine.Currency, rate), 2, MidpointRounding.ToZero)
+            : due;
+        return (amount, decimal.Round(MoneyDisplay.ConvertExact(amount, fine.Currency, currency, rate),
+            2, MidpointRounding.AwayFromZero));
+    }
+
     public static async Task AllocateAsync(AppDbContext db, PaymentRequest payment, FinanceTransitionRequest request,
         int userId, CancellationToken ct)
     {
@@ -75,15 +87,7 @@ public static class HseFineLedger
 
         foreach (var fine in fines.Where(x => Eligible(x, today)))
         {
-            var due = Available(fine);
-            if (due == 0 || due > 0 && remaining == 0) continue;
-            var converted = MoneyDisplay.ConvertExact(due, fine.Currency, payment.Currency, rate);
-            var amount = due;
-            if (converted > remaining)
-                amount = decimal.Round(MoneyDisplay.ConvertExact(remaining, payment.Currency, fine.Currency, rate),
-                    2, MidpointRounding.ToZero);
-            var applied = decimal.Round(MoneyDisplay.ConvertExact(amount, fine.Currency, payment.Currency, rate),
-                2, MidpointRounding.AwayFromZero);
+            var (amount, applied) = Take(fine, remaining, payment.Currency, rate);
             if (applied == 0) continue;
             if (applied > 0) remaining -= applied;
             payment.FineDeduction += applied;
@@ -110,24 +114,38 @@ public static class HseFineLedger
         if (waiting.Count == 0) return;
         var contracts = waiting.Select(x => x.ContractId).Distinct().ToArray();
         var fines = await WithHistory(db).AsNoTracking()
-            .Where(x => contracts.Contains(x.ContractId) && x.Status == HseFineStatus.Approved).ToListAsync(ct);
+            .Where(x => contracts.Contains(x.ContractId) && x.Status == HseFineStatus.Approved)
+            .OrderBy(x => x.ApprovedAt).ThenBy(x => x.Id).ToListAsync(ct);
         if (fines.Count == 0) return;
         var today = await DisplaySettings.TodayAsync(db, ct);
         var rate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         foreach (var payment in waiting)
         {
-            decimal deductions = 0, refunds = 0;
+            decimal remaining = payment.InvoiceAmount, refunds = 0;
             foreach (var fine in fines.Where(x => x.ContractId == payment.ContractId &&
                 x.VendorId == payment.VendorId && Eligible(x, today)))
             {
-                var amount = decimal.Round(MoneyDisplay.ConvertExact(Available(fine), fine.Currency, payment.Currency, rate),
-                    2, MidpointRounding.AwayFromZero);
-                if (amount > 0) deductions += amount;
-                else refunds -= amount;
+                var applied = Take(fine, remaining, payment.Currency, rate).Applied;
+                if (applied > 0) remaining -= applied;
+                else refunds -= applied;
             }
-            payment.EligibleFineAmount = Math.Min(deductions, payment.InvoiceAmount);
+            payment.EligibleFineAmount = payment.InvoiceAmount - remaining;
             payment.EligibleRefundAmount = refunds;
         }
+    }
+
+    /// <summary>The refunds inside each payment's net deduction, so both can be shown (FR-024a rule 6).</summary>
+    public static async Task AttachRefundsAsync(AppDbContext db, IReadOnlyCollection<PaymentRequestResponse> payments,
+        CancellationToken ct)
+    {
+        var ids = payments.Select(x => x.Id).ToArray();
+        var lines = await db.HseFineEvents.AsNoTracking()
+            .Where(x => x.PaymentRequestId.HasValue && ids.Contains(x.PaymentRequestId.Value) && x.PaymentAmount < 0)
+            .Select(x => new { x.PaymentRequestId, x.RevisionNumber, x.PaymentAmount }).ToListAsync(ct);
+        foreach (var payment in payments)
+            payment.FineRefund = -lines
+                .Where(x => x.PaymentRequestId == payment.Id && x.RevisionNumber == payment.RevisionNumber)
+                .Sum(x => x.PaymentAmount ?? 0m);
     }
 
     public static async Task<HashSet<int>> BlockedIdsAsync(AppDbContext db, int[] ids, CancellationToken ct)

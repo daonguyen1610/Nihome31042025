@@ -762,7 +762,7 @@ public class ContractService(
         if ((req.VendorId != entity.VendorId || req.OperationalProjectId != entity.OperationalProjectId ||
              req.Direction != entity.Direction) && await db.HseFines.AnyAsync(x => x.ContractId == id, ct))
             throw new ContractValidationException(
-                "Hợp đồng có hồ sơ phạt phải giữ nguyên dự án, chiều và bên ký.", "HSE_FINE_LINKED");
+                "Hợp đồng có hồ sơ phạt phải giữ nguyên dự án, chiều và bên ký.", "HSE_FINE_CONTRACT_LOCKED");
 
         // An RFQ award is the authority for this contract's commercial terms.
         // Check the RFQ binding independently of the current line collection.
@@ -1057,7 +1057,7 @@ public class ContractService(
         if (!canSeeAll && entity.OwnerUserId != callerUserId) return false;
 
         if (await db.HseFines.AnyAsync(x => x.ContractId == id, ct))
-            throw new ContractValidationException("Không thể xóa hợp đồng có hồ sơ phạt.", "HSE_FINE_LINKED");
+            throw new ContractValidationException("Không thể xóa hợp đồng có hồ sơ phạt.", "HSE_FINE_CONTRACT_LOCKED");
         CrmConcurrency.Apply(db, entity, rowVersion);
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, entity.OpportunityId, entity.CustomerId, entity.Status, entity.SignedDate, deleting: true, ct: ct);

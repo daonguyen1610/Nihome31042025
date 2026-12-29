@@ -735,6 +735,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             .Select(x => x.Id).ToArray(), ct);
         foreach (var payment in payments) payment.FineRecheckRequired = blocked.Contains(payment.Id);
         await HseFineLedger.AttachDueAsync(db, payments, ct);
+        await HseFineLedger.AttachRefundsAsync(db, payments, ct);
         var lines = (await db.PaymentBatchItems.AsNoTracking().Where(x => ids.Contains(x.PaymentRequestId))
                 .Select(x => new { x.PaymentRequestId, x.RevisionNumber, x.PaymentBatchId, x.PaymentBatch.Code, x.PaymentBatch.PayDate })
                 .ToListAsync(ct))
