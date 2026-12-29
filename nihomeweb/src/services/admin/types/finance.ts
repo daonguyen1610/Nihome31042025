@@ -400,6 +400,7 @@ export interface ProfitProject {
   year: ProfitTotals;
   toDate: ProfitTotals;
   gapCount: number;
+  usdVndRate: number;
 }
 export interface ProfitDocument {
   date: string;
@@ -413,10 +414,10 @@ export interface ProfitDocument {
   sourceCode: string;
 }
 export interface ProfitGap {
-  kind: "SaleContractWithoutQs" | "PaymentWithoutQs";
-  contractId: number;
-  contractNumber: string;
-  counterparty: string;
+  kind: "SaleContractWithoutQs" | "PaymentWithoutQs" | "UnpricedReceipt";
+  contractId: number | null;
+  contractNumber: string | null;
+  counterparty: string | null;
   sourceId: number | null;
   sourceCode: string | null;
   amountVnd: number | null;
@@ -441,6 +442,7 @@ export interface ProjectCostLine {
   inStock: number;
   projected: number;
   basis: CostBasis;
+  partialBudget: boolean;
   remaining: number | null;
   usedPercent: number | null;
 }
@@ -449,6 +451,7 @@ export interface ProjectCostReport {
   projectCode: string;
   projectName: string;
   hasApprovedBoq: boolean;
+  usdVndRate: number;
   totals: {
     originalBudget: number | null;
     currentBudget: number | null;

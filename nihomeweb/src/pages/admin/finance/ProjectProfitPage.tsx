@@ -18,12 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useUiError } from "@/hooks/useUiError";
-import {
-  formatDate,
-  formatMonthName,
-  todayIsoDate,
-  useDisplaySettings,
-} from "@/lib/displaySettings";
+import { formatDate, formatMonthName, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { matchesAllTerms } from "@/lib/searchMatch";
@@ -188,7 +183,7 @@ function Profit({ report }: { report: ProfitReport }) {
         <h3 className="font-semibold">{t("cashFlow.yearLabel", { year: String(year) })}</h3>
         <ProfitFigures totals={project.year} toDate={project.toDate} summary />
       </section>
-      <section className={table} aria-label={t("cashFlow.monthsTitle")}>
+      <section className={table} aria-label={t("projectProfit.monthsTitle")}>
         <FiguresHeader label={t("finance.field.month")} columns={profitColumns} />
         <ul className="divide-y">
           {report.months.map(({ month: value, totals }) => (
@@ -262,11 +257,11 @@ function Profit({ report }: { report: ProfitReport }) {
             {gaps.map((g) => (
               <li key={`${g.kind}-${g.contractId}-${g.sourceId}`} className="break-words p-3">
                 <p className="font-medium">
-                  {g.counterparty} · {g.contractNumber}
+                  {[g.counterparty, g.contractNumber].filter(Boolean).join(" · ") || g.sourceCode}
                 </p>
                 <p className={muted}>
                   {t(`projectProfit.gap.${g.kind}`, {
-                    contract: g.contractNumber,
+                    contract: g.contractNumber ?? "—",
                     code: g.sourceCode ?? "—",
                     amount: vnd(g.amountVnd),
                   })}
@@ -359,8 +354,14 @@ function Cost({ report }: { report: ProjectCostReport }) {
                   {!l.inBoq ? (
                     <p className={warning}>{t("projectProfit.cost.notInBoq")}</p>
                   ) : (
-                    l.currentBudget == null && (
-                      <p className={warning}>{t("projectProfit.cost.noBudgetPrice")}</p>
+                    (l.currentBudget == null || l.partialBudget) && (
+                      <p className={warning}>
+                        {t(
+                          l.partialBudget
+                            ? "projectProfit.cost.partialBudgetPrice"
+                            : "projectProfit.cost.noBudgetPrice",
+                        )}
+                      </p>
                     )
                   )}
                   {l.basis !== "Contract" && (
@@ -416,7 +417,6 @@ function Cost({ report }: { report: ProjectCostReport }) {
 export default function ProjectProfitPage() {
   const { t } = useI18n();
   const uiError = useUiError();
-  const { usdVndRate } = useDisplaySettings();
   const [params, setParams] = useSearchParams();
   const currentYear = Number(todayIsoDate().slice(0, 4));
   const year = Number(params.get("year")) || currentYear;
@@ -441,6 +441,8 @@ export default function ProjectProfitPage() {
   });
   const data = error ? undefined : result;
   const project = data && !Array.isArray(data) ? ("project" in data ? data.project : data) : null;
+  // The rate the server converted with, not the one this browser has cached.
+  const rate = Array.isArray(data) ? data[0]?.usdVndRate : project?.usdVndRate;
   const state = error ? (
     <PageError message={uiError(error)} onRetry={() => void refetch()} />
   ) : (
@@ -472,7 +474,9 @@ export default function ProjectProfitPage() {
             )
           }
         />
-        <p className={muted}>{t("projectProfit.basis", { rate: groupNumber(usdVndRate) })}</p>
+        {rate != null && (
+          <p className={muted}>{t("projectProfit.basis", { rate: groupNumber(rate) })}</p>
+        )}
         {!projectId ? (
           Array.isArray(data) ? (
             <ProjectList

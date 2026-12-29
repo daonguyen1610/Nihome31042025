@@ -508,26 +508,27 @@ Các quy tắc FR-054 đến FR-060 áp dụng cho #753, giai đoạn 2 (quyết
   - Góp ý NICON: `Gop_y_lap_trinh_v2` dòng 93 (Q-04) muốn thấy thực thu, thực chi và biên lãi gộp. Giữ biên lãi gộp. Tách thu chi sang FR-046 vì tiền tạm ứng không phải lãi.
   - Căn cứ: Chuẩn mực kế toán số 15, ban hành theo Quyết định 165/2002/QĐ-BTC, đoạn 22(b) ghi doanh thu và chi phí theo phần việc khách hàng xác nhận trong kỳ; đoạn 31 loại vật tư chưa lắp đặt và tiền ứng trước cho thầu phụ ([bản đọc](https://luatminhkhue.vn/chuan-muc-ke-toan-so-15-ve-hop-dong-xay-dung.aspx)). Phụ lục II của [Thông tư 99/2025/TT-BTC](https://congbao.chinhphu.vn/thuoc-tinh-van-ban-so-99-2025-tt-btc-46529?cbid=59649), hiệu lực từ 01/01/2026, tài khoản 131 mục 3.6.b, có cùng cách ghi. [Procore, các cột ngân sách chuẩn](https://v2.support.procore.com/faq-what-are-procores-standard-budget-views) cũng lấy chi phí thầu phụ từ khối lượng nghiệm thu.
 - **FR-055** (Implemented): Lãi lỗ và chi phí MUST tính trước VAT.
-  - Số tiền QS đầu ra được hiểu là trước VAT vì theo đơn giá BOQ hợp đồng. Hệ thống không lưu thuế suất nên không kiểm được giả định này. Màn hình phải ghi rõ.
-  - Đơn giá QS đầu vào gồm VAT (mục Assumptions), nên chi phí lấy khối lượng QS nhân đơn giá đã chốt trên dòng hợp đồng, là giá trước VAT. Nhiều dòng cùng mã và đơn vị thì lấy bình quân theo khối lượng.
+  - Số tiền QS đầu ra được hiểu là trước VAT vì theo đơn giá BOQ hợp đồng. Hệ thống không lưu thuế suất nên không kiểm được giả định này. Màn hình phải ghi rõ giả định này và các số còn gồm VAT.
+  - Đơn giá QS đầu vào gồm VAT (mục Assumptions), nên chi phí lấy khối lượng QS nhân đơn giá đã chốt trên dòng hợp đồng, là giá trước VAT. Nhiều dòng cùng mã và đơn vị thì lấy bình quân theo khối lượng, kể cả dòng đơn giá 0.
   - Hợp đồng không có dòng tương ứng thì lấy số tiền QS gồm VAT và đánh dấu. Cách này không làm lãi cao hơn thực tế.
   - Căn cứ: Thông tư 99/2025/TT-BTC, Phụ lục II, tài khoản 333 mục 1.c và tài khoản 152: thuế GTGT thu hộ không nằm trong doanh thu, vật tư ghi theo giá chưa có thuế được khấu trừ. NICON chưa góp ý về thuế.
 - **FR-056** (Implemented): Vật tư xuất kho MUST tính theo giá bình quân sau mỗi lần nhập, riêng từng dự án và từng mã hàng.
-  - Giá nhập là đơn giá trên dòng hợp đồng mua. Phiếu nhập không gắn hợp đồng dùng đơn giá BOQ và đánh dấu tạm tính. Không có giá nào thì tính 0 và đánh dấu chưa có đơn giá.
+  - Giá nhập là đơn giá trên dòng hợp đồng mua, đơn giá 0 cũng là giá. Phiếu nhập không gắn hợp đồng dùng đơn giá BOQ và đánh dấu tạm tính. Không có giá nào thì tính 0 và đánh dấu chưa có đơn giá.
+  - Giá trị còn trong kho lấy từ sổ bình quân, nên bằng 0 khi đã xuất hết. Số này thuộc đơn vị của lần nhập cuối của mã hàng.
   - Hợp đồng đã có đợt QS đầu vào hợp lệ thì chi phí lấy từ QS. Hàng nhập kho của hợp đồng đó vào kho với giá 0 để không tính hai lần.
   - Căn cứ: Thông tư 99/2025/TT-BTC, Phụ lục II, phần nguyên tắc kế toán hàng tồn kho, mục 9.b cho phép tính giá trung bình sau từng lô hàng nhập về. NICON chưa góp ý về cách tính giá xuất.
-- **FR-057** (Implemented): Ngoại tệ MUST quy đổi theo tỷ giá USD/VND do ADMIN nhập trong Cài đặt chung, vì đợt QS và dòng hợp đồng không lưu tỷ giá. Đề nghị đã chi dùng tỷ giá lưu trên chứng từ. Từng số tiền làm tròn đến đồng. Màn hình ghi tỷ giá đang dùng.
-- **FR-058** (Implemented): Báo cáo chi phí so với BOQ MUST liệt kê từng mã hàng và đơn vị, lũy kế đến hiện tại, trước VAT.
+- **FR-057** (Implemented): Ngoại tệ MUST quy đổi theo tỷ giá USD/VND do ADMIN nhập trong Cài đặt chung, vì đợt QS và dòng hợp đồng không lưu tỷ giá. Đề nghị đã chi dùng tỷ giá lưu trên chứng từ. Từng số tiền làm tròn đến đồng, sau khi nhân khối lượng với đơn giá. Màn hình ghi tỷ giá máy chủ đã dùng cho báo cáo.
+- **FR-058** (Implemented): Báo cáo chi phí so với BOQ MUST liệt kê từng mã hàng và đơn vị, lũy kế đến hiện tại, trước VAT. Đợt QS có kỳ kết thúc sau hôm nay (theo múi giờ công ty) chưa được tính.
   - Ngân sách gốc là khối lượng BOQ hợp đồng nhân đơn giá BOQ. Ngân sách hiện tại cộng VO đã được tính theo `006-procurement-boq` FR-049. VO chưa được tính hiện riêng.
   - Đã ký là khối lượng nhân đơn giá của các dòng hợp đồng đầu vào đã ký. Đã dùng là chi phí theo FR-054. Vật tư còn trong kho hiện riêng.
   - Dự chi của hợp đồng đang thực hiện là số lớn hơn giữa đã ký và đã giao. Hợp đồng đã quyết toán hoặc thanh lý chỉ tính phần đã giao. Hàng nhập không gắn hợp đồng được cộng thêm.
   - Còn lại là ngân sách hiện tại trừ dự chi. Số âm là vượt ngân sách. Báo cáo chỉ cảnh báo, không chặn thao tác nào.
-  - Mã ngoài BOQ và mã BOQ chưa có đơn giá được đánh dấu. Hợp đồng không có dòng khối lượng và phụ lục đã duyệt nằm ở danh sách riêng, gồm VAT, không cộng vào tổng.
+  - Mã ngoài BOQ và mã BOQ chưa có đơn giá được đánh dấu. Một mã có ở nhiều BOQ mà có BOQ chưa có đơn giá thì ngân sách chỉ gồm phần có giá và được đánh dấu là thiếu. Hợp đồng không có dòng khối lượng và phụ lục đã duyệt nằm ở danh sách riêng, gồm VAT, không cộng vào tổng.
   - Góp ý NICON: dòng 93 (Q-04) và PRD v2 dòng 236 so chi phí với BOQ hợp đồng cộng VO đã duyệt. Giữ nguyên. Thêm phần đã ký theo Procore: ngân sách so với chi phí dự kiến gồm cả cam kết, để thấy vượt trước khi tiền chi ra.
-- **FR-059** (Implemented): Báo cáo MUST chỉ tính chi phí trực tiếp gắn được vào dự án. Lương, chi phí quản lý chung và bút toán điều chỉnh không được phân bổ (Chuẩn mực kế toán số 15, đoạn 20). Báo cáo nêu tên hồ sơ chưa vào số:
+- **FR-059** (Implemented): Báo cáo MUST chỉ tính chi phí trực tiếp gắn được vào dự án. Lương, chi phí quản lý chung và bút toán điều chỉnh không được phân bổ (Chuẩn mực kế toán số 15, đoạn 20). Báo cáo nêu tên hồ sơ chưa vào số, tính đến hết năm đã chọn (hợp đồng theo ngày ký, QS theo kỳ, đề nghị theo ngày chi, phiếu nhập theo ngày ghi sổ):
   - hợp đồng đầu ra đã ký mà chưa có đợt QS được duyệt;
   - đề nghị đã chi không gắn QS của hợp đồng khác loại Cung ứng (có thể là tạm ứng, bảo lưu hoặc khối lượng chưa duyệt);
-  - chứng từ chưa có đơn giá.
+  - chứng từ chưa có đơn giá, gồm phiếu nhập kho không có dòng hợp đồng mua và BOQ chưa có đơn giá.
 - **FR-060** (Implemented): Quyền `finance.profit.view` cho xem hai báo cáo của dự án mình làm PM, cùng phạm vi FR-051. Quyền `finance.profit.view.all` mở rộng ra mọi dự án. Tách khỏi quyền dòng tiền vì lãi lỗ nhạy cảm hơn. Mặc định cấp một lần theo 010-platform FR-024.
 - **FR-061** (Target): Hệ thống MUST xuất phiếu thu và phiếu chi cho phần mềm kế toán theo bố cục cột do ADMIN cấu hình: tên cột, thứ tự cột và trường dữ liệu. Không cố định mẫu của một phần mềm.
   - Góp ý NICON: dòng 94 (Q-05) muốn xuất theo định dạng phần mềm kế toán. Giữ yêu cầu, đổi thành bố cục cấu hình được.

@@ -203,6 +203,113 @@ public sealed class ProjectProfitTests
     }
 
     [Fact]
+    public async Task Gaps_IgnoreWorkAndPaymentsAfterTheReportYear()
+    {
+        var sale = AddContract("HD-BAN", ContractDirection.Upstream, ContractType.Construction, 900_000_000m);
+        AddBatch(sale, 8, ConstructionReviewStatus.CmApproved, ("CONCRETE", 1m, 10_000_000m));
+        var subcontract = AddContract("HD-TP", ContractDirection.Downstream, ContractType.Subcontract, 50_000_000m);
+        _db.PaymentRequests.Add(new PaymentRequest
+        {
+            Code = "PAY-1",
+            Contract = subcontract,
+            Vendor = _vendor,
+            SupplierInvoiceNumber = "INV-1",
+            InvoiceAmount = 5_000_000m,
+            Status = PaymentRequestStatus.Paid,
+            PaidAt = new DateTime(2026, 8, 15, 3, 0, 0, DateTimeKind.Utc),
+        });
+        await _db.SaveChangesAsync();
+
+        var earlier = (await Service.GetAsync(_project.Id, 2025, Accountant, default))!;
+
+        var gap = Assert.Single(earlier.Gaps);
+        Assert.Equal((ProfitGapKind.SaleContractWithoutQs, "HD-BAN"), (gap.Kind, gap.ContractNumber));
+    }
+
+    [Fact]
+    public async Task Gaps_NameReceiptsWithoutAnyPrice()
+    {
+        _steel.PriceMissing = true;
+        AddReceipt(3, _steel, 10m, null);
+
+        var report = (await Service.GetAsync(_project.Id, 2026, Accountant, default))!;
+
+        var gap = Assert.Single(report.Gaps);
+        Assert.Equal((ProfitGapKind.UnpricedReceipt, "WR-3"), (gap.Kind, gap.SourceCode));
+    }
+
+    [Fact]
+    public async Task Stock_ConvertsAForeignPriceAfterMultiplying()
+    {
+        var supply = AddContract("HD-V", ContractDirection.Downstream, ContractType.Supply, 1m, (_steel, 10_000m, 0.0001m));
+        supply.Currency = "USD";
+        AddReceipt(3, _steel, 10_000m, supply);
+
+        var report = (await Service.GetCostAsync(_project.Id, Accountant, default))!;
+
+        // 10,000 units at 0.0001 USD are exactly 1 USD.
+        Assert.Equal(Math.Round(report.UsdVndRate, 0, MidpointRounding.AwayFromZero),
+            report.Lines.Single(x => x.ItemCode == "STEEL").InStock);
+    }
+
+    [Fact]
+    public async Task Stock_IsZeroOnceEverythingIsIssued()
+    {
+        var supply = AddContract("HD-V", ContractDirection.Downstream, ContractType.Supply, 201m, (_steel, 2m, 100.4m));
+        AddReceipt(3, _steel, 2m, supply);
+        AddIssue(4, _steel, 1m);
+        AddIssue(5, _steel, 1m);
+
+        var report = (await Service.GetCostAsync(_project.Id, Accountant, default))!;
+
+        Assert.Equal(0m, report.Lines.Single(x => x.ItemCode == "STEEL").InStock);
+    }
+
+    [Fact]
+    public async Task SubcontractCost_AveragesZeroPricedContractLines()
+    {
+        var subcontract = AddContract("HD-TP", ContractDirection.Downstream, ContractType.Subcontract, 50_000_000m,
+            (_concrete, 5m, 10_000_000m), (_concrete, 5m, 0m));
+        AddBatch(subcontract, 7, ConstructionReviewStatus.CmApproved, ("CONCRETE", 2m, 10_800_000m));
+
+        var report = (await Service.GetAsync(_project.Id, 2026, Accountant, default))!;
+
+        Assert.Equal(10_000_000m, report.Project.Year.SubcontractCost);
+        Assert.Equal(0m, report.Project.Year.VatInclusiveCost);
+    }
+
+    [Fact]
+    public async Task Cost_LeavesOutWorkWhosePeriodHasNotEnded()
+    {
+        SeedWork();
+        var batch = _db.ConstructionQsBatches.Single(x => x.Code == "QS-HD-TP-7");
+        batch.PeriodTo = new DateTime(2099, 1, 31);
+        await _db.SaveChangesAsync();
+
+        var report = (await Service.GetCostAsync(_project.Id, Accountant, default))!;
+
+        Assert.Equal(0m, report.Lines.Single(x => x.ItemCode == "CONCRETE").Actual);
+        Assert.DoesNotContain(report.Lines, x => x.ItemCode == "EXTRA");
+    }
+
+    [Fact]
+    public async Task Cost_FlagsABudgetThatOneBoqCannotPrice()
+    {
+        static BoqComparisonRow Row(decimal? price) =>
+            new("CONCRETE", "Bê tông", "m3", 10m, 10m, 0m, 0m, 0m, 0m, price, null, []);
+        var boq = new Mock<IBoqComparisonService>();
+        boq.Setup(x => x.BudgetRowsAsync(_project.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Row(6_000_000m), Row(null)]);
+
+        var report = (await new ProjectProfitService(_db, _permissions.Object, boq.Object)
+            .GetCostAsync(_project.Id, Accountant, default))!;
+
+        var line = Assert.Single(report.Lines);
+        Assert.Equal((60_000_000m, true), (line.CurrentBudget, line.PartialBudget));
+        Assert.Equal(1, report.Totals.NoBudgetPriceLineCount);
+    }
+
+    [Fact]
     public async Task Cost_ComparesBudgetCommitmentAndActualPerItem()
     {
         SeedWork();
@@ -269,7 +376,7 @@ public sealed class ProjectProfitTests
             Move(true, 3, 5m, 200m, CostBasis.BoqEstimate),
             Move(false, 4, 10m, 999m, CostBasis.BoqEstimate),
             Move(false, 5, 1m, 0m, CostBasis.Unpriced),
-        ]);
+        ]).Issues;
 
         Assert.Equal([500m, 1_500m, 0m], issues.Select(x => x.Cost));
         Assert.Equal([CostBasis.Contract, CostBasis.BoqEstimate, CostBasis.Unpriced], issues.Select(x => x.Basis));

@@ -25,7 +25,7 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
     private const string Vnd = "VND";
 
     private sealed record ContractInfo(int Id, int? ProjectId, string Number, ContractDirection Direction,
-        ContractStatus Status, string Currency, decimal Value, string Counterparty)
+        ContractStatus Status, string Currency, decimal Value, string Counterparty, DateTime? SignedDate)
     {
         public bool IsSigned => ContractStatuses.Signed.Contains(Status);
         public bool IsOpen => IsSigned && !ContractStatuses.Closed.Contains(Status);
@@ -41,9 +41,10 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
     private sealed record Cost(int ProjectId, ProfitDocumentKind Kind, CostBasis Basis, DateOnly Date, int? ContractId,
         int SourceId, string SourceCode, string ItemCode, string Description, string Unit, decimal AmountVnd);
 
+    /// <param name="Stock">Value still in the store; meaningful only when one project is loaded.</param>
     private sealed record Ledger(IReadOnlyDictionary<int, ContractInfo> Contracts, IReadOnlyList<Batch> Batches,
-        IReadOnlyList<PricedLine> ContractLines, IReadOnlyList<StockMove> Receipts, IReadOnlyList<Cost> Costs,
-        decimal UsdVndRate)
+        IReadOnlyList<PricedLine> ContractLines, IReadOnlyList<(int ProjectId, StockMove Move)> Receipts,
+        IReadOnlyList<(StockMove LastReceipt, decimal Value)> Stock, IReadOnlyList<Cost> Costs, decimal UsdVndRate)
     {
         public decimal ToVnd(decimal amount, int contractId) =>
             MoneyDisplay.Convert(amount, Contracts.GetValueOrDefault(contractId)?.Currency, Vnd, UsdVndRate);
@@ -67,9 +68,9 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
         var projects = await visible.OrderBy(x => x.Code).Select(x => new { x.Id, x.Code, x.Name }).ToListAsync(ct);
         if (projects.Count == 0) return [];
         var ids = projects.Select(x => x.Id).ToList();
-        var ledger = await LoadAsync(ids, ct);
+        var ledger = await LoadAsync(ids, null, ct);
         var documents = Documents(ledger).ToLookup(x => x.ProjectId, x => x.Document);
-        var gaps = (await GapsAsync(ids, ledger, ct)).ToLookup(x => x.ProjectId, x => x.Gap);
+        var gaps = (await GapsAsync(ids, ledger, year, ct)).ToLookup(x => x.ProjectId, x => x.Gap);
 
         return projects.Select(project =>
         {
@@ -83,7 +84,7 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                 ProjectCostMath.Totals(annual.Where(x => x.Date.Month == month).ToList()))).ToList();
             var projectGaps = gaps[project.Id].ToList();
             var summary = new ProfitProject(project.Id, project.Code, project.Name, ProjectCostMath.Totals(annual),
-                ProjectCostMath.Totals(toDate), projectGaps.Count);
+                ProjectCostMath.Totals(toDate), projectGaps.Count, ledger.UsdVndRate);
             return new ProfitReport(summary, year, months, annual, projectGaps);
         }).ToList();
     }
@@ -93,14 +94,16 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
         var project = await (await VisibleAsync(userId, ct)).Where(x => x.Id == projectId)
             .Select(x => new { x.Id, x.Code, x.Name }).SingleOrDefaultAsync(ct);
         if (project == null) return null;
-        var ledger = await LoadAsync([projectId], ct);
+        var ledger = await LoadAsync([projectId], await DisplaySettings.TodayAsync(db, ct), ct);
         var budget = (await boq.BudgetRowsAsync(projectId, ct)).ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
 
         var signed = ledger.Contracts.Values
             .Where(x => x.ProjectId == projectId && x.Direction == ContractDirection.Downstream && x.IsSigned)
             .ToDictionary(x => x.Id);
         var ordered = ledger.ContractLines.Where(x => signed.ContainsKey(x.ContractId)).ToList();
-        var received = ledger.Receipts.ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
+        var received = ledger.Receipts.Select(x => x.Move).ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
+        var stock = ledger.Stock.ToLookup(x => BoqComparisonMath.Key(x.LastReceipt.ItemCode, x.LastReceipt.Unit),
+            x => x.Value);
         var costs = ledger.Costs.ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
         var committed = ordered.ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
 
@@ -111,7 +114,6 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                 var orders = committed[key].ToLookup(x => x.ContractId, x => ledger.ToVnd(x.Quantity * x.UnitPrice, x.ContractId));
                 var itemCosts = costs[key].ToList();
                 var receipts = received[key].ToList();
-                var issued = itemCosts.Where(x => x.Kind == ProfitDocumentKind.MaterialCost).Sum(x => x.AmountVnd);
                 // Money already owed per contract: certified work and goods received.
                 var delivered = itemCosts.Where(x => x.Kind == ProfitDocumentKind.SubcontractCost)
                     .Select(x => (ContractId: x.ContractId ?? 0, x.AmountVnd))
@@ -132,9 +134,11 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                     priced.Count == 0 ? null : Dong(priced.Sum(x => x.Current * x.Price!.Value)),
                     priced.Count == 0 ? null : Dong(priced.Sum(x => x.UncountedVo * x.Price!.Value)),
                     Dong(orders.Sum(x => x.Sum())), actual,
-                    Math.Max(0, Dong(receipts.Sum(x => x.Quantity * x.PriceVnd)) - issued),
+                    Dong(stock[key].Sum()),
                     Math.Max(Dong(projected), actual),
-                    itemCosts.Select(x => x.Basis).Concat(receipts.Select(x => x.Basis)).DefaultIfEmpty().Max());
+                    itemCosts.Select(x => x.Basis).Concat(receipts.Select(x => x.Basis)).DefaultIfEmpty().Max(),
+                    // A BOQ without a price for the item adds nothing to the budget, so the budget is too low.
+                    priced.Count > 0 && rows.Any(x => x.Price == null && (x.Original != 0 || x.Current != 0)));
             }).ToList();
 
         var unallocated = await UnallocatedAsync(signed.Values.Where(x => x.IsOpen).ToList(), ledger,
@@ -145,13 +149,15 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
             hasBudget ? lines.Sum(x => x.CurrentBudget ?? 0) : null,
             lines.Sum(x => x.Committed), lines.Sum(x => x.Actual), lines.Sum(x => x.InStock),
             lines.Sum(x => x.Projected), unallocated.Sum(x => x.AmountVnd), lines.Count(x => x.Remaining < 0),
-            lines.Count(x => !x.InBoq), lines.Count(x => x.InBoq && x.CurrentBudget == null));
-        return new ProjectCostReport(project.Id, project.Code, project.Name, budget.Count > 0, totals, lines, unallocated);
+            lines.Count(x => !x.InBoq), lines.Count(x => x.InBoq && (x.CurrentBudget == null || x.PartialBudget)));
+        return new ProjectCostReport(project.Id, project.Code, project.Name, budget.Count > 0, totals, lines, unallocated,
+            ledger.UsdVndRate);
     }
 
     private static decimal Dong(decimal amount) => Math.Round(amount, 0, MidpointRounding.AwayFromZero);
 
-    private async Task<Ledger> LoadAsync(List<int> projectIds, CancellationToken ct)
+    /// <param name="until">Leaves out QS periods that end after this day; null keeps them all.</param>
+    private async Task<Ledger> LoadAsync(List<int> projectIds, DateOnly? until, CancellationToken ct)
     {
         var rate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         var zone = await DisplaySettings.ZoneAsync(db, ct);
@@ -159,6 +165,11 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
             projectIds.Contains(x.OperationalProjectId) && x.Status == ConstructionReviewStatus.CmApproved &&
             x.RecordState == ConstructionQsRecordState.Active && x.IsActiveLineage &&
             x.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal);
+        if (until is DateOnly last)
+        {
+            var end = last.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            valid = valid.Where(x => x.PeriodTo < end);
+        }
         var batches = await valid.Select(x => new Batch(x.Id, x.OperationalProjectId, x.ContractId, x.Code, x.Direction,
             x.PeriodTo, x.CertifiedAmount)).ToListAsync(ct);
         var work = await valid.Where(x => x.Direction == ConstructionQsDirection.Downstream).SelectMany(x => x.Lines)
@@ -170,7 +181,7 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                 batchContractIds.Contains(x.Id))
             .Select(x => new ContractInfo(x.Id, x.OperationalProjectId, x.ContractNumber, x.Direction, x.Status,
                 x.Currency, x.Value, x.Direction == ContractDirection.Upstream ? x.Customer.Name
-                    : x.Vendor != null ? x.Vendor.CompanyName : string.Empty))
+                    : x.Vendor != null ? x.Vendor.CompanyName : string.Empty, x.SignedDate))
             .ToDictionaryAsync(x => x.Id, ct);
         var contractIds = contracts.Keys.ToList();
         var contractLines = await db.ContractLines.AsNoTracking().Where(x => contractIds.Contains(x.ContractId))
@@ -199,7 +210,7 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
             .Select(x =>
             {
                 var (price, basis) = x.ContractId is int id && measured.Contains(id) ? (0m, CostBasis.Contract)
-                    : x.Price > 0 ? (MoneyDisplay.Convert(x.Price.Value,
+                    : x.Price != null ? (MoneyDisplay.ConvertExact(x.Price.Value,
                         contracts.GetValueOrDefault(x.ContractId!.Value)?.Currency, Vnd, rate), CostBasis.Contract)
                     : BudgetPrice(x.Item, x.BoqCurrency, rate);
                 return (x.OperationalProjectId, Move: new StockMove(true, x.PostedAt, x.Item.ItemCode, x.Item.Description,
@@ -226,14 +237,15 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                     x.Item.Unit, x.IssuedQuantity, price, basis, null, x.WarehouseIssueId, x.Code));
             }).ToList();
 
-        var costs = receipts.Concat(issues).GroupBy(x => x.OperationalProjectId)
-            .SelectMany(project => ProjectCostMath.CostIssues(project.Select(x => x.Move)).Select(x => new Cost(project.Key,
+        var stores = receipts.Concat(issues).GroupBy(x => x.OperationalProjectId)
+            .Select(x => (ProjectId: x.Key, Ledger: ProjectCostMath.CostIssues(x.Select(move => move.Move)))).ToList();
+        var costs = stores.SelectMany(store => store.Ledger.Issues.Select(x => new Cost(store.ProjectId,
                 ProfitDocumentKind.MaterialCost, x.Basis, CashRules.LocalDate(x.Issue.PostedAt, zone), null,
                 x.Issue.SourceId, x.Issue.SourceCode, x.Issue.ItemCode, x.Issue.Description, x.Issue.Unit, Dong(x.Cost))))
             .ToList();
 
         // Purchase QS prices include VAT; the contract line price does not, so the measured quantity uses that one.
-        var netPrices = contractLines.Where(x => x.UnitPrice > 0 && x.Quantity > 0)
+        var netPrices = contractLines.Where(x => x.Quantity > 0)
             .GroupBy(x => (x.ContractId, Key: BoqComparisonMath.Key(x.ItemCode, x.Unit)))
             .ToDictionary(x => x.Key, x => x.Sum(line => line.Quantity * line.UnitPrice) / x.Sum(line => line.Quantity));
         var byId = batches.ToDictionary(x => x.Id);
@@ -247,12 +259,14 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                 Dong(MoneyDisplay.Convert(net ? line.Quantity * price : line.Amount,
                     contracts.GetValueOrDefault(batch.ContractId)?.Currency, Vnd, rate)));
         }));
-        return new Ledger(contracts, batches, contractLines, receipts.Select(x => x.Move).ToList(), costs, rate);
+        return new Ledger(contracts, batches, contractLines,
+            receipts.Select(x => (x.OperationalProjectId, x.Move)).ToList(),
+            stores.SelectMany(x => x.Ledger.Stock).ToList(), costs, rate);
     }
 
     private static (decimal Price, CostBasis Basis) BudgetPrice(ProjectBoqLine line, string currency, decimal rate) =>
         !line.PriceMissing && line.BudgetUnitPrice > 0
-            ? (MoneyDisplay.Convert(line.BudgetUnitPrice, currency, Vnd, rate), CostBasis.BoqEstimate)
+            ? (MoneyDisplay.ConvertExact(line.BudgetUnitPrice, currency, Vnd, rate), CostBasis.BoqEstimate)
             : (0m, CostBasis.Unpriced);
 
     private static IEnumerable<(int ProjectId, ProfitDocument Document)> Documents(Ledger ledger)
@@ -272,18 +286,22 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
         });
     }
 
-    private async Task<List<(int ProjectId, ProfitGap Gap)>> GapsAsync(List<int> projectIds, Ledger ledger, CancellationToken ct)
+    private async Task<List<(int ProjectId, ProfitGap Gap)>> GapsAsync(List<int> projectIds, Ledger ledger, int year,
+        CancellationToken ct)
     {
-        var billed = ledger.Batches.Select(x => x.ContractId).ToHashSet();
+        // Gaps are as of the end of the report year, so later work does not change an earlier report.
+        var end = DisplaySettings.UtcStartOf(new DateOnly(year + 1, 1, 1), await DisplaySettings.ZoneAsync(db, ct));
+        var billed = ledger.Batches.Where(x => x.PeriodTo.Year <= year).Select(x => x.ContractId).ToHashSet();
         var gaps = ledger.Contracts.Values
             .Where(x => x.ProjectId is int id && projectIds.Contains(id) && x.Direction == ContractDirection.Upstream &&
-                x.IsSigned && !billed.Contains(x.Id))
+                x.IsSigned && !(x.SignedDate?.Year > year) && !billed.Contains(x.Id))
             .OrderBy(x => x.Number)
             .Select(x => (x.ProjectId!.Value, new ProfitGap(ProfitGapKind.SaleContractWithoutQs, x.Id, x.Number,
                 x.Counterparty, null, null, null))).ToList();
         // Supply contracts are costed from the warehouse, so their payments need no QS batch.
         var paid = await db.PaymentRequests.AsNoTracking()
             .Where(x => x.Status == PaymentRequestStatus.Paid && x.ConstructionQsBatchId == null &&
+                (x.PaidAt == null || x.PaidAt < end) &&
                 x.Contract.Type != ContractType.Supply && x.Contract.OperationalProjectId != null &&
                 projectIds.Contains(x.Contract.OperationalProjectId.Value))
             .OrderBy(x => x.Code)
@@ -302,6 +320,11 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
         gaps.AddRange(paid.Select(x => (x.ProjectId, new ProfitGap(ProfitGapKind.PaymentWithoutQs, x.ContractId,
             x.ContractNumber, x.CompanyName, x.Id, x.Code,
             Dong(x.InvoiceAmount * (x.ExchangeRateToVnd ?? CashRules.Rate(x.Currency, ledger.UsdVndRate)))))));
+        // A receipt is unpriced only with no purchase contract line and no BOQ price.
+        gaps.AddRange(ledger.Receipts.Where(x => x.Move.Basis == CostBasis.Unpriced && x.Move.PostedAt < end)
+            .DistinctBy(x => x.Move.SourceId).OrderBy(x => x.Move.SourceCode)
+            .Select(x => (x.ProjectId, new ProfitGap(ProfitGapKind.UnpricedReceipt, null, null, null, x.Move.SourceId,
+                x.Move.SourceCode, null))));
         return gaps;
     }
 

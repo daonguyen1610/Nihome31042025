@@ -2677,7 +2677,7 @@ Mở **Thi công → Gia hạn tiến độ**, chọn dự án.
 
 **Xem lãi lỗ.** Mở **Tài chính → Lãi lỗ dự án**, chọn năm rồi chọn dự án. PM xem dự án mình quản lý. Người có quyền xem tất cả dự án có thể đối chiếu lãi gộp giữa các dự án. Cột **Lãi gộp lũy kế** tính từ đầu dự án đến hết năm đã chọn.
 
-Trong tab **Lãi lỗ**, bấm một tháng để lọc chứng từ. Bấm **Tất cả các tháng** để xem lại cả năm. Doanh thu lấy từ QS đầu ra đã duyệt, chi phí trực tiếp gồm QS đầu vào đã duyệt và vật tư đã xuất kho. Lãi gộp bằng doanh thu trừ chi phí trực tiếp. Khi chưa có doanh thu, biên lãi gộp hiện dấu gạch ngang. Xem **Chưa tính vào lãi lỗ** để đối chiếu hợp đồng chưa có QS đầu ra và khoản đã chi chưa gắn QS.
+Trong tab **Lãi lỗ**, bấm một tháng để lọc chứng từ. Bấm **Tất cả các tháng** để xem lại cả năm. Doanh thu lấy từ QS đầu ra đã duyệt, chi phí trực tiếp gồm QS đầu vào đã duyệt và vật tư đã xuất kho. Lãi gộp bằng doanh thu trừ chi phí trực tiếp. Khi chưa có doanh thu, biên lãi gộp hiện dấu gạch ngang. Xem **Chưa tính vào lãi lỗ** để đối chiếu hợp đồng chưa có QS đầu ra, khoản đã chi chưa gắn QS và phiếu nhập kho chưa có đơn giá.
 
 Nhập đơn giá QS đầu ra trước VAT theo BOQ hợp đồng. Báo cáo dùng tỷ giá trong **Cài đặt chung** và ghi rõ khoản nào gồm VAT, tạm tính theo BOQ hoặc tính bằng 0 vì thiếu đơn giá.
 

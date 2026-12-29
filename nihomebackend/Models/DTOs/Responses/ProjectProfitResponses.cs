@@ -24,6 +24,8 @@ public enum ProfitGapKind
     SaleContractWithoutQs,
     /// <summary>A paid request with no QS batch (advance, retention release, unmeasured work): not a cost here.</summary>
     PaymentWithoutQs,
+    /// <summary>A receipt with no purchase contract line and no BOQ price: its goods are counted as 0.</summary>
+    UnpricedReceipt,
 }
 
 /// <summary>All amounts are VND before VAT, except <see cref="VatInclusiveCost"/>.</summary>
@@ -38,14 +40,14 @@ public sealed record ProfitTotals(decimal Revenue, decimal SubcontractCost, deci
 }
 
 public sealed record ProfitProject(int ProjectId, string ProjectCode, string ProjectName, ProfitTotals Year,
-    ProfitTotals ToDate, int GapCount);
+    ProfitTotals ToDate, int GapCount, decimal UsdVndRate);
 
 public sealed record ProfitMonth(int Month, ProfitTotals Totals);
 
 public sealed record ProfitDocument(DateOnly Date, ProfitDocumentKind Kind, CostBasis Basis, decimal AmountVnd,
     string? Counterparty, int? ContractId, string? ContractNumber, int SourceId, string SourceCode);
 
-public sealed record ProfitGap(ProfitGapKind Kind, int ContractId, string ContractNumber, string Counterparty,
+public sealed record ProfitGap(ProfitGapKind Kind, int? ContractId, string? ContractNumber, string? Counterparty,
     int? SourceId, string? SourceCode, decimal? AmountVnd);
 
 public sealed record ProfitReport(ProfitProject Project, int Year, List<ProfitMonth> Months,
@@ -54,7 +56,7 @@ public sealed record ProfitReport(ProfitProject Project, int Year, List<ProfitMo
 /// <summary>One BOQ item, in VND before VAT; a null budget means the BOQ has no price for it.</summary>
 public sealed record ProjectCostLine(string ItemCode, string Description, string Unit, bool InBoq,
     decimal? OriginalBudget, decimal? CurrentBudget, decimal? UncountedVo, decimal Committed, decimal Actual,
-    decimal InStock, decimal Projected, CostBasis Basis)
+    decimal InStock, decimal Projected, CostBasis Basis, bool PartialBudget)
 {
     public decimal? Remaining => CurrentBudget - Projected;
     public decimal? UsedPercent => CurrentBudget > 0
@@ -74,4 +76,4 @@ public sealed record ProjectCostTotals(decimal? OriginalBudget, decimal? Current
 }
 
 public sealed record ProjectCostReport(int ProjectId, string ProjectCode, string ProjectName, bool HasApprovedBoq,
-    ProjectCostTotals Totals, List<ProjectCostLine> Lines, List<UnallocatedCommitment> Unallocated);
+    ProjectCostTotals Totals, List<ProjectCostLine> Lines, List<UnallocatedCommitment> Unallocated, decimal UsdVndRate);

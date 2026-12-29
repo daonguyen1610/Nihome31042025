@@ -13,19 +13,24 @@ public static class ProjectCostMath
 {
     /// <summary>
     /// Prices the issues of one project at the moving average of its stock, recomputed after each receipt
-    /// (007-finance FR-056). Stock is kept per item code, as in the warehouse.
+    /// (007-finance FR-056). Stock is kept per item code, as in the warehouse. <c>Stock</c> is the value still in the
+    /// store per item code, named by its last receipt.
     /// </summary>
-    public static List<(StockMove Issue, decimal Cost, CostBasis Basis)> CostIssues(IEnumerable<StockMove> moves)
+    public static (List<(StockMove Issue, decimal Cost, CostBasis Basis)> Issues,
+        List<(StockMove LastReceipt, decimal Value)> Stock) CostIssues(IEnumerable<StockMove> moves)
     {
         var result = new List<(StockMove, decimal, CostBasis)>();
+        var stock = new List<(StockMove, decimal)>();
         foreach (var item in moves.GroupBy(x => QsBoqAllowance.Key(x.ItemCode)))
         {
             decimal quantity = 0, value = 0;
             var basis = CostBasis.Contract;
+            StockMove? lastReceipt = null;
             foreach (var move in item.OrderBy(x => x.PostedAt).ThenByDescending(x => x.IsReceipt))
             {
                 if (move.IsReceipt)
                 {
+                    lastReceipt = move;
                     quantity += move.Quantity;
                     value += move.Quantity * move.PriceVnd;
                     // One weakly priced receipt makes the average weak until the store is empty again.
@@ -40,8 +45,9 @@ public static class ProjectCostMath
                 value = quantity == 0 ? 0 : value - cost;
                 if (quantity == 0) basis = CostBasis.Contract;
             }
+            if (lastReceipt != null && quantity > 0) stock.Add((lastReceipt, Math.Max(0, value)));
         }
-        return result;
+        return (result, stock);
     }
 
     public static ProfitTotals Totals(IReadOnlyCollection<ProfitDocument> documents)
