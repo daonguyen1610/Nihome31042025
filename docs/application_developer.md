@@ -1249,6 +1249,13 @@ Customer doanh nghiệp có thêm `EnglishName` (≤ 200), `RepresentativeBirthY
 - Khi xác nhận xóa, gửi `rowVersion` từ bảng ảnh hưởng, `planToken` và mã
   `CUSTOMER-{id}`. Lưu trữ lại sau khi khôi phục làm kế hoạch cũ hết hiệu lực.
   Tác vụ đang xử lý trả `202` cùng mã tác vụ.
+- `POST /api/customers/{id}/contacts` và `DELETE /api/customers/{id}/contacts/{contactId}`
+  kiểm tra trùng khi số điện thoại chính của khách cá nhân thay đổi. Khi xóa liên hệ
+  chính, máy chủ xét số của liên hệ còn lại có `id` nhỏ nhất. Nếu số mới trùng với
+  khách cá nhân khác, kể cả khách đã lưu trữ, máy chủ trả `409` với
+  `CustomerDuplicateResponse` (`field` là `Phone`) và giữ nguyên dữ liệu.
+  Để tiếp tục, gửi lại yêu cầu với `duplicateOverrideReason` trong thân JSON
+  (không để trống, tối đa 500 ký tự). `DELETE` vẫn nhận yêu cầu không có thân.
 - Phản hồi trùng trả `existingCustomerArchived` và `existingCustomerPurgeBlocking`.
   Nếu người gọi không được xem khách hàng đã lưu trữ, phản hồi để mã và tên là
   `null`. Khi có cả khách đang dùng và đã lưu trữ cùng trùng, ưu tiên khách đang dùng.

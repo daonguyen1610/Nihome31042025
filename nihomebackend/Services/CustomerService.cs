@@ -508,31 +508,24 @@ public class CustomerService(
         var now = DateTime.UtcNow;
         var previousRepresentative = customer.Contacts.SingleOrDefault(item => item.IsLegalRepresentative);
         var previousRepresentativeName = previousRepresentative?.FullName;
-        CustomerContact contact;
-        if (request.Id is int id)
+        var contact = request.Id is int id
+            ? customer.Contacts.FirstOrDefault(c => c.Id == id)
+                ?? throw new CustomerOperationException("Không tìm thấy người liên hệ này trong Khách hàng. Hãy tải lại trang để xem danh sách mới nhất.")
+            : new CustomerContact { CustomerId = customerId, CreatedAt = now };
+        var phone = TrimOrNull(request.Phone);
+        // The only primary stays primary even if the caller clears the flag.
+        var isPrimary = request.IsPrimary || !customer.Contacts.Any(c => c != contact && c.IsPrimary);
+        if (isPrimary)
         {
-            contact = customer.Contacts.FirstOrDefault(c => c.Id == id)
-                ?? throw new CustomerOperationException("Không tìm thấy người liên hệ này trong Khách hàng. Hãy tải lại trang để xem danh sách mới nhất.");
-            contact.FullName = request.FullName.Trim();
-            contact.Position = TrimOrNull(request.Position);
-            contact.Phone = TrimOrNull(request.Phone);
-            contact.Email = TrimOrNull(request.Email);
-            contact.UpdatedAt = now;
+            await EnsurePrimaryPhoneChangeAsync(customer, phone, request.DuplicateOverrideReason, callerUserId, ct);
         }
-        else
-        {
-            contact = new CustomerContact
-            {
-                CustomerId = customerId,
-                FullName = request.FullName.Trim(),
-                Position = TrimOrNull(request.Position),
-                Phone = TrimOrNull(request.Phone),
-                Email = TrimOrNull(request.Email),
-                CreatedAt = now,
-                UpdatedAt = now,
-            };
-            customer.Contacts.Add(contact);
-        }
+
+        contact.FullName = request.FullName.Trim();
+        contact.Position = TrimOrNull(request.Position);
+        contact.Phone = phone;
+        contact.Email = TrimOrNull(request.Email);
+        contact.UpdatedAt = now;
+        if (request.Id is null) customer.Contacts.Add(contact);
 
         if (customer.Type == CustomerType.Company && request.IsLegalRepresentative)
         {
@@ -559,7 +552,7 @@ public class CustomerService(
             contact.LegalRepresentativeSince = null;
         }
 
-        if (request.IsPrimary)
+        if (isPrimary)
         {
             // Exactly one primary. Demote every other contact first.
             foreach (var other in customer.Contacts.Where(c => c != contact))
@@ -570,12 +563,6 @@ public class CustomerService(
                     other.UpdatedAt = now;
                 }
             }
-            contact.IsPrimary = true;
-        }
-        else if (!customer.Contacts.Any(c => c != contact && c.IsPrimary))
-        {
-            // The caller is trying to unset the only primary — keep this
-            // contact primary so the invariant holds.
             contact.IsPrimary = true;
         }
 
@@ -639,6 +626,7 @@ public class CustomerService(
         int callerUserId,
         bool canManage,
         bool canSeeAll,
+        string? duplicateOverrideReason = null,
         CancellationToken ct = default)
     {
         var customer = await db.Customers
@@ -663,18 +651,17 @@ public class CustomerService(
                 "Assign another legal representative before deleting this contact.");
         }
 
-        var wasPrimary = contact.IsPrimary;
-        customer.Contacts.Remove(contact);
-        db.CustomerContacts.Remove(contact);
-
-        if (wasPrimary)
+        if (contact.IsPrimary)
         {
             // Promote the oldest remaining contact so exactly one primary remains.
-            var next = customer.Contacts.OrderBy(c => c.Id).First();
+            var next = customer.Contacts.Where(c => c != contact).OrderBy(c => c.Id).First();
+            await EnsurePrimaryPhoneChangeAsync(customer, next.Phone, duplicateOverrideReason, callerUserId, ct);
             next.IsPrimary = true;
             next.UpdatedAt = DateTime.UtcNow;
         }
 
+        customer.Contacts.Remove(contact);
+        db.CustomerContacts.Remove(contact);
         customer.UpdatedAt = DateTime.UtcNow;
         customer.UpdatedByUserId = callerUserId;
 
@@ -823,6 +810,15 @@ public class CustomerService(
         var (allowed, normalized) = await BusinessSectors.CheckAsync(db, code, current, ct);
         if (!allowed) throw new CustomerOperationException(BusinessSectors.NotInListMessage);
         return normalized;
+    }
+
+    private async Task EnsurePrimaryPhoneChangeAsync(
+        Customer customer, string? phone, string? overrideReason, int callerUserId, CancellationToken ct)
+    {
+        var previousPhone = customer.Contacts.FirstOrDefault(c => c.IsPrimary)?.Phone;
+        if (customer.Type != CustomerType.Individual || previousPhone == phone) return;
+
+        await EnsureNoDuplicateAsync(customer.Type, null, phone, customer.Id, overrideReason, callerUserId, ct);
     }
 
     private async Task EnsureNoDuplicateAsync(

@@ -77,6 +77,7 @@ public interface ICustomerService
         int callerUserId,
         bool canManage,
         bool canSeeAll,
+        string? duplicateOverrideReason = null,
         CancellationToken ct = default);
 
     // Activities

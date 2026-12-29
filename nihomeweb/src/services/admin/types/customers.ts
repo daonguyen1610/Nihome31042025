@@ -109,6 +109,7 @@ export interface UpsertCustomerContactRequest {
   email?: string;
   isPrimary?: boolean;
   isLegalRepresentative?: boolean;
+  duplicateOverrideReason?: string;
 }
 
 export interface CreateCustomerRequest {

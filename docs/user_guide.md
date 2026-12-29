@@ -828,6 +828,11 @@ giữ trạng thái quan hệ và người phụ trách. Khi mã số thuế ho�
 trùng với khách đã lưu trữ, đề nghị người có quyền khôi phục khách đó. Nếu
 tác vụ xóa vĩnh viễn đang chặn, chờ tác vụ xong hoặc ghi lý do để tạo khách trùng.
 
+Khi bạn sửa số điện thoại, đổi hoặc xóa người liên hệ chính của khách hàng cá nhân,
+hệ thống chỉ kiểm tra trùng nếu số chính thay đổi. Khi bạn xóa người liên hệ chính,
+hệ thống chọn người được thêm sớm nhất trong số còn lại. Nếu số mới trùng với
+khách khác, nhập lý do và xác nhận để tiếp tục hoặc bấm **Hủy** để giữ nguyên hồ sơ.
+
 Người có quyền **Xóa vĩnh viễn khách hàng** mở bảng ảnh hưởng từ mục **Đã lưu trữ**.
 Xử lý các mục chặn, rồi nhập mã `CUSTOMER-{id}` hiển thị trên màn hình để xác nhận.
 Cơ hội, Gói thầu, Hợp đồng và Dự án còn liên kết vẫn chặn xóa sau khi đã đóng.
