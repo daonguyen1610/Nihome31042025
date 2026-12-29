@@ -374,6 +374,77 @@ public class CustomerServiceTests : IDisposable
 
     // ---------------- Contacts ----------------
 
+    public enum ContactChange { Edit, Promote, Delete }
+
+    [Theory]
+    [InlineData(ContactChange.Edit, true, false)]
+    [InlineData(ContactChange.Edit, true, true)]
+    [InlineData(ContactChange.Promote, true, false)]
+    [InlineData(ContactChange.Promote, true, true)]
+    [InlineData(ContactChange.Delete, true, false)]
+    [InlineData(ContactChange.Delete, true, true)]
+    [InlineData(ContactChange.Edit, false, true)]
+    [InlineData(ContactChange.Promote, false, true)]
+    [InlineData(ContactChange.Delete, false, true)]
+    public async Task Contact_DuplicateRequiresReasonOnlyWhenPrimaryPhoneChanges(
+        ContactChange change, bool phoneChanges, bool archived)
+    {
+        var sales = await SeedUserAsync();
+        SeedSource("marketing");
+        const string sharedPhone = "0900004444";
+        var other = await CreateOwnedAsync(BuildCreate(name: "Long", phone: sharedPhone), sales.Id, true);
+        if (archived) await ArchiveFixtureAsync(other.Id);
+
+        var request = BuildCreate(phone: phoneChanges ? "0900001111" : sharedPhone);
+        if (!phoneChanges) request.DuplicateOverrideReason = "Dùng chung số gia đình";
+        var customer = await CreateOwnedAsync(request, sales.Id, true);
+        var primary = Assert.Single(customer.Contacts);
+        var targetId = primary.Id;
+        if (change != ContactChange.Edit)
+        {
+            var backup = await _sut.UpsertContactAsync(customer.Id,
+                new UpsertCustomerContactRequest { FullName = "Backup", Phone = sharedPhone },
+                sales.Id, canManage: true, canSeeAll: false);
+            targetId = backup!.Id;
+        }
+
+        async Task ApplyAsync(string? reason)
+        {
+            if (change == ContactChange.Delete)
+            {
+                Assert.True(await _sut.DeleteContactAsync(customer.Id, primary.Id, sales.Id,
+                    canManage: true, canSeeAll: false, duplicateOverrideReason: reason));
+                return;
+            }
+
+            await _sut.UpsertContactAsync(customer.Id, new UpsertCustomerContactRequest
+            {
+                Id = targetId,
+                FullName = "Updated",
+                Phone = sharedPhone,
+                IsPrimary = change == ContactChange.Promote,
+                DuplicateOverrideReason = reason,
+            }, sales.Id, canManage: true, canSeeAll: false);
+        }
+
+        if (phoneChanges)
+        {
+            var ex = await Assert.ThrowsAsync<CustomerDuplicateException>(() => ApplyAsync(null));
+            Assert.Equal("Phone", ex.Detail.Field);
+            Assert.Equal(sharedPhone, ex.Detail.Value);
+            Assert.Equal(archived, ex.Detail.ExistingCustomerArchived);
+            Assert.False(_db.ChangeTracker.HasChanges());
+        }
+
+        await ApplyAsync(phoneChanges ? "Dùng chung số gia đình" : null);
+        var contacts = await _db.CustomerContacts.AsNoTracking().Where(c => c.CustomerId == customer.Id).ToListAsync();
+        var saved = Assert.Single(contacts, c => c.IsPrimary);
+        Assert.Equal(targetId, saved.Id);
+        Assert.Equal(sharedPhone, saved.Phone);
+        if (change == ContactChange.Delete) Assert.DoesNotContain(contacts, c => c.Id == primary.Id);
+        else Assert.Equal("Updated", saved.FullName);
+    }
+
     [Fact]
     public async Task UpsertContact_AddingWithIsPrimaryDemotesExistingPrimary()
     {

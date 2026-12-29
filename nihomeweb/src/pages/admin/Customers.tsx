@@ -6,6 +6,7 @@ import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isAxiosError } from "axios";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   BriefcaseBusiness,
@@ -188,6 +189,12 @@ const formatFileSize = (bytes: number) => {
   return `${groupNumber((bytes / (1024 * 1024)).toFixed(1))} MB`;
 };
 
+const duplicateFromError = (err: unknown) => {
+  if (!isAxiosError<CustomerDuplicateDetail>(err) || err.response?.status !== 409) return null;
+  const match = err.response.data;
+  return match?.field === "Phone" || match?.field === "TaxId" ? match : null;
+};
+
 const AdminCustomers = () => {
   const uiError = useUiError();
   // The per-file limit from Settings, so the picker refuses what the server would.
@@ -237,6 +244,7 @@ const AdminCustomers = () => {
   const [duplicate, setDuplicate] = useState<{
     match: CustomerDuplicateDetail;
     retry: (reason: string) => Promise<void>;
+    deletingContact?: boolean;
   } | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
 
@@ -530,9 +538,7 @@ const AdminCustomers = () => {
       {
         name: match.existingCustomerName ?? "",
         id: match.existingCustomerId ?? "",
-        field: match.existingCustomerArchived
-          ? t(match.field === "TaxId" ? "customers.field.taxId" : "customers.contact.phone")
-          : match.field,
+        field: t(match.field === "TaxId" ? "customers.field.taxId" : "customers.contact.phone"),
         value: match.value,
       },
     );
@@ -594,13 +600,9 @@ const AdminCustomers = () => {
       setCreateForm(emptyCreate);
       await fetchList();
     } catch (err) {
-      const anyErr = err as { response?: { status?: number; data?: CustomerDuplicateDetail } };
-      if (
-        anyErr.response?.status === 409 &&
-        anyErr.response.data &&
-        "field" in anyErr.response.data
-      ) {
-        setDuplicate({ match: anyErr.response.data, retry: handleSaveCreate });
+      const match = duplicateFromError(err);
+      if (match) {
+        setDuplicate({ match, retry: handleSaveCreate });
       } else {
         setCreateError(uiError(err));
       }
@@ -635,9 +637,8 @@ const AdminCustomers = () => {
       // updated row, so nothing needs re-reading.
       setRows((prev) => prev.map((row) => (row.id === data.id ? data : row)));
     } catch (err) {
-      const failure = err as { response?: { status?: number; data?: CustomerDuplicateDetail } };
-      const match = failure.response?.data;
-      if (failure.response?.status === 409 && match?.existingCustomerArchived) {
+      const match = duplicateFromError(err);
+      if (match?.existingCustomerArchived) {
         setDuplicate({ match, retry: handleSaveEdit });
         return;
       }
@@ -679,7 +680,7 @@ const AdminCustomers = () => {
         ? t("validation.phone.invalid")
         : t("validation.email.invalid");
 
-  const handleSaveContact = async () => {
+  const handleSaveContact = async (duplicateOverrideReason?: string) => {
     if (!detail || !contactForm) return;
     if (!contactForm.fullName.trim()) {
       toast({ title: t("customers.validation.primaryContact"), variant: "destructive" });
@@ -700,12 +701,18 @@ const AdminCustomers = () => {
         email: contactForm.email?.trim() || undefined,
         isPrimary: contactForm.isPrimary,
         isLegalRepresentative: contactForm.isLegalRepresentative,
+        duplicateOverrideReason,
       });
       const { data } = await adminApi.getCustomer(detail.id);
       setDetail(data);
       setContactForm(null);
       toast({ title: t("customers.updated") });
     } catch (err) {
+      const match = duplicateFromError(err);
+      if (match) {
+        setDuplicate({ match, retry: handleSaveContact });
+        return;
+      }
       toast({
         title: t("common.error"),
         description: uiError(err),
@@ -716,7 +723,10 @@ const AdminCustomers = () => {
     }
   };
 
-  const handleDeleteContact = async (contact: CustomerContactResponse) => {
+  const handleDeleteContact = async (
+    contact: CustomerContactResponse,
+    duplicateOverrideReason?: string,
+  ) => {
     if (!detail) return;
     if (detail.contacts.length <= 1) {
       toast({ title: t("customers.contact.lastOneCannotDelete"), variant: "destructive" });
@@ -729,16 +739,28 @@ const AdminCustomers = () => {
       });
       return;
     }
+    setSavingContact(true);
     try {
-      await adminApi.deleteCustomerContact(detail.id, contact.id);
+      await adminApi.deleteCustomerContact(detail.id, contact.id, duplicateOverrideReason);
       const { data } = await adminApi.getCustomer(detail.id);
       setDetail(data);
     } catch (err) {
+      const match = duplicateFromError(err);
+      if (match) {
+        setDuplicate({
+          match,
+          retry: (reason) => handleDeleteContact(contact, reason),
+          deletingContact: true,
+        });
+        return;
+      }
       toast({
         title: t("common.error"),
         description: uiError(err),
         variant: "destructive",
       });
+    } finally {
+      setSavingContact(false);
     }
   };
 
@@ -1416,6 +1438,7 @@ const AdminCustomers = () => {
             value={overrideReason}
             onChange={(e) => setOverrideReason(e.target.value)}
             placeholder={t("customers.duplicate.reasonPlaceholder")}
+            maxLength={500}
             rows={3}
           />
           <DialogFooter>
@@ -1430,6 +1453,7 @@ const AdminCustomers = () => {
               {t("common.cancel")}
             </Button>
             <Button
+              variant={duplicate?.deletingContact ? "destructive" : "default"}
               onClick={() => {
                 setDuplicate(null);
                 setOverrideReason("");
@@ -1437,7 +1461,11 @@ const AdminCustomers = () => {
               }}
               disabled={saving || !overrideReason.trim()}
             >
-              {saving ? "…" : t("customers.duplicate.saveAnyway")}
+              {saving
+                ? "…"
+                : duplicate?.deletingContact
+                  ? t("common.delete")
+                  : t("customers.duplicate.saveAnyway")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1957,6 +1985,7 @@ const AdminCustomers = () => {
                               variant="ghost"
                               size="icon"
                               disabled={
+                                savingContact ||
                                 detail.contacts.length <= 1 ||
                                 (detail.type === "Company" && c.isLegalRepresentative)
                               }

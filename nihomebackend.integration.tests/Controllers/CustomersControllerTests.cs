@@ -469,6 +469,35 @@ public class CustomersControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Contact_DuplicatePhone_ReturnsConflictAndAcceptsDeleteRetryWithReason()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var otherId = await CreateIndividualCustomerAsync("Shared phone");
+        var other = await ReadJsonAsync(await Client.GetAsync($"/api/customers/{otherId}"));
+        var phone = other.GetProperty("contacts")[0].GetProperty("phone").GetString();
+        var id = await CreateIndividualCustomerAsync("Contact change");
+        var customer = await ReadJsonAsync(await Client.GetAsync($"/api/customers/{id}"));
+        var primaryId = customer.GetProperty("contacts")[0].GetProperty("id").GetInt32();
+        var url = $"/api/customers/{id}/contacts";
+
+        var primary = await Client.PostAsJsonAsync(url, new { fullName = "Backup", phone, isPrimary = true });
+        primary.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(primary)).GetProperty("field").GetString().Should().Be("Phone");
+
+        var backup = await Client.PostAsJsonAsync(url, new { fullName = "Backup", phone });
+        backup.EnsureSuccessStatusCode();
+        var delete = await Client.DeleteAsync($"{url}/{primaryId}");
+        delete.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(delete)).GetProperty("existingCustomerId").GetInt32().Should().Be(otherId);
+
+        using var retry = new HttpRequestMessage(HttpMethod.Delete, $"{url}/{primaryId}")
+        {
+            Content = JsonContent.Create(new { duplicateOverrideReason = "Dùng chung số gia đình" }),
+        };
+        (await Client.SendAsync(retry)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task Contact_UpsertAndPrimaryPromotion()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));

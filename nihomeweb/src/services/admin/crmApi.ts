@@ -132,8 +132,10 @@ export const crmApi = {
     }),
   upsertCustomerContact: (id: number, body: UpsertCustomerContactRequest) =>
     api.post<CustomerContactResponse>(`/customers/${id}/contacts`, body),
-  deleteCustomerContact: (id: number, contactId: number) =>
-    api.delete(`/customers/${id}/contacts/${contactId}`),
+  deleteCustomerContact: (id: number, contactId: number, duplicateOverrideReason?: string) =>
+    api.delete(`/customers/${id}/contacts/${contactId}`, {
+      data: duplicateOverrideReason ? { duplicateOverrideReason } : undefined,
+    }),
   addCustomerActivity: (id: number, body: CreateCustomerActivityRequest) =>
     api.post<CustomerActivityResponse>(`/customers/${id}/activities`, body),
   listCustomerDocuments: (id: number) =>

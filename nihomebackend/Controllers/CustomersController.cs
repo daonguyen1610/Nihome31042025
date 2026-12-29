@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
 using NihomeBackend.Models;
@@ -238,6 +239,10 @@ public class CustomersController(
             });
             return Ok(response);
         }
+        catch (CustomerDuplicateException ex)
+        {
+            return Conflict(ex.Detail);
+        }
         catch (CustomerOperationException ex)
         {
             return BadRequest(new { message = ex.Message });
@@ -246,7 +251,11 @@ public class CustomersController(
 
     [HttpDelete("{id:int}/contacts/{contactId:int}")]
     [RequirePermission("crm.customers", "manage")]
-    public async Task<ActionResult> DeleteContact(int id, int contactId, CancellationToken ct)
+    public async Task<ActionResult> DeleteContact(
+        int id,
+        int contactId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] DeleteCustomerContactRequest? request,
+        CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
@@ -255,7 +264,8 @@ public class CustomersController(
         var canManage = await permissions.HasAsync(userId.Value, "crm.customers.manage", ct);
         try
         {
-            var removed = await svc.DeleteContactAsync(id, contactId, userId.Value, canManage, canSeeAll, ct);
+            var removed = await svc.DeleteContactAsync(
+                id, contactId, userId.Value, canManage, canSeeAll, request?.DuplicateOverrideReason, ct);
             if (!removed) return NotFound();
 
             audit.Log(new AuditEvent
@@ -266,6 +276,10 @@ public class CustomersController(
                 Message = $"Contact #{contactId} removed from customer #{id}.",
             });
             return NoContent();
+        }
+        catch (CustomerDuplicateException ex)
+        {
+            return Conflict(ex.Detail);
         }
         catch (CustomerOperationException ex)
         {

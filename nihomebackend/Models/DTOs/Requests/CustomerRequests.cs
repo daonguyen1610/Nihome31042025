@@ -24,6 +24,15 @@ public class UpsertCustomerContactRequest
     public bool IsPrimary { get; set; }
 
     public bool IsLegalRepresentative { get; set; }
+
+    [StringLength(500)]
+    public string? DuplicateOverrideReason { get; set; }
+}
+
+public class DeleteCustomerContactRequest
+{
+    [StringLength(500)]
+    public string? DuplicateOverrideReason { get; set; }
 }
 
 public class CreateCustomerRequest
