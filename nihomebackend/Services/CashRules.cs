@@ -12,6 +12,24 @@ public static class CashRules
         permissions is not null && (await permissions.HasAsync(userId, "finance.payments.view", ct) ||
             await permissions.HasAsync(userId, "finance.cashflow.view", ct));
 
+    /// <summary>The projects a money report shows: those the user manages, or all with <paramref name="viewAllCode"/>.</summary>
+    public static async Task<IQueryable<OperationalProject>> VisibleProjectsAsync(AppDbContext db,
+        IPermissionService permissions, int userId, string viewAllCode, CancellationToken ct)
+    {
+        var projects = db.OperationalProjects.AsNoTracking();
+        if (await permissions.HasAsync(userId, viewAllCode, ct)) return projects;
+        return projects.Where(project => project.ProjectManagerUserId == userId ||
+            project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null &&
+                member.DesignProjectId == null && member.Roles.Any(role =>
+                    role.EndedAt == null && role.RoleCode == ProjectTeamRoleCode.ProjectManager)));
+    }
+
+    public static void EnsureYear(int year, int currentYear)
+    {
+        if (year < 1 || year > currentYear)
+            throw new FinanceOperationException("Chọn năm báo cáo không sau năm hiện tại.", "CASH_YEAR_INVALID");
+    }
+
     public static decimal Share(decimal value, decimal percent, string currency) =>
         Math.Round(value * percent / 100m, currency == "VND" ? 0 : 2, MidpointRounding.AwayFromZero);
 

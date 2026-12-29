@@ -464,6 +464,8 @@ Trưởng bộ phận đề nghị tuyển người. Nhân viên xin nghỉ phé
   | `proc.purchasing.be-buyer` | Có tên trong danh sách người mua hàng, chủ dòng hợp đồng, chủ RFQ | Cung ứng |
   | `finance.cashflow.view` | Xem và xuất dòng tiền dự án mình quản lý | PM, Kế toán, Trưởng bộ phận Tài chính, BGĐ |
   | `finance.cashflow.view.all` | Mở rộng phạm vi ra mọi dự án, vẫn cần quyền xem. Cả hai quyền chỉ cấp mặc định một lần (#753, quyết định theo ủy quyền của NICON, 24/12/2026) | Kế toán, Trưởng bộ phận Tài chính, BGĐ |
+  | `finance.profit.view` | Xem lãi lỗ và chi phí so với BOQ của dự án mình quản lý | PM, Kế toán, Trưởng bộ phận Tài chính, BGĐ |
+  | `finance.profit.view.all` | Mở rộng phạm vi ra mọi dự án, vẫn cần quyền xem. Cả hai quyền chỉ cấp mặc định một lần (#753, 29/12/2026) | Kế toán, Trưởng bộ phận Tài chính, BGĐ |
   | `finance.payments.be-accountant` | Có tên trong danh sách kế toán phụ trách | Kế toán |
   | `operations.all-design-records.manage` | Thao tác hồ sơ thiết kế của dự án mình không phụ trách | chỉ quản trị |
   | `permit.all-checklists.manage` | Thao tác hồ sơ pháp lý của dự án mình không phụ trách | chỉ quản trị |
