@@ -326,7 +326,8 @@ public class ApprovalEmailDeliveryTests : IDisposable
             Email = $"{name}@nicon.vn",
             RoleEntity = new Role
             {
-                Code = name, Name = name,
+                Code = name,
+                Name = name,
                 RolePermissions = grants.Select(p => new RolePermission { Permission = p }).ToList(),
             },
         };
@@ -346,7 +347,10 @@ public class ApprovalEmailDeliveryTests : IDisposable
 
         await emails.EnqueueRequestRequestsAsync(new MaterialRequest
         {
-            Id = 1, OperationalProjectId = project.Id, SiteRequesterUserId = _user, RequiresBoardApproval = true,
+            Id = 1,
+            OperationalProjectId = project.Id,
+            SiteRequesterUserId = _user,
+            RequiresBoardApproval = true,
         }, default);
 
         var row = Assert.Single(_db.ApprovalEmails.Local);

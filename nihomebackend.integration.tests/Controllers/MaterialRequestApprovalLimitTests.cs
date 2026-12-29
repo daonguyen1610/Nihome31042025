@@ -109,10 +109,13 @@ public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicati
         var grants = await db.Permissions.Where(p => codes.Contains(p.Module + RbacConventions.CodeSeparator + p.Action)).ToListAsync();
         var outsider = new ApplicationUser
         {
-            Email = "mr-outsider@nicon.vn", PhoneNumber = "0900911911", PasswordHash = "unused",
+            Email = "mr-outsider@nicon.vn",
+            PhoneNumber = "0900911911",
+            PasswordHash = "unused",
             RoleEntity = new Role
             {
-                Code = "MR_OUTSIDER", Name = "MR outsider",
+                Code = "MR_OUTSIDER",
+                Name = "MR outsider",
                 RolePermissions = grants.Select(p => new RolePermission { Permission = p }).ToList(),
             },
         };
