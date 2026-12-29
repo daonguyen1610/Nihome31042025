@@ -121,12 +121,14 @@ public sealed class VariationOrderService(
     {
         await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
         await EnsureMutableProjectAsync(projectId, returning: false, ct);
-        var entity = await db.VariationOrders.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        var entity = await db.VariationOrders.Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
+            .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status == VariationOrderStatus.Submitted) return await GetAsync(projectId, id, ct);
         if (entity.Status is not (VariationOrderStatus.Draft or VariationOrderStatus.Returned))
             throw Error("Chỉ gửi được phát sinh đang nháp hoặc bị trả lại.");
         if (entity.PreparedByUserId != userId) throw Error("Chỉ người lập được gửi phát sinh này.");
+        EnsurePrices(entity);
         if (approvalEmails is not null) await approvalEmails.EnsureCheckersAsync(entity, ct);
         CrmConcurrency.Apply(db, entity, rowVersion);
         entity.Status = VariationOrderStatus.Submitted;
@@ -161,6 +163,7 @@ public sealed class VariationOrderService(
         }
         else
         {
+            EnsurePrices(entity);
             var limit = await GetApprovalLimitAsync(ct);
             entity.Status = VariationOrderStatus.Checked;
             entity.CheckedByUserId = userId;
@@ -187,7 +190,7 @@ public sealed class VariationOrderService(
         await EnsureMutableProjectAsync(projectId, returning: !request.Approved, ct);
         // Approval moves split requests to the new BOQ revision, so no submit may split one meanwhile.
         await ProcurementService.LockBoqReservationsAsync(db, projectId, ct);
-        var entity = await db.VariationOrders.Include(x => x.Lines)
+        var entity = await db.VariationOrders.Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status != VariationOrderStatus.Checked) throw Error("Phát sinh chưa được Phòng CM kiểm tra.");
@@ -214,6 +217,7 @@ public sealed class VariationOrderService(
         }
         else
         {
+            EnsurePrices(entity);
             var current = await CurrentBoqAsync(projectId, ct);
             if (current?.Id != entity.SourceBoqRevisionId)
                 throw Error("BOQ đã có phiên bản mới sau khi lập phát sinh. Trả lại để người lập cập nhật.");
@@ -313,7 +317,7 @@ public sealed class VariationOrderService(
                 ApprovedQuantity = quantity,
                 BudgetUnitPrice = line.BudgetUnitPrice,
                 // A line the VO does not touch keeps the amount of the file, which can differ from quantity × price.
-                Amount = changed ? Math.Round(quantity * line.BudgetUnitPrice, 4, MidpointRounding.AwayFromZero) : line.Amount,
+                Amount = changed ? RevisedAmount(line, delta!.QuantityDelta) : line.Amount,
                 SortOrder = line.SortOrder,
                 SheetName = line.SheetName,
                 SourceRow = line.SourceRow,
@@ -419,12 +423,8 @@ public sealed class VariationOrderService(
                 // A reduction cannot go below what material requests already took on this item.
                 if (remaining < committed.GetValueOrDefault(lineId))
                     throw Error($"Không được giảm mã '{source.ItemCode}' xuống dưới khối lượng đã yêu cầu vật tư.");
-                var unitPrice = input.UnitPrice ?? source.BudgetUnitPrice;
-                if (source.BudgetUnitPrice == 0m && unitPrice == 0m)
-                    throw Error($"Mã '{source.ItemCode}' chưa có đơn giá BOQ. Nhập đơn giá lớn hơn 0.");
-                // 007 FR-054: another price is what the client pays, so it needs a VO that changes the client price.
-                if (!request.ChangesContractPrice && source.BudgetUnitPrice != 0m && unitPrice != source.BudgetUnitPrice)
-                    throw Error($"Mã '{source.ItemCode}' phải giữ đơn giá BOQ vì phát sinh không thay đổi giá với chủ đầu tư.");
+                var unitPrice = RoundToStored(input.UnitPrice ?? source.BudgetUnitPrice);
+                EnsurePrice(source.ItemCode, unitPrice, source.BudgetUnitPrice, request.ChangesContractPrice);
                 line = new VariationOrderLine
                 {
                     ProjectBoqLineId = lineId,
@@ -441,13 +441,14 @@ public sealed class VariationOrderService(
                     throw Error("Hạng mục mới cần mã, mô tả và đơn vị.");
                 if (codes.Contains(code)) throw Error($"Mã '{code}' đã có trong BOQ; chọn dòng BOQ đó thay vì thêm mới.");
                 if (input.QuantityDelta < 0m) throw Error("Hạng mục mới phải có khối lượng dương.");
-                if (input.UnitPrice is null or 0m) throw Error("Hạng mục mới cần đơn giá lớn hơn 0.");
+                var unitPrice = RoundToStored(input.UnitPrice ?? 0m);
+                EnsurePrice(code, unitPrice, boqPrice: null, request.ChangesContractPrice);
                 line = new VariationOrderLine
                 {
                     ItemCode = code,
                     Description = input.Description.Trim(),
                     Unit = input.Unit.Trim(),
-                    UnitPrice = input.UnitPrice.Value,
+                    UnitPrice = unitPrice,
                 };
             }
             if (!seen.Add(line.ItemCode)) throw Error($"Mã '{line.ItemCode}' xuất hiện hai lần trong phát sinh.");
@@ -549,10 +550,40 @@ public sealed class VariationOrderService(
     private static decimal GrossAbsoluteAmount(VariationOrder order) =>
         order.Lines.Sum(line => Math.Max(Math.Abs(line.Amount), Math.Abs(BoqAmount(line))));
 
-    /// <summary>What a line adds to the BOQ: an existing line keeps its budget price there, whatever the client pays.</summary>
+    /// <summary>
+    /// How much approval moves the BOQ line. The file's amount can differ from quantity × price, and approval
+    /// recomputes the whole line, so this can differ from the changed quantity × price.
+    /// </summary>
     private static decimal BoqAmount(VariationOrderLine line) => line.ProjectBoqLine is { } boq
-        ? Math.Round(line.QuantityDelta * boq.BudgetUnitPrice, 2, MidpointRounding.AwayFromZero)
+        ? Math.Round(RevisedAmount(boq, line.QuantityDelta) - boq.Amount, 2, MidpointRounding.AwayFromZero)
         : line.Amount;
+
+    private static decimal RevisedAmount(ProjectBoqLine line, decimal quantityDelta) =>
+        RoundToStored((line.ApprovedQuantity + quantityDelta) * line.BudgetUnitPrice);
+
+    // The scale of the price and BOQ amount columns, decimal(18,4).
+    private static decimal RoundToStored(decimal value) => Math.Round(value, 4, MidpointRounding.AwayFromZero);
+
+    // A VO saved before 007 FR-054 can still hold a price the rule refuses, so each later step checks again.
+    private static void EnsurePrices(VariationOrder order)
+    {
+        foreach (var line in order.Lines.OrderBy(x => x.SortOrder))
+            EnsurePrice(line.ItemCode, line.UnitPrice, line.ProjectBoqLine?.BudgetUnitPrice, order.ChangesContractPrice);
+    }
+
+    /// <summary>007 FR-054. <paramref name="boqPrice"/> is null for a new item and 0 for a BOQ item without a price.</summary>
+    private static void EnsurePrice(string itemCode, decimal unitPrice, decimal? boqPrice, bool changesContractPrice)
+    {
+        var values = new Dictionary<string, object> { ["itemCode"] = itemCode };
+        if (boqPrice is null && unitPrice == 0m)
+            throw new ConstructionOperationException($"Hạng mục mới '{itemCode}' cần đơn giá lớn hơn 0.", "VO_NEW_ITEM_PRICE_REQUIRED", values);
+        if (boqPrice == 0m && unitPrice == 0m)
+            throw new ConstructionOperationException($"Mã '{itemCode}' chưa có đơn giá BOQ. Nhập đơn giá lớn hơn 0.", "VO_BOQ_PRICE_MISSING", values);
+        // Another price is what the client pays, so it needs a VO that changes the client price.
+        if (!changesContractPrice && boqPrice is not null and not 0m && unitPrice != boqPrice)
+            throw new ConstructionOperationException(
+                $"Mã '{itemCode}' phải giữ đơn giá BOQ vì phát sinh không thay đổi giá với chủ đầu tư.", "VO_BOQ_PRICE_LOCKED", values);
+    }
 
     private static ConstructionOperationException BoardOnlyError(decimal? limit)
     {

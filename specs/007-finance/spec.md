@@ -172,7 +172,7 @@ Giờ chốt, ngày chốt và ngày chi đọc từ Cấu hình KPI, mặc đ�
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
-  B --> C["Đã kiểm tra: cộng trị tuyệt đối<br/>từng dòng trước VAT (số lớn hơn<br/>giữa giá VO và giá BOQ), so với B"]
+  B --> C["Đã kiểm tra: cộng trị tuyệt đối<br/>từng dòng trước VAT (số lớn hơn giữa<br/>tiền VO và tiền vào BOQ), so với B"]
   C --> D{"Vượt hạn mức B? B chưa<br/>nhập thì coi là vượt"}
   D -->|"Không"| E["PM của dự án duyệt"]
   D -->|"Có"| F["Ban giám đốc duyệt"]
@@ -191,7 +191,7 @@ flowchart TD
 
 Người lập, người kiểm tra và PM của dự án khác không duyệt VO. Người lập VO không duyệt phụ lục.
 
-**FR-017, FR-054**. Ở bước Phòng CM xác nhận, cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với B. Dòng BOQ có đơn giá VO khác đơn giá BOQ lấy số lớn hơn giữa hai thành tiền. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì dùng nhánh Ban giám đốc.
+**FR-017, FR-054**. Ở bước Phòng CM xác nhận, cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với B. Mỗi dòng lấy số lớn hơn giữa thành tiền theo VO và giá trị vào BOQ. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì dùng nhánh Ban giám đốc.
 
 **Implemented (FR-053)**. Với Dự án Đã hủy, giữ đường xem và trả lại VO. Tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt bị chặn.
 
@@ -304,7 +304,9 @@ CHT hoặc QS lập VO, Phòng CM kiểm tra, PM hoặc BGĐ phê duyệt theo h
 13. **Given** tổng trị tuyệt đối bằng B đã đặt, **When** Phòng CM xác nhận, **Then** máy chủ chốt nhánh trong hạn mức. Khi B trống, máy chủ chốt nhánh Ban giám đốc với mọi giá trị VO (FR-017).
 14. **Given** VO đã xác nhận theo cách tính cũ hoặc ADMIN sửa B sau khi Phòng CM xác nhận, **When** người duyệt mở và quyết định, **Then** hệ thống dùng nhánh đã lưu. Khi VO đó được trả về, gửi lại và xác nhận lại, máy chủ dùng B hiện hành và tổng trị tuyệt đối từng dòng (FR-017).
 15. **Given** B là 30 triệu đồng và VO có đổi giá với chủ đầu tư tăng 2 tấn thép có đơn giá BOQ 20 triệu đồng, **When** người lập nhập đơn giá 0 và Phòng CM xác nhận, **Then** máy chủ so 40 triệu đồng với B và chốt nhánh Ban giám đốc. Phụ lục ghi 0 đồng, BOQ mới tăng 40 triệu đồng (FR-054).
-16. **Given** VO nội bộ, **When** người lập gửi đơn giá khác đơn giá BOQ cho dòng có sẵn, **Then** server từ chối và nêu mã hạng mục. **Given** hạng mục mới hoặc dòng chưa có đơn giá BOQ, **When** đơn giá trống hoặc bằng 0, **Then** server từ chối (FR-054).
+16. **Given** VO nội bộ, **When** người lập gửi đơn giá khác đơn giá BOQ cho dòng có sẵn, **Then** server từ chối và nêu mã hạng mục. **Given** hạng mục mới hoặc dòng chưa có đơn giá BOQ, **When** đơn giá trống, bằng 0 hoặc làm tròn bốn số lẻ còn 0, **Then** biểu mẫu và server từ chối, nêu mã hạng mục (FR-054).
+17. **Given** B là 10 triệu đồng và file BOQ ghi thành tiền 4 triệu đồng cho 10 m3 có đơn giá 1 triệu đồng, **When** VO tăng 5 m3 và Phòng CM xác nhận, **Then** máy chủ so 11 triệu đồng với B và chốt nhánh Ban giám đốc, vì BOQ mới ghi 15 triệu đồng (FR-054).
+18. **Given** VO lưu trước khi có FR-054 còn hạng mục mới đơn giá 0, **When** người lập gửi, Phòng CM xác nhận hoặc người duyệt phê duyệt, **Then** server từ chối bước đó. Phòng CM và người duyệt vẫn trả lại được (FR-054).
 
 ---
 
@@ -387,7 +389,7 @@ Kế toán ghi tiền khách chuyển nhiều lần cho một đợt và đối 
 - **FR-014** (Open decision): Chính sách VO chính thức: phân loại theo nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường), không thi công trước khi VO được duyệt trừ khẩn cấp phải lập VO trong 48 giờ, VO tính tiền chủ đầu tư cần văn bản xác nhận trước khi thi công. Đây là đề xuất ở câu 12. Chủ sở hữu quyết định: Ban giám đốc NICON.
 - **FR-015** (Open decision): Bộ chứng từ thanh toán cho 4 loại gói đầu vào (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) và đợt quyết toán. Câu 13 là bản nháp. Chủ sở hữu quyết định: Kế toán (chị K).
 - **FR-016** (Open decision): Điều kiện và hạn mức tạm ứng, trả trước, tỷ lệ giữ bảo lưu. Chủ sở hữu quyết định: Kế toán, Ban giám đốc NICON.
-- **FR-017** (Implemented, [#867 mục 16](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Khi Phòng CM xác nhận, máy chủ MUST cộng trị tuyệt đối của thành tiền từng dòng VO trước VAT rồi so với B. Mỗi thành tiền là khối lượng thay đổi nhân đơn giá, làm tròn đến hai số lẻ trước khi cộng; dòng có hai đơn giá lấy số lớn hơn theo FR-054. Chi tiết VO hiện tổng trị tuyệt đối và giá trị ròng có dấu. Số ròng tiếp tục dùng cho BOQ, phụ lục và các nơi đang đọc `TotalAmount`. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì chỉ người giữ quyền `construction.variation-orders.approve-over-limit` được duyệt. Luồng giữ cách xác định người duyệt theo quyền và phạm vi dự án hiện hành, gồm quyền `construction.variation-orders.approve` và loại người lập, người kiểm tra. Máy chủ lưu hạn mức và nhánh ở lần CM xác nhận. VO đã qua bước này giữ nhánh đã lưu. Khi VO bị trả về, gửi và xác nhận lại, máy chủ áp dụng quy tắc mới.
+- **FR-017** (Implemented, [#867 mục 16](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Khi Phòng CM xác nhận, máy chủ MUST cộng trị tuyệt đối của thành tiền từng dòng VO trước VAT rồi so với B. Mỗi thành tiền là khối lượng thay đổi nhân đơn giá, làm tròn đến hai số lẻ trước khi cộng; dòng có giá trị vào BOQ lớn hơn thì lấy giá trị đó theo FR-054. Chi tiết VO hiện tổng trị tuyệt đối và giá trị ròng có dấu. Số ròng tiếp tục dùng cho BOQ, phụ lục và các nơi đang đọc `TotalAmount`. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì chỉ người giữ quyền `construction.variation-orders.approve-over-limit` được duyệt. Luồng giữ cách xác định người duyệt theo quyền và phạm vi dự án hiện hành, gồm quyền `construction.variation-orders.approve` và loại người lập, người kiểm tra. Máy chủ lưu hạn mức và nhánh ở lần CM xác nhận. VO đã qua bước này giữ nhánh đã lưu. Khi VO bị trả về, gửi và xác nhận lại, máy chủ áp dụng quy tắc mới.
 
   Góp ý v2 dòng 278, PRD v2 dòng 104 và Bộ quy trình QT-05 bước 10 quy định các bước duyệt. Nguồn NICON không nêu cách cộng các dòng VO. Quyết định ủy quyền ngày 28/12/2026 chọn cộng trị tuyệt đối từng dòng. Đã loại phương án lấy trị tuyệt đối của số ròng vì dòng tăng và giảm có thể bù nhau. Issue #867 dẫn FAR để tham khảo cách tính cả phần tăng và phần giảm. [FAR 15.403-4(a)(1)(iii)](https://www.acquisition.gov/far/15.403-4)
 
@@ -467,8 +469,9 @@ Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết
 
 - **FR-054** (Implemented, [#909](https://github.com/daonguyen1610/Nihome31042025/issues/909)). Đơn giá VO trên dòng BOQ có sẵn là giá tính với chủ đầu tư và chỉ đi vào phụ lục hợp đồng. Phiên bản BOQ mới MUST giữ đơn giá BOQ của dòng đó.
   - Máy chủ MUST chỉ nhận đơn giá khác đơn giá BOQ khi VO thay đổi giá với chủ đầu tư. VO nội bộ dùng đơn giá BOQ, và biểu mẫu khóa ô đơn giá kèm lý do.
-  - Dòng BOQ chưa có đơn giá và hạng mục mới MUST có đơn giá VO lớn hơn 0, để hồ sơ có giá trị so với B. Đơn giá này không được ghi vào dòng BOQ có sẵn.
-  - Khi so với B, mỗi dòng MUST lấy số lớn hơn giữa trị tuyệt đối của thành tiền theo VO và trị tuyệt đối của giá trị vào BOQ (khối lượng thay đổi nhân đơn giá BOQ). Chi tiết VO hiện giá trị vào BOQ ở dòng có hai số khác nhau.
+  - Dòng BOQ chưa có đơn giá và hạng mục mới MUST có đơn giá VO lớn hơn 0, để hồ sơ có giá trị so với B. Đơn giá này không được ghi vào dòng BOQ có sẵn. Máy chủ làm tròn đơn giá đến bốn số lẻ trước khi kiểm tra.
+  - Máy chủ MUST kiểm tra lại đơn giá đã lưu khi gửi, khi Phòng CM xác nhận và khi phê duyệt. VO lập trước quy tắc này mà có đơn giá sai thì phải trả lại để người lập sửa.
+  - Khi so với B, mỗi dòng MUST lấy số lớn hơn giữa trị tuyệt đối của thành tiền theo VO và trị tuyệt đối của giá trị vào BOQ. Giá trị vào BOQ là thành tiền của dòng ở phiên bản BOQ mới trừ thành tiền đang ghi. Khi duyệt, cả dòng được tính lại theo khối lượng mới nhân đơn giá BOQ. Số này khác khối lượng thay đổi nhân đơn giá khi thành tiền trong file lệch với khối lượng nhân đơn giá. Chi tiết VO hiện giá trị vào BOQ ở dòng có hai số khác nhau.
 
   Quyết định (Opus 5.6, chủ sở hữu ủy quyền ngày 28/12/2026). Tình huống: B là 30 triệu đồng, người lập tăng 2 tấn thép có đơn giá BOQ 20 triệu đồng và nhập đơn giá 0. Trước đây VO có giá trị 0 nên PM duyệt được, còn BOQ tăng 40 triệu đồng.
   - Góp ý NICON: Góp ý v2 dòng 278 (PM duyệt đến B, Ban giám đốc duyệt trên B; đổi giá với chủ đầu tư thì thêm phụ lục), dòng 284 (sai sót thiết kế, sai BOQ đấu thầu và điều kiện hiện trường là chi phí nội bộ) và dòng 290 (VO duyệt xong cập nhật BOQ và ngân sách); QT-05 bước 10. Các tài liệu này không nói về hai đơn giá. Kết luận: điều chỉnh.

@@ -3974,9 +3974,11 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
 `system.settings.view/manage`, null chuyển mọi VO lên Ban giám đốc). Khi Phòng CM xác nhận,
 `GrossAbsoluteAmount` cộng số lớn hơn giữa `|amount|` và `|boqAmount|` của từng dòng, đã làm tròn, trước VAT
-(`specs/007-finance` FR-054). `boqAmount` là khối lượng thay đổi nhân `BudgetUnitPrice`; hạng mục mới thì bằng
-`amount`. `unitPrice` của dòng BOQ có sẵn chỉ được khác `BudgetUnitPrice` khi `changesContractPrice = true` hoặc
-dòng chưa có đơn giá BOQ. Hạng mục mới và dòng chưa có đơn giá BOQ cần `unitPrice` lớn hơn 0. Phản hồi VO
+(`specs/007-finance` FR-054). `boqAmount` là thành tiền dòng ở phiên bản BOQ mới (khối lượng mới nhân
+`BudgetUnitPrice`) trừ `Amount` đang ghi; hạng mục mới thì bằng `amount`. `unitPrice` của dòng BOQ có sẵn chỉ được khác `BudgetUnitPrice` khi `changesContractPrice = true` hoặc
+dòng chưa có đơn giá BOQ. Hạng mục mới và dòng chưa có đơn giá BOQ cần `unitPrice` lớn hơn 0 sau khi
+làm tròn bốn số lẻ. `submit`, `cm-check` và `decision` (khi đạt) kiểm tra lại đơn giá đã lưu. Mã lỗi 400, kèm
+`params.itemCode`: `VO_NEW_ITEM_PRICE_REQUIRED`, `VO_BOQ_PRICE_MISSING`, `VO_BOQ_PRICE_LOCKED`. Phản hồi VO
 trả `grossAbsoluteAmount` và `totalAmount`. BOQ và phụ lục vẫn dùng các số có dấu.
 
 **Xác nhận của chủ đầu tư trên VO (issue #743, `specs/007-finance` FR-038).** Chỉ cho VO `Approved` có

@@ -830,5 +830,29 @@
     "en": "Uses the BOQ price because this variation does not change the client price.",
     "zh": "采用 BOQ 单价，因为此变更不改变与业主的价格。",
     "ja": "発注者との価格を変更しないため、BOQ 単価を使用します。"
+  },
+  {
+    "key": "variationOrders.error.VO_NEW_ITEM_PRICE_REQUIRED",
+    "category": "variationOrders",
+    "vi": "Hạng mục mới {itemCode} cần đơn giá lớn hơn 0. Nhập đơn giá rồi lưu lại; nếu phát sinh đang chờ duyệt, trả lại để người lập sửa.",
+    "en": "New item {itemCode} needs a unit price above 0. Enter the price and save; if the variation is waiting for approval, return it to the preparer.",
+    "zh": "新项目 {itemCode} 的单价必须大于 0。请填写单价后保存；如变更正在审批，请退回给编制人修改。",
+    "ja": "新規項目 {itemCode} には 0 より大きい単価が必要です。単価を入力して保存してください。承認待ちの場合は作成者に差し戻してください。"
+  },
+  {
+    "key": "variationOrders.error.VO_BOQ_PRICE_MISSING",
+    "category": "variationOrders",
+    "vi": "Mã {itemCode} chưa có đơn giá BOQ. Nhập đơn giá lớn hơn 0; nếu phát sinh đang chờ duyệt, trả lại để người lập sửa.",
+    "en": "Item {itemCode} has no BOQ price. Enter a price above 0; if the variation is waiting for approval, return it to the preparer.",
+    "zh": "项目 {itemCode} 没有 BOQ 单价。请填写大于 0 的单价；如变更正在审批，请退回给编制人修改。",
+    "ja": "項目 {itemCode} には BOQ 単価がありません。0 より大きい単価を入力してください。承認待ちの場合は作成者に差し戻してください。"
+  },
+  {
+    "key": "variationOrders.error.VO_BOQ_PRICE_LOCKED",
+    "category": "variationOrders",
+    "vi": "Mã {itemCode} phải giữ đơn giá BOQ vì phát sinh không thay đổi giá với chủ đầu tư. Lưu lại theo đơn giá BOQ; nếu phát sinh đang chờ duyệt, trả lại để người lập sửa.",
+    "en": "Item {itemCode} must keep the BOQ price because this variation does not change the client price. Save it at the BOQ price; if the variation is waiting for approval, return it to the preparer.",
+    "zh": "项目 {itemCode} 必须采用 BOQ 单价，因为此变更不改变与业主的价格。请按 BOQ 单价保存；如变更正在审批，请退回给编制人修改。",
+    "ja": "発注者との価格を変更しないため、項目 {itemCode} は BOQ 単価のままにする必要があります。BOQ 単価で保存してください。承認待ちの場合は作成者に差し戻してください。"
   }
 ]

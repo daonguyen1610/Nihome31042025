@@ -14,7 +14,7 @@ export interface VariationOrderLine {
   quantityDelta: number;
   unitPrice: number;
   amount: number;
-  /** What the line adds to the BOQ, at the BOQ price. */
+  /** How much approval moves this line's amount in the BOQ. */
   boqAmount: number;
 }
 

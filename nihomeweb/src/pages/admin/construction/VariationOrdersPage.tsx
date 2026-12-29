@@ -496,6 +496,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
           if (!open) {
             setDeciding(null);
             setReason("");
+            setActionError(null);
           }
         }}
       >
@@ -514,6 +515,11 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                   ? "variationOrders.approveHintInternal"
                   : "variationOrders.approveHint",
               )}
+            </p>
+          ) : null}
+          {actionError ? (
+            <p role="alert" className="text-sm text-danger-strong">
+              {actionError}
             </p>
           ) : null}
           <div className="space-y-1.5">
@@ -644,10 +650,9 @@ function VariationOrderForm({
   const update = (key: number, patch: Partial<LineState>) =>
     setLines((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   // Without a client price change a BOQ item keeps its BOQ price; an unpriced item still needs one.
-  const lockedPrice = (line: LineState) =>
-    changesContractPrice
-      ? 0
-      : (references.boqLines.find((x) => x.id === line.projectBoqLineId)?.budgetUnitPrice ?? 0);
+  const boqPrice = (line: LineState) =>
+    references.boqLines.find((x) => x.id === line.projectBoqLineId)?.budgetUnitPrice ?? 0;
+  const lockedPrice = (line: LineState) => (changesContractPrice ? 0 : boqPrice(line));
   const total = lines.reduce(
     (sum, line) =>
       sum + (Number(line.quantityDelta) || 0) * (lockedPrice(line) || Number(line.unitPrice) || 0),
@@ -670,6 +675,21 @@ function VariationOrderForm({
       )
     ) {
       setLocalError(t("variationOrders.validation.lines"));
+      return;
+    }
+    // The server keeps four decimals, so a smaller price counts as 0.
+    const unpriced = lines.find(
+      (line) => !boqPrice(line) && Math.round(Number(line.unitPrice) * 10_000) === 0,
+    );
+    if (unpriced) {
+      const boq = references.boqLines.find((x) => x.id === unpriced.projectBoqLineId);
+      setLocalError(
+        boq
+          ? t("variationOrders.error.VO_BOQ_PRICE_MISSING", { itemCode: boq.itemCode })
+          : t("variationOrders.error.VO_NEW_ITEM_PRICE_REQUIRED", {
+              itemCode: unpriced.itemCode.trim(),
+            }),
+      );
       return;
     }
     setLocalError(null);

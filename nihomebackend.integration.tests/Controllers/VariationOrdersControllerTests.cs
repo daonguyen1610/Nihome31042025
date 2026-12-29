@@ -208,6 +208,42 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         }
     }
 
+    // 007 FR-054: a VO sent before the price rule holds a stored zero; Phòng CM can only send it back.
+    [Fact]
+    public async Task AStoredZeroPrice_CannotPassTheCmCheck()
+    {
+        var fixture = await SeedAsync();
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/variation-orders";
+        object Draft(decimal unitPrice) => new
+        {
+            contractId = fixture.ContractId,
+            title = "Thêm rãnh thoát nước",
+            reason = "Chủ đầu tư yêu cầu",
+            lines = new[] { new { itemCode = "DRAIN", description = "Rãnh thoát nước", unit = "m", quantityDelta = 6m, unitPrice } },
+        };
+        await LoginAsync("SITE_COMMANDER");
+        using (var tooSmall = await PostAsync(path, Draft(0.00001m), HttpStatusCode.BadRequest))
+            (await ReadJsonAsync(tooSmall)).GetProperty("code").GetString().Should().Be("VO_NEW_ITEM_PRICE_REQUIRED");
+        var created = await ReadJsonAsync(await PostAsync(path, Draft(1_000_000m), HttpStatusCode.Created));
+        var id = created.GetProperty("id").GetInt32();
+        var submitted = await ReadJsonAsync(await PostAsync($"{path}/{id}/submit", new { rowVersion = Version(created) }));
+        await WithDbAsync(async db =>
+        {
+            var line = await db.Set<VariationOrderLine>().SingleAsync(x => x.VariationOrderId == id);
+            line.UnitPrice = 0m;
+            line.Amount = 0m;
+            return await db.SaveChangesAsync();
+        });
+
+        await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+        using (var refused = await PostAsync($"{path}/{id}/cm-check",
+            new { approved = true, rowVersion = Version(submitted) }, HttpStatusCode.BadRequest))
+            (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("VO_NEW_ITEM_PRICE_REQUIRED");
+        var returned = await ReadJsonAsync(await PostAsync($"{path}/{id}/cm-check",
+            new { approved = false, reason = "Thiếu đơn giá", rowVersion = Version(submitted) }));
+        returned.GetProperty("status").GetString().Should().Be("Returned");
+    }
+
     // 007 FR-054: a zero client price leaves the BOQ value, so the PM cannot approve above B.
     [Fact]
     public async Task ZeroPriceOnABoqLine_StillGoesToTheBoardAboveB()
@@ -227,7 +263,12 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         {
             await SetLimitAsync(5_000_000m);
             await LoginAsync("SITE_COMMANDER");
-            using (await PostAsync(path, Draft(changesContractPrice: false), HttpStatusCode.BadRequest)) { }
+            using (var locked = await PostAsync(path, Draft(changesContractPrice: false), HttpStatusCode.BadRequest))
+            {
+                var error = await ReadJsonAsync(locked);
+                error.GetProperty("code").GetString().Should().Be("VO_BOQ_PRICE_LOCKED");
+                error.GetProperty("params").GetProperty("itemCode").GetString().Should().Be("CONCRETE");
+            }
             var created = await ReadJsonAsync(await PostAsync(path, Draft(changesContractPrice: true), HttpStatusCode.Created));
             var id = created.GetProperty("id").GetInt32();
             var submitted = await ReadJsonAsync(await PostAsync($"{path}/{id}/submit", new { rowVersion = Version(created) }));
