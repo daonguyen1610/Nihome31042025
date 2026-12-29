@@ -187,6 +187,7 @@ test("an assigned customer moves between views and can be restored without a dea
     data: {
       type: "Individual",
       name,
+      ownerUserId: actorId(headers),
       sourceCode: "marketing",
       primaryContact: { fullName: "Chị Hoa", phone: `09${unique.slice(-8)}` },
     },

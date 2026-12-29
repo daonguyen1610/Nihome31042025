@@ -42,6 +42,8 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
     // Cleanup IDs to delete at end
     let leadId = 0;
     let customerId = 0;
+    let convertedOpportunityId = 0;
+    let convertedProjectId = 0;
     let operationalProjectId = 0;
     let opportunityId = 0;
     let quoteId = 0;
@@ -93,6 +95,12 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       expect(convertedLead.status).toBe("Converted");
       expect(convertedLead.convertedCustomerId).toBeTruthy();
       customerId = convertedLead.convertedCustomerId as number;
+      convertedOpportunityId = convertedLead.convertedOpportunityId as number;
+      expect(convertedOpportunityId).toBeTruthy();
+      const convertedOpportunity = await c.get(`/api/opportunities/${convertedOpportunityId}`);
+      expect(convertedOpportunity.status()).toBe(200);
+      convertedProjectId = (await convertedOpportunity.json()).operationalProjectId as number;
+      expect(convertedProjectId).toBeTruthy();
 
       // Verify auto-created customer
       const customerRes = await c.get(`/api/customers/${customerId}`);
@@ -328,13 +336,12 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       // ====== VERIFY: Check full pipeline links ======
       console.log("Verifying pipeline links...");
 
-      // Lead should link to Customer (opportunity was created after conversion)
+      // The lead keeps its original conversion links.
       const finalLead = await c.get(`/api/leads/${leadId}`);
       expect(finalLead.status()).toBe(200);
       const finalLeadData = await finalLead.json();
       expect(finalLeadData.convertedCustomerId).toBe(customerId);
-      // Note: convertedOpportunityId is null because opportunity was created after lead conversion
-      // This is valid - the lead → customer → opportunity chain is still established
+      expect(finalLeadData.convertedOpportunityId).toBe(convertedOpportunityId);
 
       // Opportunity should have correct data
       const finalOpp = await c.get(`/api/opportunities/${opportunityId}`);
@@ -386,6 +393,18 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
           api,
           adminHeaders,
           `/api/operational-projects/${operationalProjectId}`,
+        );
+      if (convertedOpportunityId)
+        await hardDeleteBusinessRoot(
+          api,
+          adminHeaders,
+          `/api/opportunities/${convertedOpportunityId}`,
+        );
+      if (convertedProjectId)
+        await hardDeleteBusinessRoot(
+          api,
+          adminHeaders,
+          `/api/operational-projects/${convertedProjectId}`,
         );
       if (customerId)
         await hardDeleteBusinessRoot(api, adminHeaders, `/api/customers/${customerId}`);
