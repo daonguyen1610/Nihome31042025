@@ -860,6 +860,8 @@ Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và l
 
   **Kịch bản chấp nhận.** Gửi lại hoặc xác nhận đạt một MR của Dự án Đã hủy trả lỗi nêu mã Dự án và giữ nguyên phiếu. Cùng Dự án đó, người có quyền vẫn hủy được MR ở trạng thái cho hủy hoặc từ chối MR đã trình kèm lý do. Dự án Hoàn thành vẫn chặn hai thao tác này.
 
+- **FR-065** (Implemented, [#922](https://github.com/daonguyen1610/Nihome31042025/issues/922)). Máy chủ chỉ trả danh sách hợp đồng của Dự án trong yêu cầu vật tư, phiếu nhập kho, phiếu xuất kho và cảnh báo vật tư cho người có `crm.contracts.view`. Quyền này cũng áp dụng cho số hợp đồng trên phiên bản BOQ, số hợp đồng và tên nhà cung cấp trên dòng nhập kho. Khi thiếu quyền, màn hình ẩn thông tin hợp đồng và hướng dẫn liên hệ quản trị viên. Sửa phiếu nhập vẫn giữ liên kết với dòng hợp đồng đã chọn.
+
 ### Key Entities
 
 - **Kế hoạch khối lượng** (Implemented): theo dự án và bảng so sánh, số bản, trạng thái, lý do, người lập, sửa cuối, gửi, duyệt; mỗi dòng là mã hạng mục, đơn vị, tháng, khối lượng.

@@ -136,11 +136,11 @@ public sealed class ProjectReportContractualFinanceResponse
 {
     public string Availability { get; set; } = ProjectReportAvailability.Available;
     public string Label { get; set; } = "Contractual finance summary";
-    public decimal QuoteGrandTotal { get; set; }
+    public decimal? QuoteGrandTotal { get; set; }
     public Dictionary<string, decimal> QuoteTotalsByStatus { get; set; } = new();
-    public decimal ContractBaseValue { get; set; }
-    public decimal ApprovedVariationOrderDelta { get; set; }
-    public decimal ContractCurrentValue { get; set; }
+    public decimal? ContractBaseValue { get; set; }
+    public decimal? ApprovedVariationOrderDelta { get; set; }
+    public decimal? ContractCurrentValue { get; set; }
     public string MilestoneLabel { get; set; } = "Contractual schedule";
     public Dictionary<string, decimal> MilestoneScheduledValuesByStatus { get; set; } = new();
 }

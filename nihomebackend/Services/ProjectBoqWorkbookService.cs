@@ -56,7 +56,7 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
         // For a kept file the typed total is part of the version: a new total makes a new draft.
         decimal? versionTotal = keptFile ? manualTotal ?? 0 : null;
         var existing = await procurement.FindDraftWorkbookRevisionAsync(
-            projectId, template.Code, parsed.Sha256, upstreamContractId, ct, sourceWorkPackageId, versionTotal);
+            projectId, template.Code, parsed.Sha256, upstreamContractId, userId, ct, sourceWorkPackageId, versionTotal);
         if (existing != null) return (existing, parsed.Warnings);
         var stored = await storage.StoreAsync(file, BusinessDocumentArea.Boq, ct);
         try

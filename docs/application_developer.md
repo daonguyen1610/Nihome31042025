@@ -1986,6 +1986,9 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 | `GET` | `/document-categories`, `/{id}/documents`, `.../{documentId}/content` | `operations.projects.view` | Danh mục, catalog, tải file riêng tư |
 | `POST`/`DELETE` | `/{id}/documents` (mỗi tệp ≤ `upload-limits/projectDocuments`, mặc định 100 MB, 1–100 MB), `.../retry`, `/verify`, `/classify`, `/resolve-conflict`, `/{documentId}` | `operations.projects.manage` | Upload, thử lại đồng bộ, phân loại file từ Drive, giữ cả hai phiên bản, xoá |
 
+Mọi phản hồi `OperationalProjectResponse` giữ `opportunityCount` và `quoteCount`.
+Thiếu `crm.opportunities.view` thì `opportunities` rỗng. Thiếu `crm.quotes.view` thì `quotes` rỗng.
+
 **Mã dự án.** Mã `PJ-`, `TD-`, `SV-` lấy số lớn nhất đang dùng cộng một
 (`SequentialCodes`), không đếm dòng; cấp mã dự án dùng SQL application lock theo năm
 (`OperationalProjectCodeAllocator`). Chuyển Lead thành Cơ hội cấp mã tạm `TMP-yyyy-nnnn`
@@ -2950,6 +2953,9 @@ Bộ lọc danh sách MR không thay đổi mức dùng. `remainingQuantity` v�
 Phản hồi không thêm đơn giá hay tổng tiền. Chi
 tiết `/{id}` trả dấu thời gian/người theo vòng đời, bằng chứng hạn mức và ngữ cảnh
 Customer/Project/Contract tối thiểu (không có giá trị hợp đồng).
+Thiếu `crm.contracts.view` thì `contracts` rỗng trên MR, phiếu nhập, phiếu xuất và cảnh báo vật tư.
+Phiên bản BOQ trả `upstreamContractNumber` bằng `null`. Dòng nhập kho giữ `contractLineId`
+và trả `null` cho `contractNumber` và `vendorName`.
 
 - Với MR trực tiếp, `GET /{id}/approval-candidates` trả hai bước và danh sách người có
   thể xử lý. `POST /{id}/submit` nhận hai `approverUserIds` theo thứ tự kiểm tra rồi duyệt chi
@@ -4462,6 +4468,9 @@ Báo cáo tóm tắt theo `OperationalProjectId`, không tính điểm KPI, ch�
 
 - `GET /api/reports/projects`: danh mục khi bỏ `projectId`; `?projectId={id}` trả một
   dự án hoặc `404`.
+- Trong `contractualFinance`, số tiền báo giá cần `crm.quotes.view`. Giá trị hợp đồng, phát sinh
+  và mốc thanh toán cần `crm.contracts.view`. Thiếu quyền nào thì số tiền của nguồn đó là `null`
+  và bảng theo trạng thái rỗng. Tệp xuất áp dụng cùng quyền.
 - `GET /api/reports/projects/export?format=xlsx|pdf&language=vi|en|zh|ja`: cùng bộ lọc,
   render đủ kết quả ở server, ghi audit kèm bộ lọc và số dự án.
 - `from`/`to` là `DateOnly` tuỳ chọn, tính trọn ngày; ngược thứ tự trả `400`. Khoảng

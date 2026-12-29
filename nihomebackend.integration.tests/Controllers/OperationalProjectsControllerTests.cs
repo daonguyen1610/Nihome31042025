@@ -1997,6 +1997,54 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         (await second.Content.ReadAsStringAsync()).Should().Be(await first.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData("BGD", true, true)]
+    [InlineData("PROCUREMENT", false, true)]
+    [InlineData("PM", false, false)]
+    public async Task Detail_ChecksOpportunityAndQuoteAccessSeparately(string actor, bool opportunities, bool quotes)
+    {
+        var customerId = await CreateCustomerAsync();
+        var projectId = await WithDbAsync(async db =>
+        {
+            var userId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[actor])
+                .Select(user => user.Id).SingleAsync();
+            var project = new OperationalProject
+            {
+                Code = $"PJ-{Guid.NewGuid():N}"[..15],
+                Name = "Project with a quote",
+                CustomerId = customerId,
+                CreatedByUserId = userId,
+            };
+            db.Quotes.Add(new Quote
+            {
+                Code = $"QT-{Guid.NewGuid():N}"[..15],
+                OperationalProject = project,
+                GrandTotal = 2500m,
+                Opportunity = new Opportunity
+                {
+                    Name = "Project opportunity",
+                    CustomerId = customerId,
+                    OperationalProject = project,
+                    EstimatedValue = 3000m,
+                },
+            });
+            await db.SaveChangesAsync();
+            return project.Id;
+        });
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, actor));
+        var response = await Client.GetAsync($"/api/operational-projects/{projectId}");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = await ReadJsonAsync(response);
+        detail.GetProperty("opportunityCount").GetInt32().Should().Be(1);
+        detail.GetProperty("quoteCount").GetInt32().Should().Be(1);
+        detail.GetProperty("opportunities").GetArrayLength().Should().Be(opportunities ? 1 : 0);
+        detail.GetProperty("quotes").GetArrayLength().Should().Be(quotes ? 1 : 0);
+        if (opportunities)
+            detail.GetProperty("opportunities")[0].GetProperty("estimatedValue").GetDecimal().Should().Be(3000m);
+        if (quotes) detail.GetProperty("quotes")[0].GetProperty("grandTotal").GetDecimal().Should().Be(2500m);
+    }
+
     // 001 FR-102: opening a project does not open its contracts.
     [Fact]
     public async Task DetailAndTimeline_ShowContractsOnlyWithTheContractViewPermission()

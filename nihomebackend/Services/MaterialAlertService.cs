@@ -15,7 +15,8 @@ public sealed class MaterialAlertService(
     AppDbContext db,
     INotificationService notifications,
     IAuditLogger audit,
-    ILogger<MaterialAlertService> logger) : IMaterialAlertService
+    ILogger<MaterialAlertService> logger,
+    IPermissionService permissions) : IMaterialAlertService
 {
     private const string DetectedTemplate = "procurement.material-alert.detected";
     private static readonly ConcurrentDictionary<int, SemaphoreSlim> EvaluationGates = new();
@@ -23,9 +24,10 @@ public sealed class MaterialAlertService(
     public async Task<MaterialAlertListResponse> ListAsync(
         int projectId,
         MaterialAlertListParams parameters,
+        int userId,
         CancellationToken ct = default)
     {
-        var query = BaseQuery().Where(item => item.OperationalProjectId == projectId);
+        var query = await ProjectAlertsAsync(projectId, userId, ct);
         if (parameters.Type.HasValue) query = query.Where(item => item.Type == parameters.Type.Value);
         if (parameters.Status.HasValue) query = query.Where(item => item.Status == parameters.Status.Value);
         if (parameters.Severity.HasValue) query = query.Where(item => item.Severity == parameters.Severity.Value);
@@ -75,10 +77,11 @@ public sealed class MaterialAlertService(
     public async Task<MaterialAlertResponse?> GetAsync(
         int projectId,
         int id,
+        int userId,
         CancellationToken ct = default)
     {
-        var alert = await BaseQuery().SingleOrDefaultAsync(item =>
-            item.Id == id && item.OperationalProjectId == projectId, ct);
+        var query = await ProjectAlertsAsync(projectId, userId, ct);
+        var alert = await query.SingleOrDefaultAsync(item => item.Id == id, ct);
         return alert is null ? null : Map(alert);
     }
 
@@ -200,7 +203,8 @@ public sealed class MaterialAlertService(
             await NotifyDetectedAsync(alert, project.Code, project.ProjectManagerUserId, ct);
 
         var ids = existing.Select(item => item.Id).ToList();
-        var refreshed = await BaseQuery().Where(item => ids.Contains(item.Id))
+        var query = await ProjectAlertsAsync(projectId, actorUserId, ct);
+        var refreshed = await query.Where(item => ids.Contains(item.Id))
             .OrderByDescending(item => item.DetectedAt).ToListAsync(ct);
         return refreshed.Select(Map).ToList();
     }
@@ -221,7 +225,7 @@ public sealed class MaterialAlertService(
         if (alert.AssignedToUserId != actorUserId && alert.OperationalProject.ProjectManagerUserId != actorUserId)
             throw new MaterialAlertOperationException("Chỉ người được giao hoặc quản lý dự án được xác nhận cảnh báo.");
         if (alert.Status == MaterialAlertStatus.Acknowledged)
-            return await GetAsync(projectId, id, ct);
+            return await GetAsync(projectId, id, actorUserId, ct);
 
         CrmConcurrency.Apply(db, alert, request.RowVersion);
         var now = DateTime.UtcNow;
@@ -236,7 +240,7 @@ public sealed class MaterialAlertService(
         alert.Events.Add(entry);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         WriteAudit(alert, entry);
-        return await GetAsync(projectId, id, ct);
+        return await GetAsync(projectId, id, actorUserId, ct);
     }
 
     private async Task<(List<AlertCandidate> Candidates, bool FileOnlyBoq)> DetectCandidatesAsync(
@@ -339,12 +343,19 @@ public sealed class MaterialAlertService(
         return (candidates, false);
     }
 
-    private IQueryable<MaterialAlert> BaseQuery() => db.MaterialAlerts.AsNoTracking()
-        .Include(item => item.OperationalProject).ThenInclude(project => project.Customer)
-        .Include(item => item.AssignedToUser)
-        .Include(item => item.AcknowledgedBy)
-        .Include(item => item.Events.OrderBy(entry => entry.ChangedAt)).ThenInclude(entry => entry.ChangedBy)
-        .Include(item => item.OperationalProject).ThenInclude(project => project.Contracts).ThenInclude(contract => contract.Vendor);
+    private async Task<IQueryable<MaterialAlert>> ProjectAlertsAsync(int projectId, int userId, CancellationToken ct)
+    {
+        var query = db.MaterialAlerts.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId)
+            .Include(item => item.OperationalProject).ThenInclude(project => project.Customer)
+            .Include(item => item.AssignedToUser)
+            .Include(item => item.AcknowledgedBy)
+            .Include(item => item.Events.OrderBy(entry => entry.ChangedAt)).ThenInclude(entry => entry.ChangedBy);
+        return await permissions.HasAsync(userId, "crm.contracts.view", ct)
+            ? query.Include(item => item.OperationalProject).ThenInclude(project => project.Contracts)
+                .ThenInclude(contract => contract.Vendor)
+            : query;
+    }
 
     private static int NextCode(IEnumerable<string> codes) => codes
         .Select(code => code.StartsWith("MA-", StringComparison.OrdinalIgnoreCase) &&

@@ -53,6 +53,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { HiddenProjectRecords } from "@/components/admin/HiddenProjectRecords";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { MaterialSampleWarnings } from "@/components/admin/MaterialSampleWarnings";
@@ -807,49 +808,49 @@ const MaterialRequestDetailPage = () => {
         </section>
 
         <div className="grid gap-5 lg:grid-cols-2">
-          <section
-            aria-labelledby="request-context-heading"
-            className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
-          >
-            <h2
-              id="request-context-heading"
-              className="flex items-center gap-2 text-base font-semibold"
+          {canViewContracts ? (
+            <section
+              aria-labelledby="request-context-heading"
+              className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
             >
-              <FolderOpen aria-hidden className="h-5 w-5 text-info-strong" />
-              {t("procurement.request.detail.contracts", { count: request.contracts.length })}
-            </h2>
-            {request.contracts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("procurement.request.detail.noContracts")}
-              </p>
-            ) : (
-              <ul className="divide-y border-y text-sm">
-                {request.contracts.map((contract) => (
-                  <li
-                    key={contract.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-3"
-                  >
-                    {canViewContracts ? (
+              <h2
+                id="request-context-heading"
+                className="flex items-center gap-2 text-base font-semibold"
+              >
+                <FolderOpen aria-hidden className="h-5 w-5 text-info-strong" />
+                {t("procurement.request.detail.contracts", { count: request.contracts.length })}
+              </h2>
+              {request.contracts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("procurement.request.detail.noContracts")}
+                </p>
+              ) : (
+                <ul className="divide-y border-y text-sm">
+                  {request.contracts.map((contract) => (
+                    <li
+                      key={contract.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3"
+                    >
                       <Link
                         className="font-medium text-primary hover:underline"
                         to={`/admin/contracts/${contract.id}`}
                       >
                         {contract.contractNumber}
                       </Link>
-                    ) : (
-                      <span className="font-medium">{contract.contractNumber}</span>
-                    )}
-                    <span className="text-muted-foreground">
-                      {contract.vendorName ?? request.customerName}
-                    </span>
-                    <Badge variant="outline" className={contractStatusClass[contract.status]}>
-                      {t(`contracts.status.${contract.status}`)}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                      <span className="text-muted-foreground">
+                        {contract.vendorName ?? request.customerName}
+                      </span>
+                      <Badge variant="outline" className={contractStatusClass[contract.status]}>
+                        {t(`contracts.status.${contract.status}`)}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : (
+            <HiddenProjectRecords kind="contracts" />
+          )}
 
           <section
             aria-labelledby="request-history-heading"

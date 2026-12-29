@@ -33,7 +33,7 @@ public sealed class ProcurementController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        return Ok(await service.ListBoqRevisionsAsync(projectId, query, ct));
+        return Ok(await service.ListBoqRevisionsAsync(projectId, query, userId.Value, ct));
     }
 
     [HttpGet("boq-revisions/export")]
@@ -77,7 +77,7 @@ public sealed class ProcurementController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        var result = await service.GetBoqRevisionAsync(projectId, id, ct);
+        var result = await service.GetBoqRevisionAsync(projectId, id, userId.Value, ct);
         if (result is null) return NotFound();
         result.CanDecide = await service.MayDecideProjectRecordAsync(projectId, result.PreparedByUserId,
             result.SubmittedByUserId, false, userId.Value, ct);
@@ -93,7 +93,7 @@ public sealed class ProcurementController(
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         try
         {
-            var result = await service.GetWorkspaceAsync(projectId, ct);
+            var result = await service.GetWorkspaceAsync(projectId, userId.Value, ct);
             if (!await permissions.HasAsync(userId.Value, "proc.material-requests.view", ct))
                 result.MaterialRequests = [];
             if (!await permissions.HasAsync(userId.Value, "proc.contract-lines.view", ct))
@@ -142,7 +142,7 @@ public sealed class ProcurementController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        var result = await service.GetMaterialRequestAsync(projectId, id, ct);
+        var result = await service.GetMaterialRequestAsync(projectId, id, userId.Value, ct);
         if (result is null) return NotFound();
         result.CanDecide = await service.MayDecideStoredMaterialRequestAsync(projectId, id, userId.Value, ct);
         (result.CanSiteCheck, result.CanReturnFromSiteCheck) =
@@ -370,7 +370,7 @@ public sealed class ProcurementController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        var result = await service.GetWarehouseReceiptAsync(projectId, id, ct);
+        var result = await service.GetWarehouseReceiptAsync(projectId, id, userId.Value, ct);
         return result is null ? NotFound() : Ok(result);
     }
 
@@ -423,7 +423,7 @@ public sealed class ProcurementController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        var result = await service.GetWarehouseIssueAsync(projectId, id, ct);
+        var result = await service.GetWarehouseIssueAsync(projectId, id, userId.Value, ct);
         return result is null ? NotFound() : Ok(result);
     }
 

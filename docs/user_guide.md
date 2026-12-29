@@ -374,6 +374,8 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 
 **Thông tin công trình.** Hộp **Tạo dự án** và **Chỉnh sửa dự án** bắt buộc nhập **Địa chỉ dự án**, **Loại hình** (Xây mới hoặc Cải tạo), **Ngành nghề kinh doanh** (danh mục lĩnh vực của NICON, tự điền theo khách hàng, sửa được) và **Diện tích (m²)**. Dự án tạo nhanh từ Cơ hội, Hợp đồng hoặc khi chuyển Lead chỉ cần tên; trang chi tiết dự án hiện mục **Thông tin công trình** và báo còn thiếu gì, bấm **Sửa** để bổ sung. **Xuất Excel** danh sách dự án có cả bốn cột này.
 
+**Cơ hội và báo giá trong chi tiết dự án.** Bạn cần quyền xem từng loại hồ sơ để đọc nội dung và số tiền. Nếu chỉ thấy số lượng, hãy liên hệ quản trị viên để xin quyền xem.
+
 **Hợp đồng trong chi tiết dự án.** Mục **Hợp đồng** và mục mốc thanh toán chỉ hiện số hợp đồng, giá trị và mốc thanh toán cho người có quyền xem hợp đồng. Người thiếu quyền thấy số lượng hợp đồng kèm hướng dẫn nhờ người có quyền xem. Danh sách còn thiếu ở cổng 6 và cổng 7 vẫn đủ từng mục; mã hồ sơ bạn không được xem hiện là **(bạn không có quyền xem)**.
 
 **Ngày của dự án.** Ngày bắt đầu và ngày kết thúc của dự án lấy từ các hợp đồng bán ra đã ký (đã ký, đang thực hiện, tạm dừng, đã quyết toán hoặc đã thanh lý): ngày bắt đầu sớm nhất và ngày kết thúc muộn nhất. Hợp đồng thiếu ngày nào thì bỏ qua ngày đó. Hệ thống ghi lại hai ngày này mỗi khi một hợp đồng bán ra được ký, đổi ngày, đổi dự án hoặc đổi trạng thái (kể cả Hủy). Khi đã có ngày từ hợp đồng, hai ô ngày trong **Chỉnh sửa dự án** chỉ xem và ghi "Theo hợp đồng"; muốn đổi thì sửa ngày ở hợp đồng. Dự án chưa có hợp đồng đã ký vẫn nhập tay. Dự án cũ nhận ngày từ hợp đồng ở lần ký hoặc lần sửa hợp đồng kế tiếp. Hai ngày này là khung để cảnh báo ở [3.1.8](#318-tiến-độ-tổng-dự-án) và [3.2.1](#321-hồ-sơ-thiết-kế-đội-ngũ-và-tiến-độ).
@@ -2177,6 +2179,8 @@ Theo mặc định, người được tạo hoặc quản lý loại hồ sơ, v
 
 ### 3.5 Cung ứng
 
+Bạn cần quyền xem hợp đồng để thấy thông tin hợp đồng trên phiên bản BOQ, yêu cầu vật tư, phiếu nhập, phiếu xuất và cảnh báo vật tư. Hãy liên hệ quản trị viên nếu cần quyền này.
+
 **Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/006-procurement-boq/spec.md`.
 
 *RFQ, so sánh giá và trao thầu*
@@ -2381,7 +2385,7 @@ Khi trình phiếu làm một dòng BOQ đạt từ 85%, Chỉ huy trưởng và
 
 Nếu nhiều người cùng trình phiếu, hệ thống kiểm tra lại phần còn dùng được khi đến lượt từng phiếu. Ví dụ, còn 10 kg thì hai phiếu xin 5 kg đều trình được. Nếu mỗi phiếu xin 10 kg, phiếu trình sau vẫn là bản nháp. Hãy xem lại số lượng và hạn mức trước khi trình lại.
 
-**Xem chi tiết** ghi ngay dưới mã yêu cầu bước tiếp theo (đang chờ ai làm gì), rồi người phụ trách, giá trị theo BOQ, ghi chú nếu có, bảng vật tư với hạn mức BOQ và phần còn lại, các hợp đồng của dự án và lịch sử trạng thái.
+**Xem chi tiết** ghi ngay dưới mã yêu cầu bước tiếp theo (đang chờ ai làm gì), rồi người phụ trách, giá trị theo BOQ, ghi chú nếu có, bảng vật tư với hạn mức BOQ và phần còn lại, các hợp đồng bạn được xem và lịch sử trạng thái.
 
 | Trạng thái | Ý nghĩa |
 |---|---|
@@ -2440,7 +2444,7 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Cảnh báo vật tư**
 
 Cảnh báo tự cập nhật sau khi duyệt BOQ, duyệt/hủy yêu cầu vật tư, ghi sổ hoặc đảo phiếu kho. Sau sự cố hệ thống, người có quyền dùng **Đối chiếu dữ liệu nguồn** (không sửa kho hay BOQ).
 
-Mở cảnh báo để so nhu cầu/hạn mức với số đã nhận, đã xuất, tồn và chênh lệch, kèm khách hàng, dự án, hợp đồng (không có giá trị tiền), chứng từ nguồn, người được giao, lịch sử. Người được giao hoặc PM chọn **Tiếp nhận xử lý**, ghi người xử lý, hành động và thời hạn. Việc này chỉ ghi trách nhiệm, không đóng cảnh báo. Hệ thống tự đóng khi dữ liệu nguồn được sửa và tự mở lại nếu tình trạng tái diễn.
+Mở cảnh báo để so nhu cầu/hạn mức với số đã nhận, đã xuất, tồn và chênh lệch, kèm khách hàng, dự án, hợp đồng bạn được xem (không có giá trị tiền), chứng từ nguồn, người được giao, lịch sử. Người được giao hoặc PM chọn **Tiếp nhận xử lý**, ghi người xử lý, hành động và thời hạn. Việc này chỉ ghi trách nhiệm, không đóng cảnh báo. Hệ thống tự đóng khi dữ liệu nguồn được sửa và tự mở lại nếu tình trạng tái diễn.
 
 ### 3.6 Tài chính
 
@@ -2926,6 +2930,8 @@ flowchart LR
 Người có quyền xem báo cáo dự án mở **CRM → Báo cáo dự án** (`/admin/reports/projects`) để xem các dự án được phép. Danh sách một dòng mỗi dự án, gồm trạng thái, quản lý dự án, thời gian thực hiện và số hạng mục quá hạn (thi công, nghiệm thu, giấy phép cộng lại). Bấm vào một dự án để mở trang riêng của dự án đó: phần đầu nêu tiến độ thiết kế, số quá hạn và giá trị hợp đồng hiện tại; bên dưới là các tab Công việc thi công, Nghiệm thu, Giấy phép, Tài chính theo hợp đồng, Kiểm soát CM theo hồ sơ nguồn và Chỉ số chưa khả dụng. Bộ lọc dự án, khoảng ngày và tab đang xem lưu trên URL để tải lại hoặc gửi cho người khác.
 
 Báo cáo hiện: tiến độ thiết kế có trọng số (khi kế hoạch cơ sở đủ; Dự án có nhiều Hồ sơ thiết kế lấy trung bình các hồ sơ chưa huỷ, và nêu mã hồ sơ còn thiếu kế hoạch cơ sở trên màn hình lẫn bản xuất), số lượng theo trạng thái thi công và nghiệm thu, việc quá hạn, cảnh báo giấy phép (giấy phép gắn theo Dự án; Dự án chưa có giấy phép nào thì ghi chưa có dữ liệu), giá trị báo giá/hợp đồng/đợt thanh toán theo hợp đồng. Người có quyền xuất báo cáo dự án tải XLSX hoặc PDF theo bộ lọc, bằng ngôn ngữ giao diện.
+
+Báo cáo và tệp xuất chỉ hiện số tiền báo giá khi bạn có quyền xem báo giá. Bạn cần quyền xem hợp đồng để thấy giá trị hợp đồng, phát sinh và số tiền từng đợt thanh toán.
 
 Số tiền đợt thanh toán là giá trị theo lịch hợp đồng, không phải tiền mặt, doanh thu hay công nợ. S-Curve lịch sử, tỷ lệ nghiệm thu, tài chính theo sổ thực tế, tồn kho, mức dùng BOQ, hiệu quả nhà cung cấp hiện ghi rõ "chưa có dữ liệu" theo từng nguồn, không tính số thay thế. Bộ lọc nâng cao lưu sẵn là mục tiêu.
 

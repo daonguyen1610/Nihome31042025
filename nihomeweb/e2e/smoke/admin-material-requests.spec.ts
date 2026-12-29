@@ -907,8 +907,8 @@ test("material request detail edits safely and completes its workflow", async ({
   await expect(
     page.getByRole("button", { name: /Hủy yêu cầu|Cancel request|取消申请|依頼をキャンセル/i }),
   ).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "HD-CUSTOMER-0180" })).toHaveCount(0);
-  await expect(page.getByText("HD-CUSTOMER-0180", { exact: true })).toBeVisible();
+  await expect(page.getByText("HD-CUSTOMER-0180", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Supplier Eight", { exact: true })).toHaveCount(0);
 
   for (const viewport of [
     { width: 768, height: 1024 },

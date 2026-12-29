@@ -26,7 +26,7 @@ public sealed class MaterialAlertsController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        return Ok(await service.ListAsync(projectId, parameters, ct));
+        return Ok(await service.ListAsync(projectId, parameters, userId.Value, ct));
     }
 
     [HttpGet("{id:int}")]
@@ -39,7 +39,7 @@ public sealed class MaterialAlertsController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        var result = await service.GetAsync(projectId, id, ct);
+        var result = await service.GetAsync(projectId, id, userId.Value, ct);
         return result is null ? NotFound() : Ok(result);
     }
 

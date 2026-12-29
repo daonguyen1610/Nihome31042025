@@ -46,6 +46,45 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Report_RequiresEachSourcePermissionForAmountsAndStatusTotals()
+    {
+        var fixture = await SeedFixtureAsync();
+        await WithDbAsync(async db =>
+        {
+            var siteId = await db.Users
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"])
+                .Select(user => user.Id).SingleAsync();
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = fixture.AccessibleProjectId,
+                UserId = siteId,
+                Position = "Chỉ huy trưởng",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = siteId,
+                UpdatedByUserId = siteId,
+            });
+            await db.SaveChangesAsync();
+        });
+        var url = $"/api/reports/projects?projectId={fixture.AccessibleProjectId}";
+        await AuthenticateAsync("PM");
+        var permitted = (await ReadJsonAsync(await Client.GetAsync(url)))
+            .GetProperty("projects")[0].GetProperty("contractualFinance");
+        permitted.GetProperty("contractCurrentValue").GetDecimal().Should().Be(1200m);
+        permitted.GetProperty("quoteGrandTotal").ValueKind.Should().Be(JsonValueKind.Null);
+        permitted.GetProperty("quoteTotalsByStatus").EnumerateObject().Should().BeEmpty();
+
+        await AuthenticateAsync("SITE_COMMANDER");
+        var response = await Client.GetAsync(url);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var restricted = (await ReadJsonAsync(response)).GetProperty("projects")[0].GetProperty("contractualFinance");
+        restricted.GetProperty("availability").GetString().Should().Be("Unavailable");
+        restricted.GetProperty("contractBaseValue").ValueKind.Should().Be(JsonValueKind.Null);
+        restricted.GetProperty("approvedVariationOrderDelta").ValueKind.Should().Be(JsonValueKind.Null);
+        restricted.GetProperty("contractCurrentValue").ValueKind.Should().Be(JsonValueKind.Null);
+        restricted.GetProperty("milestoneScheduledValuesByStatus").EnumerateObject().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task CmPortfolio_ExposesCertifiedQsFactsOnlyWithSourcePermission()
     {
         var fixture = await SeedFixtureAsync();

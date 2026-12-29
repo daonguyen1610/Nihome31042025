@@ -86,6 +86,7 @@ import { newIdempotencyKey } from "@/lib/api";
 import { ProjectBoqSection } from "@/components/admin/ProjectBoqSection";
 import { QuoteBoqLines } from "@/components/admin/QuoteBoqLines";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { HiddenProjectRecords } from "@/components/admin/HiddenProjectRecords";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
@@ -1195,12 +1196,14 @@ const OperationalProjects = () => {
                         {t("operationalProjects.related.opportunities")}
                       </span>
                       <Badge variant="secondary" className="ml-1">
-                        {groupNumber(detail.opportunities.length)}
+                        {groupNumber(detail.opportunityCount)}
                       </Badge>
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="pb-4">
-                    {detail.opportunities.length === 0 ? (
+                    {!has(ADMIN_PERMS.opportunities) ? (
+                      <HiddenProjectRecords kind="opportunities" />
+                    ) : detail.opportunities.length === 0 ? (
                       <p className="py-2 text-sm text-muted-foreground">
                         {t("operationalProjects.related.empty")}
                       </p>
@@ -1283,12 +1286,14 @@ const OperationalProjects = () => {
                         {t("operationalProjects.related.quotes")}
                       </span>
                       <Badge variant="secondary" className="ml-1">
-                        {groupNumber(detail.quotes.length)}
+                        {groupNumber(detail.quoteCount)}
                       </Badge>
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="pb-4">
-                    {detail.quotes.length === 0 ? (
+                    {!has(ADMIN_PERMS.quotes) ? (
+                      <HiddenProjectRecords kind="quotes" />
+                    ) : detail.quotes.length === 0 ? (
                       <p className="py-2 text-sm text-muted-foreground">
                         {t("operationalProjects.related.empty")}
                       </p>
