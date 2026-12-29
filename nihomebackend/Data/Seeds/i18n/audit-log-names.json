@@ -3178,10 +3178,10 @@
   {
     "key": "log.action.quote.withdraw-approval",
     "category": "log",
-    "vi": "Rút lại phê duyệt báo giá",
-    "en": "Withdraw quotation approval",
-    "zh": "撤销报价审批",
-    "ja": "見積承認を取り消し"
+    "vi": "Rút yêu cầu duyệt báo giá",
+    "en": "Withdraw quotation approval request",
+    "zh": "撤回报价审批申请",
+    "ja": "見積の承認依頼を取り下げ"
   },
   {
     "key": "log.action.rbac.completion-records.scope",
@@ -3666,10 +3666,10 @@
   {
     "key": "log.action.tender.submit",
     "category": "log",
-    "vi": "Trình duyệt hồ sơ dự thầu",
-    "en": "Submit tender",
-    "zh": "提交审批投标文件",
-    "ja": "入札書類を承認申請"
+    "vi": "Ghi nhận đã nộp hồ sơ dự thầu",
+    "en": "Submit tender to client",
+    "zh": "向业主提交投标",
+    "ja": "発注者に入札を提出"
   },
   {
     "key": "log.action.tender.transition",
@@ -4036,7 +4036,7 @@
     "category": "log",
     "vi": "Tệp hồ sơ thiết kế cơ sở",
     "en": "Basic design document file",
-    "zh": "初步设计文件文件",
+    "zh": "初步设计文件",
     "ja": "基本設計図書ファイル"
   },
   {
@@ -4060,7 +4060,7 @@
     "category": "log",
     "vi": "Tệp hồ sơ năng lực",
     "en": "Qualification document file",
-    "zh": "资质文件文件",
+    "zh": "资质文件",
     "ja": "企業資格資料ファイル"
   },
   {
@@ -5084,7 +5084,7 @@
     "category": "log",
     "vi": "Tệp hồ sơ dự thầu",
     "en": "Tender file",
-    "zh": "投标文件文件",
+    "zh": "投标文件",
     "ja": "入札書類ファイル"
   },
   {

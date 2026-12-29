@@ -106,7 +106,12 @@ const Field = ({
     <dd className={cn("mt-1 break-words text-sm font-medium text-foreground", mono && "font-mono")}>
       {value}
       {code && code !== value && (
-        <span className="block font-mono text-xs font-normal text-muted-foreground">{code}</span>
+        <span
+          className="block font-mono text-xs font-normal text-muted-foreground"
+          data-testid="audit-code"
+        >
+          {code}
+        </span>
       )}
     </dd>
   </div>
