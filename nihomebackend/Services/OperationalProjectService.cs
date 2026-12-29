@@ -153,6 +153,8 @@ public class OperationalProjectService(
             .FirstOrDefaultAsync(item => item.Id == id, ct);
 
         if (project is null || !await OpensAsync(project, callerUserId, canSeeAll, ct)) return null;
+        var allContracts = project.Contracts;
+        if (!await CanReadContractsAsync(callerUserId, ct)) project.Contracts = [];
         var contractIds = project.Contracts.Select(contract => contract.Id).ToList();
         var approvedVoRows = await db.ContractAppendices
             .AsNoTracking()
@@ -192,10 +194,11 @@ public class OperationalProjectService(
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate, today);
-        response.CodeLocked = project.Contracts.Any(LocksProjectCodeInMemory);
+        response.ContractCount = allContracts.Count;
+        response.CodeLocked = allContracts.Any(LocksProjectCodeInMemory);
         response.CanManage = CanManage(project, callerUserId, canSeeAll);
         response.CanAssignWork = await CanAssignWorkAsync(project, callerUserId, canSeeAll, ct);
-        var contractFrame = ContractFrame(project.Contracts);
+        var contractFrame = ContractFrame(allContracts);
         response.StartFromContracts = contractFrame.Start is not null;
         response.EndFromContracts = contractFrame.End is not null;
         if (await db.GoogleDriveCredentials.AnyAsync(settings => settings.Enabled, ct))
@@ -234,6 +237,7 @@ public class OperationalProjectService(
             .Include(item => item.TeamMembers)
             .FirstOrDefaultAsync(item => item.Id == id, ct);
         if (project is null || !await OpensAsync(project, callerUserId, canSeeAll, ct)) return null;
+        if (!await CanReadContractsAsync(callerUserId, ct)) return [];
 
         var milestones = await db.ContractPaymentMilestones
             .AsNoTracking()
@@ -1067,6 +1071,11 @@ public class OperationalProjectService(
         CancellationToken ct) =>
         CanView(project, callerUserId, canSeeAll) ||
         access is not null && await access.CanViewOperationalProjectAsync(callerUserId, project.Id, ct);
+
+    // Whoever opens a project reads its contracts in both directions with this right, as GET /contracts
+    // does for one project; the direction permissions only widen lists that span projects.
+    private async Task<bool> CanReadContractsAsync(int callerUserId, CancellationToken ct) =>
+        permissions is not null && await permissions.HasAsync(callerUserId, "crm.contracts.view", ct);
 
     /// <summary>
     /// Who may open a project (given project view): all-projects view, its manager, its creator

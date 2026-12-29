@@ -374,6 +374,8 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 
 **Thông tin công trình.** Hộp **Tạo dự án** và **Chỉnh sửa dự án** bắt buộc nhập **Địa chỉ dự án**, **Loại hình** (Xây mới hoặc Cải tạo), **Ngành nghề kinh doanh** (danh mục lĩnh vực của NICON, tự điền theo khách hàng, sửa được) và **Diện tích (m²)**. Dự án tạo nhanh từ Cơ hội, Hợp đồng hoặc khi chuyển Lead chỉ cần tên; trang chi tiết dự án hiện mục **Thông tin công trình** và báo còn thiếu gì, bấm **Sửa** để bổ sung. **Xuất Excel** danh sách dự án có cả bốn cột này.
 
+**Hợp đồng trong chi tiết dự án.** Mục **Hợp đồng** và mục mốc thanh toán chỉ hiện số hợp đồng, giá trị và mốc thanh toán cho người có quyền xem hợp đồng. Người thiếu quyền thấy số lượng hợp đồng kèm hướng dẫn nhờ người có quyền xem.
+
 **Ngày của dự án.** Ngày bắt đầu và ngày kết thúc của dự án lấy từ các hợp đồng bán ra đã ký (đã ký, đang thực hiện, tạm dừng, đã quyết toán hoặc đã thanh lý): ngày bắt đầu sớm nhất và ngày kết thúc muộn nhất. Hợp đồng thiếu ngày nào thì bỏ qua ngày đó. Hệ thống ghi lại hai ngày này mỗi khi một hợp đồng bán ra được ký, đổi ngày, đổi dự án hoặc đổi trạng thái (kể cả Hủy). Khi đã có ngày từ hợp đồng, hai ô ngày trong **Chỉnh sửa dự án** chỉ xem và ghi "Theo hợp đồng"; muốn đổi thì sửa ngày ở hợp đồng. Dự án chưa có hợp đồng đã ký vẫn nhập tay. Dự án cũ nhận ngày từ hợp đồng ở lần ký hoặc lần sửa hợp đồng kế tiếp. Hai ngày này là khung để cảnh báo ở [3.1.8](#318-tiến-độ-tổng-dự-án) và [3.2.1](#321-hồ-sơ-thiết-kế-đội-ngũ-và-tiến-độ).
 
 **Trạng thái dự án**

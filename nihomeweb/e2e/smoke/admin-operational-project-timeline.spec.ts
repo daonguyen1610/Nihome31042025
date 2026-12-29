@@ -216,6 +216,9 @@ test("project viewer without Contract permission sees a non-clickable Contract n
   await expect(page.getByRole("link", { name: /HD-2026-LONG-CONTRACT-NUMBER-0455/ })).toHaveCount(
     0,
   );
+  await expect(
+    page.getByText(/2 hợp đồng ngoài phạm vi xem|2 contracts are outside your viewing scope/),
+  ).toBeVisible();
 });
 
 test("project contract summary drills down to multiple contract types", async ({

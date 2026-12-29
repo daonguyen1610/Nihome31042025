@@ -16,6 +16,7 @@ public class OperationalProjectServiceTests : IDisposable
 {
     private readonly AppDbContext _db = DbContextFactory.CreateVersioned();
     private readonly Mock<IProjectDocumentStagingService> _projectDocuments = new();
+    private readonly Mock<IPermissionService> _permissions = new();
     private readonly OperationalProjectService _service;
     private readonly int _managerId;
     private readonly int _otherUserId;
@@ -24,14 +25,18 @@ public class OperationalProjectServiceTests : IDisposable
     public OperationalProjectServiceTests()
     {
         var hardDelete = HardDeleteTestServices.Create(_db, _projectDocuments.Object);
+        var manager = AddUser("0900100001", "Project Manager");
+        var other = AddUser("0900100002", "Other Manager");
+        _permissions
+            .Setup(item => item.HasAsync(manager.Id, "crm.contracts.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         _service = new OperationalProjectService(
             _db,
             new LegacyProjectTeamSyncService(_db),
             NullLogger<OperationalProjectService>.Instance,
             hardDelete.Plans,
-            hardDelete.Operations);
-        var manager = AddUser("0900100001", "Project Manager");
-        var other = AddUser("0900100002", "Other Manager");
+            hardDelete.Operations,
+            permissions: _permissions.Object);
         var customer = new Customer
         {
             Name = "NICON Project Customer",
