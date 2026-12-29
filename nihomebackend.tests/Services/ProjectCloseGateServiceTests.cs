@@ -27,6 +27,7 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
         [
             (Pm, ProjectClosureService.SubmitPermission), (Bgd, ProjectClosureService.ApprovePermission),
             (Creator, ProjectClosureService.ApprovePermission),
+            (Pm, "crm.contracts.view"), (Pm, "finance.payments.view"),
         ];
         _permissions.Setup(x => x.HasAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((int user, string code, CancellationToken _) => grants.Contains((user, code)));
@@ -36,12 +37,17 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
                 (IReadOnlySet<int>)ids.Where(id => grants.Contains((id, code))).ToHashSet());
         var access = new Mock<IProjectAccessService>();
         access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        access.Setup(x => x.GetAccessibleOperationalProjectIdsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new HashSet<int> { _project.Id });
+        var complaints = new Mock<IProjectComplaintService>();
+        complaints.Setup(x => x.CanViewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _projects.Setup(x => x.CompleteAsync(It.IsAny<OperationalProject>(), It.IsAny<CancellationToken>()))
             .Callback((OperationalProject project, CancellationToken _) => project.Status = OperationalProjectStatus.Completed)
             .Returns(Task.CompletedTask);
         _projects.Setup(x => x.CompletionBlockersAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _sut = new ProjectClosureService(_db, _permissions.Object, access.Object, _projects.Object,
-            ProjectClosureEmailsFactory.Create(_db), HandoverRecordServiceFactory.Create(_db));
+            ProjectClosureEmailsFactory.Create(_db), HandoverRecordServiceFactory.Create(_db),
+            complaints.Object);
         Seed();
     }
 
