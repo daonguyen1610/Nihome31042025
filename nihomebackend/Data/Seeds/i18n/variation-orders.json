@@ -328,6 +328,14 @@
     "ja": "BOQ行を追加"
   },
   {
+    "key": "variationOrders.noContract",
+    "category": "variationOrders",
+    "vi": "Dự án chưa có hợp đồng đã ký với chủ đầu tư (còn hiệu lực). Phát sinh chỉ lập được trên hợp đồng đó.",
+    "en": "This project has no signed, open owner contract. A variation can only be raised on one.",
+    "zh": "该项目没有已签署且未结束的业主合同。变更只能在此类合同上登记。",
+    "ja": "このプロジェクトには締結済みで未完了の発注者契約がありません。変更はその契約にのみ登録できます。"
+  },
+  {
     "key": "variationOrders.addNewItem",
     "category": "variationOrders",
     "vi": "Thêm hạng mục mới",

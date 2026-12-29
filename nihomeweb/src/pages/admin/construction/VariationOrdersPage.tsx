@@ -749,6 +749,9 @@ function VariationOrderForm({
                   ))}
                 </SelectContent>
               </Select>
+              {references.contracts.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t("variationOrders.noContract")}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="vo-title">{t("variationOrders.field.title")}</Label>
@@ -782,9 +785,9 @@ function VariationOrderForm({
             </p>
           </div>
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium">{t("variationOrders.lines")}</p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   variant="outline"
