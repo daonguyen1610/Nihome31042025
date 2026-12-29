@@ -438,10 +438,16 @@ export function HseFinePanel({
               <p className="text-sm font-medium">{t(`hse.fine.status.${fine.status}`)}</p>
             </div>
             <p className="break-words text-sm text-muted-foreground">
-              {fine.contractNumber} · {t("hse.fine.received")}{" "}
-              {formatMoney(fine.received, fine.currency)} ·{" "}
-              {t(fine.outstanding < 0 ? "hse.fine.toRefund" : "hse.fine.outstanding")}{" "}
-              {formatMoney(Math.abs(fine.outstanding), fine.currency)}
+              {fine.contractNumber}
+              {/* Nothing is owed before approval, or on a rejected or cancelled fine. */}
+              {["Approved", "Disputed", "Collected"].includes(fine.status) && (
+                <>
+                  {" "}
+                  · {t("hse.fine.received")} {formatMoney(fine.received, fine.currency)} ·{" "}
+                  {t(fine.outstanding < 0 ? "hse.fine.toRefund" : "hse.fine.outstanding")}{" "}
+                  {formatMoney(Math.abs(fine.outstanding), fine.currency)}
+                </>
+              )}
             </p>
             {fine.notifiedOn && (
               <p className="text-sm text-muted-foreground">
