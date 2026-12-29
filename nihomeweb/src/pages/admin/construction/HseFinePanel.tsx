@@ -197,8 +197,8 @@ export function HseFinePanel({
       return !!values.notifiedOn;
     });
 
-  const control = (field: Field) => {
-    const id = `hse-fine-${field}`;
+  // The label and its control share `id`, which the field label check reads.
+  const control = (field: Field, id: string) => {
     switch (field) {
       case "contract":
         return (
@@ -300,15 +300,18 @@ export function HseFinePanel({
   const formView = form && (
     <div className="space-y-3 rounded-md border border-border p-3">
       <h4 className="text-sm font-semibold">{t(`hse.fine.button.${form.action}`)}</h4>
-      {FIELDS[form.action].map((field) => (
-        <div key={field} className="space-y-1.5">
-          <Label htmlFor={`hse-fine-${field}`}>{t(`hse.fine.field.${field}`)} *</Label>
-          {control(field)}
-          {field === "maximumAmount" && (
-            <p className="text-xs text-muted-foreground">{t("hse.fine.maximumHint")}</p>
-          )}
-        </div>
-      ))}
+      {FIELDS[form.action].map((field) => {
+        const id = `hse-fine-${field}`;
+        return (
+          <div key={field} className="space-y-1.5">
+            <Label htmlFor={id}>{t(`hse.fine.field.${field}`)} *</Label>
+            {control(field, id)}
+            {field === "maximumAmount" && (
+              <p className="text-xs text-muted-foreground">{t("hse.fine.maximumHint")}</p>
+            )}
+          </div>
+        );
+      })}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
