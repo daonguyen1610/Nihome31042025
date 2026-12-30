@@ -3,6 +3,8 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 type WorkRequest =
   | "activeProjects"
   | "onHoldProjects"
+  | "activeDesigns"
+  | "onHoldDesigns"
   | "collections"
   | "payments"
   | "pendingQuotes"
@@ -35,7 +37,15 @@ type WorkTile = {
 type WorkBlockDefinition =
   | { id: "approvals" | "attention"; panelPermission: string }
   | {
-      id: "projects" | "finance" | "sales" | "permits" | "supply" | "construction" | "acceptance";
+      id:
+        | "projects"
+        | "design"
+        | "finance"
+        | "sales"
+        | "permits"
+        | "supply"
+        | "construction"
+        | "acceptance";
       tiles: readonly WorkTile[];
       panelPermission?: string;
     };
@@ -57,6 +67,23 @@ const blocks: readonly WorkBlockDefinition[] = [
         to: "/admin/operational-projects?status=OnHold",
         permission: ADMIN_PERMS.operationalProjects,
         request: "onHoldProjects",
+      },
+    ],
+  },
+  {
+    id: "design",
+    tiles: [
+      {
+        labelKey: "designProjects.status.Active",
+        to: "/admin/design-projects?status=Active",
+        permission: ADMIN_PERMS.designProjects,
+        request: "activeDesigns",
+      },
+      {
+        labelKey: "designProjects.status.OnHold",
+        to: "/admin/design-projects?status=OnHold",
+        permission: ADMIN_PERMS.designProjects,
+        request: "onHoldDesigns",
       },
     ],
   },
@@ -216,7 +243,15 @@ export type VisibleWorkBlock =
   | { id: "attention" }
   | { id: "recruitment"; tiles: typeof recruitmentTiles; to: typeof recruitmentUrl }
   | {
-      id: "projects" | "finance" | "sales" | "permits" | "supply" | "construction" | "acceptance";
+      id:
+        | "projects"
+        | "design"
+        | "finance"
+        | "sales"
+        | "permits"
+        | "supply"
+        | "construction"
+        | "acceptance";
       tiles: WorkTile[];
       showPanel: boolean;
     };

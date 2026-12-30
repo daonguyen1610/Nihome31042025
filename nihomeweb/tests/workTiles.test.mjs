@@ -38,6 +38,11 @@ test("work blocks expose only the tiles and panels granted by permission", () =>
       "projects",
       ["dash.activeProjects", "dash.work.onHoldProjects"],
     ],
+    [
+      ADMIN_PERMS.designProjects,
+      "design",
+      ["designProjects.status.Active", "designProjects.status.OnHold"],
+    ],
     [ADMIN_PERMS.contracts, "finance", ["dash.work.overdueCollections"]],
     [
       ADMIN_PERMS.financePayments,

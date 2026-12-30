@@ -137,7 +137,9 @@ const AdminDesignProjects = () => {
   const [pmId, setPmId] = useState<number | null>(null);
   const [leadId, setLeadId] = useState<number | null>(null);
   const [stage, setStage] = useState<DesignProjectStage | "">("");
-  const [status, setStatus] = useState<DesignProjectStatus | "">("");
+  const [status, setStatus] = useState<DesignProjectStatus | "">(
+    () => DESIGN_PROJECT_STATUSES.find((item) => item === searchParams.get("status")) ?? "",
+  );
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -276,7 +278,7 @@ const AdminDesignProjects = () => {
 
   const openDetail = (id: number) => navigate(`/admin/design-projects/${id}`);
 
-  const [filtersOpen, setFiltersOpen] = useState(customerId != null);
+  const [filtersOpen, setFiltersOpen] = useState(customerId != null || status !== "");
   const filterCount = [status, customerId, pmId, leadId].filter(
     (value) => value !== "" && value != null,
   ).length;

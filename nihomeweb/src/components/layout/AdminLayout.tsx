@@ -3,6 +3,7 @@ import { UploadTray } from "@/components/admin/UploadTray";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
+  LayoutList,
   FileText,
   Newspaper,
   Building2,
@@ -91,6 +92,14 @@ import {
 import logoNicon from "@/assets/logo-nicon.png";
 import type { LucideIcon } from "lucide-react";
 
+import { VisibleNavContext } from "@/components/layout/visibleNav";
+import {
+  departmentAreas,
+  hasOverviewContent,
+  overviewPath,
+  type DepartmentAreaId,
+} from "@/pages/admin/departmentAreas";
+
 const SIDEBAR_STORAGE_KEY = "nicon.admin.sidebar.collapsed";
 
 type NavItem = {
@@ -104,6 +113,7 @@ type NavItem = {
   hideWhen?: readonly string[];
 };
 type NavGroup = { id: string; label: string; icon: LucideIcon; items: NavItem[] };
+const overviewAreas = Object.keys(departmentAreas) as DepartmentAreaId[];
 
 const PROCUREMENT_EXECUTION_PATH = "/admin/procurement-control/execution";
 
@@ -810,9 +820,8 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   const groups: NavGroup[] = useMemo(
     () =>
       rawGroups
-        .map((g) => ({
-          ...g,
-          items: g.items.filter((it) => {
+        .map((g) => {
+          const items = g.items.filter((it) => {
             const scopedFinanceReader =
               (permissions.has(ADMIN_PERMS.contractsViewUpstreamAll) ||
                 permissions.has(ADMIN_PERMS.contractsViewDownstreamAll)) &&
@@ -832,10 +841,25 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                 ? it.permission.some((permission) => permissions.has(permission))
                 : permissions.has(it.permission as string))
             );
-          }),
-        }))
+          });
+          // The overview never shows a group by itself: it joins one that already has a page.
+          const area = overviewAreas.find((id) => departmentAreas[id].groupId === g.id);
+          if (items.length && area && hasOverviewContent(area, (code) => permissions.has(code)))
+            items.unshift({
+              to: overviewPath(area),
+              label: t("nav.overview"),
+              icon: LayoutList,
+              end: true,
+            });
+          return { ...g, items };
+        })
         .filter((g) => g.items.length > 0),
-    [rawGroups, permissions],
+    [rawGroups, permissions, t],
+  );
+
+  const visiblePaths = useMemo(
+    () => new Set(groups.flatMap((g) => g.items.map((item) => item.to))),
+    [groups],
   );
 
   const showDashboard =
@@ -1387,7 +1411,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         >
           <div className="mx-auto w-full max-w-[1560px]">
             <PhotoSummary />
-            {children}
+            <VisibleNavContext.Provider value={visiblePaths}>{children}</VisibleNavContext.Provider>
           </div>
         </main>
       </div>

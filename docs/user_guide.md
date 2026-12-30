@@ -3460,6 +3460,17 @@ Không tài khoản nào được xóa nhật ký thủ công. Nếu có quyền
 
 ---
 
+### Tổng quan phòng ban
+
+Bảy nhóm menu CRM, Thiết kế, Cung ứng, Tài chính, Pháp lý, Ban chỉ huy công trường và Phòng CM mở đầu bằng mục **Tổng quan**. Mục này chỉ hiện khi bạn mở được ít nhất một trang khác trong nhóm và có quyền xem một số liệu của nhóm hoặc quyền xem Dự án.
+
+Trang gồm hai phần:
+
+- **Ô đếm việc cần làm.** Bấm vào ô để mở danh sách đã lọc; số trên ô bằng số dòng của danh sách đó.
+- **Dự án của tôi.** Danh sách dự án bạn là quản lý dự án, người tạo hoặc thành viên đội. Người có quyền xem mọi dự án thấy tất cả. Bấm tên dự án để mở trang của phòng cho dự án đó; khi bạn không có quyền mở trang ấy, trang Dự án mở ra. Riêng Thu chi chỉ mở cho quản lý dự án đó hoặc người xem được thu chi mọi dự án.
+
+Nếu danh sách trống, nhờ quản lý dự án thêm bạn vào đội dự án. Khi tạo hoặc sửa dự án, chọn khách hàng trước.
+
 ## 8. Quản lý nội dung website
 
 **Sơ đồ luồng.** Chỉ vẽ phần đã có trong hệ thống.

@@ -1967,6 +1967,29 @@ const OperationalProjects = () => {
             <DialogDescription>{t("operationalProjects.formHint")}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
+            {/* NICON enters the customer first, then the project. */}
+            <div className="sm:col-span-2">
+              <FieldScope>
+                <Label>{t("operationalProjects.field.customer")}</Label>
+                <SearchableSelect
+                  value={form.customerId ? String(form.customerId) : ""}
+                  onChange={(value) =>
+                    setForm((current) => ({
+                      ...current,
+                      customerId: Number(value),
+                      // The project's sector starts as its customer's.
+                      businessSectorCode:
+                        current.businessSectorCode ??
+                        customers?.find((c) => c.id === Number(value))?.businessSectorCode ??
+                        null,
+                    }))
+                  }
+                  options={customerChoices}
+                  searchPlaceholder={t("customers.picker.search")}
+                  placeholder={t("operationalProjects.selectCustomer")}
+                />
+              </FieldScope>
+            </div>
             {!detail && (
               <div className="sm:col-span-2">
                 <Label htmlFor="project-code">{t("operationalProjects.field.code")}</Label>
@@ -1997,26 +2020,6 @@ const OperationalProjects = () => {
                 }
               />
             </div>
-            <FieldScope>
-              <Label>{t("operationalProjects.field.customer")}</Label>
-              <SearchableSelect
-                value={form.customerId ? String(form.customerId) : ""}
-                onChange={(value) =>
-                  setForm((current) => ({
-                    ...current,
-                    customerId: Number(value),
-                    // The project's sector starts as its customer's.
-                    businessSectorCode:
-                      current.businessSectorCode ??
-                      customers?.find((c) => c.id === Number(value))?.businessSectorCode ??
-                      null,
-                  }))
-                }
-                options={customerChoices}
-                searchPlaceholder={t("customers.picker.search")}
-                placeholder={t("operationalProjects.selectCustomer")}
-              />
-            </FieldScope>
             <FieldScope>
               <Label>{t("operationalProjects.field.manager")} *</Label>
               <SearchableSelect
