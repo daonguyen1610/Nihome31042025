@@ -12,7 +12,9 @@ public sealed class ConstructionProcurementServiceTests
     {
         using var db = DbContextFactory.Create();
         var ordinary = new ProjectDocument { OperationalProjectId = 1, SourceSlot = null };
-        db.ProjectDocuments.AddRange(ordinary, new ProjectDocument { OperationalProjectId = 1, SourceSlot = "locked-pdf" });
+        db.ProjectDocuments.AddRange(ordinary, new ProjectDocument { OperationalProjectId = 1, SourceSlot = "locked-pdf" },
+            new ProjectDocument { OperationalProjectId = 1, Category = ProjectDocumentCategory.FinanceContracts },
+            new ProjectDocument { OperationalProjectId = 1, Category = ProjectDocumentCategory.Finance });
         await db.SaveChangesAsync();
 
         var documents = await new ConstructionProcurementService(db).DocumentsAsync(1, default);

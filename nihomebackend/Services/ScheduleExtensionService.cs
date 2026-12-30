@@ -188,7 +188,8 @@ public sealed class ScheduleExtensionService(
         if (evidence.Count != request.EvidenceDocumentIds.Count)
             throw Error("Mỗi tài liệu chứng minh chỉ chọn một lần.");
         await EnsureTaskAndEvidenceAsync(projectId, request.ConstructionTaskId, evidence, ct);
-        await EnsureReadableAsync(projectId, userId, evidence, ct);
+        // A file already attached stays: its author may no longer see its folder and cannot untick it.
+        await EnsureReadableAsync(projectId, userId, evidence.Except(EvidenceOf(entity)).ToList(), ct);
         entity.ConstructionTaskId = request.ConstructionTaskId;
         entity.ExtraDays = request.ExtraDays;
         entity.Cause = cause;

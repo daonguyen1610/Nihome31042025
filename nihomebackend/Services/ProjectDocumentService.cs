@@ -513,8 +513,10 @@ public sealed class ProjectDocumentService(
         await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId &&
             (canSeeAll || project.ProjectManagerUserId == callerUserId || project.CreatedByUserId == callerUserId), ct);
 
-    private static bool IsFinanceFolder(ProjectDocumentCategory category) =>
-        category is ProjectDocumentCategory.FinanceContracts or ProjectDocumentCategory.Finance;
+    internal static readonly ProjectDocumentCategory[] FinanceFolders =
+        [ProjectDocumentCategory.FinanceContracts, ProjectDocumentCategory.Finance];
+
+    private static bool IsFinanceFolder(ProjectDocumentCategory category) => FinanceFolders.Contains(category);
 
     // 02_HopDong and 07_TaiChinh need the payment permission or being the Project's PM (FR-010).
     // Creating the Project or seeing every Project does not open them.
