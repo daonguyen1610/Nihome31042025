@@ -11,6 +11,8 @@ for (const width of [390, 768, 1440]) {
     loginAs,
     loginInBrowserAs,
   }, testInfo) => {
+    // The widest run also walks three more languages; a loaded CI shard passes 30 seconds.
+    test.slow(width === 1440);
     const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
     const suffix = randomUUID();
     const customerResponse = await api.post("/api/customers", {

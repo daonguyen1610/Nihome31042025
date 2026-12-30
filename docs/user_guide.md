@@ -126,7 +126,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
 | Vi phạm HSE | Phòng CM xác nhận và đóng vi phạm. Hệ thống cảnh báo sự cố nghiêm trọng và theo dõi tiền phạt thầu phụ (#895). |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
-| Tài chính | Đã có dòng tiền, lãi lỗ và so chi phí với BOQ. Còn thiếu hồ sơ thanh toán hai chiều và xuất dữ liệu cho phần mềm kế toán. |
+| Tài chính | Đã có dòng tiền, lãi lỗ và so chi phí với Dự chi. Còn thiếu hồ sơ thanh toán hai chiều và xuất dữ liệu cho phần mềm kế toán. |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
 | Báo cáo | Một phần. Chưa có báo cáo tổng hợp toàn phân hệ cho Ban giám đốc |
 | KPI | Một phần: 11 vị trí, 33 chỉ số mặc định; 29 chỉ số có nguồn số liệu, 4 chỉ số chưa có nguồn. Có loại trừ có duyệt và khiếu nại |
@@ -2396,7 +2396,7 @@ flowchart TD
   F --> H["Người duyệt thấy đúng bản<br/>đã ghi lúc gửi"]
 ```
 
-Trong **Cung ứng**, RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mở danh sách của mọi dự án bạn có quyền xem. Chọn dự án ngay cạnh ô tìm kiếm hoặc mở bộ lọc để chọn trạng thái. Chọn mã hồ sơ để xem chi tiết. Sau khi lọc một dự án, nút **Mở nghiệp vụ dự án** đưa bạn tới các thao tác tạo, sửa hoặc xử lý theo quyền. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
+Trong **Cung ứng**, RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mở danh sách của mọi dự án bạn có quyền xem. Chọn dự án ngay cạnh ô tìm kiếm hoặc mở bộ lọc để chọn trạng thái. Chọn mã hồ sơ để xem chi tiết. Sau khi lọc một dự án, nút **Mở nghiệp vụ dự án** đưa bạn tới các thao tác tạo, sửa hoặc xử lý theo quyền. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Dự chi và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
 
@@ -2437,6 +2437,23 @@ Từ 13/11/2026, Cung ứng upload BOQ trong nhóm công việc yêu cầu giá 
 - BOQ liên kết với tiến độ thi công và lưu lịch sử thay đổi.
 
 **Chưa có:** trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng). Hiện chỉ dùng các mẫu cố định ở 3.0.2.
+
+#### 3.5.3a Dự chi
+
+Dự chi là khối lượng và đơn giá trước VAT của BOQ hợp đồng, cộng mọi VO đã duyệt. Cung ứng và Phòng CM dùng màn này để xem mỗi mã đã mua được bao nhiêu.
+
+Mở **Kiểm soát cung ứng**, chọn dự án, tab **Dự chi**. Phòng CM mở cùng màn này bằng liên kết **Dự chi** ở khu vực **Khối lượng và chi phí**. Lịch sử phiên bản BOQ nằm dưới bảng.
+
+- Mỗi dòng có Dự chi gốc, Dự chi hiện hành, phần VO chủ đầu tư chưa xác nhận, khối lượng đã mua và đang làm hợp đồng. Bấm một dòng để xem hợp đồng mua vào.
+- Mã chỉ do VO thêm nằm ở nhóm **Phát sinh**. Mã đã mua mà Dự chi không có nằm ở nhóm **Ngoài Dự chi**.
+- Lọc theo sheet, nhóm, mã hoặc tên, và **chỉ hiện mục vượt**. Mục vượt chỉ được cảnh báo, không chặn thao tác.
+- Dòng ghi **thiếu đơn giá** khi BOQ không có đủ giá, và không được so tiền. Chi phí dự kiến không tính theo giá hợp đồng trước VAT có ghi chú ngay dưới số.
+- Dòng mua cả qua hợp đồng cung ứng và thầu phụ có ghi chú rằng khối lượng có thể được đếm hai lần.
+- Khi BOQ dùng cho yêu cầu vật tư khác Dự chi, màn hình báo cần một VO.
+- **Tải Excel** xuất toàn bộ bảng theo ngôn ngữ đang dùng.
+- Chi phí dự kiến và tiền hợp đồng chưa phân bổ cần quyền xem dòng hợp đồng mua vào. Số hợp đồng và tên nhà cung cấp cần quyền xem hợp đồng.
+
+Khi chưa có hợp đồng bán ra đã ký, BOQ hợp đồng chưa duyệt, hoặc BOQ theo **Mẫu BOQ khác** (chỉ có tổng tiền), màn hình nói rõ đang thiếu gì.
 
 #### 3.5.4 Yêu cầu vật tư
 
@@ -2774,7 +2791,7 @@ Trong tab **Lãi lỗ**, bấm một tháng để lọc chứng từ. Bấm **T�
 
 Nhập đơn giá QS đầu ra trước VAT theo BOQ hợp đồng. Báo cáo dùng tỷ giá trong **Cài đặt chung** và ghi rõ khoản nào gồm VAT, tạm tính theo BOQ hoặc tính bằng 0 vì thiếu đơn giá.
 
-**So chi phí với BOQ.** Mở tab **Chi phí so với BOQ** để xem số lũy kế đến hiện tại, bất kể năm đã chọn. Tìm theo mã, tên hoặc đơn vị. Chọn **Chỉ hiện mục vượt ngân sách** để xem dòng có dự chi cao hơn ngân sách gồm VO. Cảnh báo không chặn thao tác. Khi chưa có BOQ được duyệt, bạn vẫn xem được phần đã ký và đã dùng. Cam kết chưa phân về hạng mục hiện riêng, gồm VAT và không cộng vào bảng.
+**So chi phí với Dự chi.** Dự chi là khối lượng và đơn giá trước VAT của BOQ hợp đồng, cộng mọi VO đã duyệt. Mở tab **Chi phí so với Dự chi** để xem số lũy kế đến hiện tại, bất kể năm đã chọn. Tìm theo mã, tên hoặc đơn vị. Chọn **Chỉ hiện mục vượt Dự chi** để xem dòng có chi phí dự kiến cao hơn Dự chi hiện hành. Phần VO chủ đầu tư chưa xác nhận được ghi riêng dưới Dự chi hiện hành. Cảnh báo không chặn thao tác. Khi chưa có BOQ được duyệt, bạn vẫn xem được phần đã ký và đã dùng. Cam kết chưa phân về hạng mục hiện riêng, gồm VAT và không cộng vào bảng.
 
 ### 3.7 Tài liệu dự án và Google Drive
 

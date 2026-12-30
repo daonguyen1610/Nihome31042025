@@ -12,6 +12,12 @@ public interface IProjectProfitService
 
     /// <summary>Budget, commitments and actual cost per BOQ item, to date (007-finance FR-059).</summary>
     Task<ProjectCostReport?> GetCostAsync(int projectId, int userId, CancellationToken ct);
+
+    /// <summary>
+    /// The same figures without a permission check, for a caller that has its own. Pending also counts contracts
+    /// that are not signed yet (006-procurement-boq FR-066).
+    /// </summary>
+    Task<ProjectCostReport> CostAsync(int projectId, string code, string name, bool pending, CancellationToken ct);
 }
 
 /// <summary>
@@ -25,7 +31,8 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
     private const string Vnd = "VND";
 
     private sealed record ContractInfo(int Id, int? ProjectId, string Number, ContractDirection Direction,
-        ContractStatus Status, string Currency, decimal Value, string Counterparty, DateTime? SignedDate)
+        ContractStatus Status, string Currency, decimal Value, string Counterparty, DateTime? SignedDate,
+        ContractType Type)
     {
         public bool IsSigned => ContractStatuses.Signed.Contains(Status);
         public bool IsOpen => IsSigned && !ContractStatuses.Closed.Contains(Status);
@@ -41,10 +48,14 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
     private sealed record Cost(int ProjectId, ProfitDocumentKind Kind, CostBasis Basis, DateOnly Date, int? ContractId,
         int SourceId, string SourceCode, string ItemCode, string Description, string Unit, decimal AmountVnd);
 
+    /// <summary>A quantity a purchase QS measured on one BOQ item.</summary>
+    private sealed record Measure(int ProjectId, int ContractId, string ItemCode, string Unit, decimal Quantity);
+
     /// <param name="Stock">Value still in the store; meaningful only when one project is loaded.</param>
     private sealed record Ledger(IReadOnlyDictionary<int, ContractInfo> Contracts, IReadOnlyList<Batch> Batches,
         IReadOnlyList<PricedLine> ContractLines, IReadOnlyList<(int ProjectId, StockMove Move)> Receipts,
-        IReadOnlyList<(StockMove LastReceipt, decimal Value)> Stock, IReadOnlyList<Cost> Costs, decimal UsdVndRate)
+        IReadOnlyList<(StockMove LastReceipt, decimal Value)> Stock, IReadOnlyList<Cost> Costs,
+        IReadOnlyList<Measure> Measures, decimal UsdVndRate)
     {
         public decimal ToVnd(decimal amount, int contractId) =>
             MoneyDisplay.Convert(amount, Contracts.GetValueOrDefault(contractId)?.Currency, Vnd, UsdVndRate);
@@ -93,7 +104,12 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
     {
         var project = await (await VisibleAsync(userId, ct)).Where(x => x.Id == projectId)
             .Select(x => new { x.Id, x.Code, x.Name }).SingleOrDefaultAsync(ct);
-        if (project == null) return null;
+        return project == null ? null : await CostAsync(project.Id, project.Code, project.Name, false, ct);
+    }
+
+    public async Task<ProjectCostReport> CostAsync(int projectId, string code, string name, bool pending,
+        CancellationToken ct)
+    {
         var ledger = await LoadAsync([projectId], await DisplaySettings.TodayAsync(db, ct), ct);
         var budget = (await boq.BudgetRowsAsync(projectId, ct)).ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
 
@@ -106,9 +122,22 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
             x => x.Value);
         var costs = ledger.Costs.ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
         var committed = ordered.ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
+        var drafts = ledger.Contracts.Values
+            .Where(x => pending && x.ProjectId == projectId && x.Direction == ContractDirection.Downstream &&
+                ContractStatuses.Pending.Contains(x.Status))
+            .ToDictionary(x => x.Id);
+        var drafted = ledger.ContractLines.Where(x => drafts.ContainsKey(x.ContractId))
+            .ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
+        // A contract measured by QS is counted there, so its deliveries are not counted again.
+        var measuredContracts = ledger.Batches.Where(x => x.Direction == ConstructionQsDirection.Downstream)
+            .Select(x => x.ContractId).ToHashSet();
+        var measures = ledger.Measures.ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
+        // Read from every contract line, so a cancelled contract still shows what it ordered.
+        var written = ledger.ContractLines.ToLookup(
+            x => (Item: BoqComparisonMath.Key(x.ItemCode, x.Unit), x.ContractId), x => x.Quantity);
 
         var lines = budget.Select(x => x.Key).Union(committed.Select(x => x.Key)).Union(costs.Select(x => x.Key))
-            .Union(received.Select(x => x.Key)).Select(key =>
+            .Union(received.Select(x => x.Key)).Union(drafted.Select(x => x.Key)).Select(key =>
             {
                 var rows = budget[key].ToList();
                 var orders = committed[key].ToLookup(x => x.ContractId, x => ledger.ToVnd(x.Quantity * x.UnitPrice, x.ContractId));
@@ -121,24 +150,47 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                     .ToLookup(x => x.ContractId, x => x.AmountVnd);
                 var actual = itemCosts.Sum(x => x.AmountVnd);
                 // An open contract still costs its full price; a closed one costs only what it delivered.
-                var projected = orders.Select(x => x.Key).Union(delivered.Select(x => x.Key)).Sum(id =>
-                    signed.GetValueOrDefault(id)?.IsOpen == true
-                        ? Math.Max(orders[id].Sum(), delivered[id].Sum()) : delivered[id].Sum());
+                var projected = Committed(orders, delivered, signed);
+                var quantities = committed[key].ToLookup(x => x.ContractId, x => x.Quantity);
+                var arrived = measures[key].Select(x => (x.ContractId, x.Quantity))
+                    .Concat(receipts.Where(x => !measuredContracts.Contains(x.ContractId ?? 0))
+                        .Select(x => (ContractId: x.ContractId ?? 0, x.Quantity)))
+                    .ToLookup(x => x.ContractId, x => x.Quantity);
+                var waiting = drafted[key].ToLookup(x => x.ContractId, x => x.Quantity);
+                var sources = quantities.Select(x => x.Key).Union(arrived.Select(x => x.Key))
+                    .Union(waiting.Select(x => x.Key))
+                    .Where(ledger.Contracts.ContainsKey)
+                    .Select(id => ledger.Contracts[id])
+                    .OrderBy(x => x.Number)
+                    .Select(x => new CostSource(x.Id, x.Number, x.Counterparty, x.Type, x.IsSigned,
+                        written[(key, x.Id)].Sum(), arrived[x.Id].Sum())
+                    { Cancelled = x.Status == ContractStatus.Cancelled })
+                    .ToList();
                 var named = rows.Select(x => (x.ItemCode, x.Description, x.Unit))
                     .Concat(committed[key].Select(x => (x.ItemCode, x.Description, x.Unit)))
                     .Concat(itemCosts.Select(x => (x.ItemCode, x.Description, x.Unit)))
-                    .Concat(receipts.Select(x => (x.ItemCode, x.Description, x.Unit))).First();
+                    .Concat(receipts.Select(x => (x.ItemCode, x.Description, x.Unit)))
+                    .Concat(drafted[key].Select(x => (x.ItemCode, x.Description, x.Unit))).First();
                 var priced = rows.Where(x => x.Price != null).ToList();
+                // The cost plan takes every approved VO. UncountedVo is the part the owner has not confirmed.
                 return new ProjectCostLine(named.ItemCode, named.Description, named.Unit, rows.Count > 0,
                     priced.Count == 0 ? null : Dong(priced.Sum(x => x.Original * x.Price!.Value)),
-                    priced.Count == 0 ? null : Dong(priced.Sum(x => x.Current * x.Price!.Value)),
+                    priced.Count == 0 ? null : Dong(priced.Sum(x => (x.Current + x.UncountedVo) * x.Price!.Value)),
                     priced.Count == 0 ? null : Dong(priced.Sum(x => x.UncountedVo * x.Price!.Value)),
                     Dong(orders.Sum(x => x.Sum())), actual,
                     Dong(stock[key].Sum()),
                     Math.Max(Dong(projected), actual),
                     itemCosts.Select(x => x.Basis).Concat(receipts.Select(x => x.Basis)).DefaultIfEmpty().Max(),
                     // A BOQ without a price for the item adds nothing to the budget, so the budget is too low.
-                    priced.Count > 0 && rows.Any(x => x.Price == null && (x.Original != 0 || x.Current != 0)));
+                    priced.Count > 0 && rows.Any(x => x.Price == null && (x.Original != 0 || x.Current + x.UncountedVo != 0)))
+                {
+                    OriginalQuantity = rows.Sum(x => x.Original),
+                    CurrentQuantity = rows.Sum(x => x.Current + x.UncountedVo),
+                    UnconfirmedQuantity = rows.Sum(x => x.UncountedVo),
+                    BoughtQuantity = Committed(quantities, arrived, signed),
+                    PendingQuantity = drafted[key].Sum(x => x.Quantity),
+                    Sources = sources,
+                };
             }).ToList();
 
         var unallocated = await UnallocatedAsync(signed.Values.Where(x => x.IsOpen).ToList(), ledger,
@@ -148,13 +200,21 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
             hasBudget ? lines.Sum(x => x.OriginalBudget ?? 0) : null,
             hasBudget ? lines.Sum(x => x.CurrentBudget ?? 0) : null,
             lines.Sum(x => x.Committed), lines.Sum(x => x.Actual), lines.Sum(x => x.InStock),
-            lines.Sum(x => x.Projected), unallocated.Sum(x => x.AmountVnd), lines.Count(x => x.Remaining < 0),
+            lines.Sum(x => x.Projected), unallocated.Sum(x => x.AmountVnd), lines.Count(x => x.Projected > 0 && x.Remaining < 0),
             lines.Count(x => !x.InBoq), lines.Count(x => x.InBoq && (x.CurrentBudget == null || x.PartialBudget)));
-        return new ProjectCostReport(project.Id, project.Code, project.Name, budget.Count > 0, totals, lines, unallocated,
+        return new ProjectCostReport(projectId, code, name, budget.Count > 0, totals, lines, unallocated,
             ledger.UsdVndRate);
     }
 
     private static decimal Dong(decimal amount) => Math.Round(amount, 0, MidpointRounding.AwayFromZero);
+
+    /// <summary>An open contract counts what it ordered or already delivered, whichever is more; any other
+    /// contract counts only what it delivered. Used for money and for quantity.</summary>
+    private static decimal Committed(ILookup<int, decimal> ordered, ILookup<int, decimal> delivered,
+        IReadOnlyDictionary<int, ContractInfo> signed) =>
+        ordered.Select(x => x.Key).Union(delivered.Select(x => x.Key)).Sum(id =>
+            signed.GetValueOrDefault(id)?.IsOpen == true
+                ? Math.Max(ordered[id].Sum(), delivered[id].Sum()) : delivered[id].Sum());
 
     /// <param name="until">Leaves out QS periods that end after this day; null keeps them all.</param>
     private async Task<Ledger> LoadAsync(List<int> projectIds, DateOnly? until, CancellationToken ct)
@@ -181,7 +241,7 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                 batchContractIds.Contains(x.Id))
             .Select(x => new ContractInfo(x.Id, x.OperationalProjectId, x.ContractNumber, x.Direction, x.Status,
                 x.Currency, x.Value, x.Direction == ContractDirection.Upstream ? x.Customer.Name
-                    : x.Vendor != null ? x.Vendor.CompanyName : string.Empty, x.SignedDate))
+                    : x.Vendor != null ? x.Vendor.CompanyName : string.Empty, x.SignedDate, x.Type))
             .ToDictionaryAsync(x => x.Id, ct);
         var contractIds = contracts.Keys.ToList();
         var contractLines = await db.ContractLines.AsNoTracking().Where(x => contractIds.Contains(x.ContractId))
@@ -261,7 +321,9 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
         }));
         return new Ledger(contracts, batches, contractLines,
             receipts.Select(x => (x.OperationalProjectId, x.Move)).ToList(),
-            stores.SelectMany(x => x.Ledger.Stock).ToList(), costs, rate);
+            stores.SelectMany(x => x.Ledger.Stock).ToList(), costs,
+            work.Select(line => new Measure(byId[line.ConstructionQsBatchId].ProjectId,
+                byId[line.ConstructionQsBatchId].ContractId, line.ItemCode, line.Unit, line.Quantity)).ToList(), rate);
     }
 
     private static (decimal Price, CostBasis Basis) BudgetPrice(ProjectBoqLine line, string currency, decimal rate) =>

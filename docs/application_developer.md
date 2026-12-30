@@ -2686,6 +2686,18 @@ Route `/api/operational-projects/{projectId}/procurement/` (quyền `proc.boq.*`
 | `GET` | `boq-revisions/{id}/workbook` | `proc.boq.view` | File đã upload |
 | `POST` | `boq-revisions/{id}/contract` | `proc.boq.approve` | `upstreamContractId`, `rowVersion`; chuyển BOQ thầu đã duyệt thành BOQ hợp đồng |
 
+**Dự chi (#951).** Cùng tiền tố route, quyền `proc.boq.view`, phải xem được dự án (không thì `404`):
+
+| Method | Route | Nội dung |
+|---|---|---|
+| `GET` | `cost-plan` | `CostPlanReport`: `state` (`Ready`, `NoContract`, `NoApprovedBoq`, `OtherTemplate`), tổng, dòng theo mã và đơn vị, hợp đồng chưa phân bổ |
+| `GET` | `cost-plan/export?language=vi\|en\|zh\|ja` | File `.xlsx` toàn bộ bảng; ghi nhật ký `proc.boq.export` |
+
+`CostPlanService` lấy số từ `ProjectProfitService.CostAsync` (cùng nguồn với báo cáo tài chính). Thiếu
+`proc.contract-lines.view` thì `projectedAmount` và `amount` của dòng chưa phân bổ là null. Thiếu
+`crm.contracts.view` thì `contracts`, số hợp đồng và đối tác là null. Tiền chưa phân bổ đã gồm VAT, trong
+file Excel nằm ở cột riêng.
+
 UI: `/admin/procurement-control` (tab ifc, resources, alerts, boq, requests) và
 `/admin/procurement-control/execution` (tab contracts, warehouse, ratings; một trang tối đa sáu tab theo DESIGN.md).
 `?tab=` của trang kia tự chuyển hướng giữ nguyên query. Chi tiết

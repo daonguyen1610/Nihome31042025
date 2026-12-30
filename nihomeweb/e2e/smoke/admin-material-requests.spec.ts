@@ -96,6 +96,28 @@ test("material request list filters and exports within the selected project on m
         ]),
       }),
   );
+  // The mocked project does not exist on the server, so its cost plan is mocked too.
+  await page.route(
+    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement/cost-plan$`),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          state: "NoContract",
+          projectCode: "PJ-0180",
+          projectName: "Foundation Project",
+          originalAmount: null,
+          currentAmount: null,
+          unconfirmedAmount: null,
+          projectedAmount: null,
+          usdVndRate: 25000,
+          staleMrBoq: false,
+          lines: [],
+          unallocated: [],
+        }),
+      }),
+  );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement$`),
     (route) => {
@@ -481,9 +503,9 @@ test("MR-only user creates from limited BOQ context without BOQ access", async (
   await expect(
     page.getByRole("tab", { name: /Yêu cầu vật tư|Material requests|材料申请|資材依頼/i }),
   ).toHaveAttribute("data-state", "active");
-  await expect(
-    page.getByRole("tab", { name: /Phiên bản BOQ|BOQ revisions|BOQ 版本|BOQ改訂/i }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /Dự chi|Cost plan|支出计划|支出計画/i })).toHaveCount(
+    0,
+  );
   await page
     .getByRole("button", { name: /Tạo yêu cầu|Create request|创建申请|依頼を作成/i })
     .click();

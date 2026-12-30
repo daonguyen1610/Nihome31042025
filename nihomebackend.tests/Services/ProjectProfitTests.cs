@@ -310,6 +310,22 @@ public sealed class ProjectProfitTests
     }
 
     [Fact]
+    public async Task Cost_PlanTakesVariationsTheOwnerHasNotConfirmed()
+    {
+        var boq = new Mock<IBoqComparisonService>();
+        boq.Setup(x => x.BudgetRowsAsync(_project.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new BoqComparisonRow("CONCRETE", "Bê tông", "m3", 10m, 12m, 3m, 0m, 0m, 0m, 1_000_000m,
+                null, [])]);
+
+        var report = (await new ProjectProfitService(_db, _permissions.Object, boq.Object)
+            .GetCostAsync(_project.Id, Accountant, default))!;
+
+        var line = Assert.Single(report.Lines);
+        Assert.Equal((10_000_000m, 15_000_000m, 3_000_000m),
+            (line.OriginalBudget, line.CurrentBudget, line.UncountedVo));
+    }
+
+    [Fact]
     public async Task Cost_ComparesBudgetCommitmentAndActualPerItem()
     {
         SeedWork();
@@ -348,6 +364,54 @@ public sealed class ProjectProfitTests
         var report = (await Service.GetCostAsync(_project.Id, Accountant, default))!;
 
         Assert.Equal(20_000_000m, report.Lines.Single(x => x.ItemCode == "CONCRETE").Projected);
+    }
+
+    [Fact]
+    public async Task CostPlan_CountsBoughtAndBeingContractedQuantities()
+    {
+        SeedWork();
+        var draft = AddContract("HD-NHAP", ContractDirection.Downstream, ContractType.Supply, 1_000_000m,
+            (_concrete, 2m, 500_000m));
+        draft.Status = ContractStatus.Draft;
+        await _db.SaveChangesAsync();
+
+        var report = await Service.CostAsync(_project.Id, "PJ-A", "Nhà xưởng", true, default);
+
+        // The subcontract is measured by QS (4 of 10), and an open contract counts what it ordered.
+        var concrete = report.Lines.Single(x => x.ItemCode == "CONCRETE");
+        Assert.Equal((10m, 2m), (concrete.BoughtQuantity, concrete.PendingQuantity));
+        Assert.False(concrete.Sources.Single(x => x.ContractNumber == "HD-NHAP").Signed);
+        // Each supply contract counts the larger of ordered and received.
+        Assert.Equal(150m, report.Lines.Single(x => x.ItemCode == "STEEL").BoughtQuantity);
+    }
+
+    [Fact]
+    public async Task CostPlan_OfASettledContract_CountsWhatItDelivered()
+    {
+        SeedWork();
+        _db.Contracts.Single(x => x.ContractNumber == "HD-TP").Status = ContractStatus.Settled;
+        await _db.SaveChangesAsync();
+
+        var report = await Service.CostAsync(_project.Id, "PJ-A", "Nhà xưởng", true, default);
+
+        Assert.Equal(4m, report.Lines.Single(x => x.ItemCode == "CONCRETE").BoughtQuantity);
+    }
+
+    [Fact]
+    public async Task CostPlan_OfACancelledContract_CountsWhatItDelivered_AndSaysSo()
+    {
+        SeedWork();
+        _db.Contracts.Single(x => x.ContractNumber == "HD-TP").Status = ContractStatus.Cancelled;
+        await _db.SaveChangesAsync();
+
+        var report = await Service.CostAsync(_project.Id, "PJ-A", "Nhà xưởng", true, default);
+
+        var concrete = report.Lines.Single(x => x.ItemCode == "CONCRETE");
+        Assert.Equal((4m, 0m), (concrete.BoughtQuantity, concrete.PendingQuantity));
+        var source = concrete.Sources.Single(x => x.ContractNumber == "HD-TP");
+        Assert.True(source.Cancelled);
+        Assert.False(source.Signed);
+        Assert.Equal((10m, 4m), (source.Ordered, source.Delivered));
     }
 
     [Fact]

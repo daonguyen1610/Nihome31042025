@@ -97,8 +97,8 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         if (includeMoney)
         {
             var valued = rows.Where(x => x.Issue != BoqComparisonIssue.NotInBoq && x.Price != null).ToList();
-            response.OriginalValue = valued.Count == 0 ? null : valued.Sum(x => x.Original * x.Price);
-            response.CurrentValue = valued.Count == 0 ? null : valued.Sum(x => x.CurrentValue!.Value);
+            response.OriginalValue = valued.Count == 0 ? null : Dong(valued.Sum(x => x.Original * x.Price));
+            response.CurrentValue = valued.Count == 0 ? null : Dong(valued.Sum(x => x.CurrentValue!.Value));
             response.CertifiedValue = toDate.Count == 0 ? null : toDate.Sum(x => x.Amount);
         }
         response.Lines = rows.Select(row => Line(row, actual)).ToList();
@@ -156,11 +156,15 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
             var completed = actual ? BoqComparisonMath.PlannedDonePercent(totals) : null;
             result.Add(new(month.ToString(MonthFormat, CultureInfo.InvariantCulture), target, completed, completed - target,
                 actual ? BoqComparisonMath.Percent(totals) : null,
-                valued && plan != null ? totals.Sum(x => x.Price * x.PlanToDate) : null,
-                valued && actual ? totals.Sum(x => x.Price * x.DoneToDate) : null, month < submittedMonth));
+                valued && plan != null ? Dong(totals.Sum(x => x.Price * x.PlanToDate)) : null,
+                valued && actual ? Dong(totals.Sum(x => x.Price * x.DoneToDate)) : null, month < submittedMonth));
         }
         return result;
     }
+
+    /// <summary>Unit prices stay unrounded, so each total is rounded after multiplying (007 FR-058).</summary>
+    private static decimal? Dong(decimal? amount) =>
+        amount is { } value ? Math.Round(value, 0, MidpointRounding.AwayFromZero) : null;
 
     public async Task<ProjectScheduleQuantityResponse> QuantityAsync(int projectId, CancellationToken ct)
     {
@@ -205,11 +209,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
             .OrderBy(x => x.ContractNumber)
             .Select(x => new { x.Id, x.ContractNumber, x.Currency })
             .ToListAsync(ct);
-        var withBoq = await db.ProjectBoqRevisions.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved &&
-                x.UpstreamContractId != null && x.TemplateCode != ProjectBoqRevision.KeptFileTemplateCode &&
-                x.Lines.Any() && !db.VariationOrders.Any(order => order.ResultBoqRevisionId == x.Id))
-            .Select(x => x.UpstreamContractId!.Value).Distinct().ToListAsync(ct);
+        var withBoq = await BoqLineage.ContractBoqOwners(db, projectId).ToListAsync(ct);
         var owners = contracts.Where(x => withBoq.Contains(x.Id)).ToList();
         var ids = contracts.Select(x => x.Id).ToList();
         // Owner contracts with their own BOQ are grouped by the BOQ that limits their billing (005 FR-025).
@@ -266,11 +266,12 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         return new GroupBoq(boq.Frozen,
             boq.Lines.Select(x => new BoqComparisonBoqLine(x.ItemCode, x.Description, x.Unit, x.Quantity,
                 !x.PriceMissing && x.BudgetUnitPrice > 0
-                    ? MoneyDisplay.Convert(x.BudgetUnitPrice, boq.Currency, Vnd, rate)
+                    // Unrounded, as on the purchase side: a unit price is still to be multiplied.
+                    ? MoneyDisplay.ConvertExact(x.BudgetUnitPrice, boq.Currency, Vnd, rate)
                     : null,
                 x.SortOrder)).ToList(),
             boq.Changes.Select(x => new BoqComparisonChange(x.ItemCode, x.Description, x.Unit, x.QuantityDelta,
-                MoneyDisplay.Convert(x.UnitPrice, x.Currency, Vnd, rate), x.Counted)).ToList());
+                MoneyDisplay.ConvertExact(x.UnitPrice, x.Currency, Vnd, rate), x.Counted)).ToList());
     }
 
     private static Group Pick(ProjectData data, int? contractId)

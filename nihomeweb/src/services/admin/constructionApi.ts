@@ -42,6 +42,7 @@ import type {
   PunchPinPosition,
 } from "./types/punchList";
 import type {
+  CostPlanReport,
   ProcurementWorkspaceResponse,
   MaterialRequestListParams,
   MaterialRequestListResponse,
@@ -424,6 +425,13 @@ export const constructionApi = {
     api.get<Array<PersonIdentity & { userId: number; userName: string }>>(
       `/operational-projects/${projectId}/procurement/buyers`,
     ),
+  getCostPlan: (projectId: number, signal?: AbortSignal) =>
+    api.get<CostPlanReport>(`/operational-projects/${projectId}/procurement/cost-plan`, { signal }),
+  exportCostPlan: (projectId: number, language: string) =>
+    api.get<Blob>(`/operational-projects/${projectId}/procurement/cost-plan/export`, {
+      params: { language },
+      responseType: "blob",
+    }),
   listProjectBoqRevisions: (projectId: number, params: ProjectBoqRevisionListParams = {}) =>
     api.get<ProjectBoqRevisionListResponse>(
       `/operational-projects/${projectId}/procurement/boq-revisions`,

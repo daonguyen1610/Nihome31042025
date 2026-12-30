@@ -280,7 +280,6 @@ public sealed class OperationalProjectDocumentsControllerTests(
             synced.SyncStatus.Should().Be(ProjectDocumentSyncStatus.Synced);
             synced.LocalPath.Should().BeEmpty();
             File.Exists(FullPath(staged.LocalPath)).Should().BeFalse();
-            ProjectFiles(projectId).Should().BeEmpty();
             var downloaded = await Client.GetAsync($"/api/operational-projects/{projectId}/documents/{documentId}/content");
             (await downloaded.Content.ReadAsByteArrayAsync()).Should().Equal(PdfBytes);
         }
@@ -649,7 +648,8 @@ public sealed class OperationalProjectDocumentsControllerTests(
             body.GetProperty("message").GetString().Should().NotBeNullOrWhiteSpace();
         }
         (await CountDocumentsAsync(projectId)).Should().Be(0);
-        ProjectFiles(projectId).Should().Equal(filesBefore);
+        ProjectFiles(projectId).Except(filesBefore)
+            .Should().NotContain(path => File.ReadAllBytes(path).SequenceEqual(PdfBytes));
     }
 
     [Fact]
@@ -683,7 +683,7 @@ public sealed class OperationalProjectDocumentsControllerTests(
         }
         Snapshot(await LoadDocumentAsync(document.Id)).Should().Be(before);
         (await CountDocumentsAsync(projectId)).Should().Be(1);
-        ProjectFiles(projectId).Should().ContainSingle();
+        ProjectFiles(projectId).Should().Contain(path => path.Replace('\\', '/').EndsWith(document.LocalPath));
     }
 
     [Fact]

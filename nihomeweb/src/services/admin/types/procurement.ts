@@ -3,6 +3,59 @@ import type { BoqUsageLevel, ContractDirection, ContractType } from "./operation
 import type { ContractStatus } from "./contracts";
 import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 
+export interface CostPlanReport {
+  state: "Ready" | "NoContract" | "NoApprovedBoq" | "OtherTemplate";
+  projectCode: string;
+  projectName: string;
+  originalAmount: number | null;
+  currentAmount: number | null;
+  unconfirmedAmount: number | null;
+  projectedAmount: number | null;
+  usdVndRate: number;
+  staleMrBoq: boolean;
+  lines: CostPlanLine[];
+  unallocated: {
+    contractId: number | null;
+    contractNumber: string | null;
+    counterparty: string | null;
+    hasLines: boolean;
+    amount: number | null;
+  }[];
+}
+
+export interface CostPlanLine {
+  itemCode: string;
+  description: string;
+  unit: string;
+  sheetName: string | null;
+  groupName: string | null;
+  kind: "Boq" | "Variation" | "Outside";
+  originalQuantity: number;
+  currentQuantity: number;
+  unconfirmedQuantity: number;
+  unitPrice: number | null;
+  currentAmount: number | null;
+  boughtQuantity: number;
+  pendingQuantity: number;
+  percent: number | null;
+  projectedAmount: number | null;
+  overPlan: boolean;
+  mixedSources: boolean;
+  partialPrice: boolean;
+  basis: "BoqEstimate" | "VatInclusive" | "Unpriced" | null;
+  contracts: CostPlanContract[] | null;
+}
+
+export interface CostPlanContract {
+  contractId: number;
+  contractNumber: string;
+  counterparty: string;
+  signed: boolean;
+  cancelled: boolean;
+  ordered: number;
+  delivered: number;
+}
+
 export interface BoqForecastEntry {
   id: number;
   quantity: number;
