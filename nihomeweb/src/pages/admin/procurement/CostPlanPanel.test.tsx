@@ -35,6 +35,7 @@ const steel: CostPlanLine = {
   overPlan: false,
   mixedSources: false,
   partialPrice: false,
+  basis: null,
   contracts: null,
 };
 

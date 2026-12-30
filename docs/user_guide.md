@@ -2378,7 +2378,7 @@ flowchart TD
   F --> H["Người duyệt thấy đúng bản<br/>đã ghi lúc gửi"]
 ```
 
-Trong **Cung ứng**, RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mở danh sách của mọi dự án bạn có quyền xem. Chọn dự án ngay cạnh ô tìm kiếm hoặc mở bộ lọc để chọn trạng thái. Chọn mã hồ sơ để xem chi tiết. Sau khi lọc một dự án, nút **Mở nghiệp vụ dự án** đưa bạn tới các thao tác tạo, sửa hoặc xử lý theo quyền. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
+Trong **Cung ứng**, RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mở danh sách của mọi dự án bạn có quyền xem. Chọn dự án ngay cạnh ô tìm kiếm hoặc mở bộ lọc để chọn trạng thái. Chọn mã hồ sơ để xem chi tiết. Sau khi lọc một dự án, nút **Mở nghiệp vụ dự án** đưa bạn tới các thao tác tạo, sửa hoặc xử lý theo quyền. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Dự chi và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
 
@@ -2429,6 +2429,9 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Dự chi**. Phòng CM m
 - Mỗi dòng có Dự chi gốc, Dự chi hiện hành, phần VO chủ đầu tư chưa xác nhận, khối lượng đã mua và đang làm hợp đồng. Bấm một dòng để xem hợp đồng mua vào.
 - Mã chỉ do VO thêm nằm ở nhóm **Phát sinh**. Mã đã mua mà Dự chi không có nằm ở nhóm **Ngoài Dự chi**.
 - Lọc theo sheet, nhóm, mã hoặc tên, và **chỉ hiện mục vượt**. Mục vượt chỉ được cảnh báo, không chặn thao tác.
+- Dòng ghi **thiếu đơn giá** khi BOQ không có đủ giá, và không được so tiền. Chi phí dự kiến không tính theo giá hợp đồng trước VAT có ghi chú ngay dưới số.
+- Dòng mua cả qua hợp đồng cung ứng và thầu phụ có ghi chú rằng khối lượng có thể được đếm hai lần.
+- Khi BOQ dùng cho yêu cầu vật tư khác Dự chi, màn hình báo cần một VO.
 - **Tải Excel** xuất toàn bộ bảng theo ngôn ngữ đang dùng.
 - Chi phí dự kiến và tiền hợp đồng chưa phân bổ cần quyền xem dòng hợp đồng mua vào. Số hợp đồng và tên nhà cung cấp cần quyền xem hợp đồng.
 

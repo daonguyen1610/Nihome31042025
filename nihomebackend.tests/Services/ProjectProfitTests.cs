@@ -398,6 +398,23 @@ public sealed class ProjectProfitTests
     }
 
     [Fact]
+    public async Task CostPlan_OfACancelledContract_CountsWhatItDelivered_AndSaysSo()
+    {
+        SeedWork();
+        _db.Contracts.Single(x => x.ContractNumber == "HD-TP").Status = ContractStatus.Cancelled;
+        await _db.SaveChangesAsync();
+
+        var report = await Service.CostAsync(_project.Id, "PJ-A", "Nhà xưởng", true, default);
+
+        var concrete = report.Lines.Single(x => x.ItemCode == "CONCRETE");
+        Assert.Equal((4m, 0m), (concrete.BoughtQuantity, concrete.PendingQuantity));
+        var source = concrete.Sources.Single(x => x.ContractNumber == "HD-TP");
+        Assert.True(source.Cancelled);
+        Assert.False(source.Signed);
+        Assert.Equal((10m, 4m), (source.Ordered, source.Delivered));
+    }
+
+    [Fact]
     public async Task Reports_WithoutViewAll_CoverOnlyManagedProjects()
     {
         var other = new OperationalProject { Code = "PJ-B", Name = "Khác", Customer = _customer, ProjectManagerUserId = Accountant };

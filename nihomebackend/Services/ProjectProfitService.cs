@@ -132,6 +132,9 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
         var measuredContracts = ledger.Batches.Where(x => x.Direction == ConstructionQsDirection.Downstream)
             .Select(x => x.ContractId).ToHashSet();
         var measures = ledger.Measures.ToLookup(x => BoqComparisonMath.Key(x.ItemCode, x.Unit));
+        // Read from every contract line, so a cancelled contract still shows what it ordered.
+        var written = ledger.ContractLines.ToLookup(
+            x => (Item: BoqComparisonMath.Key(x.ItemCode, x.Unit), x.ContractId), x => x.Quantity);
 
         var lines = budget.Select(x => x.Key).Union(committed.Select(x => x.Key)).Union(costs.Select(x => x.Key))
             .Union(received.Select(x => x.Key)).Union(drafted.Select(x => x.Key)).Select(key =>
@@ -160,7 +163,7 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                     .Select(id => ledger.Contracts[id])
                     .OrderBy(x => x.Number)
                     .Select(x => new CostSource(x.Id, x.Number, x.Counterparty, x.Type, x.IsSigned,
-                        quantities[x.Id].Sum() + waiting[x.Id].Sum(), arrived[x.Id].Sum())
+                        written[(key, x.Id)].Sum(), arrived[x.Id].Sum())
                     { Cancelled = x.Status == ContractStatus.Cancelled })
                     .ToList();
                 var named = rows.Select(x => (x.ItemCode, x.Description, x.Unit))

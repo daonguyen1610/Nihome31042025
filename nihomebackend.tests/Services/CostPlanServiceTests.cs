@@ -53,11 +53,16 @@ public sealed class CostPlanServiceTests
                 new CostSource(i + 1, $"HD-{i + 1}", "Thép Việt", type, true, bought, 0m)).ToList(),
         };
 
-    private async Task<CostPlanReport> PlanAsync(int userId, params ProjectCostLine[] lines)
+    private Task<CostPlanReport> PlanAsync(int userId, params ProjectCostLine[] lines) =>
+        PlanAsync(userId, true, lines);
+
+    private Task<CostPlanReport> PlanAsync(int userId, bool hasBoq) => PlanAsync(userId, hasBoq, []);
+
+    private async Task<CostPlanReport> PlanAsync(int userId, bool hasBoq, ProjectCostLine[] lines)
     {
         var totals = new ProjectCostTotals(1m, 1m, 0m, 0m, 0m, 1m, 0m, 0, 0, 0);
         _costs.Setup(x => x.CostAsync(_project.Id, _project.Code, _project.Name, true, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProjectCostReport(_project.Id, _project.Code, _project.Name, true, totals,
+            .ReturnsAsync(new ProjectCostReport(_project.Id, _project.Code, _project.Name, hasBoq, totals,
                 lines.ToList(), [new UnallocatedCommitment(9, "HD-9", "Thép Việt", false, 5m)], 25_000m));
         return (await new CostPlanService(_db, _permissions.Object, _costs.Object)
             .GetAsync(_project.Id, userId, default))!;
@@ -116,6 +121,43 @@ public sealed class CostPlanServiceTests
         Assert.True(line.PartialPrice);
         Assert.False(line.OverPlan);
         Assert.Null(line.UnitPrice);
+    }
+
+    [Fact]
+    public async Task Percent_IsBoughtAgainstPlan_AndEmptyWithoutAPlan()
+    {
+        var plan = await PlanAsync(Buyer, Line("STEEL", 100m, 60m), Line("ADDED", 0m, 5m, inBoq: false));
+
+        Assert.Equal(60m, plan.Lines.Single(x => x.ItemCode == "STEEL").Percent);
+        Assert.Null(plan.Lines.Single(x => x.ItemCode == "ADDED").Percent);
+    }
+
+    [Theory]
+    [InlineData(false, false, "NoContract")]
+    [InlineData(true, false, "NoApprovedBoq")]
+    [InlineData(true, true, "OtherTemplate")]
+    public async Task State_NamesWhatIsMissing(bool signed, bool keptFile, string expected)
+    {
+        if (signed)
+            _db.Contracts.Add(new Contract
+            {
+                ContractNumber = "HD-BAN", Customer = _project.Customer, OperationalProject = _project,
+                Direction = ContractDirection.Upstream, Type = ContractType.Construction,
+                Status = ContractStatus.Signed, Value = 1m, Currency = "VND",
+            });
+        if (keptFile)
+            _db.ProjectBoqRevisions.Add(new ProjectBoqRevision
+            {
+                OperationalProject = _project,
+                RevisionNumber = 2,
+                Status = ProjectBoqRevisionStatus.Approved,
+                TemplateCode = ProjectBoqRevision.KeptFileTemplateCode,
+            });
+        await _db.SaveChangesAsync();
+
+        var plan = await PlanAsync(Buyer, false);
+
+        Assert.Equal(expected, plan.State);
     }
 
     [Fact]
