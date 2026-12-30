@@ -228,7 +228,7 @@ export function ScheduleSubPlans({
                 type="button"
                 size="sm"
                 variant={selected === plan.key ? "secondary" : "outline"}
-                className="h-auto max-w-full whitespace-normal py-2 text-start [overflow-wrap:anywhere] aria-pressed:border-foreground"
+                className="h-auto max-w-full whitespace-normal border py-2 text-start [overflow-wrap:anywhere] aria-pressed:border-foreground"
                 aria-pressed={selected === plan.key}
                 onClick={() => onSelect(selected === plan.key ? null : plan.key)}
               >
