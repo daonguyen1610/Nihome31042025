@@ -22,11 +22,15 @@ public sealed class ConstructionProcurementServiceTests
         Assert.Equal(ordinary.Id, Assert.Single(documents).Id);
     }
 
-    [Fact]
-    public async Task ConfirmAsync_RefusesALockedPdfAsSupplyEvidence()
+    [Theory]
+    [InlineData("locked-pdf", ProjectDocumentCategory.Survey)]
+    [InlineData(null, ProjectDocumentCategory.FinanceContracts)]
+    [InlineData(null, ProjectDocumentCategory.Finance)]
+    public async Task ConfirmAsync_RefusesALockedPdfOrAFinanceFileAsSupplyEvidence(
+        string? sourceSlot, ProjectDocumentCategory category)
     {
         using var db = DbContextFactory.Create();
-        var copy = new ProjectDocument { OperationalProjectId = 1, SourceSlot = "locked-pdf" };
+        var copy = new ProjectDocument { OperationalProjectId = 1, SourceSlot = sourceSlot, Category = category };
         var item = new ConstructionResourceRequest
         {
             OperationalProjectId = 1,
