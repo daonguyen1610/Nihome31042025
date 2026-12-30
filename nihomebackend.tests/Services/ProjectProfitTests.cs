@@ -367,6 +367,37 @@ public sealed class ProjectProfitTests
     }
 
     [Fact]
+    public async Task CostPlan_CountsBoughtAndBeingContractedQuantities()
+    {
+        SeedWork();
+        var draft = AddContract("HD-NHAP", ContractDirection.Downstream, ContractType.Supply, 1_000_000m,
+            (_concrete, 2m, 500_000m));
+        draft.Status = ContractStatus.Draft;
+        await _db.SaveChangesAsync();
+
+        var report = await Service.CostAsync(_project.Id, "PJ-A", "Nhà xưởng", true, default);
+
+        // The subcontract is measured by QS (4 of 10), and an open contract counts what it ordered.
+        var concrete = report.Lines.Single(x => x.ItemCode == "CONCRETE");
+        Assert.Equal((10m, 2m), (concrete.BoughtQuantity, concrete.PendingQuantity));
+        Assert.False(concrete.Sources.Single(x => x.ContractNumber == "HD-NHAP").Signed);
+        // Each supply contract counts the larger of ordered and received.
+        Assert.Equal(150m, report.Lines.Single(x => x.ItemCode == "STEEL").BoughtQuantity);
+    }
+
+    [Fact]
+    public async Task CostPlan_OfASettledContract_CountsWhatItDelivered()
+    {
+        SeedWork();
+        _db.Contracts.Single(x => x.ContractNumber == "HD-TP").Status = ContractStatus.Settled;
+        await _db.SaveChangesAsync();
+
+        var report = await Service.CostAsync(_project.Id, "PJ-A", "Nhà xưởng", true, default);
+
+        Assert.Equal(4m, report.Lines.Single(x => x.ItemCode == "CONCRETE").BoughtQuantity);
+    }
+
+    [Fact]
     public async Task Reports_WithoutViewAll_CoverOnlyManagedProjects()
     {
         var other = new OperationalProject { Code = "PJ-B", Name = "Khác", Customer = _customer, ProjectManagerUserId = Accountant };

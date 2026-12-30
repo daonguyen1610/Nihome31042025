@@ -136,6 +136,18 @@ public partial class CostPlanWording : Migration
         ("rbac.perm.finance.profit.view.description", "ja",
             "担当するプロジェクトの損益とBOQ比の原価を表示します。",
             "担当するプロジェクトの損益と支出計画との原価比較を表示します。"),
+        ("procurement.tabs.boq", "vi",
+            "Phiên bản BOQ",
+            "Dự chi"),
+        ("procurement.tabs.boq", "en",
+            "BOQ revisions",
+            "Cost plan"),
+        ("procurement.tabs.boq", "zh",
+            "BOQ 版本",
+            "支出计划"),
+        ("procurement.tabs.boq", "ja",
+            "BOQ改訂",
+            "支出計画"),
     ];
 
     protected override void Up(MigrationBuilder migrationBuilder) => Rewrite(migrationBuilder, forward: true);

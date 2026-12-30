@@ -205,11 +205,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
             .OrderBy(x => x.ContractNumber)
             .Select(x => new { x.Id, x.ContractNumber, x.Currency })
             .ToListAsync(ct);
-        var withBoq = await db.ProjectBoqRevisions.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved &&
-                x.UpstreamContractId != null && x.TemplateCode != ProjectBoqRevision.KeptFileTemplateCode &&
-                x.Lines.Any() && !db.VariationOrders.Any(order => order.ResultBoqRevisionId == x.Id))
-            .Select(x => x.UpstreamContractId!.Value).Distinct().ToListAsync(ct);
+        var withBoq = await BoqLineage.ContractBoqOwners(db, projectId).ToListAsync(ct);
         var owners = contracts.Where(x => withBoq.Contains(x.Id)).ToList();
         var ids = contracts.Select(x => x.Id).ToList();
         // Owner contracts with their own BOQ are grouped by the BOQ that limits their billing (005 FR-025).
@@ -266,11 +262,12 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         return new GroupBoq(boq.Frozen,
             boq.Lines.Select(x => new BoqComparisonBoqLine(x.ItemCode, x.Description, x.Unit, x.Quantity,
                 !x.PriceMissing && x.BudgetUnitPrice > 0
-                    ? MoneyDisplay.Convert(x.BudgetUnitPrice, boq.Currency, Vnd, rate)
+                    // Unrounded, as on the purchase side: a unit price is still to be multiplied.
+                    ? MoneyDisplay.ConvertExact(x.BudgetUnitPrice, boq.Currency, Vnd, rate)
                     : null,
                 x.SortOrder)).ToList(),
             boq.Changes.Select(x => new BoqComparisonChange(x.ItemCode, x.Description, x.Unit, x.QuantityDelta,
-                MoneyDisplay.Convert(x.UnitPrice, x.Currency, Vnd, rate), x.Counted)).ToList());
+                MoneyDisplay.ConvertExact(x.UnitPrice, x.Currency, Vnd, rate), x.Counted)).ToList());
     }
 
     private static Group Pick(ProjectData data, int? contractId)

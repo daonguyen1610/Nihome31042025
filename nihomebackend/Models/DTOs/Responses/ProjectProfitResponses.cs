@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using NihomeBackend.Models;
 namespace NihomeBackend.Models.DTOs.Responses;
 
 /// <summary>
@@ -58,11 +60,27 @@ public sealed record ProjectCostLine(string ItemCode, string Description, string
     decimal? OriginalBudget, decimal? CurrentBudget, decimal? UncountedVo, decimal Committed, decimal Actual,
     decimal InStock, decimal Projected, CostBasis Basis, bool PartialBudget)
 {
+    public decimal OriginalQuantity { get; init; }
+    public decimal CurrentQuantity { get; init; }
+    public decimal UnconfirmedQuantity { get; init; }
+    public decimal BoughtQuantity { get; init; }
+
+    /// <summary>Filled only for the cost plan, so the finance report does not send it.</summary>
+    [JsonIgnore]
+    public decimal PendingQuantity { get; init; }
+
+    /// <summary>Who holds the quantity. Only the cost plan shows it, under its own permissions.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<CostSource> Sources { get; init; } = [];
+
     public decimal? Remaining => CurrentBudget - Projected;
     public decimal? UsedPercent => CurrentBudget > 0
         ? Math.Round(Actual / CurrentBudget.Value * 100, 2, MidpointRounding.AwayFromZero)
         : null;
 }
+
+public sealed record CostSource(int ContractId, string ContractNumber, string Counterparty, ContractType Type,
+    bool Signed, decimal Ordered, decimal Delivered);
 
 /// <summary>Committed money with no BOQ line: a contract without lines, or approved appendices. VAT included.</summary>
 public sealed record UnallocatedCommitment(int ContractId, string ContractNumber, string Counterparty,

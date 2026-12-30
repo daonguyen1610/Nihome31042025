@@ -2420,6 +2420,20 @@ Từ 13/11/2026, Cung ứng upload BOQ trong nhóm công việc yêu cầu giá 
 
 **Chưa có:** trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng). Hiện chỉ dùng các mẫu cố định ở 3.0.2.
 
+#### 3.5.3a Dự chi
+
+Dự chi là khối lượng và đơn giá trước VAT của BOQ hợp đồng, cộng mọi VO đã duyệt. Cung ứng và Phòng CM dùng màn này để xem mỗi mã đã mua được bao nhiêu.
+
+Mở **Kiểm soát cung ứng**, chọn dự án, tab **Dự chi**. Phòng CM mở cùng màn này bằng liên kết **Dự chi** ở khu vực **Khối lượng và chi phí**. Lịch sử phiên bản BOQ nằm dưới bảng.
+
+- Mỗi dòng có Dự chi gốc, Dự chi hiện hành, phần VO chủ đầu tư chưa xác nhận, khối lượng đã mua và đang làm hợp đồng. Bấm một dòng để xem hợp đồng mua vào.
+- Mã chỉ do VO thêm nằm ở nhóm **Phát sinh**. Mã đã mua mà Dự chi không có nằm ở nhóm **Ngoài Dự chi**.
+- Lọc theo sheet, nhóm, mã hoặc tên, và **chỉ hiện mục vượt**. Mục vượt chỉ được cảnh báo, không chặn thao tác.
+- **Tải Excel** xuất toàn bộ bảng theo ngôn ngữ đang dùng.
+- Chi phí dự kiến và tiền hợp đồng chưa phân bổ cần quyền xem dòng hợp đồng mua vào. Số hợp đồng và tên nhà cung cấp cần quyền xem hợp đồng.
+
+Khi chưa có hợp đồng bán ra đã ký, BOQ hợp đồng chưa duyệt, hoặc BOQ theo **Mẫu BOQ khác** (chỉ có tổng tiền), màn hình nói rõ đang thiếu gì.
+
 #### 3.5.4 Yêu cầu vật tư
 
 Kỹ sư công trường lập yêu cầu theo BOQ, ghi khối lượng và ngày cần; văn phòng duyệt.

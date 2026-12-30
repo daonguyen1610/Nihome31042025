@@ -20,6 +20,17 @@ public static class BoqLineage
             .Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
 
     /// <summary>
+    /// The owner contracts of the project that have a contract BOQ of their own: an approved upload with lines, not
+    /// a VO result and not a kept file.
+    /// </summary>
+    public static IQueryable<int> ContractBoqOwners(AppDbContext db, int projectId) =>
+        db.ProjectBoqRevisions.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved &&
+                x.UpstreamContractId != null && x.TemplateCode != ProjectBoqRevision.KeptFileTemplateCode &&
+                x.Lines.Any() && !db.VariationOrders.Any(order => order.ResultBoqRevisionId == x.Id))
+            .Select(x => x.UpstreamContractId!.Value).Distinct();
+
+    /// <summary>
     /// Maps every line of the same project and item code, in any revision, to the requested
     /// line it belongs to. Each requested line maps to itself.
     /// </summary>
