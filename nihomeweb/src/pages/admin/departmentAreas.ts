@@ -34,7 +34,6 @@ export const departmentAreas: Record<DepartmentAreaId, DepartmentArea> = {
       codes: [
         ADMIN_PERMS.procurement,
         ADMIN_PERMS.procurementMaterialRequests,
-        ADMIN_PERMS.procurementContractLines,
         ADMIN_PERMS.procurementResources,
         ADMIN_PERMS.procurementIfc,
         ADMIN_PERMS.procurementWarehouse,

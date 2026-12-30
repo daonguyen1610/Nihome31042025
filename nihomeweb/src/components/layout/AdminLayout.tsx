@@ -1033,7 +1033,14 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     navigate(to);
   };
 
-  const pageName = breadcrumb[breadcrumb.length - 1]?.label;
+  // Every group has an "Overview", so its tab also names the group.
+  const pageName = location.pathname.startsWith("/admin/overview/")
+    ? breadcrumb
+        .slice(-2)
+        .map((crumb) => crumb.label)
+        .reverse()
+        .join(" · ")
+    : breadcrumb[breadcrumb.length - 1]?.label;
   useEffect(() => {
     if (pageName) document.title = `${pageName} · Nicon`;
     return () => {

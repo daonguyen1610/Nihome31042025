@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { PersonChip } from "@/components/admin/PersonChip";
 import { RegisterTable } from "@/components/admin/RegisterTable";
 import { WorkBlock, WorkBlockCard } from "@/components/admin/dashboard/WorkBlock";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -13,6 +14,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
+import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 import { adminApi } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
 import {
@@ -37,8 +39,10 @@ function ProjectList({ area }: { area: DepartmentAreaId }) {
     queryFn: async () =>
       (await adminApi.listOperationalProjects({ page, pageSize: PAGE_SIZE })).data,
     retry: false,
+    // The rows stay while the next page loads, so the height and the focus do too.
+    placeholderData: keepPreviousData,
   });
-  const title = t("departmentOverview.projects");
+  const title = t("departmentOverview.projectList");
 
   return (
     <WorkBlockCard title={title} count={query.data?.total}>
@@ -51,7 +55,7 @@ function ProjectList({ area }: { area: DepartmentAreaId }) {
       ) : !query.data?.total ? (
         <div className="p-3">
           <PageEmpty
-            message={`${t("departmentOverview.empty")} ${t("departmentOverview.emptyHint")}`}
+            message={`${t("departmentOverview.noProject")} ${t("departmentOverview.emptyHint")}`}
           />
         </div>
       ) : (
@@ -59,32 +63,42 @@ function ProjectList({ area }: { area: DepartmentAreaId }) {
           <RegisterTable
             label={title}
             rows={query.data.items}
-            emptyMessage={t("departmentOverview.empty")}
+            emptyMessage={t("departmentOverview.noProject")}
             columns={[
               {
                 header: t("operationalProjects.field.name"),
                 cell: (project) => (
                   <Link
                     to={projectHref(area, project, has, userId)}
-                    className="font-medium text-brand underline-offset-4 hover:underline"
+                    className="inline-flex items-center font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline pointer-coarse:min-h-11"
                   >
                     {project.name}
                   </Link>
                 ),
               },
-              { header: t("operationalProjects.field.code"), cell: (project) => project.code },
+              {
+                header: t("operationalProjects.field.code"),
+                cell: (project) => (
+                  <span className="inline-flex items-center break-all rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-xs font-semibold text-info-strong">
+                    {project.code}
+                  </span>
+                ),
+              },
               {
                 header: t("operationalProjects.field.customer"),
                 cell: (project) => project.customerName || "—",
               },
               {
                 header: t("operationalProjects.field.manager"),
-                cell: (project) => project.projectManagerName || "—",
+                cell: (project) => <PersonChip name={project.projectManagerName} size="xs" />,
               },
               {
                 header: t("operationalProjects.field.status"),
                 cell: (project) => (
-                  <Badge variant="outline">
+                  <Badge
+                    variant="outline"
+                    className={operationalProjectStatusClass[project.status]}
+                  >
                     {t(`operationalProjects.status.${project.status}`)}
                   </Badge>
                 ),
@@ -122,7 +136,7 @@ function OverviewBody({ area }: { area: DepartmentAreaId }) {
       <PageHeader title={t(`departmentOverview.title.${area}`)} />
       {blocks.length > 0 && (
         // As on the home page: blocks of counts share a row when there is room.
-        <div className="flex flex-wrap gap-4 [&>*]:min-w-0 [&>*]:basis-96 [&>*]:grow">
+        <div className="flex flex-wrap items-start gap-4 [&>*]:min-w-0 [&>*]:basis-96 [&>*]:grow">
           {blocks.map((block) => (
             <WorkBlock key={block.id} block={block} />
           ))}

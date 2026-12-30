@@ -130,7 +130,7 @@ it("says what to do when the person has no project", async () => {
   open("crm", ADMIN_PERMS.operationalProjects);
 
   expect(
-    await main().findByText("departmentOverview.empty departmentOverview.emptyHint"),
+    await main().findByText("departmentOverview.noProject departmentOverview.emptyHint"),
   ).toBeTruthy();
 });
 
@@ -156,6 +156,12 @@ it.each<[DepartmentAreaId, string, string]>([
 
   expect(projectHref(area, { id: 3, projectManagerUserId: 99 }, has, 7)).toBe(href);
   expect(projectHref(area, { id: 3 }, () => false, 7)).toBe("/admin/operational-projects/3");
+});
+
+it("opens the project page for a person with contract lines only", () => {
+  const has = (code: string) => code === ADMIN_PERMS.procurementContractLines;
+
+  expect(projectHref("procurement", { id: 3 }, has, 7)).toBe("/admin/operational-projects/3");
 });
 
 it("opens cash flow only for the project manager or for every-project viewers", () => {

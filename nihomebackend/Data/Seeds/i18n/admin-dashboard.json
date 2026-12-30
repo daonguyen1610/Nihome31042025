@@ -1032,20 +1032,20 @@
     "ja": "CM 部門の概要"
   },
   {
-    "key": "departmentOverview.projects",
+    "key": "departmentOverview.projectList",
     "category": "departmentOverview",
-    "vi": "Dự án của tôi",
-    "en": "My projects",
-    "zh": "我的项目",
-    "ja": "担当プロジェクト"
+    "vi": "Danh sách dự án",
+    "en": "Projects",
+    "zh": "项目列表",
+    "ja": "プロジェクト一覧"
   },
   {
-    "key": "departmentOverview.empty",
+    "key": "departmentOverview.noProject",
     "category": "departmentOverview",
-    "vi": "Bạn chưa được phân công dự án nào.",
-    "en": "You are not assigned to any project yet.",
-    "zh": "您尚未被分配到任何项目。",
-    "ja": "まだプロジェクトに割り当てられていません。"
+    "vi": "Chưa có dự án nào trong phạm vi của bạn.",
+    "en": "There is no project in your scope yet.",
+    "zh": "您的范围内暂无项目。",
+    "ja": "担当範囲のプロジェクトはまだありません。"
   },
   {
     "key": "departmentOverview.emptyHint",
