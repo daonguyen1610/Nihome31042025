@@ -33,12 +33,20 @@ self.addEventListener("fetch", (event) => {
       url.pathname === "/admin/construction/bch/qa-qc" &&
       url.searchParams.get("tab") === "punchlist"
     ) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
       event.respondWith(
-        fetch(request, { signal: controller.signal })
-          .catch(() => cached("/index.html"))
-          .finally(() => clearTimeout(timer)),
+        (async () => {
+          const shell = await cached("/index.html").catch(() => undefined);
+          if (!shell) return fetch(request);
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          try {
+            return await fetch(request, { signal: controller.signal });
+          } catch {
+            return shell;
+          } finally {
+            clearTimeout(timer);
+          }
+        })(),
       );
     }
   } else if (!url.search && assets.includes(url.pathname)) {

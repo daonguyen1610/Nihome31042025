@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
 import { isBlocked } from "@/lib/offline/queue";
 import { changes, currentOwner, pending } from "@/lib/offline/store";
@@ -13,7 +19,7 @@ import { PendingPhoto } from "@/pages/admin/construction/PunchPhotos";
 import { store, useAppDispatch, useAppSelector } from "@/store";
 import { logoutThunk } from "@/store/authSlice";
 
-export function PhotoSummary() {
+export function PhotoSummary({ capturing = false }: { capturing?: boolean }) {
   const { t } = useI18n();
   const { rows, other } = usePhotos();
   const [now, setNow] = useState(Date.now);
@@ -31,11 +37,12 @@ export function PhotoSummary() {
   const ageKey = days ? "offline.oldestDays" : hours ? "offline.oldestHours" : "offline.oldest";
   const summary = t(ageKey, { count: rows.length, minutes, hours, days });
   const blocked = rows.filter(isBlocked);
+  const blockedLabel = t("offline.blockedPhotos", { count: blocked.length });
   const first = rows.find((photo) => !isBlocked(photo));
 
   return (
-    <div className="mb-4 space-y-1 text-sm">
-      {first ? (
+    <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+      {first && !capturing ? (
         <Link
           className="block font-medium underline"
           to={`/admin/construction/bch/qa-qc?tab=punchlist&projectId=${first.projectId}`}
@@ -46,11 +53,21 @@ export function PhotoSummary() {
         <p role="status">{summary}</p>
       ) : null}
       {blocked.length > 0 && (
-        <ul className="divide-y">
-          {blocked.map((photo) => (
-            <PendingPhoto key={photo.operationId} photo={photo} />
-          ))}
-        </ul>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button size="sm" variant="outline" data-testid="blocked-photos">
+              {blockedLabel}
+            </Button>
+          </DialogTrigger>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>{blockedLabel}</DialogTitle>
+            <ul className="divide-y">
+              {blocked.map((photo) => (
+                <PendingPhoto key={photo.operationId} photo={photo} />
+              ))}
+            </ul>
+          </DialogContent>
+        </Dialog>
       )}
       {other && (
         <p role="status" data-testid="other-work">
@@ -78,9 +95,15 @@ export function PhotoSession() {
     const manifest = document.createElement("link");
     manifest.rel = "manifest";
     manifest.href = "/manifest.webmanifest";
-    document.head.append(manifest);
+    const theme = document.createElement("meta");
+    theme.name = "theme-color";
+    theme.content = "#D91E36";
+    document.head.append(manifest, theme);
     void navigator.serviceWorker?.register("/sw.js").catch(() => undefined);
-    return () => manifest.remove();
+    return () => {
+      manifest.remove();
+      theme.remove();
+    };
   }, [admin, userId]);
 
   useEffect(() => {
@@ -104,8 +127,8 @@ export function PhotoSession() {
 
   useEffect(() => {
     const check = () => {
-      if (tokenUserId(store.getState().auth.accessToken ?? "") !== currentOwner())
-        window.location.reload();
+      const tabOwner = tokenUserId(store.getState().auth.accessToken ?? "");
+      if (tabOwner && tabOwner !== currentOwner()) window.location.reload();
     };
     changes.addEventListener("change", check);
     window.addEventListener("pageshow", check);

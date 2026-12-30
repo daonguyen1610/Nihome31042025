@@ -5,7 +5,7 @@ import notificationReducer from "./notificationSlice";
 import { setSessionHandlers } from "@/lib/api";
 import { loadTokens, tokenUserId } from "@/lib/session";
 import { authApi } from "@/services/authApi";
-import { forgetProjects, notifyTabs } from "@/lib/offline/store";
+import { forgetOtherProjects, forgetProjects, notifyTabs } from "@/lib/offline/store";
 
 export const store = configureStore({
   reducer: {
@@ -16,8 +16,13 @@ export const store = configureStore({
 
 // Includes forced sign-out, expired credentials and a different login in this tab.
 let previousToken = store.getState().auth.accessToken;
+let signedInUser: number | undefined;
 store.subscribe(() => {
-  const token = store.getState().auth.accessToken;
+  const { accessToken: token, user } = store.getState().auth;
+  if (signedInUser !== user?.userId) {
+    signedInUser = user?.userId;
+    if (signedInUser) void forgetOtherProjects(signedInUser).catch(() => undefined);
+  }
   if (token === previousToken) return;
   const previous = tokenUserId(previousToken ?? "");
   previousToken = token;

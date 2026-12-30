@@ -17,13 +17,14 @@ import {
   readFile,
   renewClaim,
   replace,
+  save,
 } from "./store";
 
 const photoPermissions = [ADMIN_PERMS.constructionPunch, ADMIN_PERMS.constructionPunchManage];
 
 export async function permitted(userId: number, signal?: AbortSignal) {
   try {
-    const { data } = await rbacApi.getMyPermissions(signal);
+    const { data } = await rbacApi.getMyPermissions(signal, 20_000);
     const granted = photoPermissions.every((code) => data.permissions.includes(code));
     if (granted) return currentOwner() === userId;
   } catch (error) {
@@ -67,14 +68,26 @@ export async function openItems(projectId: number, signal?: AbortSignal) {
   }
 }
 
-export async function uploadPhoto(photo: Photo, signal: AbortSignal, directFile?: File) {
+export async function saveOrUpload(photo: Photo, file: File, onDirect: () => void) {
+  try {
+    await save(photo, file);
+    return "queued";
+  } catch {
+    if (!navigator.onLine || !photo.target) return "offline.storageFull";
+    onDirect();
+    return uploadPhoto(photo, new AbortController().signal, file);
+  }
+}
+
+async function uploadPhoto(photo: Photo, signal: AbortSignal, directFile?: File) {
   const { target, projectId } = photo;
   if (!(await permitted(photo.userId, signal))) return "offline.accessLost";
   try {
     const { data: item } = await constructionApi.getPunchItem(target.id, signal);
     if (!canAttach(item, projectId)) return "offline.needsReview";
     if (item.reopenCount !== target.reopenCount) return "punch.evidence.cycleChanged";
-    const file = directFile ?? (await readFile(photo));
+    const file = directFile ?? (await readFile(photo).catch(() => undefined));
+    if (!file) return "offline.needsReview";
     const owner = { userId: photo.userId, operationId: photo.operationId };
     const response = await constructionApi.addPunchEvidence(
       target.id,

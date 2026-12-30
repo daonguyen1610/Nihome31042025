@@ -16,7 +16,8 @@ import { PhotoInput, PhotoQueue } from "./PunchPhotos";
 
 function needsHomeScreen() {
   return (
-    /iPhone|iPod|iPad/.test(navigator.userAgent) &&
+    (/iPhone|iPod|iPad/.test(navigator.userAgent) ||
+      (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) &&
     !(navigator as Navigator & { standalone?: boolean }).standalone &&
     !window.matchMedia("(display-mode: standalone)").matches
   );
@@ -143,8 +144,17 @@ export function OfflinePunch() {
 
   useEffect(() => {
     const reconnect = () => setReconnected(true);
+    const retry = () => {
+      if (!document.hidden && navigator.onLine) reconnect();
+    };
+    const timer = window.setInterval(retry, 60_000);
     window.addEventListener("online", reconnect);
-    return () => window.removeEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", retry);
+    };
   }, []);
 
   useEffect(() => {
@@ -158,7 +168,7 @@ export function OfflinePunch() {
   return (
     <main className="admin-scope construction-touch min-h-screen space-y-4 bg-card p-4 text-sm">
       <h1 className="text-2xl font-semibold">{t("offline.photos")}</h1>
-      {userId && <PhotoSummary />}
+      {userId && <PhotoSummary capturing={capturing} />}
       {userId && project ? (
         <>
           {projects.length > 1 && (
@@ -169,6 +179,7 @@ export function OfflinePunch() {
                   variant="outline"
                   className="h-auto whitespace-normal text-left"
                   aria-pressed={entry === project}
+                  disabled={capturing}
                   onClick={() =>
                     setParams({ tab: "punchlist", projectId: String(entry.projectId) })
                   }
@@ -199,6 +210,7 @@ export function OfflinePunch() {
           )}
         </p>
       )}
+      {userId && <PhotoQueue />}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => location.reload()}>
           {t("common.retry")}

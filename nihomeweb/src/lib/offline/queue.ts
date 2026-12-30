@@ -76,7 +76,7 @@ export function failure(
   if (
     !status ||
     status === 408 ||
-    (status === 409 && code === "PUNCH_CHANGED") ||
+    (status === 409 && (code === "PUNCH_CHANGED" || code === "UPLOAD_TOO_MANY_SESSIONS")) ||
     status === 429 ||
     status >= 500 ||
     code === "UPLOAD_NOT_READY"

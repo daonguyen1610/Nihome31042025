@@ -33,12 +33,14 @@ function png(side: number) {
 
 test.afterEach(endAddedProjectMembers);
 
+const uploadInterruptions = ["multipart", "second chunk", "lost receipt"];
 const scenarios = [
-  "multipart",
-  "second chunk",
-  "lost receipt",
+  ...uploadInterruptions,
   "reopen",
   "account switch",
+  "session expiry",
+  "switch project before save",
+  "second photo before save",
   "loss of project access",
   "reconnect before save",
   "reconnect with camera open",
@@ -54,21 +56,26 @@ for (const interruption of scenarios) {
     test.slow();
     const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
     const customerId = await createOwnCustomer(api, headers, "Punch");
-    const design = await createDesignProject(api, {
-      headers,
-      customerId,
-      projectManagerUserId: await seededUserId(api, headers, TEST_USERS.pm),
-      name: `Punch offline ${Date.now()}`,
-    });
-    const projectId = await getOperationalProjectId(api, headers, design);
-    await addProjectMember(
-      api,
-      headers,
-      projectId,
-      TEST_USERS.siteQaQc,
-      "SiteEngineer",
-      "KS QA/QC",
-    );
+    const projectManagerUserId = await seededUserId(api, headers, TEST_USERS.pm);
+    const createProject = async (name: string) => {
+      const design = await createDesignProject(api, {
+        headers,
+        customerId,
+        projectManagerUserId,
+        name,
+      });
+      const project = await getOperationalProjectId(api, headers, design);
+      await addProjectMember(
+        api,
+        headers,
+        project,
+        TEST_USERS.siteQaQc,
+        "SiteEngineer",
+        "KS QA/QC",
+      );
+      return project;
+    };
+    const projectId = await createProject(`Punch offline ${Date.now()}`);
     const actor = { Authorization: `Bearer ${await loginAs(TEST_USERS.siteQaQc)}` };
     const title = `Wall crack ${Date.now()}`;
     const created = await api.post("/api/punch-items", {
@@ -83,7 +90,15 @@ for (const interruption of scenarios) {
         (r) => r.url().endsWith(evidence) && r.request().method() === "POST" && r.status() === 204,
       );
     await loginInBrowserAs(page, TEST_USERS.siteQaQc);
-    const url = `/admin/construction/bch/qa-qc?tab=punchlist&projectId=${projectId}`;
+    const punchList = "/admin/construction/bch/qa-qc?tab=punchlist";
+    const url = `${punchList}&projectId=${projectId}`;
+    const switchProject = interruption === "switch project before save";
+    if (switchProject) {
+      const otherId = await createProject(`Other site ${Date.now()}`);
+      await page.goto(`${punchList}&projectId=${otherId}`);
+      await page.getByTestId("prepare-punch").click();
+      await expect(page.getByTestId("punch-prepared")).toContainText("Other site");
+    }
     await page.goto(url);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await page.getByTestId("prepare-punch").click();
@@ -91,7 +106,9 @@ for (const interruption of scenarios) {
 
     const reconnect = interruption.startsWith("reconnect");
     const accessLost = interruption === "loss of project access";
-    if (interruption === "account switch" || interruption === "reopen" || reconnect || accessLost) {
+    const expired = interruption === "session expiry";
+    const secondPhoto = interruption === "second photo before save";
+    if (!uploadInterruptions.includes(interruption)) {
       await context.setOffline(true);
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.locator("#capture-punch").click();
@@ -123,7 +140,23 @@ for (const interruption of scenarios) {
         ]);
         return;
       }
-      await page.locator('input[capture="environment"]').setInputFiles(photo);
+      const camera = page.locator('input[capture="environment"]');
+      await camera.setInputFiles(photo);
+      const otherProject = page.getByRole("button", { name: /Other site/ });
+      const take = page.getByRole("button", { name: /chụp ảnh|take photo/i });
+      const pick = page.getByRole("button", { name: /chọn ảnh|choose photo/i });
+      await expect(page.getByTestId("save-photo")).toBeVisible();
+      if (switchProject) await expect(otherProject).toBeDisabled();
+      if (secondPhoto) {
+        await expect(take).toBeDisabled();
+        await expect(pick).toBeDisabled();
+        await camera.setInputFiles({ ...photo, name: "second.png" });
+        await page.locator('input[type="file"]:not([capture])').setInputFiles({
+          ...photo,
+          buffer: Buffer.from("invalid"),
+        });
+        await expect(page.getByText(photo.name, { exact: true })).toBeVisible();
+      }
       if (interruption === "account switch") {
         await page.evaluate(() => {
           navigator.storage.estimate = async () => ({ quota: 100, usage: 100 });
@@ -136,9 +169,23 @@ for (const interruption of scenarios) {
       await page.getByTestId("save-photo").click();
       const pending = page.getByTestId("pending-photo");
       await expect(pending).toContainText("private.png");
+      if (switchProject) {
+        await otherProject.click();
+        await expect(page.getByTestId("punch-prepared")).toContainText("Other site");
+        await page.getByRole("button", { name: /Punch offline/ }).click();
+        await expect(pending).toContainText(title);
+        return;
+      }
+      if (secondPhoto) {
+        await expect(take).toBeEnabled();
+        await expect(pick).toBeEnabled();
+        await expect(pending).toHaveCount(1);
+        return;
+      }
       if (accessLost) {
         await endAddedProjectMembers();
         await context.setOffline(false);
+        await page.getByTestId("blocked-photos").click();
         await expect(pending).toContainText(/không truy cập được|access unavailable/i);
         await expect(pending).not.toContainText(title);
         await expect(pending).not.toContainText(photo.name);
@@ -165,8 +212,19 @@ for (const interruption of scenarios) {
         await expect(pending).toContainText(/đã mở lại|reopened/i);
         expect((await (await api.get(evidence, { headers: actor })).json()).files).toHaveLength(0);
       } else {
-        await page.getByTestId("offline-logout").click();
-        await page.getByTestId("keep-photos").click();
+        if (expired) {
+          // Expiry while the app is closed bypasses the logout handler.
+          await page.goto("about:blank");
+          await context.clearCookies();
+          await page.goto(url, { waitUntil: "domcontentloaded" });
+          await expect(
+            page.getByText(/đăng nhập lại bằng tài khoản đã lưu|sign in again/i),
+          ).toBeVisible();
+          await expect(page.getByTestId("punch-prepared")).toHaveCount(0);
+        } else {
+          await page.getByTestId("offline-logout").click();
+          await page.getByTestId("keep-photos").click();
+        }
         await expect(pending).toHaveCount(0);
         await context.setOffline(false);
         await page.waitForURL(/\/login/);
@@ -176,14 +234,25 @@ for (const interruption of scenarios) {
             posts.push(request.url());
         });
         await loginInBrowserAs(page, TEST_USERS.pm);
-        await page.goto("/admin/construction/bch/qa-qc?tab=punchlist");
+        await page.goto(punchList);
         await expect(page.getByTestId("other-work")).toBeVisible();
         await expect(page.getByText("private.png", { exact: false })).toHaveCount(0);
         await expect(pending).toHaveCount(0);
         await loginInBrowserAs(page, TEST_USERS.siteQaQc);
         expect(posts).toEqual([]);
         const received = waitForUpload();
-        await page.goto(url);
+        if (expired) {
+          await context.setOffline(true);
+          await page.goto(url, { waitUntil: "domcontentloaded" });
+          await expect(pending).toContainText(photo.name);
+          await expect(page.getByTestId("punch-prepared")).toHaveCount(0);
+          const actions = [/rút ảnh|withdraw/i, /lưu ra máy|save a copy/i, /bỏ ảnh|discard photo/i];
+          for (const name of actions)
+            await expect(pending.getByRole("button", { name })).toBeEnabled();
+          await context.setOffline(false);
+        } else {
+          await page.goto(url);
+        }
         await received;
         await expect(pending).toHaveCount(0);
         await expect(page.getByTestId("punch-prepared")).toHaveCount(0);

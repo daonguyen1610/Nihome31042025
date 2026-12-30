@@ -1,6 +1,6 @@
 import { loadTokens, tokenUserId } from "@/lib/session";
 import { randomId } from "@/lib/randomId";
-import { isSending, nextPhoto, type Photo, type Project } from "./queue";
+import { isPhoto, isSending, nextPhoto, type Photo, type Project } from "./queue";
 
 export const currentOwner = () => tokenUserId(loadTokens()?.accessToken ?? "");
 export const changes = new EventTarget();
@@ -93,6 +93,16 @@ export async function forgetProjects(userId: number) {
   changed();
 }
 
+export async function forgetOtherProjects(userId: number) {
+  await transaction(["projects"], "readwrite", (tx) => {
+    if (currentOwner() !== userId) return;
+    const store = tx.objectStore("projects");
+    const own = range(userId);
+    store.delete(IDBKeyRange.upperBound(own.lower, true));
+    store.delete(IDBKeyRange.lowerBound(own.upper, true));
+  });
+}
+
 export async function denyAccess(userId: number, projectId?: number) {
   await transaction(["projects", "photos"], "readwrite", (tx) => {
     tx.objectStore("projects").delete(projectId ? [userId, projectId] : range(userId));
@@ -134,16 +144,18 @@ export async function save(photo: Photo, file: File) {
   changed();
 }
 
-export function readFile(photo: Photo) {
-  return transaction<File>(["bytes"], "readonly", (tx, finish) => {
+export async function readFile(photo: Photo) {
+  const file = await transaction<File>(["bytes"], "readonly", (tx, finish) => {
     const request = tx.objectStore("bytes").get(key(photo));
     request.onsuccess = () => {
-      if (!request.result || currentOwner() !== photo.userId) return tx.abort();
+      if (!(request.result instanceof Blob) || currentOwner() !== photo.userId) return tx.abort();
       finish(
         new File([request.result], photo.name, { type: photo.type, lastModified: photo.modified }),
       );
     };
   });
+  if (!(await isPhoto(file)) || currentOwner() !== photo.userId) throw new Error();
+  return file;
 }
 
 // A stale tab cannot remove or redirect a photo another tab has already claimed.
