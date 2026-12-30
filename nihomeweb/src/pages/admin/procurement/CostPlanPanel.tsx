@@ -278,7 +278,7 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
                   key={key}
                   numeric={index >= 2}
                   sticky={key === "code"}
-                  className="min-w-20 max-w-40 whitespace-normal bg-workspace py-2"
+                  className="min-w-16 max-w-36 whitespace-normal bg-workspace py-2"
                 >
                   {t(`costPlan.column.${key}`)}
                 </TableHead>
@@ -303,7 +303,7 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
                     onClick={() => setSelectedKey(lineKey(line))}
                     className="cursor-pointer"
                   >
-                    <TableCell sticky className="min-w-28 max-w-36">
+                    <TableCell sticky className="min-w-24 max-w-36">
                       <Button
                         variant="link"
                         className="h-auto max-w-full whitespace-normal px-0 text-left font-mono underline [overflow-wrap:anywhere]"
@@ -317,14 +317,18 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
                         </p>
                       )}
                     </TableCell>
-                    <TableCell className="min-w-44">
+                    <TableCell className="min-w-36">
                       {line.description}
                       {line.unit && <span className="text-muted-foreground"> ({line.unit})</span>}
                       {/* The quantity columns are off screen on a phone. */}
-                      <p className="text-sm text-muted-foreground sm:hidden">
-                        {t("costPlan.column.current")}: {number.format(line.currentQuantity)} ·{" "}
-                        {t("costPlan.column.bought")}: {number.format(line.boughtQuantity)}
-                      </p>
+                      <div className="text-sm text-muted-foreground sm:hidden">
+                        <p>
+                          {t("costPlan.column.current")}: {number.format(line.currentQuantity)}
+                        </p>
+                        <p>
+                          {t("costPlan.column.bought")}: {number.format(line.boughtQuantity)}
+                        </p>
+                      </div>
                       {line.mixedSources && (
                         <p className="text-sm text-warning-strong">{t("costPlan.warning.mixed")}</p>
                       )}
