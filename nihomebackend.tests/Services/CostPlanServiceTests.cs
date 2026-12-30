@@ -24,7 +24,9 @@ public sealed class CostPlanServiceTests
             .ReturnsAsync(true);
         _project = new OperationalProject
         {
-            Code = "PJ-A", Name = "Nhà xưởng", Customer = new Customer { Name = "Công ty Tân Phúc" },
+            Code = "PJ-A",
+            Name = "Nhà xưởng",
+            Customer = new Customer { Name = "Công ty Tân Phúc" },
         };
         _db.ProjectBoqRevisions.Add(new ProjectBoqRevision
         {
@@ -39,7 +41,11 @@ public sealed class CostPlanServiceTests
 
     private static ProjectBoqLine BoqLine(string code, decimal quantity) => new()
     {
-        ItemCode = code, Description = code, Unit = "kg", SheetName = "Kết cấu", ApprovedQuantity = quantity,
+        ItemCode = code,
+        Description = code,
+        Unit = "kg",
+        SheetName = "Kết cấu",
+        ApprovedQuantity = quantity,
     };
 
     private static ProjectCostLine Line(string code, decimal current, decimal bought, decimal? amount = 1_000_000m,
@@ -141,9 +147,14 @@ public sealed class CostPlanServiceTests
         if (signed)
             _db.Contracts.Add(new Contract
             {
-                ContractNumber = "HD-BAN", Customer = _project.Customer, OperationalProject = _project,
-                Direction = ContractDirection.Upstream, Type = ContractType.Construction,
-                Status = ContractStatus.Signed, Value = 1m, Currency = "VND",
+                ContractNumber = "HD-BAN",
+                Customer = _project.Customer,
+                OperationalProject = _project,
+                Direction = ContractDirection.Upstream,
+                Type = ContractType.Construction,
+                Status = ContractStatus.Signed,
+                Value = 1m,
+                Currency = "VND",
             });
         if (keptFile)
             _db.ProjectBoqRevisions.Add(new ProjectBoqRevision

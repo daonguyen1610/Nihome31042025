@@ -42,8 +42,8 @@ public sealed class CostPlanService(AppDbContext db, IPermissionService permissi
                 ? Math.Round(line.BoughtQuantity / line.CurrentQuantity * 100, 1, MidpointRounding.AwayFromZero)
                 : (decimal?)null;
             var projected = showSpend ? line.Projected : (decimal?)null;
+            // A BOQ file can list an item with no quantity; only an item no file lists was added by VOs.
             var kind = !line.InBoq ? CostPlanLineKinds.Outside
-                // A BOQ file can list an item with no quantity; only an item no file lists was added by VOs.
                 : line.OriginalQuantity == 0 && !place.Uploaded ? CostPlanLineKinds.Variation
                 : CostPlanLineKinds.Boq;
             // A partly priced item has too small an amount to divide or to compare with.
@@ -54,21 +54,22 @@ public sealed class CostPlanService(AppDbContext db, IPermissionService permissi
             var missingPrice = line.PartialBudget || line.InBoq && line.CurrentBudget == null;
             // Contract and QS amounts are each rounded to the đồng, so allow one đồng per contract.
             var overMoney = line.InBoq && projected > limit + Math.Max(line.Sources.Count, 1);
+            // Anything bought beyond the plan, including with no plan at all. Money is null without the right.
+            // Without a BOQ there is no plan to go over.
+            var overPlan = report.HasApprovedBoq &&
+                (line.BoughtQuantity > Math.Max(line.CurrentQuantity, 0) || overMoney);
             return new CostPlanLine(line.ItemCode, line.Description, line.Unit, place.Sheet, place.Group, kind,
                 line.OriginalQuantity, line.CurrentQuantity, line.UnconfirmedQuantity,
                 line.CurrentQuantity == 0 || amount == null
                     ? null
                     : Math.Round(amount.Value / line.CurrentQuantity, 0, MidpointRounding.AwayFromZero),
-                line.CurrentBudget, line.BoughtQuantity, line.PendingQuantity, percent, projected,
-                // Anything bought beyond the plan, including with no plan at all. Money is null without the right.
-                // Without a BOQ there is no plan to go over.
-                report.HasApprovedBoq &&
-                    (line.BoughtQuantity > Math.Max(line.CurrentQuantity, 0) || overMoney),
+                line.CurrentBudget, line.BoughtQuantity, line.PendingQuantity, percent, projected, overPlan,
                 supplied && line.Sources.Any(x => x.Signed && x.Type == ContractType.Subcontract),
                 missingPrice,
                 showContracts
                     ? line.Sources.Select(x => new CostPlanContract(x.ContractId, x.ContractNumber, x.Counterparty,
-                        x.Signed, x.Ordered, x.Delivered) { Cancelled = x.Cancelled }).ToList()
+                        x.Signed, x.Ordered, x.Delivered)
+                    { Cancelled = x.Cancelled }).ToList()
                     : null)
             {
                 Basis = showSpend && line.Basis != CostBasis.Contract ? line.Basis.ToString() : null,
@@ -190,7 +191,11 @@ public sealed class CostPlanService(AppDbContext db, IPermissionService permissi
             .ThenByDescending(x => x.ProjectBoqRevision.RevisionNumber).ThenBy(x => x.SortOrder)
             .Select(x => new
             {
-                x.ItemCode, x.Unit, x.SheetName, x.GroupName, x.SortOrder,
+                x.ItemCode,
+                x.Unit,
+                x.SheetName,
+                x.GroupName,
+                x.SortOrder,
                 Uploaded = !db.VariationOrders.Any(order => order.ResultBoqRevisionId == x.ProjectBoqRevisionId),
             })
             .ToListAsync(ct))
