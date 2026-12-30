@@ -212,11 +212,8 @@ public sealed class ScheduleExtensionService(
     // Readers of the request download its evidence, so the requester attaches only what they can read.
     private async Task EnsureReadableAsync(int projectId, int userId, IReadOnlyCollection<long> evidence, CancellationToken ct)
     {
-        if (evidence.Count == 0) return;
-        var canSeeAll = await permissions.HasAsync(userId, "operations.projects.view.all", ct);
-        var readable = await documents.ListAsync(projectId, userId, canSeeAll, ct) ?? [];
-        if (!evidence.All(readable.Select(x => x.Id).ToHashSet().Contains))
-            throw Error("Chỉ đính kèm được tài liệu dự án mà bạn được quyền xem.");
+        if (!await documents.CanReadAllAsync(permissions, projectId, userId, evidence, ct))
+            throw new ConstructionOperationException(ProjectDocumentReadability.Message, ProjectDocumentReadability.Code);
     }
 
     private static List<long> EvidenceOf(ScheduleExtensionRequest entity) =>

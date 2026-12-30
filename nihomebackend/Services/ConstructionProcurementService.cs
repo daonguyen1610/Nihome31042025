@@ -13,6 +13,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
             x.SourceSlot != LockedRecordPdfs.Slot &&
             // Contract and finance files are not proof of delivery, and their names are not for Supply (008 FR-010).
             !ProjectDocumentService.FinanceFolders.Contains(x.Category) &&
+            !db.HseViolationEvidences.Any(e => e.ProjectDocumentId == x.Id && e.Kind == HseEvidenceKind.FineDocument) &&
             x.DesiredOperation != ProjectDocumentDesiredOperation.Delete && x.SyncStatus != ProjectDocumentSyncStatus.Deleted)
             .OrderBy(x => x.OriginalFileName)
             .Select(x => new ConstructionSupplyDocumentResponse(x.Id, x.OriginalFileName)).ToListAsync(ct);
@@ -113,6 +114,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
         var evidence = await db.ProjectDocuments.SingleOrDefaultAsync(x => x.Id == request.DocumentId &&
             x.OperationalProjectId == projectId && x.DeletedAt == null && x.SourceSlot != LockedRecordPdfs.Slot &&
             !ProjectDocumentService.FinanceFolders.Contains(x.Category) &&
+            !db.HseViolationEvidences.Any(e => e.ProjectDocumentId == x.Id && e.Kind == HseEvidenceKind.FineDocument) &&
             x.DesiredOperation != ProjectDocumentDesiredOperation.Delete && x.SyncStatus != ProjectDocumentSyncStatus.Deleted, ct);
         if (evidence is null)
             throw new ConstructionOperationException("Supply evidence must be an active document in this project.");

@@ -766,6 +766,21 @@ public sealed class OperationalProjectDocumentsControllerTests(
     }
 
     [Fact]
+    public async Task ProjectManagerWithoutPaymentView_UploadsIntoTheFinanceFolders()
+    {
+        var pmId = await WithDbAsync(db => db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
+            .Select(user => user.Id).SingleAsync());
+        var projectId = await CreateProjectAsync(pmId);
+        await AuthenticateAsAsync("PM");
+
+        using var content = CreateUploadContent("Finance", "payment.pdf", PdfBytes);
+        var upload = await SendUploadAsync(projectId, content);
+
+        upload.StatusCode.Should().Be(HttpStatusCode.Created, await upload.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task DocumentFromDifferentProject_ReturnsNotFoundAndLeavesBothRowsUnchanged()
     {
         await AuthenticateAsAsync("SUPER_ADMIN");

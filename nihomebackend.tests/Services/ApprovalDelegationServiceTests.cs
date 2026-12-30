@@ -147,7 +147,7 @@ public class ApprovalDelegationServiceTests
 
         var permissions = new PermissionService(db);
         var pending = new PendingApprovalService(db, permissions, null!, null!, null!);
-        var operations = new ConstructionOperationsService(db, null!, permissions);
+        var operations = new ConstructionOperationsService(db, null!, permissions, ProjectDocumentsFake.Readable());
         var service = new ApprovalDelegationService(db, pending, permissions, null!, new NoOpAuditLogger(),
             NullLogger<ApprovalDelegationService>.Instance, null!, null!, new ProjectAccessService(db, permissions));
 

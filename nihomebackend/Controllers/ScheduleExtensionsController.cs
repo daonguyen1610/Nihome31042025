@@ -105,6 +105,6 @@ public sealed class ScheduleExtensionsController(IScheduleExtensionService servi
             if (value is null) return NotFound();
             return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value);
         }
-        catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (ConstructionOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message }); }
     }
 }

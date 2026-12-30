@@ -15,6 +15,8 @@ public sealed class ConstructionProcurementServiceTests
         db.ProjectDocuments.AddRange(ordinary, new ProjectDocument { OperationalProjectId = 1, SourceSlot = "locked-pdf" },
             new ProjectDocument { OperationalProjectId = 1, Category = ProjectDocumentCategory.FinanceContracts },
             new ProjectDocument { OperationalProjectId = 1, Category = ProjectDocumentCategory.Finance });
+        var fine = new ProjectDocument { OperationalProjectId = 1, Category = ProjectDocumentCategory.Hse };
+        db.HseViolationEvidences.Add(new HseViolationEvidence { ProjectDocument = fine, Kind = HseEvidenceKind.FineDocument });
         await db.SaveChangesAsync();
 
         var documents = await new ConstructionProcurementService(db).DocumentsAsync(1, default);

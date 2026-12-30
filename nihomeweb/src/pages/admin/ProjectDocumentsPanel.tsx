@@ -591,6 +591,11 @@ export default function ProjectDocumentsPanel({
                 ))}
               </SelectContent>
             </Select>
+            {uploadCategories.length < categories.length ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("operationalProjects.documents.financeFolderHint")}
+              </p>
+            ) : null}
           </div>
           <Button onClick={() => void upload()} disabled={uploading || files.length === 0}>
             {uploading ? (

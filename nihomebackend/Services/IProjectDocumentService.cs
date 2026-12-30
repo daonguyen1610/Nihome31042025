@@ -8,6 +8,22 @@ namespace NihomeBackend.Services;
 public delegate Task<bool> ClearDriveFolderAccess(
     ProjectDocument document, ProjectDriveFolder target, CancellationToken ct);
 
+/// <summary>Records open their evidence to their readers, so a person attaches only what they can read (008 FR-010).</summary>
+public static class ProjectDocumentReadability
+{
+    public const string Code = "PROJECT_DOCUMENT_NOT_READABLE";
+    public const string Message = "Chỉ đính kèm được tài liệu dự án mà bạn được quyền xem.";
+
+    public static async Task<bool> CanReadAllAsync(this IProjectDocumentService documents, IPermissionService permissions,
+        int projectId, int userId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
+    {
+        if (documentIds.Count == 0) return true;
+        var canSeeAll = await permissions.HasAsync(userId, "operations.projects.view.all", ct);
+        var readable = await documents.ListAsync(projectId, userId, canSeeAll, ct) ?? [];
+        return documentIds.All(readable.Select(x => x.Id).ToHashSet().Contains);
+    }
+}
+
 public sealed class ProjectDocumentValidationException(string message, string? code = null) : Exception(message)
 {
     public string? Code { get; } = code;
