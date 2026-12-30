@@ -35,7 +35,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | BOQ dự thầu tự chuyển thành BOQ hợp đồng khi ký hợp đồng bán ra (#658 B8) | Implemented | FR-002a; quyết định của chủ sở hữu ngày 15/12/2026; nút Chuyển thành BOQ hợp đồng còn làm đường dự phòng |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
 | Dòng BOQ chia sub-tab theo sheet Excel ở trang chi tiết BOQ, BOQ dự án, nhóm công việc và báo giá; bảng cuộn trong khung riêng (#712) | Implemented | FR-030 đến FR-032a; không đổi quyền hay quy tắc nghiệp vụ |
-| Mức trần BOQ cho hợp đồng mua vào loại cung ứng và thầu phụ: đơn giá và khối lượng cộng dồn so với BOQ hợp đồng, ADMIN chọn cảnh báo hay chặn, kiểm lúc gửi duyệt và lúc trao thầu RFQ (#643) | Implemented | FR-033 đến FR-038; chỉ phần mức trần. % khối lượng làm tiến độ, dashboard và BOQ theo mẫu chủ đầu tư vẫn chờ mẫu BOQ/dự chi của NICON |
+| Mức trần BOQ cho hợp đồng mua vào loại cung ứng và thầu phụ: đơn giá và khối lượng cộng dồn so với BOQ hợp đồng, ADMIN chọn cảnh báo hay chặn, kiểm lúc gửi duyệt và lúc trao thầu RFQ (#643) | Implemented | FR-033 đến FR-038; chỉ phần mức trần. % khối lượng làm tiến độ, dashboard và BOQ theo mẫu chủ đầu tư vẫn chờ mẫu BOQ của NICON; Dự chi theo FR-066 đến FR-071 |
 | Mẫu BOQ thứ bảy theo 18 cột của file mẫu gửi ở #643 (bình luận ngày 17/12/2026) | Implemented | FR-039 đến FR-046, kể cả việc gửi duyệt BOQ còn dòng chưa có giá khi người gửi xác nhận (FR-045). Các câu hỏi mở của mẫu này được chốt ngày 18/12/2026, chủ sở hữu ủy quyền cho đánh giá nghiệp vụ trên bằng chứng NICON; xem từng FR |
 | RFQ, cổng báo giá nhà cung cấp, so sánh, chọn nhà cung cấp | Implemented | Trưởng bộ phận Cung ứng kiểm tra, PM dự án hoặc Ban giám đốc duyệt theo hạn mức A (FR-018). Thiếu số báo giá tối thiểu (FR-008a) cần giải trình và tài liệu. |
 | Yêu cầu vật tư, hạn mức A | Implemented | MR do PM, Cung ứng, Trưởng bộ phận Cung ứng lập trực tiếp, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt |
@@ -602,6 +602,11 @@ Cung ứng, Phòng CM và PM mở một dự án và thấy từng hạng mục 
 5. **Given** người không có `proc.contract-lines.view`, **Then** không nhận tiền đã mua; **Given** người không có `crm.contracts.view`, **Then** không nhận số hợp đồng và tên nhà cung cấp.
 6. **Given** dự án chưa ký hợp đồng bán ra, **Then** màn hình nói còn thiếu hợp đồng đã ký, không hiện bảng rỗng không lời giải thích.
 7. **Given** người không xem được dự án, **When** gọi API, **Then** nhận "không tìm thấy".
+8. **Given** Dự chi của một mã bị VO giảm về 0 và đã mua 5, **Then** dòng được cảnh báo và hiện khi lọc "chỉ hiện mục vượt".
+9. **Given** dự án đã ký hợp đồng bán ra nhưng BOQ hợp đồng chưa duyệt, hoặc BOQ theo Mẫu BOQ khác, **Then** màn hình nói đúng phần còn thiếu.
+10. **Given** BOQ được tải lại với khối lượng khác sau khi bản gốc đã chốt, **Then** màn hình báo hạn mức yêu cầu vật tư đang khác Dự chi và dẫn tới trang Phát sinh.
+11. **Given** người không có `proc.contract-lines.view`, **When** xuất Excel, **Then** file không có cột chi phí dự kiến và lần xuất có trong nhật ký.
+12. **Given** cùng một dự án, **Then** tiền Dự chi hiện hành và chi phí dự kiến bằng số ở báo cáo chi phí của Tài chính.
 
 ### Edge Cases
 
@@ -675,7 +680,7 @@ Cung ứng, Phòng CM và PM mở một dự án và thấy từng hạng mục 
 - Q: BOQ có phiên bản mới thì khối lượng cộng dồn tính thế nào? → A: Gộp theo mã hạng mục trên mọi phiên bản BOQ đã duyệt của dự án; mức trần lấy khối lượng và đơn giá của phiên bản hiện hành.
 - Q: BOQ tính bằng USD thì so đơn giá thế nào? → A: Đổi đơn giá ngân sách sang VND theo tỷ giá USD/VND ADMIN đã cấu hình.
 - Q: Hợp đồng từ trao thầu RFQ không sửa được dòng thì Chặn xử lý thế nào? → A: Chặn ngay lúc trao thầu RFQ.
-- Phạm vi phần này của #643: chỉ mức trần. Phần "% khối lượng đã nghiệm thu" và dashboard tiến độ dự án của #644 nằm ở `specs/001-projects/spec.md` (FR-064 đến FR-071), chỉ để xem, không tính chậm hay cảnh báo. BOQ theo mẫu chủ đầu tư chờ mẫu BOQ/dự chi của NICON, giữ **Target** ở "Yêu cầu khách hàng chưa giao".
+- Phạm vi phần này của #643: chỉ mức trần. Phần "% khối lượng đã nghiệm thu" và dashboard tiến độ dự án của #644 nằm ở `specs/001-projects/spec.md` (FR-064 đến FR-071), chỉ để xem, không tính chậm hay cảnh báo. BOQ theo mẫu chủ đầu tư chờ mẫu BOQ của NICON, giữ **Target** ở "Yêu cầu khách hàng chưa giao".
 
 ### Session 2026-12-15 (#658 B8)
 
@@ -716,12 +721,22 @@ Quyết định ủy quyền (NICON đã ủy quyền).
 
 ### Session 2026-12-30 (#951, Dự chi)
 
-Quyết định theo ủy quyền (Opus 5.6). Góp ý NICON là `docs/Nicon/MoMs/2026-12-30/Phan_hoi_web_Nicon_30-12-2026.md`, B17, B18, B22.
+Quyết định theo ủy quyền (Opus 5.6). Góp ý NICON là `docs/Nicon/MoMs/2026-12-30/Phan_hoi_web_Nicon_30-12-2026.md`, B17, B18, B24.
 
-- Q: Dự chi có phải hồ sơ mới cần tạo và duyệt không? → A: Không. Đó là BOQ hợp đồng đã duyệt cộng VO, tự có.
-- Q: VO nội bộ và VO chủ đầu tư chưa xác nhận có vào Dự chi không? → A: Có, và hiện riêng phần chưa xác nhận.
-- Q: Có đơn giá dự chi riêng không? → A: Không. Giữ đơn giá BOQ hợp đồng, màn hình ghi đây chưa phải giá vốn.
-- Q: Cảnh báo hay chặn? → A: Chỉ cảnh báo. Việc chặn vẫn ở FR-019 và FR-033 đến FR-038.
+- Q: Dự chi có phải hồ sơ mới cần tạo và duyệt không? → A: Không. Đó là BOQ hợp đồng đã duyệt cộng VO. Một hồ sơ riêng sẽ chép lại BOQ rồi lệch dần khỏi nó, và thêm một bước duyệt cho số đã được duyệt.
+- Q: VO nội bộ và VO chủ đầu tư chưa xác nhận có vào Dự chi không? → A: Có, và hiện riêng phần chưa xác nhận. Công trường vẫn phải mua cho phần đó; bỏ ra thì mọi lần mua đúng đều bị báo vượt.
+- Q: Có đơn giá dự chi riêng không? → A: Không. Một cột giá riêng cần người nhập cho từng dòng mà NICON chưa giao ai. Giữ đơn giá BOQ hợp đồng, màn hình ghi đây chưa phải giá vốn. Ba cột Dự trù của mẫu BMA (FR-044) không dùng ở đây vì không có đơn vị tiền hay khối lượng và file mẫu để trống.
+- Q: Cảnh báo hay chặn? → A: Chỉ cảnh báo. Việc chặn đã có ở FR-019 (yêu cầu vật tư) và FR-033 đến FR-038 (hợp đồng), chặn thêm ở màn xem thì không có thao tác nào để chặn.
+- Q: Có cấp thêm quyền xem tiền cho Phòng CM không? → A: Không đổi quyền mặc định. Cảnh báo theo khối lượng đủ cho việc theo dõi; ADMIN cấp `proc.contract-lines.view` khi muốn Phòng CM thấy tiền.
+
+Giới hạn đã biết:
+
+- Một mã có cả hợp đồng cung ứng và thầu phụ có thể được đếm hai lần; màn hình ghi chú dòng đó.
+- Dự án có hai hợp đồng bán ra có BOQ riêng: Dự chi cộng cả hai, còn yêu cầu vật tư chỉ theo phiên bản duyệt mới nhất.
+- Báo giá chép dòng và giá của BOQ, nên đơn giá BOQ có thể là giá bán. Lãi lỗ xem ở báo cáo của Tài chính (007).
+- Hàng trả lại nhà cung cấp chỉ giảm số đã mua khi phiếu nhập được đảo.
+- Hợp đồng nháp không vào tỷ lệ, nên dòng sắp vượt khi ký chưa bị cảnh báo; số đang làm hợp đồng vẫn hiện bên cạnh.
+
 
 ## Requirements
 
@@ -903,16 +918,21 @@ Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và l
 
 - **FR-065** (Implemented, [#922](https://github.com/daonguyen1610/Nihome31042025/issues/922)). Máy chủ chỉ trả danh sách hợp đồng của Dự án trong yêu cầu vật tư, phiếu nhập kho, phiếu xuất kho và cảnh báo vật tư cho người có `crm.contracts.view`. Quyền này cũng áp dụng cho số hợp đồng trên phiên bản BOQ, số hợp đồng và tên nhà cung cấp trên dòng nhập kho. Khi thiếu quyền, màn hình ẩn thông tin hợp đồng và hướng dẫn liên hệ quản trị viên. Sửa phiếu nhập vẫn giữ liên kết với dòng hợp đồng đã chọn. Tham khảo (đọc ngày 29/12/2026): [Procore – Commitments](https://en-gb.support.procore.com/faq/why-can-i-view-the-commitments-tool-but-cannot-see-any-commitments). Người không được cấp quyền không thấy hợp đồng và được hướng dẫn liên hệ quản trị dự án. NICON không nêu điểm này; theo Nguyên tắc X.
 
-- **FR-066** (Target, #951): Trang Cung ứng MUST có tab Dự chi cho từng dự án, đặt ở vị trí tab phiên bản BOQ; lịch sử phiên bản BOQ nằm dưới bảng Dự chi. Dự chi gồm khối lượng và đơn giá trước VAT của BOQ hợp đồng đã duyệt, cộng mọi VO đã duyệt (007 FR-059). Không có đối tượng, trạng thái hay bước duyệt riêng. Khi chưa có, màn hình MUST nói thiếu hợp đồng đã ký, thiếu BOQ hợp đồng đã duyệt, hay BOQ đang theo Mẫu khác.
-  - NICON: B17, B22 và PRD v2 dòng 39, 375 (BOQ hợp đồng là ngân sách gốc). Tham khảo (đọc ngày 30/12/2026): [Procore, Set up a Budget](https://v2.support.procore.com/product-manuals/budget-project/tutorials/set-up-a-budget-in-a-new-procore-project), [Lock a Budget](https://v2.support.procore.com/product-manuals/budget-project/tutorials/lock-a-budget). Kết luận: điều chỉnh, NICON muốn "tạo file", hệ thống dựng bảng từ BOQ và cho tải Excel.
-- **FR-067** (Target, #951): Mỗi dòng là một mã và đơn vị, gồm Dự chi gốc, Dự chi hiện hành, phần VO chủ đầu tư chưa xác nhận, đã mua, đang làm hợp đồng và tỷ lệ đã mua trên Dự chi hiện hành. Hợp đồng mua vào đã ký còn thực hiện tính số lớn hơn giữa khối lượng ký và khối lượng đã giao; hợp đồng đã quyết toán hoặc thanh lý chỉ tính phần đã giao; hàng nhập không gắn hợp đồng được cộng thêm; hợp đồng đo bằng QS tính theo QS đã duyệt. Hợp đồng chưa ký và chưa hủy vào cột Đang làm hợp đồng, không vào tỷ lệ. MR và RFQ không phải đã mua. Dự chi hiện hành bằng 0 hoặc âm thì không có tỷ lệ.
-  - NICON: B18 ("tổng khối lượng đã mua bao nhiêu so với dự chi"). Tham khảo: [Procore, Standard Budget View](https://v2.support.procore.com/faq-what-are-procores-standard-budget-views) (cam kết đã duyệt tách khỏi phần đang chờ), [Odoo 19, Budgets](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting/budget.html). Kết luận: theo.
-- **FR-068** (Target, #951): Người xem MUST lọc được theo sheet, nhóm, mã hoặc tên và "chỉ hiện mục vượt". Hạng mục chỉ có từ VO vào nhóm Phát sinh; mã mua không có trong BOQ vào nhóm Ngoài Dự chi. Tổng nhóm chỉ cộng tiền vì đơn vị khác nhau.
-- **FR-069** (Target, #951): Dòng có tỷ lệ trên 100% hoặc chi phí dự kiến lớn hơn Dự chi MUST được cảnh báo bằng chữ và màu. Màn hình không chặn thao tác. Dòng có cả hợp đồng cung ứng và thầu phụ MUST có ghi chú rằng khối lượng có thể được đếm hai lần. Khi BOQ đang làm hạn mức MR khác Dự chi (tải lại BOQ sau khi bản gốc đã chốt), màn hình MUST nói rõ và dẫn tới VO.
-  - NICON: B22 ("đánh dấu hạng mục vượt hoặc đúng kế hoạch"). Tham khảo: Odoo 19 tô đỏ dòng mua vượt ngân sách. Kết luận: theo, không thêm chỗ chặn.
-- **FR-070** (Target, #951): Xem Dự chi cần `proc.boq.view` và xem được dự án. Tiền đã mua cần thêm `proc.contract-lines.view`; số hợp đồng và tên nhà cung cấp cần thêm `crm.contracts.view` (FR-065). Thiếu quyền thì máy chủ không trả trường đó. Không thêm quyền mới.
-  - NICON: B17, B22, B29. Tham khảo: Procore cấp quyền theo công cụ. Kết luận: điều chỉnh, theo quyền chứ không theo phòng ban.
-- **FR-071** (Target, #951): Người xem được Dự chi MUST tải được bảng ra Excel theo ngôn ngữ đang dùng, chỉ gồm các trường họ được xem. Mỗi lần xuất ghi nhật ký. Phòng CM MUST mở được cùng màn này từ khu vực Khối lượng và chi phí, không có màn thứ hai.
+- **FR-066** (Target, #951): Tab Dự chi MUST thay tab Phiên bản BOQ của trang Cung ứng. Khi đã chọn một dự án, bảng Dự chi nằm trên, lịch sử phiên bản BOQ nằm dưới; khi chưa chọn dự án, chỉ có danh sách phiên bản như trước. Dự chi gồm khối lượng và đơn giá trước VAT của BOQ hợp đồng được chốt theo 005 FR-025 (chưa chốt thì là bản đã duyệt mới nhất), cộng mọi VO đã duyệt (007 FR-059). Không có đối tượng, trạng thái hay bước duyệt riêng. Khi chưa có, màn hình MUST nói thiếu hợp đồng bán ra đã ký, thiếu BOQ hợp đồng đã duyệt, hay BOQ đang theo Mẫu BOQ khác (FR-017, chỉ có tổng tiền, không có dòng). Màn hình MUST ghi "Theo đơn giá BOQ hợp đồng, trước VAT. Đây chưa phải giá vốn dự kiến." và tỷ giá USD/VND đã dùng (007 FR-058).
+  - NICON: B17, B24 và PRD v2 dòng 39, 375 (BOQ hợp đồng là ngân sách gốc). Tham khảo (đọc ngày 30/12/2026): [Procore, Set up a Budget](https://v2.support.procore.com/product-manuals/budget-project/tutorials/set-up-a-budget-in-a-new-procore-project), [Lock a Budget](https://v2.support.procore.com/product-manuals/budget-project/tutorials/lock-a-budget). Kết luận: điều chỉnh, NICON muốn "tạo file", hệ thống dựng bảng từ BOQ và cho tải Excel.
+- **FR-067** (Target, #951): Mỗi dòng là một mã và đơn vị tính; cùng mã khác đơn vị là hai dòng. Các cột khối lượng: Dự chi gốc, Dự chi hiện hành, phần VO chủ đầu tư chưa xác nhận, đã mua, đang làm hợp đồng, và tỷ lệ đã mua chia Dự chi hiện hành. Các cột tiền (VND, trước VAT): đơn giá BOQ (tiền Dự chi hiện hành chia khối lượng, bình quân khi nhiều dòng khác giá), tiền Dự chi hiện hành, và chi phí dự kiến theo 007 FR-059 (tính theo đơn giá hợp đồng mua vào). Dòng thiếu đơn giá BOQ MUST ghi "thiếu đơn giá" và không so tiền.
+  - Hợp đồng mua vào đã ký còn thực hiện tính số lớn hơn giữa khối lượng ký và khối lượng đã giao; hợp đồng đã quyết toán hoặc thanh lý chỉ tính phần đã giao. Khối lượng đã giao là phiếu nhập đã ghi sổ; hợp đồng đo bằng QS thì lấy các đợt QS mua vào đã duyệt có kỳ kết thúc không sau hôm nay, không cộng phiếu nhập của hợp đồng đó. Hàng nhập không gắn hợp đồng được cộng thêm. Hợp đồng chưa ký và chưa hủy vào cột Đang làm hợp đồng, không vào tỷ lệ. MR và RFQ không phải đã mua. Dự chi hiện hành bằng 0 hoặc âm thì không có tỷ lệ.
+  - Hợp đồng đã ký chưa có dòng khối lượng và phụ lục đã duyệt chưa gắn dòng MUST được liệt kê riêng dưới bảng, không biến mất.
+  - NICON: B18 ("khối lượng đã mua so với Dự chi của CM, tỷ lệ phần trăm"). Tham khảo: [Procore, Standard Budget View](https://v2.support.procore.com/faq-what-are-procores-standard-budget-views) (cam kết đã duyệt tách khỏi phần đang chờ), [Odoo 19, Budgets](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting/budget.html). Kết luận: theo.
+- **FR-068** (Target, #951): Người xem MUST lọc được theo sheet, nhóm, mã hoặc tên và "chỉ hiện mục vượt". Sheet và nhóm của một dòng lấy từ BOQ đã duyệt mới nhất có mã đó. Mã không có trong file BOQ nào mà chỉ do VO thêm vào nhóm Phát sinh; dòng BOQ có khối lượng 0 vẫn ở sheet của nó (FR-039). Mã đã mua không có trong Dự chi vào nhóm Ngoài Dự chi. Tổng nhóm chỉ cộng tiền vì đơn vị khác nhau.
+  - NICON: B18 ("lọc theo từng đối tượng trong bảng Dự chi"). Tham khảo: [Procore, Standard Budget View](https://v2.support.procore.com/faq-what-are-procores-standard-budget-views) (xem ngân sách theo nhóm mã). Kết luận: theo.
+- **FR-069** (Target, #951): Mục vượt là dòng có khối lượng đã mua lớn hơn Dự chi hiện hành (kể cả mua khi Dự chi bằng 0 hoặc âm, và mã Ngoài Dự chi), hoặc chi phí dự kiến lớn hơn tiền Dự chi. So trên số chưa làm tròn. Dòng vượt MUST được cảnh báo bằng chữ và màu, màn hình không chặn thao tác. Dòng có cả hợp đồng cung ứng và thầu phụ MUST có ghi chú rằng khối lượng có thể được đếm hai lần. Khi dự án chỉ có một BOQ hợp đồng mà khối lượng của BOQ đang làm hạn mức yêu cầu vật tư khác Dự chi (tải lại BOQ sau khi bản gốc đã chốt), màn hình MUST nói rõ và dẫn tới trang Phát sinh (VO).
+  - NICON: B24 ("đánh dấu hạng mục vượt hoặc đúng kế hoạch"). Tham khảo: [Odoo 19, Budgets](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting/budget.html) đánh dấu dòng vượt ngân sách. Kết luận: theo, không thêm chỗ chặn.
+- **FR-070** (Target, #951): Xem Dự chi cần `proc.boq.view` và xem được dự án; quyền này cho thấy mọi khối lượng, đơn giá BOQ, tiền Dự chi và cảnh báo theo khối lượng. Chi phí dự kiến và tiền của hợp đồng chưa phân bổ cần thêm `proc.contract-lines.view`; khi thiếu, cảnh báo và bộ lọc chỉ theo khối lượng và màn hình MUST nói rõ. Số hợp đồng và tên nhà cung cấp cần thêm `crm.contracts.view` (FR-065). Thiếu quyền thì máy chủ không trả trường đó. Không thêm quyền mới.
+  - NICON: B17, B18, B24. Tham khảo: [Procore, Commitments](https://en-gb.support.procore.com/faq/why-can-i-view-the-commitments-tool-but-cannot-see-any-commitments) (quyền cấp theo công cụ). Kết luận: điều chỉnh, theo quyền chứ không theo phòng ban.
+- **FR-071** (Target, #951): Người xem được Dự chi MUST tải được toàn bộ bảng (không theo bộ lọc) ra Excel theo một trong bốn ngôn ngữ, có cột cảnh báo, chỉ gồm các cột họ được xem. Mỗi lần xuất ghi nhật ký. Phòng CM MUST mở được cùng màn này từ khu vực Khối lượng và chi phí, không có màn thứ hai.
+  - NICON: B24 ("Dự chi của dự án theo mẫu của hệ thống"). Tham khảo: [Procore, Budget](https://v2.support.procore.com/product-manuals/budget-project) (xuất ngân sách ra Excel). Kết luận: theo.
+
 
 ### Key Entities
 
@@ -965,7 +985,7 @@ Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và l
 Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
 - **Target** (#643, họp 12/12/2026): Tiến độ thi công tính theo % khối lượng đã làm trên BOQ hợp đồng (ví dụ 500 trên 1,000 m³ bê tông là 50%). Mẫu BMA đã có cột Dự trù và Mã công tác (User Story 12); so sánh theo từng dòng BOQ ở FR-048 đến FR-051 (#741).
-- **Target** (#643, họp 12/12/2026): Dashboard dự án so khối lượng, chi phí và tiến độ với BOQ hợp đồng. Khối lượng và giá trị đã được duyệt ở FR-048 đến FR-051 và kế hoạch khối lượng ở FR-055 đến FR-063 (#741); dự chi và chi phí thực tế là đợt sau.
+- **Target** (#643, họp 12/12/2026): Dashboard dự án so khối lượng, chi phí và tiến độ với BOQ hợp đồng. Khối lượng và giá trị đã được duyệt ở FR-048 đến FR-051 và kế hoạch khối lượng ở FR-055 đến FR-063 (#741); Dự chi ở FR-066 đến FR-071 (#951), chi phí so với Dự chi ở 007 FR-059.
 - **Target** (#643, họp 12/12/2026): Đọc BOQ theo mẫu của chủ đầu tư khác với mẫu BMA. Mẫu BMA đã có (User Story 12); các mẫu khác chờ file thực tế.
 - **FR-052** (Implemented): Yêu cầu vật tư, thiết bị và nhân công MUST được gửi trước ngày cần ít nhất số ngày do ADMIN đặt ở **Cài đặt** (mặc định 7, số nguyên từ 7 đến 90 theo QT-05 bước 6). Máy chủ từ chối giá trị ngoài khoảng này và giữ nguyên cài đặt. Số ngày báo trước bằng ngày cần trừ ngày gửi, tính theo ngày lịch ở múi giờ hệ thống. Đủ số ngày là đạt; thiếu một ngày là gửi gấp. Gửi gấp không bị chặn, nhưng người gửi MUST nhập lý do từ 3 đến 2,000 ký tự; thiếu lý do thì máy chủ từ chối, giữ nguyên phiếu và nêu số ngày còn lại cùng số ngày cần có. Lý do (tính sau khi bỏ khoảng trắng đầu cuối), số ngày còn lại, số ngày yêu cầu lúc gửi, người gửi và thời điểm MUST được lưu trong lịch sử phiếu; người duyệt MUST thấy ghi chú gửi gấp trước khi quyết định, kể cả khi quyết định ngay từ danh sách; phiếu trả về được kiểm lại khi gửi lại. Lưu nháp không cần lý do; phiếu chờ VO chỉ kiểm khi được gửi đi; phiếu đã gửi trước quy tắc này không đổi; ngày cần đã qua bị từ chối với cả ba loại phiếu. Ngày cần là một ngày lịch: phiếu cần trong hôm nay gửi được đến hết ngày theo múi giờ hệ thống, tính là gửi gấp và cần lý do (Quyết định ủy quyền 28/12/2026, [#867 mục 11](https://github.com/daonguyen1610/Nihome31042025/issues/867); thay quy tắc giờ của #752). Nguồn: Bộ quy trình dòng 215. Ngày cần chỉ chặn khi lưu và gửi. Ngày cần qua đi trong lúc đề xuất vật tư chờ Chỉ huy trưởng kiểm tra thì Chỉ huy trưởng vẫn duyệt được: MR giữ ngày cần, lý do gửi gấp và lịch sử rồi đi tiếp tới người duyệt chi; phiếu bị trả lại thì người đề xuất chọn ngày từ hôm nay trở đi trước khi gửi lại (Quyết định ủy quyền 30/12/2026; NICON chỉ yêu cầu báo trước khi gửi, không nói bước kiểm tra; Odoo cho đặt hàng RFQ đã quá hạn, Procore chỉ nhắc người duyệt quá hạn).
 - **FR-053** (Implemented): Yêu cầu báo giá ở trạng thái nháp MUST hiện số nhà cung cấp đang hoạt động và đã được duyệt trong số được mời, cảnh báo khi ít hơn số báo giá tối thiểu (FR-008a), ghi rõ nhà cung cấp đã ngừng. Trên form, nhà cung cấp đã ngừng đang được chọn MUST bỏ chọn được và không chọn lại được; lưu và phát hành vẫn bị chặn cho đến khi bỏ chọn (#752).
