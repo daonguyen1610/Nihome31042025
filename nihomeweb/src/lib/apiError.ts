@@ -559,9 +559,7 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   const nested =
     "params" in data && data.params && typeof data.params === "object"
       ? (data.params as Record<string, unknown>)
-      : "values" in data && data.values && typeof data.values === "object"
-        ? (data.values as Record<string, unknown>)
-        : {};
+      : {};
   // The IFC endpoints send their context beside the code, not under params.
   const raw: Record<string, unknown> = /^(IFC_|APPROVAL_NO_HOLDER)/.test(data.code)
     ? { ...(data as Record<string, unknown>), ...nested }

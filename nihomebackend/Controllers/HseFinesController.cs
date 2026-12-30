@@ -147,7 +147,7 @@ public sealed class HseFinesController(IHseFineService service, IProjectAccessSe
         }
         catch (FinanceOperationException ex)
         {
-            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, values = ex.Values });
+            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, @params = ex.Values });
         }
         catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
         {

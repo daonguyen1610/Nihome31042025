@@ -9,6 +9,7 @@ public static class CashFlowWorkbook
     public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private const string AmountFormat = "#,##0.##";
+    private const string RateFormat = "#,##0.######";
     private const string DateFormat = "dd/MM/yyyy";
 
     private static readonly Dictionary<string, string> Kinds = new()
@@ -57,7 +58,7 @@ public static class CashFlowWorkbook
             documents.Cell(row, 5).Value = line.SourceCode;
             Amount(documents, row, 6, line.Amount);
             documents.Cell(row, 7).Value = line.Currency;
-            Amount(documents, row, 8, line.ExchangeRateToVnd);
+            Amount(documents, row, 8, line.ExchangeRateToVnd, RateFormat);
             Amount(documents, row, 9, line.AmountVnd);
             documents.Cell(row, 10).Value = string.Join(". ", new[]
             {
@@ -78,10 +79,11 @@ public static class CashFlowWorkbook
         sheet.Range(row, 1, row, titles.Length).Style.Font.SetBold().Fill.SetBackgroundColor(XLColor.LightGray);
     }
 
-    private static void Amount(IXLWorksheet sheet, int row, int column, decimal? value)
+    private static void Amount(
+        IXLWorksheet sheet, int row, int column, decimal? value, string format = AmountFormat)
     {
         if (value is null) return;
         sheet.Cell(row, column).Value = value.Value;
-        sheet.Cell(row, column).Style.NumberFormat.Format = AmountFormat;
+        sheet.Cell(row, column).Style.NumberFormat.Format = format;
     }
 }

@@ -195,7 +195,10 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
             or HseFineAction.Reverse ||
             previousNotice != null;
         if (needsReason && entry.Reason is not { Length: >= 3 })
-            throw new HseViolationOperationException("Nhập lý do từ 3 đến 2000 ký tự.", "HSE_FINE_REASON");
+        {
+            var maxLength = action == HseFineAction.Reverse ? 500 : 2000;
+            throw new HseViolationOperationException($"Nhập lý do từ 3 đến {maxLength} ký tự.", "HSE_FINE_REASON");
+        }
         if (action is HseFineAction.Notify or HseFineAction.Consent or HseFineAction.Resolve or HseFineAction.Collect)
         {
             await CheckDocumentAsync(fine, request.DocumentId, false, ct);

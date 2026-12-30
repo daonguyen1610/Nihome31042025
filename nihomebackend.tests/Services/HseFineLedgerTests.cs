@@ -99,6 +99,43 @@ public sealed class HseFineLedgerTests
     }
 
     [Fact]
+    public async Task CollectionIsRefusedInAClosedPeriod()
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        var fine = await SavedFineAsync(db);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        db.AccountingPeriods.Add(new AccountingPeriod
+        {
+            Year = today.Year,
+            Month = today.Month,
+            Status = AccountingPeriodStatus.Closed,
+        });
+        await db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<FinanceOperationException>(() => ActAsync(db, fine,
+            HseFineAction.Collect, new() { DocumentId = 5, Amount = 40, BookedOn = today }));
+
+        Assert.Equal("CASH_PERIOD_CLOSED", error.Code);
+    }
+
+    [Fact]
+    public async Task ReversingAForeignCollectionKeepsItsOriginalRate()
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        var fine = await SavedFineAsync(db);
+        fine.Currency = "USD";
+        await db.SaveChangesAsync();
+        await ActAsync(db, fine, HseFineAction.Collect,
+            new() { DocumentId = 5, Amount = 40, ExchangeRateToVnd = 24000 });
+
+        await ActAsync(db, fine, HseFineAction.Reverse,
+            new() { CollectionId = fine.Events.Single().Id, Reason = "Wrong amount" });
+
+        Assert.All(fine.Events, x => Assert.Equal(24000m, x.ExchangeRateToVnd));
+        Assert.Equal(2, fine.Events.Count);
+    }
+
+    [Fact]
     public async Task ReversalCannotBeDatedBeforeTheCollection()
     {
         using var db = DbContextFactory.CreateVersioned();

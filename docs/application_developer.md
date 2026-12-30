@@ -4380,8 +4380,8 @@ Khi `fineRecheckRequired` là đúng, kế toán gọi `POST /api/finance/paymen
 Muốn hủy vi phạm, phải giải quyết tranh chấp về 0 cho cả khoản đã thu đủ (`Collected`).
 Đề nghị có lịch sử khấu trừ chặn xóa hợp đồng hiện tại, kể cả khi khoản phạt thuộc hợp đồng cũ.
 
-Ghi thu và đảo có thể trả `CASH_PERIOD_CLOSED` (`values.period`), `CASH_RATE_INVALID`,
-`CASH_REVERSAL_REASON_INVALID` hoặc `CASH_REVERSAL_DATE_INVALID` (`values.from`).
+Ghi thu và đảo có thể trả `CASH_PERIOD_CLOSED` (`params.period`), `CASH_RATE_INVALID`,
+`CASH_REVERSAL_REASON_INVALID` hoặc `CASH_REVERSAL_DATE_INVALID` (`params.from`).
 Lỗi nghiệp vụ trả `code` và `message`. Với tiền tố `HSE_FINE_`, các mã gồm
 `VIOLATION, CONTRACT, CLAUSES, AMOUNT, DOCUMENT, STATE, REASON, WORKFLOW, NO_APPROVER, APPROVER,
 DECISION, NOTICE, NOTICE_LOCKED, CONSENT, RECEIPT_USED, RECEIPT_DATE, RECEIPT_REFERENCE, REVERSAL_DATE,

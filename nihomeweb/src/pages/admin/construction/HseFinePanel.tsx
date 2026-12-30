@@ -263,7 +263,7 @@ export function HseFinePanel({
   const fields: Field[] = form ? FIELDS[form.action] : [];
   const required: Field[] = repeatNotice ? [...fields, "reason"] : fields;
   const collectedOn = form?.collection
-    ? form.collection.bookedOn ?? toDateTimeLocalValue(form.collection.createdAt).slice(0, 10)
+    ? (form.collection.bookedOn ?? toDateTimeLocalValue(form.collection.createdAt).slice(0, 10))
     : undefined;
   const today = todayIsoDate();
   const fieldLabel = (field: Field) => {
@@ -298,10 +298,10 @@ export function HseFinePanel({
     return t("hse.fine.completeField", { field: fieldLabel(field) });
   };
 
-  // A recorded receipt keeps the VND of its own rate, as the cash flow does.
+  // A rated foreign receipt shows its own currency; converting it would use today's rate.
   const eventAmount = (event: HseFine["events"][number], currency: string) =>
-    event.amount != null && event.exchangeRateToVnd
-      ? formatMoney(event.amount * event.exchangeRateToVnd, "VND")
+    currency !== "VND" && event.amount != null && event.exchangeRateToVnd
+      ? `${groupNumber(event.amount)} ${currency}`
       : formatMoney(event.amount, currency);
   const bookedLine = (event: HseFine["events"][number], currency: string) => {
     const dateLabel = t(
