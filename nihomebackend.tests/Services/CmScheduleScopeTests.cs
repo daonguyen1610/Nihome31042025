@@ -51,6 +51,15 @@ public class CmScheduleScopeTests
     }
 
     [Fact]
+    public void Diff_OldMilestoneMadeATaskUnderASplit_RequiresVariationOrder()
+    {
+        var change = CmScheduleScope.Diff([Line(1, "1", 100), Line(2, "2", 0, milestone: true)],
+            [Line(1, "1", 0, leaf: false), Line(2, "1.1", 100)]);
+
+        Assert.True(change.RequiresVariationOrder);
+    }
+
+    [Fact]
     public void Diff_MergeAndMilestoneSwitch_RequireVariationOrder()
     {
         Assert.True(CmScheduleScope.Diff(Published, [Line(9, "1", 100), Published[2]]).RequiresVariationOrder);

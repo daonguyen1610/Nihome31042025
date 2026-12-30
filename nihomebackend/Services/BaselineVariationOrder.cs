@@ -28,7 +28,13 @@ public static class BaselineVariationOrder
             .OrderByDescending(x => x.ApprovedAt).ThenByDescending(x => x.Number)
             .Select(x => new
             {
-                x.Id, x.Number, x.Title, x.Contract.ContractNumber, x.TotalAmount, x.ApprovedAt, x.ClientConfirmedOn,
+                x.Id,
+                x.Number,
+                x.Title,
+                x.Contract.ContractNumber,
+                x.TotalAmount,
+                x.ApprovedAt,
+                x.ClientConfirmedOn,
                 Missing = x.ChangesContractPrice && x.ClientConfirmedOn == null
             }).ToListAsync(ct);
         if (orders.Count == 0) return [];

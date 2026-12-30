@@ -26,7 +26,11 @@ public sealed class ConstructionPreparationChangeNotifier(AppDbContext db, IData
     // Bind even a disabled email or a template that omits the reason to the exact proposal.
     private static byte[] Version(Change row) => SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
     {
-        row.BasePreparation.RowVersion, row.RequestJson, row.Reason, row.VariationOrderId, row.ApproverUserId
+        row.BasePreparation.RowVersion,
+        row.RequestJson,
+        row.Reason,
+        row.VariationOrderId,
+        row.ApproverUserId
     }));
 
     public ProjectScheduleEmailPreviewResponse Preview(Change row, ApprovalEmail? email) =>

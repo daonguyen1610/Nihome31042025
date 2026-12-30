@@ -24,13 +24,14 @@ public static class CmScheduleScope
         var after = next.Where(Weighted).ToDictionary(x => x.TaskId);
         var added = after.Values.Where(x => !before.ContainsKey(x.TaskId)).ToList();
         var removed = before.Values.Where(x => !after.ContainsKey(x.TaskId)).ToList();
+        var known = previous.Select(x => x.TaskId).ToHashSet();
         var explained = new HashSet<int>();
         foreach (var old in removed)
         {
             var parent = next.FirstOrDefault(x => x.TaskId == old.TaskId && !x.IsLeaf);
             if (parent is null) continue;
             var branch = after.Values.Where(x => x.Wbs.StartsWith(parent.Wbs + ".", StringComparison.Ordinal)).ToList();
-            if (branch.Count == 0 || branch.Any(x => before.ContainsKey(x.TaskId)) ||
+            if (branch.Count == 0 || branch.Any(x => known.Contains(x.TaskId)) ||
                 Math.Abs(branch.Sum(x => x.Weight) - old.Weight) > WeightTolerance) continue;
             explained.Add(old.TaskId);
             explained.UnionWith(branch.Select(x => x.TaskId));

@@ -63,8 +63,8 @@ public sealed class ConstructionPreparationChangesController(IConstructionPrepar
             return await Failure(ex);
         }
         catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException
-            { Number: 2601 or 2627 } && ex.Entries.Any(e => e.Entity is Models.ConstructionPreparationChange &&
-                e.State == EntityState.Added))
+        { Number: 2601 or 2627 } && ex.Entries.Any(e => e.Entity is Models.ConstructionPreparationChange &&
+            e.State == EntityState.Added))
         {
             return await Failure(ConstructionPreparationChangeService.Error("EXISTS"));
         }

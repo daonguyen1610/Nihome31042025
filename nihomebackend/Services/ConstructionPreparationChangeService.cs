@@ -129,7 +129,12 @@ public sealed class ConstructionPreparationChangeService(AppDbContext db, IPermi
         object? Display(object? value) => value is long id ? files.GetValueOrDefault(id) : value;
         return rows.Select(x => new
         {
-            x.Id, x.Status, x.Reason, x.SubmittedAt, x.DecisionNote, x.DecidedAt,
+            x.Id,
+            x.Status,
+            x.Reason,
+            x.SubmittedAt,
+            x.DecisionNote,
+            x.DecidedAt,
             baseVersion = x.BasePreparation.Version,
             submittedBy = names.GetValueOrDefault(x.SubmittedByUserId),
             approver = names.GetValueOrDefault(x.ApproverUserId),

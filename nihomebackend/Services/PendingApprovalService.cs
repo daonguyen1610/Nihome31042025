@@ -119,8 +119,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             var scope = Scope(delegation);
             if (scope.Count == 0) continue;
             foreach (var entry in await WaitingForAsync(delegation.DelegatorUserId, scope, ct))
-                if (!entry.IsAuthor(userId) && (entry.Item.Source is not (PendingApprovalSources.RfqSelection
-                        or PendingApprovalSources.HseFine or PendingApprovalSources.CmPreparationChange) ||
+                if (!entry.IsAuthor(userId) && (entry.Item.Source is not (PendingApprovalSources.RfqSelection or PendingApprovalSources.HseFine) ||
                     await projectAccess.CanViewOperationalProjectAsync(userId, entry.ProjectId!.Value, ct)) &&
                     listed.Add((entry.Item.Source, entry.Key)))
                     result.Add(new OnBehalfEntry(entry, delegation));
@@ -1228,9 +1227,15 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             .Where(x => x.Status == ConstructionPreparationChange.Pending && x.ApproverUserId == userId)
             .Select(x => new
             {
-                x.Id, x.SubmittedAt, x.SubmittedByUserId, x.ApproverUserId, x.BasePreparation.Version,
-                x.OperationalProjectId, x.OperationalProject.ProjectManagerUserId,
-                x.OperationalProject.Name, x.OperationalProject.Code
+                x.Id,
+                x.SubmittedAt,
+                x.SubmittedByUserId,
+                x.ApproverUserId,
+                x.BasePreparation.Version,
+                x.OperationalProjectId,
+                x.OperationalProject.ProjectManagerUserId,
+                x.OperationalProject.Name,
+                x.OperationalProject.Code
             }).ToListAsync(ct);
         if (rows.Count == 0 || !await db.Users.AnyAsync(x => x.Id == userId && x.IsActive, ct) ||
             !await permissions.HasAsync(userId, ConstructionPreparationChangeService.View, ct)) return [];
@@ -1245,7 +1250,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectCode = x.Code,
                 SubmittedAt = x.SubmittedAt,
                 LinkUrl = ConstructionPreparationChangeNotifier.LinkPath(x.OperationalProjectId)
-            }, x.SubmittedByUserId) { ProjectId = x.OperationalProjectId }).ToList();
+            }, x.SubmittedByUserId)
+            { ProjectId = x.OperationalProjectId }).ToList();
     }
 
     /// <summary>CM schedule baseline: the PM named on it, while they are still the project's PM.</summary>
