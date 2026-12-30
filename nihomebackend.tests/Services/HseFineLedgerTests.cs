@@ -77,6 +77,42 @@ public sealed class HseFineLedgerTests
     }
 
     [Theory]
+    [InlineData(1, "PT-01", "HSE_FINE_RECEIPT_DATE")]
+    [InlineData(0, "  ", "HSE_FINE_RECEIPT_REFERENCE")]
+    public async Task CollectionRefusesAFutureDateOrAMissingVoucherNumber(int daysAhead, string reference, string code)
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        var fine = await SavedFineAsync(db);
+        var request = new HseFineActionRequest
+        {
+            DocumentId = 5,
+            Amount = 40,
+            Reference = reference,
+            // Two days ahead of UTC is in the future in every company time zone.
+            BookedOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(daysAhead * 2),
+        };
+
+        var error = await Assert.ThrowsAsync<HseViolationOperationException>(() =>
+            ActAsync(db, fine, HseFineAction.Collect, request));
+
+        Assert.Equal(code, error.Code);
+    }
+
+    [Fact]
+    public async Task ReversalCannotBeDatedBeforeTheCollection()
+    {
+        using var db = DbContextFactory.CreateVersioned();
+        var fine = await SavedFineAsync(db);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await ActAsync(db, fine, HseFineAction.Collect, new() { DocumentId = 5, Amount = 40, BookedOn = today });
+
+        var error = await Assert.ThrowsAsync<FinanceOperationException>(() => ActAsync(db, fine, HseFineAction.Reverse,
+            new() { CollectionId = fine.Events.Single().Id, Reason = "Wrong date", BookedOn = today.AddDays(-1) }));
+
+        Assert.Equal("CASH_REVERSAL_DATE_INVALID", error.Code);
+    }
+
+    [Theory]
     [InlineData(HseViolationStatus.Confirmed, HseFineStatus.Disputed, false)]
     [InlineData(HseViolationStatus.Cancelled, HseFineStatus.Approved, false)]
     [InlineData(HseViolationStatus.Closed, HseFineStatus.Approved, true)]

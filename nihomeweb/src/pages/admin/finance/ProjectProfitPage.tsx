@@ -477,7 +477,9 @@ export default function ProjectProfitPage() {
           }
         />
         {rate != null && (
-          <p className={muted}>{t("projectProfit.basisShort", { rate: groupNumber(rate) })}</p>
+          <p className={muted}>
+            {t("projectProfit.basisShort", { rate: groupNumber(rate) })} {t("projectProfit.fineExclusion")}
+          </p>
         )}
         {!projectId ? (
           Array.isArray(data) ? (

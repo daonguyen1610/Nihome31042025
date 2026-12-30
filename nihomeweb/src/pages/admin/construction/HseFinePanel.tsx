@@ -192,8 +192,8 @@ export function HseFinePanel({
           collectionId: form.collection?.id,
           bookedOn: FIELDS[action].includes("bookedOn") ? values.bookedOn : undefined,
           reference: action === "collect" ? values.reference.trim() : undefined,
-          exchangeRateToVnd:
-            action === "collect" && fine.currency !== "VND" ? values.rate || undefined : undefined,
+          // A zero rate goes to the server, which refuses it, instead of silently using the default.
+          exchangeRateToVnd: action === "collect" && fine.currency !== "VND" ? values.rate : undefined,
           approverUserId: values.approverId ? Number(values.approverId) : undefined,
           reason: values.reason || undefined,
           notifiedOn: action === "notify" ? values.notifiedOn : undefined,
@@ -450,6 +450,9 @@ export function HseFinePanel({
                   onChange={(rate) => set({ rate })}
                 />
               </div>
+            )}
+            {field === "reference" && form?.fine?.events.some((event) => event.reversed) && (
+              <p className="text-xs text-muted-foreground">{t("hse.fine.newReferenceHint")}</p>
             )}
             {field === "maximumAmount" && (
               <p className="text-xs text-muted-foreground">{t("hse.fine.maximumHint")}</p>
