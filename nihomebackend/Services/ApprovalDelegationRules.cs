@@ -63,6 +63,7 @@ public static class ApprovalDelegationRules
         (PendingApprovalSources.DesignTask, "operations.projects.view"),
         (PendingApprovalSources.QuantityPlan, "construction.qs.view"),
         (PendingApprovalSources.QsBatch, "construction.qs.view"),
+        (PendingApprovalSources.CmPreparationChange, ConstructionPreparationChangeService.View),
         (PendingApprovalSources.HseFine, "construction.hse.view"),
         (PendingApprovalSources.CmSchedule, "construction.tasks.view"),
         (PendingApprovalSources.ProjectSchedule, "operations.projects.view"),

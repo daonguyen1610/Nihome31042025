@@ -116,6 +116,7 @@ public static class PendingApprovalSources
     public const string DesignReview = "DesignReview";
     public const string QuantityPlan = "QuantityPlan";
     public const string QsBatch = "QsBatch";
+    public const string CmPreparationChange = "CmPreparationChange";
     public const string HseFine = "HseFine";
     public const string CmSchedule = "CmSchedule";
     public const string ProjectSchedule = "ProjectSchedule";

@@ -92,13 +92,13 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
     public async Task<ConstructionPreparationResponse> UpsertPreparationAsync(int projectId, UpsertConstructionPreparationRequest request, int userId, CancellationToken ct)
     {
         EnsureRequiredReferences(request);
-        await ValidatePreparationDocumentsAsync(projectId, request, ct);
+        await ValidatePreparationDocumentsAsync(db, projectId, request, ct);
         var current = await db.ConstructionPreparations.Where(x => x.OperationalProjectId == projectId)
             .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
         if (current is { Status: not ConstructionPreparationStatus.Draft })
         {
             if (current.Status == ConstructionPreparationStatus.InConstruction)
-                throw new ConstructionOperationException("Baseline trong giai đoạn thi công phải đi qua quy trình VO/điều chỉnh đã được duyệt trước khi có thể tạo phiên bản chuẩn bị mới.");
+                throw ConstructionPreparationChangeService.Error("REQUEST_REQUIRED");
             CrmConcurrency.Apply(db, current, request.RowVersion);
             var previous = current;
             previous.Status = ConstructionPreparationStatus.Superseded;
@@ -1213,12 +1213,15 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             .Select(x => new { x.TemplateCode, x.QaQcTemplateId, x.SelectedByUserId, x.ApprovedByUserId, x.ApprovedAt, x.NotApplicableReason, x.NotApplicableApprovedByUserId });
         return JsonSerializer.Serialize(new { cmScheduleBaseline, requiredTemplates, evaluatedAt = DateTime.UtcNow, evaluatedByUserId = userId, preparationId = item.Id, preparationVersion = item.Version, baselines = new { item.WbsBaselineDocumentId, item.ScheduleBaselineDocumentId, item.SCurveBaselineDocumentId, item.BchOrganizationDocumentId, item.ResourcePlanDocumentId, item.BudgetBaselineDocumentId, item.BudgetBaselineLocked }, conditionalEvidence = new { item.QualityPlanDocumentId, item.SiteHandoverDocumentId, item.MethodStatementDocumentId, item.HsePlanDocumentId }, contractIds, ifcReleaseIds, permits, exemptions, missing });
     }
-    private async Task ValidatePreparationDocumentsAsync(int projectId, UpsertConstructionPreparationRequest request, CancellationToken ct)
+    internal static async Task ValidatePreparationDocumentsAsync(AppDbContext db, int projectId,
+        UpsertConstructionPreparationRequest request, CancellationToken ct)
     {
         var ids = PreparationDocumentIds(request).Where(x => x.HasValue).Select(x => x!.Value).ToList();
-        if (ids.Count != ids.Distinct().Count()) throw new ConstructionOperationException("Mỗi điều kiện chuẩn bị phải tham chiếu một tài liệu dự án khác nhau.");
-        var active = await ActiveConstructionDocumentIdsAsync(projectId, ids, ct);
-        if (active.Count != ids.Count) throw new ConstructionOperationException("Minh chứng chuẩn bị phải là biên bản nghiệm thu thi công còn hiệu lực trong cùng dự án.");
+        if (ids.Count != ids.Distinct().Count())
+            throw ConstructionPreparationChangeService.Error("DOCUMENT_DUPLICATE");
+        var active = await ActiveConstructionDocumentIdsAsync(db, projectId, ids, ct);
+        if (active.Count != ids.Count)
+            throw ConstructionPreparationChangeService.Error("DOCUMENT_INVALID");
     }
     private Task<HashSet<long>> ActiveConstructionDocumentIdsAsync(int projectId, IReadOnlyCollection<long> ids, CancellationToken ct) =>
         ActiveConstructionDocumentIdsAsync(db, projectId, ids, ct);
@@ -1250,7 +1253,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             x.MethodStatementDocumentId,
             x.HsePlanDocumentId,
             x.QualityPlanDocumentId];
-    private static IEnumerable<long?> PreparationDocumentIds(UpsertConstructionPreparationRequest x) =>
+    internal static IEnumerable<long?> PreparationDocumentIds(UpsertConstructionPreparationRequest x) =>
         [x.WbsBaselineDocumentId,
             x.ScheduleBaselineDocumentId,
             x.SCurveBaselineDocumentId,
@@ -1263,7 +1266,13 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             x.QualityPlanDocumentId];
     private static bool HasEvidence(long? id, IReadOnlySet<long> activeIds) => id.HasValue && activeIds.Contains(id.Value);
     private async Task<ConstructionPreparation> LatestPreparation(int projectId, CancellationToken ct) => await db.ConstructionPreparations.Where(x => x.OperationalProjectId == projectId).OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct) ?? throw new ConstructionOperationException("Chưa có thông tin chuẩn bị khởi công cho dự án này.");
-    private static void EnsureRequiredReferences(UpsertConstructionPreparationRequest x) { if (new[] { x.WbsBaselineReference, x.ScheduleBaselineReference, x.SCurveBaselineReference, x.BchOrganizationReference, x.ResourcePlanReference, x.BudgetBaselineReference }.Any(string.IsNullOrWhiteSpace)) throw new ConstructionOperationException("Cần nhập đủ tham chiếu baseline WBS, tiến độ, S-curve, tổ chức BCH, nguồn lực và ngân sách."); }
+    internal static void EnsureRequiredReferences(UpsertConstructionPreparationRequest x)
+    {
+        if (new[] { x.WbsBaselineReference, x.ScheduleBaselineReference, x.SCurveBaselineReference,
+            x.BchOrganizationReference, x.ResourcePlanReference, x.BudgetBaselineReference }
+            .Any(string.IsNullOrWhiteSpace))
+            throw ConstructionPreparationChangeService.Error("REFERENCES_REQUIRED");
+    }
     private static void EnsureDraftOwner(QaQcDossierStatus status, int creator, int user, bool supervisor) { if (status != QaQcDossierStatus.Draft || (!supervisor && creator != user)) throw new ConstructionOperationException("Chỉ tác giả hoặc CM giám sát mới được sửa hoặc trình duyệt bản nháp."); }
     private static void EnsureDraftOwner(ConstructionReviewStatus status, int creator, int user, bool supervisor) { if (status != ConstructionReviewStatus.Draft || (!supervisor && creator != user)) throw new ConstructionOperationException("Chỉ tác giả hoặc CM giám sát mới được sửa hoặc trình duyệt bản nháp."); }
     private static DeletionImpactResponse BuildDeletionImpact(string resourceType, int id, string code,
@@ -1377,7 +1386,34 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             throw new ConstructionOperationException("Kết quả kiểm tra phải là JSON hợp lệ.");
         }
     }
-    private static void Apply(ConstructionPreparation x, UpsertConstructionPreparationRequest r, int user) { x.WbsBaselineReference = r.WbsBaselineReference.Trim(); x.ScheduleBaselineReference = r.ScheduleBaselineReference.Trim(); x.SCurveBaselineReference = r.SCurveBaselineReference.Trim(); x.BchOrganizationReference = r.BchOrganizationReference.Trim(); x.ResourcePlanReference = r.ResourcePlanReference.Trim(); x.BudgetBaselineReference = r.BudgetBaselineReference.Trim(); x.WbsBaselineDocumentId = r.WbsBaselineDocumentId; x.ScheduleBaselineDocumentId = r.ScheduleBaselineDocumentId; x.SCurveBaselineDocumentId = r.SCurveBaselineDocumentId; x.BchOrganizationDocumentId = r.BchOrganizationDocumentId; x.ResourcePlanDocumentId = r.ResourcePlanDocumentId; x.BudgetBaselineDocumentId = r.BudgetBaselineDocumentId; x.BudgetBaselineLocked = false; x.SiteHandoverRequired = true; x.SiteHandoverComplete = false; x.SiteHandoverDocumentId = r.SiteHandoverDocumentId; x.MethodStatementRequired = r.MethodStatementRequired; x.MethodStatementApproved = false; x.MethodStatementDocumentId = r.MethodStatementDocumentId; x.HsePlanRequired = r.HsePlanRequired; x.HsePlanApproved = false; x.HsePlanDocumentId = r.HsePlanDocumentId; x.QualityPlanDocumentId = r.QualityPlanDocumentId; x.UpdatedAt = DateTime.UtcNow; x.UpdatedByUserId = user; }
+    internal static void Apply(ConstructionPreparation x, UpsertConstructionPreparationRequest r, int user)
+    {
+        x.WbsBaselineReference = r.WbsBaselineReference.Trim();
+        x.ScheduleBaselineReference = r.ScheduleBaselineReference.Trim();
+        x.SCurveBaselineReference = r.SCurveBaselineReference.Trim();
+        x.BchOrganizationReference = r.BchOrganizationReference.Trim();
+        x.ResourcePlanReference = r.ResourcePlanReference.Trim();
+        x.BudgetBaselineReference = r.BudgetBaselineReference.Trim();
+        x.WbsBaselineDocumentId = r.WbsBaselineDocumentId;
+        x.ScheduleBaselineDocumentId = r.ScheduleBaselineDocumentId;
+        x.SCurveBaselineDocumentId = r.SCurveBaselineDocumentId;
+        x.BchOrganizationDocumentId = r.BchOrganizationDocumentId;
+        x.ResourcePlanDocumentId = r.ResourcePlanDocumentId;
+        x.BudgetBaselineDocumentId = r.BudgetBaselineDocumentId;
+        x.BudgetBaselineLocked = false;
+        x.SiteHandoverRequired = true;
+        x.SiteHandoverComplete = false;
+        x.SiteHandoverDocumentId = r.SiteHandoverDocumentId;
+        x.MethodStatementRequired = r.MethodStatementRequired;
+        x.MethodStatementApproved = false;
+        x.MethodStatementDocumentId = r.MethodStatementDocumentId;
+        x.HsePlanRequired = r.HsePlanRequired;
+        x.HsePlanApproved = false;
+        x.HsePlanDocumentId = r.HsePlanDocumentId;
+        x.QualityPlanDocumentId = r.QualityPlanDocumentId;
+        x.UpdatedAt = DateTime.UtcNow;
+        x.UpdatedByUserId = user;
+    }
     private static void Apply(ConstructionResourceRequest x, UpsertConstructionResourceRequest r) { x.Type = r.Type; x.ProjectScheduleNodeId = r.ProjectScheduleNodeId; x.WbsCode = r.WbsCode.Trim(); x.NeedByDate = r.NeedByDate!.Value; x.Quantity = r.Quantity; x.Unit = r.Unit.Trim(); x.Reason = r.Reason.Trim(); x.ProjectBoqLineId = r.ProjectBoqLineId; x.ResponsibleSiteUserId = r.ResponsibleSiteUserId; x.AssignedProcurementUserId = r.AssignedProcurementUserId; x.UpdatedAt = DateTime.UtcNow; }
     private static void Apply(QaQcDossier x, CreateQaQcDossierRequest r, QaQcTemplate t)
     {

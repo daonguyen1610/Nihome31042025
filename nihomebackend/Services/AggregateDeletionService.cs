@@ -311,6 +311,8 @@ internal static class AggregateDeletionService
         db.CmProgressSnapshots.RemoveRange(await db.CmProgressSnapshots.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         db.ProjectScheduleProgressSnapshots.RemoveRange(await db.ProjectScheduleProgressSnapshots.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         db.CmScheduleBaselines.RemoveRange(await db.CmScheduleBaselines.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
+        db.ConstructionPreparationChanges.RemoveRange(await db.ConstructionPreparationChanges
+            .Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         var preparations = await db.ConstructionPreparations
             .Where(item => item.OperationalProjectId == projectId)
             .ToListAsync(ct);

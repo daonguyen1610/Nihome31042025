@@ -4257,6 +4257,42 @@ metadata revision cuối cùng trước ngày phát hành IFC (R0 nếu không c
 dotnet test nihomebackend.integration.tests/nihomebackend.integration.tests.csproj --filter FullyQualifiedName~ConstructionDrawingConcurrencyTests
 ```
 
+**Đổi phiên bản khi đang thi công (005 FR-004a đến FR-004c)**
+
+Các đường dẫn dưới đây nối vào `/api/operational-projects/{projectId}/construction/preparation-changes`.
+Quyền trong bảng có tiền tố `construction.cm-preparation.`. Mọi lệnh ghi cần `Idempotency-Key`.
+
+| Phương thức và đường dẫn | Quyền | Dữ liệu |
+| --- | --- | --- |
+| `GET /` | `view` | Đề nghị mới nhất trước, gồm `baseVersion`, `diff[]` (trường, giá trị trước và sau), VO, người gửi, PM, quyết định và `rowVersion` |
+| `GET /options` | `manage` | `approver` và `variationOrders[]` đã duyệt của dự án, mới nhất trước |
+| `POST /email-preview` | `manage` | Nhận `{ preparation, reason, variationOrderId }`, trả email và `previewToken` |
+| `POST /` | `manage` | Gửi lại cùng nội dung kèm `previewToken`, tạo một đề nghị `PendingApproval` |
+| `POST /{id}/decision` | `view` | PM đang hoạt động hoặc người được ủy quyền gửi `{ rowVersion, approve, note }`. Từ chối cần lý do, ghi chú tối đa 2,000 ký tự |
+| `POST /{id}/withdraw` | `manage` | Gửi `{ rowVersion }` để rút đề nghị đang chờ |
+
+`preparation` có cấu trúc của `PUT .../construction/preparation` và phải có `rowVersion` của bản đang thi công.
+Người lập cũng là người gửi vì hệ thống tạo đề nghị ngay khi gửi. Người này không thể duyệt thay PM.
+`reason` dài 3 đến 500 ký tự sau khi cắt khoảng trắng. Máy chủ kiểm tra tài liệu, PM và VO khi xem trước,
+khi gửi và khi duyệt. `409 CM_PREPARATION_CHANGE_EXISTS` báo đã có đề nghị chờ duyệt.
+`409 CM_PREPARATION_CHANGE_STALE` yêu cầu tải lại bản hiện hành. Chỉ khi duyệt, giao dịch
+`Serializable` mới chuyển bản cũ sang `Superseded` và tạo bản kế tiếp `InConstruction` trỏ về bản cũ.
+Bản mới giữ người và thời điểm khởi công, thông tin công bố, các dấu đủ điều kiện và bản chụp ban đầu.
+Không chạy lại bước kiểm tra khởi công. Từ chối hoặc rút chỉ cập nhật đề nghị.
+
+Thay tham chiếu hoặc tệp WBS hay ngân sách cần `variationOrderId`. Lỗi `400 CM_PREPARATION_CHANGE_VO_REQUIRED`
+hoặc `CM_PREPARATION_CHANGE_VO_INVALID` trả các trường liên quan trong `values.changedFields`.
+Tiến độ CM cũng nhận `variationOrderId` khi tạo bản nháp. Máy chủ so công việc lá theo mã nội bộ
+với bản công bố gần nhất khi tạo, gửi và duyệt. Lỗi `CM_SCHEDULE_variationOrderRequired` trả
+`values.addedTasks` và `values.removedTasks`. VO không hợp lệ trả `CM_SCHEDULE_variationOrderInvalid`.
+Hai màn hình dùng chung `BaselineVariationOrder` để lấy ngày xác nhận của chủ đầu tư,
+cảnh báo thiếu xác nhận khi đổi giá và các bản đã dùng VO (`scheduleVersions`, `preparationVersions`).
+
+Nguồn chờ duyệt và ủy quyền là `CmPreparationChange`. Mẫu email `cm-preparation.approval-requested`,
+`cm-preparation.approved`, `cm-preparation.rejected` và `cm-preparation.withdrawn` dùng
+`recipientName`, `senderName`, `projectCode`, `projectName`, `version`, `changeReason` và `link`.
+Mẫu từ chối có thêm `reason`.
+
 **Chuẩn bị CM, yêu cầu nguồn lực, QA/QC, QS.** Route
 `/api/operational-projects/{projectId}/construction` có phiên bản chuẩn bị/readiness của
 CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch có hướng rõ ràng.

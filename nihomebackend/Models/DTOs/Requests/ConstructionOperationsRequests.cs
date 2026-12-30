@@ -3,6 +3,14 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Models.DTOs.Requests;
 
+public sealed class ConstructionPreparationChangeRequest
+{
+    [Required] public UpsertConstructionPreparationRequest Preparation { get; set; } = null!;
+    public string? Reason { get; set; }
+    public int? VariationOrderId { get; set; }
+    public string? PreviewToken { get; set; }
+}
+
 public sealed class UpsertConstructionPreparationRequest : IConcurrencyRequest
 {
     [Required, MaxLength(500)] public string WbsBaselineReference { get; set; } = string.Empty;
