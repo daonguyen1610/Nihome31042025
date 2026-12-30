@@ -969,17 +969,6 @@ const AdminTenders = () => {
           </DialogHeader>
 
           <div className="space-y-3">
-            <FieldScope className="space-y-1" data-form-field="name">
-              <Label>{t("tenders.field.name")} *</Label>
-              <Input
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                disabled={editLocked}
-                {...invalid("name")}
-              />
-              {fieldError("name")}
-            </FieldScope>
-
             <FieldScope className="space-y-1" data-form-field="customer">
               <Label>{t("tenders.field.customer")} *</Label>
               {isEdit ? (
@@ -1021,6 +1010,17 @@ const AdminTenders = () => {
                 <p className="text-xs text-muted-foreground">{t("tenders.form.noProject")}</p>
               )}
               {fieldError("project")}
+            </FieldScope>
+
+            <FieldScope className="space-y-1" data-form-field="name">
+              <Label>{t("tenders.field.name")} *</Label>
+              <Input
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                disabled={editLocked}
+                {...invalid("name")}
+              />
+              {fieldError("name")}
             </FieldScope>
 
             <div className="grid gap-3 md:grid-cols-2">

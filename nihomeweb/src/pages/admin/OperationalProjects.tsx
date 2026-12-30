@@ -1970,7 +1970,7 @@ const OperationalProjects = () => {
             {/* NICON enters the customer first, then the project. */}
             <div className="sm:col-span-2">
               <FieldScope>
-                <Label>{t("operationalProjects.field.customer")}</Label>
+                <Label>{t("operationalProjects.field.customer")} *</Label>
                 <SearchableSelect
                   value={form.customerId ? String(form.customerId) : ""}
                   onChange={(value) =>
@@ -1992,7 +1992,7 @@ const OperationalProjects = () => {
             </div>
             {!detail && (
               <div className="sm:col-span-2">
-                <Label htmlFor="project-code">{t("operationalProjects.field.code")}</Label>
+                <Label htmlFor="project-code">{t("operationalProjects.field.code")} *</Label>
                 <Input
                   id="project-code"
                   data-testid="operational-project-code"
@@ -2010,7 +2010,7 @@ const OperationalProjects = () => {
               </div>
             )}
             <div className="sm:col-span-2">
-              <Label htmlFor="project-name">{t("operationalProjects.field.name")}</Label>
+              <Label htmlFor="project-name">{t("operationalProjects.field.name")} *</Label>
               <Input
                 id="project-name"
                 maxLength={300}
@@ -2020,29 +2020,31 @@ const OperationalProjects = () => {
                 }
               />
             </div>
-            <FieldScope>
-              <Label>{t("operationalProjects.field.manager")} *</Label>
-              <SearchableSelect
-                ariaLabel={t("operationalProjects.field.manager")}
-                value={form.projectManagerUserId ? String(form.projectManagerUserId) : ""}
-                onChange={(value) =>
-                  setForm((current) => ({ ...current, projectManagerUserId: Number(value) }))
-                }
-                placeholder={t("people.select")}
-                // Without the right to see every project only the signed-in user and the
-                // project's current manager can be picked.
-                options={withCurrentPerson(
-                  managerOptions,
-                  detail?.projectManagerUserId,
-                  detail?.projectManagerName,
+            <div className="sm:col-span-2">
+              <FieldScope>
+                <Label>{t("operationalProjects.field.manager")} *</Label>
+                <SearchableSelect
+                  ariaLabel={t("operationalProjects.field.manager")}
+                  value={form.projectManagerUserId ? String(form.projectManagerUserId) : ""}
+                  onChange={(value) =>
+                    setForm((current) => ({ ...current, projectManagerUserId: Number(value) }))
+                  }
+                  placeholder={t("people.select")}
+                  // Without the right to see every project only the signed-in user and the
+                  // project's current manager can be picked.
+                  options={withCurrentPerson(
+                    managerOptions,
+                    detail?.projectManagerUserId,
+                    detail?.projectManagerName,
+                  )}
+                />
+                {!canAssignOthers && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("operationalProjects.managerPickHint")}
+                  </p>
                 )}
-              />
-              {!canAssignOthers && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("operationalProjects.managerPickHint")}
-                </p>
-              )}
-            </FieldScope>
+              </FieldScope>
+            </div>
             {detail && (
               <FieldScope className="sm:col-span-2">
                 <Label>{t("operationalProjects.field.status")}</Label>

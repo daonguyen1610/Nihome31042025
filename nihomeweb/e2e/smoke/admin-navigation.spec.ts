@@ -149,7 +149,11 @@ for (const [actor, area, heading, rowHref] of overviews) {
       "href",
       `/admin/overview/${area}`,
     );
-    const projects = main.getByRole("table", { name: "My projects" });
+    const projects = main.getByRole("table", { name: "Projects" });
+    // The list loads after the heading; wait for its answer before looking for rows.
+    await expect(
+      projects.or(main.getByText("There is no project in your scope yet.")),
+    ).toBeVisible();
     if (await projects.count()) {
       await expect(projects.getByRole("link").first()).toHaveAttribute("href", rowHref);
     }
@@ -161,5 +165,5 @@ test("the project form asks for the customer first", async ({ page, loginInBrows
   await loginInBrowserAs(page, TEST_USERS.sale);
   await page.goto("/admin/operational-projects");
   await page.getByRole("button", { name: "New project", exact: true }).click();
-  await expect(page.getByRole("dialog").locator("label").first()).toHaveText("Customer");
+  await expect(page.getByRole("dialog").locator("label").first()).toHaveText("Customer *");
 });

@@ -3422,7 +3422,7 @@ Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có q
 
 **Trang chủ.** Mở `/admin` để xem hồ sơ chờ bạn duyệt và số việc cần theo dõi trong các phân hệ bạn có quyền. Nếu có quyền mở **Việc của tôi**, trang chủ hiện tối đa 5 hồ sơ chờ duyệt, cũ nhất trước. Bấm **Xem tất cả** để mở danh sách đầy đủ. Nếu bạn không có quyền này, trang chủ hiện mọi hồ sơ đang chờ bạn duyệt. Ô việc quá hạn có số lớn hơn 0 được tô màu cảnh báo. Đợt thu không còn gì phải thu thì không tính là quá hạn.
 
-Bấm vào một số ở khối dự án, thu và chi, kinh doanh, pháp lý, cung ứng, thi công hoặc nghiệm thu để mở danh sách với bộ lọc tương ứng. Khi không tải được số liệu, bấm **Thử lại**. Nếu trang chủ không có việc cần theo dõi, mở thanh menu để vào phân hệ của bạn hoặc bấm **Xem thông báo**.
+Bấm vào một số ở khối dự án, hồ sơ thiết kế, thu và chi, kinh doanh, pháp lý, cung ứng, thi công hoặc nghiệm thu để mở danh sách với bộ lọc tương ứng. Khi không tải được số liệu, bấm **Thử lại**. Nếu trang chủ không có việc cần theo dõi, mở thanh menu để vào phân hệ của bạn hoặc bấm **Xem thông báo**.
 
 | Nhóm | Đường dẫn | Dùng cho |
 |---|---|---|
@@ -3467,9 +3467,9 @@ Bảy nhóm menu CRM, Thiết kế, Cung ứng, Tài chính, Pháp lý, Ban ch�
 Trang gồm hai phần:
 
 - **Ô đếm việc cần làm.** Bấm vào ô để mở danh sách đã lọc; số trên ô bằng số dòng của danh sách đó.
-- **Dự án của tôi.** Danh sách dự án bạn là quản lý dự án, người tạo hoặc thành viên đội. Người có quyền xem mọi dự án thấy tất cả. Bấm tên dự án để mở trang của phòng cho dự án đó; khi bạn không có quyền mở trang ấy, trang Dự án mở ra. Riêng Thu chi chỉ mở cho quản lý dự án đó hoặc người xem được thu chi mọi dự án.
+- **Danh sách dự án.** Gồm dự án bạn là quản lý dự án, người tạo hoặc thành viên đội. Người có quyền xem mọi dự án thấy tất cả. Bấm tên dự án để mở trang của phòng cho dự án đó; khi bạn không có quyền mở trang ấy, trang Dự án mở ra. Riêng Thu chi chỉ mở cho quản lý dự án đó hoặc người xem được thu chi mọi dự án.
 
-Nếu danh sách trống, nhờ quản lý dự án thêm bạn vào đội dự án. Khi tạo hoặc sửa dự án, chọn khách hàng trước.
+Nếu danh sách trống, nhờ quản lý dự án thêm bạn vào đội dự án. Các biểu mẫu nhập khách hàng và dự án hỏi khách hàng trước, rồi dự án, rồi tên hồ sơ. Khảo sát và Khiếu nại lấy khách hàng từ dự án đã chọn.
 
 ## 8. Quản lý nội dung website
 

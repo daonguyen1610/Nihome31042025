@@ -1352,66 +1352,32 @@ const AdminOpportunities = () => {
               </p>
             )}
             <ContinuationFields context={continuation} />
-            <FieldScope data-form-field="name">
-              <Label htmlFor="opportunity-create-name">{t("opportunities.field.name")} *</Label>
-              <Input
-                id="opportunity-create-name"
-                value={createForm.name}
-                aria-invalid={createFieldError("name") ? true : undefined}
+            <FieldScope data-form-field="customer">
+              <Label>{t("opportunities.field.customer")} *</Label>
+              <SearchableSelect
+                aria-invalid={createFieldError("customer") ? true : undefined}
                 aria-describedby={
-                  createFieldError("name") ? "opportunity-create-name-error" : undefined
+                  createFieldError("customer") ? "opportunity-create-customer-error" : undefined
                 }
-                onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                disabled={!!continuation.source}
+                value={createForm.customerId ? String(createForm.customerId) : ""}
+                onChange={(v) =>
+                  setCreateForm({
+                    ...createForm,
+                    customerId: Number(v),
+                    operationalProjectId: null,
+                  })
+                }
+                options={customerChoices}
+                searchPlaceholder={t("customers.picker.search")}
+                placeholder={t("customers.picker.select")}
               />
-              {createFieldError("name") && (
-                <p id="opportunity-create-name-error" className="mt-1 text-xs text-destructive">
-                  {createFieldError("name")}
+              {createFieldError("customer") && (
+                <p id="opportunity-create-customer-error" className="mt-1 text-xs text-destructive">
+                  {createFieldError("customer")}
                 </p>
               )}
             </FieldScope>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <FieldScope data-form-field="customer">
-                <Label>{t("opportunities.field.customer")} *</Label>
-                <SearchableSelect
-                  aria-invalid={createFieldError("customer") ? true : undefined}
-                  aria-describedby={
-                    createFieldError("customer") ? "opportunity-create-customer-error" : undefined
-                  }
-                  disabled={!!continuation.source}
-                  value={createForm.customerId ? String(createForm.customerId) : ""}
-                  onChange={(v) =>
-                    setCreateForm({
-                      ...createForm,
-                      customerId: Number(v),
-                      operationalProjectId: null,
-                    })
-                  }
-                  options={customerChoices}
-                  searchPlaceholder={t("customers.picker.search")}
-                  placeholder={t("customers.picker.select")}
-                />
-                {createFieldError("customer") && (
-                  <p
-                    id="opportunity-create-customer-error"
-                    className="mt-1 text-xs text-destructive"
-                  >
-                    {createFieldError("customer")}
-                  </p>
-                )}
-              </FieldScope>
-              <FieldScope>
-                <Label>{t("opportunities.field.owner")} *</Label>
-                <SearchableSelect
-                  value={createForm.ownerUserId ? String(createForm.ownerUserId) : ""}
-                  onChange={(v) => setCreateForm({ ...createForm, ownerUserId: Number(v) })}
-                  ariaLabel={t("opportunities.field.owner")}
-                  placeholder={t("people.select")}
-                  options={
-                    canSeeAll ? salesUsers.map((person) => personOption(person, t)) : selfOnly
-                  }
-                />
-              </FieldScope>
-            </div>
             <FieldScope>
               <Label>{t("opportunities.field.operationalProject")}</Label>
               <SearchableSelect
@@ -1473,6 +1439,33 @@ const AdminOpportunities = () => {
                   </div>
                 )
               )}
+            </FieldScope>
+            <FieldScope data-form-field="name">
+              <Label htmlFor="opportunity-create-name">{t("opportunities.field.name")} *</Label>
+              <Input
+                id="opportunity-create-name"
+                value={createForm.name}
+                aria-invalid={createFieldError("name") ? true : undefined}
+                aria-describedby={
+                  createFieldError("name") ? "opportunity-create-name-error" : undefined
+                }
+                onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+              />
+              {createFieldError("name") && (
+                <p id="opportunity-create-name-error" className="mt-1 text-xs text-destructive">
+                  {createFieldError("name")}
+                </p>
+              )}
+            </FieldScope>
+            <FieldScope>
+              <Label>{t("opportunities.field.owner")} *</Label>
+              <SearchableSelect
+                value={createForm.ownerUserId ? String(createForm.ownerUserId) : ""}
+                onChange={(v) => setCreateForm({ ...createForm, ownerUserId: Number(v) })}
+                ariaLabel={t("opportunities.field.owner")}
+                placeholder={t("people.select")}
+                options={canSeeAll ? salesUsers.map((person) => personOption(person, t)) : selfOnly}
+              />
             </FieldScope>
             <div className="grid gap-5 sm:grid-cols-2">
               <FieldScope>

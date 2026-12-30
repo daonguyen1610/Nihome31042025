@@ -849,14 +849,6 @@ const AdminDesignProjects = () => {
           {/* Fields shrink with the dialog, so a long value never pushes it off screen. */}
           <div className="grid min-w-0 gap-3 md:grid-cols-2 [&>*]:min-w-0">
             <FieldScope className="md:col-span-2">
-              <Label>{t("designProjects.field.name")}</Label>
-              <Input
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                autoFocus
-              />
-            </FieldScope>
-            <FieldScope className="md:col-span-2">
               <Label>{t("designProjects.field.customer")}</Label>
               <SearchableSelect
                 className="mt-1"
@@ -974,6 +966,13 @@ const AdminDesignProjects = () => {
                 )}
               </FieldScope>
             )}
+            <FieldScope className="md:col-span-2">
+              <Label>{t("designProjects.field.name")}</Label>
+              <Input
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
+            </FieldScope>
             {canPickUser ? (
               <>
                 <FieldScope>
