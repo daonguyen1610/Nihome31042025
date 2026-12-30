@@ -2285,7 +2285,11 @@ Mặc định 30 ngày, nhận số nguyên từ 1 đến 365. Giá trị ngoài
   nguồn `ConstructionTask`; báo cáo ngày nhận cùng các nguồn đó. Khi đơn nghỉ việc đến ngày làm việc cuối,
   `HrRequestService` chuyển công việc thi công chưa xong sang người nhận đủ điều kiện và ghi nhật ký
   `construction-task.update`. Khi đã có kế hoạch CM công bố, đổi % thực tế, ngày thực tế hoặc trạng thái
-  Hoàn thành (kể cả khi tạo mới) đòi đúng Chỉ huy trưởng được phân công.
+  Hoàn thành đòi đúng Chỉ huy trưởng được phân công, nếu không trả `400 CONSTRUCTION_PROGRESS_REPORTER_ONLY`;
+  `GET /api/construction-tasks/{id}` trả `progressReporterUserId` (null khi chưa có kế hoạch công bố). Công việc
+  mới luôn là `Planned` 0%, chuyển sang `Completed` thì tính 100%. `PUT /api/construction-tasks/{id}` nhận
+  `expectedUpdatedAt` (cũ thì `409`) và `predecessorTaskIds` (lưu cùng giao dịch). Báo cáo thực tế ở kế hoạch CM
+  nhận thêm `actualStart`, `actualEnd` tùy chọn (sai thì `400 CM_SCHEDULE_actualDateInvalid`).
 - Migration `GrantConstructionHeadTaskRights` cấp một lần `construction.tasks.manage/archive/restore` cho
   Trưởng bộ phận Thi công; `CmScheduleTabWording` đổi nhãn tab trên DB đã có.
 - Gắn bộ hồ sơ nguồn mà người gọi không xem được trả `400 DESIGN_PROJECT_NOT_VIEWABLE`: khi tạo cả

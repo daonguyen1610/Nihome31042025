@@ -95,6 +95,11 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
   const { has } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
   const [qaQcTemplatesVersion, setQaQcTemplatesVersion] = useState(0);
+  const [scheduleVersion, setScheduleVersion] = useState(0);
+  const scheduleRefresh = {
+    scheduleVersion,
+    onChanged: () => setScheduleVersion((version) => version + 1),
+  };
 
   const tabs = areaTabs(area, has, t);
   const requested = searchParams.get("tab");
@@ -188,12 +193,17 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
                     {has(ADMIN_PERMS.constructionTasks) && (
                       <Fragment key={scope.projectId}>
                         <ConstructionTasksPanel
+                          {...scheduleRefresh}
                           designProjectId={designProjectId}
                           designProjects={scope.designProjects}
                           operationalProjectId={scope.projectId}
                           scope="review"
                         />
-                        <CmScheduleWorkspace projectId={scope.projectId} mode="plan" />
+                        <CmScheduleWorkspace
+                          {...scheduleRefresh}
+                          projectId={scope.projectId}
+                          mode="plan"
+                        />
                       </Fragment>
                     )}
                     {has(ADMIN_PERMS.constructionCmPreparation) && (
@@ -206,6 +216,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
             {tabs.some((tab) => tab.value === "tasks") && (
               <TabsContent value="tasks" className="min-w-0 space-y-5">
                 <ConstructionTasksPanel
+                  {...scheduleRefresh}
                   designProjectId={designProjectId}
                   designProjects={scope.designProjects}
                   operationalProjectId={scope.projectId}
@@ -213,6 +224,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
                 />
                 {scope.projectId != null && (
                   <CmScheduleWorkspace
+                    {...scheduleRefresh}
                     key={scope.projectId}
                     projectId={scope.projectId}
                     mode="control"

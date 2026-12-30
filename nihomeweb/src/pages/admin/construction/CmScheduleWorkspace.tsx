@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { LocalizedDateInput } from "@/components/ui/localized-inputs";
+import { FieldScope } from "@/components/ui/field-scope";
 import { MoneyInput } from "@/components/ui/money-input";
 import { PageLoading, PageError } from "@/components/PageState";
 import {
@@ -107,9 +108,13 @@ const CM_STATUS_TONE = {
 export function CmScheduleWorkspace({
   projectId,
   mode,
+  scheduleVersion,
+  onChanged,
 }: {
   projectId: number;
   mode: "plan" | "control";
+  scheduleVersion: number;
+  onChanged: () => void;
 }) {
   const planning = mode === "plan";
   const { t, lang } = useI18n();
@@ -147,6 +152,13 @@ export function CmScheduleWorkspace({
   const [due, setDue] = useState("");
   const [actual, setActual] = useState<CmActualInput | null>(null);
   const [progress, setProgress] = useState(0);
+  const actualStart = actual?.actualStart ?? "";
+  const actualEnd = progress === 100 ? (actual?.actualEnd ?? "") : "";
+  const invalidDates =
+    data &&
+    (actualStart > data.asOfDate ||
+      actualEnd > data.asOfDate ||
+      (actualEnd !== "" && actualEnd < actualStart));
   const [weightBasisNote, setWeightBasisNote] = useState("");
   const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
   const [holidayDate, setHolidayDate] = useState("");
@@ -161,7 +173,9 @@ export function CmScheduleWorkspace({
         if (active) setData(data);
       })
       .catch((cause) => {
-        if (active) setError(uiError(cause));
+        if (!active) return;
+        setData(null);
+        setError(uiError(cause));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -169,7 +183,7 @@ export function CmScheduleWorkspace({
     return () => {
       active = false;
     };
-  }, [projectId, revision, uiError]);
+  }, [projectId, revision, scheduleVersion, uiError]);
   const refresh = useCallback(() => setRevision((x) => x + 1), []);
   async function act(work: () => Promise<unknown>, done?: () => void) {
     if (busy) return;
@@ -178,7 +192,7 @@ export function CmScheduleWorkspace({
     try {
       await work();
       done?.();
-      refresh();
+      onChanged();
     } catch (cause) {
       const failure = isAxiosError<{
         code: string;
@@ -877,7 +891,7 @@ export function CmScheduleWorkspace({
                               <Button
                                 variant="outline"
                                 size="sm"
-                                disabled={busy}
+                                disabled={busy || loading}
                                 onClick={() => {
                                   const input = data.actualInputs.find(
                                     (input) => input.taskId === x.taskId,
@@ -1023,14 +1037,43 @@ export function CmScheduleWorkspace({
             value={progress}
             onChange={setProgress}
           />
-          {error && (
+          {actual && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FieldScope>
+                <Label>{t("constructionTasks.field.actualStart")}</Label>
+                <LocalizedDateInput
+                  max={data?.asOfDate}
+                  value={actualStart}
+                  onChange={(e) => setActual({ ...actual, actualStart: e.target.value })}
+                />
+              </FieldScope>
+              {progress === 100 && (
+                <FieldScope>
+                  <Label>{t("constructionTasks.field.actualEnd")}</Label>
+                  <LocalizedDateInput
+                    min={actualStart || undefined}
+                    max={data?.asOfDate}
+                    value={actualEnd}
+                    onChange={(e) => setActual({ ...actual, actualEnd: e.target.value })}
+                  />
+                </FieldScope>
+              )}
+            </div>
+          )}
+          {(invalidDates || error) && (
             <p role="alert" className="text-destructive">
-              {error}
+              {invalidDates ? t("cmSchedule.error.actualDateInvalid") : error}
             </p>
           )}
           <DialogFooter>
             <Button
-              disabled={busy || !Number.isInteger(progress) || progress < 0 || progress > 100}
+              disabled={
+                busy ||
+                invalidDates ||
+                !Number.isInteger(progress) ||
+                progress < 0 ||
+                progress > 100
+              }
               onClick={() =>
                 actual &&
                 void act(

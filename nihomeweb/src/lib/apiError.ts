@@ -182,6 +182,7 @@ const CODED_ERRORS: Record<string, string> = {
   CONSTRUCTION_CODE_CONFLICT: "construction.error.codeConflict",
   CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT: "construction.error.assigneeOutsideProject",
   CONSTRUCTION_ASSIGNEE_NO_TASK_VIEW: "construction.error.assigneeNoTaskView",
+  CONSTRUCTION_PROGRESS_REPORTER_ONLY: "construction.error.progressReporterOnly",
   ROLLING_PLAN_WEEK_INVALID: "rollingPlans.error.weekInvalid",
   ROLLING_PLAN_NO_BASELINE: "rollingPlans.error.noBaseline",
   ROLLING_PLAN_EXISTS: "rollingPlans.error.exists",

@@ -1,6 +1,9 @@
 [
   { "key": "nav.construction", "category": "nav", "vi": "Thi công", "en": "Construction", "zh": "施工", "ja": "施工" },
   { "key": "nav.constructionTasks", "category": "nav", "vi": "Kiểm soát tiến độ", "en": "Progress control", "zh": "进度控制", "ja": "進捗管理" },
+  { "key": "constructionTasks.reload", "category": "constructionTasks", "vi": "Tải lại công việc", "en": "Reload task", "zh": "重新加载任务", "ja": "作業を再読み込み" },
+  { "key": "constructionTasks.projectAccessLost", "category": "constructionTasks", "vi": "Bạn không thể mở công việc này vì bạn đã rời Dự án. Hãy liên hệ Quản lý dự án.", "en": "You can’t open this task because you’re no longer on the Project. Ask the Project manager for help.", "zh": "你已不在该项目组，无法打开此任务。请联系项目经理。", "ja": "プロジェクトのメンバーではなくなったため、この作業を開けません。プロジェクトマネージャーにご相談ください。" },
+  { "key": "construction.error.progressReporterOnly", "category": "construction", "vi": "Chỉ Chỉ huy trưởng được phân công mới được cập nhật tiến độ, ngày thực tế và trạng thái Hoàn thành.", "en": "Only the assigned site manager can change progress, actual dates or completion status.", "zh": "只有指定的现场负责人才能更改进度、实际日期和完成状态。", "ja": "進捗率、実績日、完了状態を変更できるのは担当の現場責任者のみです。" },
   { "key": "common.warning", "category": "common", "vi": "Cảnh báo", "en": "Warning", "zh": "警告", "ja": "警告" },
   { "key": "common.days", "category": "common", "vi": "ngày", "en": "days", "zh": "天", "ja": "日間" },
   { "key": "constructionTasks.title", "category": "constructionTasks", "vi": "Tiến độ thi công", "en": "Construction schedule", "zh": "施工进度", "ja": "施工スケジュール" },

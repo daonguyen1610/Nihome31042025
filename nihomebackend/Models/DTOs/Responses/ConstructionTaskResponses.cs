@@ -49,6 +49,8 @@ public class ConstructionTaskResponse
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    /// <summary>Detail only: once a baseline is published, the one account that may change actuals.</summary>
+    public int? ProgressReporterUserId { get; set; }
     public string Priority { get; set; } = string.Empty;
 }
 

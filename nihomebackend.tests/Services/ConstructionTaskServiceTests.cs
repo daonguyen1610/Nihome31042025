@@ -103,7 +103,7 @@ public class ConstructionTaskServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task PublishedBaseline_only_the_site_manager_can_mark_a_task_completed_without_changing_progress()
+    public async Task PublishedBaseline_only_the_site_manager_can_complete_a_task_from_zero_percent()
     {
         RbacSeeder.Seed(_db);
         _db.Users.Single(x => x.Id == _userId).RoleEntity = _db.Roles.Single(x => x.Code == "SITE_COMMANDER");
@@ -131,10 +131,13 @@ public class ConstructionTaskServiceTests : IDisposable
             Status = nameof(ConstructionTaskStatus.Completed),
         };
 
-        await Assert.ThrowsAsync<ConstructionTaskOperationException>(() => _sut.UpdateAsync(task.Id, complete, head.Id));
+        Assert.Equal(0, complete.ProgressPercent);
+        var refused = await Assert.ThrowsAsync<ConstructionTaskOperationException>(() => _sut.UpdateAsync(task.Id, complete, head.Id));
+        Assert.Equal("CONSTRUCTION_PROGRESS_REPORTER_ONLY", refused.Code);
         Assert.Equal(ConstructionTaskStatus.Planned, (await _db.ConstructionTasks.AsNoTracking().SingleAsync()).Status);
         var updated = await _sut.UpdateAsync(task.Id, complete, _userId);
         Assert.Equal("Completed", updated!.Status);
+        Assert.Equal(100, (await _db.ConstructionTasks.AsNoTracking().SingleAsync()).ProgressPercent);
     }
 
     private async Task PublishBaselineAsync(int projectId, string membership)
@@ -445,6 +448,44 @@ public class ConstructionTaskServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateAsync_refuses_a_stale_timestamp()
+    {
+        var task = await _sut.CreateAsync(Req(), _userId);
+        await Assert.ThrowsAsync<CrmConcurrencyException>(() => _sut.UpdateAsync(task.Id, new UpdateConstructionTaskRequest
+        {
+            Name = "Changed",
+            PlannedStart = task.PlannedStart,
+            PlannedEnd = task.PlannedEnd,
+            Status = task.Status,
+            ExpectedUpdatedAt = task.UpdatedAt.AddSeconds(-1),
+        }, _userId));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_rejected_cycle_leaves_the_task_unchanged()
+    {
+        var first = await _sut.CreateAsync(Req("First"), _userId);
+        var next = Req("Next");
+        next.PredecessorTaskIds = [first.Id];
+        var second = await _sut.CreateAsync(next, _userId);
+
+        var refused = await Assert.ThrowsAsync<ConstructionTaskOperationException>(() =>
+            _sut.UpdateAsync(first.Id, new UpdateConstructionTaskRequest
+            {
+                Name = "Edited",
+                PlannedStart = first.PlannedStart,
+                PlannedEnd = first.PlannedEnd,
+                Status = first.Status,
+                PredecessorTaskIds = [second.Id],
+            }, _userId));
+
+        Assert.Contains("vòng lặp", refused.Message);
+        var stored = await _db.ConstructionTasks.AsNoTracking().SingleAsync(x => x.Id == first.Id);
+        Assert.Equal(first.Name, stored.Name);
+        Assert.False(await _db.ConstructionTaskDependencies.AnyAsync(x => x.TaskId == first.Id));
+    }
+
+    [Fact]
     public async Task UpdateAsync_rejects_progress_out_of_range()
     {
         var a = await _sut.CreateAsync(Req(), _userId);
@@ -505,15 +546,14 @@ public class ConstructionTaskServiceTests : IDisposable
     [Fact]
     public async Task UpdateAsync_auto_completes_and_backfills_actual_end_when_missing()
     {
-        // 100% progress with no explicit actualEnd => service fills
-        // actualEnd = today so the Gantt/status can never disagree.
+        var today = await DisplaySettings.TodayAsync(_db, default);
         var a = await _sut.CreateAsync(Req(), _userId);
         var body = new UpdateConstructionTaskRequest
         {
             Name = "A",
             PlannedStart = a.PlannedStart,
             PlannedEnd = a.PlannedEnd,
-            ActualStart = new DateOnly(2026, 6, 1),
+            ActualStart = today.AddDays(-3),
             ActualEnd = null,
             ProgressPercent = 100,
             Status = "InProgress",
@@ -521,7 +561,7 @@ public class ConstructionTaskServiceTests : IDisposable
         var updated = await _sut.UpdateAsync(a.Id, body, _userId);
         Assert.NotNull(updated);
         Assert.Equal("Completed", updated!.Status);
-        Assert.NotNull(updated.ActualEnd);
+        Assert.Equal(today, updated.ActualEnd);
     }
 
     [Fact]

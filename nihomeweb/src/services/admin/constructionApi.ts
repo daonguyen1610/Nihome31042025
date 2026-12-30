@@ -20,7 +20,6 @@ import type {
   CreateConstructionTaskRequest,
   UpdateConstructionTaskRequest,
   UpdateConstructionTaskProgressRequest,
-  SetConstructionTaskPredecessorsRequest,
 } from "./types/constructionTasks";
 import type {
   SiteDiaryListParams,
@@ -319,8 +318,6 @@ export const constructionApi = {
     api
       .get<TaskPriorityChangeResponse[]>(`/construction-tasks/${id}/priority-history`)
       .then((response) => response.data),
-  setConstructionTaskPredecessors: (id: number, body: SetConstructionTaskPredecessorsRequest) =>
-    api.put<ConstructionTaskResponse>(`/construction-tasks/${id}/predecessors`, body),
   listSiteDiaries: (params: SiteDiaryListParams = {}) => {
     const q = new URLSearchParams();
     if (params.archived != null) q.append("archived", String(params.archived));

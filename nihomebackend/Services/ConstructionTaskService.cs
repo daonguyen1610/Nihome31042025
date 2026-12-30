@@ -115,9 +115,10 @@ public partial class ConstructionTaskService(
             .Include(t => t.Predecessors)
                 .ThenInclude(pd => pd.PredecessorTask)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
-        return entity is null
-            ? null
-            : (await MapWithFramesAsync([entity], await DisplaySettings.TodayAsync(db, ct), ct))[0];
+        if (entity is null) return null;
+        var response = (await MapWithFramesAsync([entity], await DisplaySettings.TodayAsync(db, ct), ct))[0];
+        response.ProgressReporterUserId = await PublishedSiteManagerAsync(entity.OperationalProjectId, ct);
+        return response;
     }
 
     public async Task<ConstructionTaskResponse> CreateAsync(CreateConstructionTaskRequest request, int callerUserId, CancellationToken ct = default)
@@ -198,6 +199,9 @@ public partial class ConstructionTaskService(
         var entity = await db.ConstructionTasks.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (entity is null) return null;
         RecordArchiving.EnsureActive(entity.ArchivedAt);
+        // shortcut: checked only when the caller sends it (the UI always does), require it once no client omits it.
+        if (request.ExpectedUpdatedAt.HasValue && request.ExpectedUpdatedAt.Value != entity.UpdatedAt)
+            throw new CrmConcurrencyException("Công việc đã đổi sau khi bạn mở. Tải lại rồi sửa tiếp.");
 
         var name = (request.Name ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(name))
@@ -233,10 +237,11 @@ public partial class ConstructionTaskService(
         await ValidateProjectScheduleNodeAsync(entity.OperationalProjectId, request.ProjectScheduleNodeId,
             request.PlannedStart, request.PlannedEnd, entity, ct);
 
+        var progressPercent = ProgressFor(entity.Status, nextStatus, request.ProgressPercent);
         var (resolvedStatus, resolvedActualEnd) = ApplyStatusRules(
-            nextStatus, request.ActualStart, request.ActualEnd, request.ProgressPercent,
+            nextStatus, request.ActualStart, request.ActualEnd, progressPercent,
             await DisplaySettings.TodayAsync(db, ct));
-        var progressChanged = entity.ProgressPercent != request.ProgressPercent;
+        var progressChanged = entity.ProgressPercent != progressPercent;
         // Completed counts as 100% in the Project schedule, so it follows the same reporter as the percent (005 FR-082).
         if (progressChanged || entity.ActualStart != request.ActualStart || entity.ActualEnd != resolvedActualEnd ||
             (entity.Status == ConstructionTaskStatus.Completed) != (resolvedStatus == ConstructionTaskStatus.Completed))
@@ -248,15 +253,18 @@ public partial class ConstructionTaskService(
         entity.PlannedStart = request.PlannedStart;
         entity.PlannedEnd = request.PlannedEnd;
         entity.ActualStart = request.ActualStart;
-        entity.ProgressPercent = request.ProgressPercent;
+        entity.ProgressPercent = progressPercent;
         entity.OwnerUserId = request.OwnerUserId;
         entity.Priority = await TaskPriorityHistory.ChangeAsync(db, TaskPrioritySources.ConstructionTask, entity.Id,
             entity.Priority, request.Priority, request.PriorityReason, callerUserId,
             message => new ConstructionTaskOperationException(message), ct);
         entity.Status = resolvedStatus;
         entity.ActualEnd = resolvedActualEnd;
+        // Saved with the task, so a refused dependency leaves nothing half saved. Replacing refuses archived ones.
+        if (request.PredecessorTaskIds is not null)
+            await ReplacePredecessorsAsync(entity, request.PredecessorTaskIds, ct);
         // Checked whatever status was read: another request may have cancelled the task and archived a predecessor.
-        if (resolvedStatus != ConstructionTaskStatus.Cancelled)
+        else if (resolvedStatus != ConstructionTaskStatus.Cancelled)
             await RecordArchiving.EnsurePredecessorsActiveAsync(db, entity.Id, ct);
         if (progressChanged)
         {
@@ -300,6 +308,7 @@ public partial class ConstructionTaskService(
             }
             requestedStatus = st;
         }
+        entity.ProgressPercent = ProgressFor(entity.Status, requestedStatus, entity.ProgressPercent);
         var (resolvedStatus, resolvedActualEnd) = ApplyStatusRules(
             requestedStatus, entity.ActualStart, entity.ActualEnd, entity.ProgressPercent,
             await DisplaySettings.TodayAsync(db, ct));
@@ -360,18 +369,24 @@ public partial class ConstructionTaskService(
                 "Người này chưa có quyền Xem công việc thi công (construction.tasks.view). Nhờ Quản trị cấp quyền, hoặc chọn người khác.");
     }
 
+    /// <summary>The only account that reports actuals once a baseline is published; null before that.</summary>
+    private Task<int?> PublishedSiteManagerAsync(int projectId, CancellationToken ct) =>
+        db.CmScheduleBaselines.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == "Published")
+            .OrderByDescending(x => x.Version).Select(x => (int?)x.SiteManagerUserId).FirstOrDefaultAsync(ct);
+
     private async Task EnsureProgressReporterAsync(int taskId, int callerUserId, CancellationToken ct)
     {
         var projectId = await db.ConstructionTasks.AsNoTracking().Where(x => x.Id == taskId)
             .Select(x => (int?)x.OperationalProjectId).SingleOrDefaultAsync(ct);
         if (!projectId.HasValue) return;
-        var siteManagerId = await db.CmScheduleBaselines.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Status == "Published")
-            .OrderByDescending(x => x.Version).Select(x => (int?)x.SiteManagerUserId).FirstOrDefaultAsync(ct);
+        var siteManagerId = await PublishedSiteManagerAsync(projectId.Value, ct);
         if (siteManagerId.HasValue && (siteManagerId.Value != callerUserId ||
             !await db.OperationalProjectMembers.AnyAsync(x => x.OperationalProjectId == projectId &&
                 x.UserId == callerUserId && x.StartedAt <= DateTime.UtcNow && x.EndedAt == null && x.User.IsActive, ct)))
-            throw new ConstructionTaskOperationException("Chỉ Chỉ huy trưởng được phân công mới được báo cáo tiến độ thực tế của công trường.");
+            throw new ConstructionTaskOperationException(
+                "Chỉ Chỉ huy trưởng được phân công mới được báo cáo tiến độ thực tế của công trường.",
+                "CONSTRUCTION_PROGRESS_REPORTER_ONLY");
     }
 
     public async Task<ConstructionTaskResponse> SetPredecessorsAsync(int id, SetConstructionTaskPredecessorsRequest request, int callerUserId, CancellationToken ct = default)
@@ -411,6 +426,10 @@ public partial class ConstructionTaskService(
         return $"T-{maxSeq + 1:D3}";
     }
 
+    /// <summary>A task that becomes Completed is 100% done, so the Project schedule and CM count the same.</summary>
+    private static int ProgressFor(ConstructionTaskStatus current, ConstructionTaskStatus requested, int progress) =>
+        current != ConstructionTaskStatus.Completed && requested == ConstructionTaskStatus.Completed ? 100 : progress;
+
     /// <summary>
     /// Slice-1 status/date rules — kept intentionally permissive so the
     /// owner can correct a mistake, but auto-derives obvious edges from
@@ -431,10 +450,8 @@ public partial class ConstructionTaskService(
         // header would silently misclassify.
         if (progress >= 100)
         {
-            // Prefer the recorded start over the server's UTC calendar date.
-            // Callers such as the CM workspace use the Vietnam business date;
-            // around UTC midnight that date can be one day ahead of UTC.
-            return (ConstructionTaskStatus.Completed, actualEnd ?? actualStart ?? today);
+            // Today is the business date; a start recorded after it must not end before it begins.
+            return (ConstructionTaskStatus.Completed, actualEnd ?? (actualStart > today ? actualStart : today));
         }
         // Actual start set + not yet Completed/Cancelled => at least
         // InProgress. Preserve an already-InProgress request.

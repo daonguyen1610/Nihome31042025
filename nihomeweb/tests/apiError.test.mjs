@@ -18,6 +18,14 @@ const { archiveFailureLine, extractDownloadError, extractApiError, getUiError } 
 
 const failure = (data) => ({ response: { status: 409, data }, message: "HTTP 409" });
 
+test("construction progress refusals use the site manager guidance", () => {
+  const data = { code: "CONSTRUCTION_PROGRESS_REPORTER_ONLY", message: "Server reason" };
+  assert.equal(
+    getUiError({ response: { status: 400, data } }, (id) => id),
+    "construction.error.progressReporterOnly",
+  );
+});
+
 test("construction assignee guidance names the missing permission in every language", async () => {
   const key = getUiError(
     failure({

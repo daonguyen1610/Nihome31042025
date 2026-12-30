@@ -132,7 +132,11 @@ public class ConstructionTasksController(
         }
         catch (ConstructionTaskOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { code = ex.Code, message = ex.Message });
+        }
+        catch (CrmConcurrencyException ex)
+        {
+            return Conflict(new { message = ex.Message });
         }
     }
 
@@ -200,7 +204,7 @@ public class ConstructionTasksController(
         }
         catch (ConstructionTaskOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { code = ex.Code, message = ex.Message });
         }
     }
 
