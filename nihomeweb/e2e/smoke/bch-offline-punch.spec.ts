@@ -121,7 +121,10 @@ for (const interruption of scenarios) {
         await expect(page.getByTestId("punch-start")).toBeVisible();
         await expect(page.getByText("wall.png", { exact: true })).toBeVisible();
         await save.click();
-        await expect(page.getByTestId("pending-photo")).toContainText(/đã mở lại|reopened/i);
+        // The page behind the dialog lists the same waiting photo.
+        await expect(page.getByRole("dialog").getByTestId("pending-photo")).toContainText(
+          /đã mở lại|reopened/i,
+        );
         expect((await (await api.get(evidence, { headers: actor })).json()).files).toHaveLength(0);
         return;
       }
