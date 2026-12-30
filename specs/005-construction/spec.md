@@ -134,7 +134,9 @@ flowchart TD
   C -->|"Tạo phiên bản mới"| H{"Đang thi công và<br/>đổi phạm vi?"}
   H -->|"Có"| I["Kiểm tra VO cùng dự án<br/>khi tạo, gửi và duyệt"]
   I -->|"VO đã duyệt"| B
+  I -->|"Thiếu hoặc sai"| C
   H -->|"Không"| B
+  B -->|"PM từ chối"| C
   C --> D["Chỉ huy trưởng nhập % thực<br/>tế"]
   D --> E{"Độ chậm = % kế hoạch trừ %<br/>thực tế, so với ngưỡng"}
   E -->|"Bằng hoặc dưới ngưỡng,<br/>mặc định 5 điểm"| F["Bình thường"]
