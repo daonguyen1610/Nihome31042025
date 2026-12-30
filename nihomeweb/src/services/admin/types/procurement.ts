@@ -42,6 +42,7 @@ export interface CostPlanLine {
   overPlan: boolean;
   mixedSources: boolean;
   partialPrice: boolean;
+  basis: "BoqEstimate" | "VatInclusive" | "Unpriced" | null;
   contracts: CostPlanContract[] | null;
 }
 
@@ -50,6 +51,7 @@ export interface CostPlanContract {
   contractNumber: string;
   counterparty: string;
   signed: boolean;
+  cancelled: boolean;
   ordered: number;
   delivered: number;
 }

@@ -1,4 +1,6 @@
 [
+  {"key":"costPlan.noGroup","category":"procurement","vi":"Chưa phân nhóm","en":"Ungrouped","zh":"未分组","ja":"グループなし"},
+  {"key":"costPlan.cancelled","category":"procurement","vi":"Đã hủy","en":"Cancelled","zh":"已取消","ja":"取消済み"},
   {"key":"costPlan.history","category":"procurement","vi":"Lịch sử phiên bản BOQ","en":"BOQ revision history","zh":"BOQ 版本历史","ja":"BOQ改訂履歴"},
   {"key":"costPlan.state.NoContract","category":"procurement","vi":"Dự án chưa có hợp đồng bán ra đã ký.","en":"The project has no signed sales contract.","zh":"项目尚无已签署的销售合同。","ja":"このプロジェクトには締結済みの販売契約がありません。"},
   {"key":"costPlan.state.NoApprovedBoq","category":"procurement","vi":"BOQ hợp đồng chưa được duyệt.","en":"The contract BOQ has not yet been approved.","zh":"合同 BOQ 尚未获批。","ja":"契約BOQはまだ承認されていません。"},

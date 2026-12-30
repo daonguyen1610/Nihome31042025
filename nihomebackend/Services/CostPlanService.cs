@@ -48,8 +48,12 @@ public sealed class CostPlanService(AppDbContext db, IPermissionService permissi
                 : CostPlanLineKinds.Boq;
             // A partly priced item has too small an amount to divide or to compare with.
             var amount = line.PartialBudget ? null : line.CurrentBudget;
+            // A discount line has a negative amount; buying nothing against it is not going over.
+            var limit = amount < 0 ? 0 : amount;
             var supplied = line.Sources.Any(x => x.Signed && x.Type == ContractType.Supply);
             var missingPrice = line.PartialBudget || line.InBoq && line.CurrentBudget == null;
+            // Contract and QS amounts are each rounded to the đồng, so allow one đồng per contract.
+            var overMoney = line.InBoq && projected > limit + Math.Max(line.Sources.Count, 1);
             return new CostPlanLine(line.ItemCode, line.Description, line.Unit, place.Sheet, place.Group, kind,
                 line.OriginalQuantity, line.CurrentQuantity, line.UnconfirmedQuantity,
                 line.CurrentQuantity == 0 || amount == null
@@ -59,13 +63,16 @@ public sealed class CostPlanService(AppDbContext db, IPermissionService permissi
                 // Anything bought beyond the plan, including with no plan at all. Money is null without the right.
                 // Without a BOQ there is no plan to go over.
                 report.HasApprovedBoq &&
-                    (line.BoughtQuantity > Math.Max(line.CurrentQuantity, 0) || line.InBoq && projected > amount),
+                    (line.BoughtQuantity > Math.Max(line.CurrentQuantity, 0) || overMoney),
                 supplied && line.Sources.Any(x => x.Signed && x.Type == ContractType.Subcontract),
                 missingPrice,
                 showContracts
                     ? line.Sources.Select(x => new CostPlanContract(x.ContractId, x.ContractNumber, x.Counterparty,
-                        x.Signed, x.Ordered, x.Delivered)).ToList()
-                    : null);
+                        x.Signed, x.Ordered, x.Delivered) { Cancelled = x.Cancelled }).ToList()
+                    : null)
+            {
+                Basis = showSpend && line.Basis != CostBasis.Contract ? line.Basis.ToString() : null,
+            };
         })
             .OrderBy(x => x.Kind == CostPlanLineKinds.Outside).ThenBy(x => x.Kind == CostPlanLineKinds.Variation)
             .ThenBy(x => places.GetValueOrDefault(BoqComparisonMath.Key(x.ItemCode, x.Unit)).Order)
@@ -87,7 +94,7 @@ public sealed class CostPlanService(AppDbContext db, IPermissionService permissi
     {
         if (await GetAsync(projectId, userId, ct) is not { } plan) return null;
         var texts = await db.Translations.AsNoTracking()
-            .Where(x => x.Key.StartsWith("costPlan.") && x.LanguageCode == language)
+            .Where(x => (x.Key.StartsWith("costPlan.") || x.Key.StartsWith(BasisKeys)) && x.LanguageCode == language)
             .ToDictionaryAsync(x => x.Key, x => x.Value, ct);
         string Text(string key) => texts.GetValueOrDefault(key, key);
 
@@ -128,6 +135,7 @@ public sealed class CostPlanService(AppDbContext db, IPermissionService permissi
     }
 
     private const string ProjectedColumn = "projected";
+    private const string BasisKeys = "projectProfit.costBasis.";
 
     /// <summary>Unallocated money includes VAT, so it must not share a column with amounts before VAT.</summary>
     private const string VatAmountColumn = "vatAmount";
@@ -153,10 +161,11 @@ public sealed class CostPlanService(AppDbContext db, IPermissionService permissi
         (VatAmountColumn, _ => Blank.Value),
         ("warning", x => string.Join("; ", new[]
         {
-            x.OverPlan ? "over" : null,
-            x.PartialPrice ? "missingPrice" : null,
-            x.MixedSources ? "mixed" : null,
-        }.OfType<string>().Select(warning => text($"costPlan.warning.{warning}")))),
+            x.OverPlan ? "costPlan.warning.over" : null,
+            x.PartialPrice ? "costPlan.warning.missingPrice" : null,
+            x.MixedSources ? "costPlan.warning.mixed" : null,
+            x.Basis == null ? null : BasisKeys + x.Basis,
+        }.OfType<string>().Select(text))),
     ];
 
     private async Task<string> StateAsync(int projectId, bool hasBoq, CancellationToken ct)

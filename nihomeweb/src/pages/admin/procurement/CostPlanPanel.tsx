@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -158,7 +158,6 @@ function ReadyPlan({ projectId, plan }: { projectId: number; plan: CostPlanRepor
 const columns = [
   "code",
   "description",
-  "unit",
   "unitPrice",
   "original",
   "current",
@@ -181,6 +180,8 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
   const [sheet, setSheet] = useState("");
   const [group, setGroup] = useState("");
   const [search, setSearch] = useState("");
+  // A large BOQ has hundreds of rows, so typing must not wait for them.
+  const query = useDeferredValue(search);
   const [onlyOver, setOnlyOver] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string>();
   const selected = selectedKey && lines.find((line) => lineKey(line) === selectedKey);
@@ -201,10 +202,10 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
     if (name) groups.set(groupKey, name);
     if (group && groupKey !== group) continue;
     if (onlyOver && !line.overPlan) continue;
-    if (search && !matchesAllTerms(`${line.itemCode} ${line.description}`, search)) continue;
+    if (query && !matchesAllTerms(`${line.itemCode} ${line.description}`, query)) continue;
     const key = boq ? JSON.stringify([sheetName, name]) : line.kind;
     if (!sections.has(key)) {
-      const label = [sheetName, name].filter(Boolean).join(" / ") || t("procurement.field.item");
+      const label = [sheetName, name].filter(Boolean).join(" / ") || t("costPlan.noGroup");
       const order = boq
         ? (sheets.get(sheetName) ?? lines.length)
         : lines.length + (line.kind === "Variation" ? 1 : 2);
@@ -268,14 +269,14 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
       ) : (
         <Table
           aria-label={t("procurement.tabs.boq")}
-          className="[&_td.text-right]:whitespace-nowrap [&_td.text-right]:font-mono"
+          className="[&_td.text-right]:whitespace-nowrap [&_td.text-right]:font-mono [&_td]:px-2 [&_th]:px-2"
         >
           <TableHeader>
             <TableRow>
               {headers.map((key, index) => (
                 <TableHead
                   key={key}
-                  numeric={index >= 3}
+                  numeric={index >= 2}
                   sticky={key === "code"}
                   className="min-w-20 max-w-40 whitespace-normal bg-workspace py-2"
                 >
@@ -289,7 +290,7 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
             .map(([key, { label, rows }]) => (
               <TableBody key={key}>
                 <TableRow className="bg-muted/60 font-semibold">
-                  <TableHead scope="rowgroup" colSpan={7} className="text-foreground">
+                  <TableHead scope="rowgroup" colSpan={6} className="text-foreground">
                     {label}
                   </TableHead>
                   <TableCell numeric>{total(rows, "currentAmount")}</TableCell>
@@ -316,13 +317,18 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
                         </p>
                       )}
                     </TableCell>
-                    <TableCell className="min-w-52">
+                    <TableCell className="min-w-44">
                       {line.description}
+                      {line.unit && <span className="text-muted-foreground"> ({line.unit})</span>}
+                      {/* The quantity columns are off screen on a phone. */}
+                      <p className="text-sm text-muted-foreground sm:hidden">
+                        {t("costPlan.column.current")}: {number.format(line.currentQuantity)} ·{" "}
+                        {t("costPlan.column.bought")}: {number.format(line.boughtQuantity)}
+                      </p>
                       {line.mixedSources && (
                         <p className="text-sm text-warning-strong">{t("costPlan.warning.mixed")}</p>
                       )}
                     </TableCell>
-                    <TableCell>{line.unit}</TableCell>
                     <TableCell numeric>
                       {line.partialPrice ? (
                         <span className="font-sans text-warning-strong">
@@ -343,7 +349,16 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
                         ? formatNumber(null)
                         : `${number.format(line.percent)}%`}
                     </TableCell>
-                    {projected && <TableCell numeric>{vnd(line.projectedAmount)}</TableCell>}
+                    {projected && (
+                      <TableCell numeric>
+                        {vnd(line.projectedAmount)}
+                        {line.basis && (
+                          <p className="whitespace-normal font-sans text-warning-strong">
+                            {t(`projectProfit.costBasis.${line.basis}`)}
+                          </p>
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -392,7 +407,13 @@ function LineContracts({ line, onClose }: { line: CostPlanLine; onClose: () => v
                   <TableCell className="font-mono">{contract.contractNumber}</TableCell>
                   <TableCell>{contract.counterparty}</TableCell>
                   <TableCell>
-                    {t(contract.signed ? "costPlan.signed" : "costPlan.column.pending")}
+                    {t(
+                      contract.signed
+                        ? "costPlan.signed"
+                        : contract.cancelled
+                          ? "costPlan.cancelled"
+                          : "costPlan.column.pending",
+                    )}
                   </TableCell>
                   <TableCell numeric>{number.format(contract.ordered)}</TableCell>
                   <TableCell numeric>{number.format(contract.delivered)}</TableCell>

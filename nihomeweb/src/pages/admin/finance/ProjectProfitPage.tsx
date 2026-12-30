@@ -286,7 +286,7 @@ function Cost({ report }: { report: ProjectCostReport }) {
   const { totals, unallocated } = report;
   const lines = report.lines.filter(
     (l) =>
-      (!over || (l.remaining != null && l.remaining < 0)) &&
+      (!over || (l.projected > 0 && l.remaining != null && l.remaining < 0)) &&
       matchesAllTerms([l.itemCode, l.description, l.unit].join(" "), search),
   );
   function figures(line: ProjectCostReport["totals"] | ProjectCostReport["lines"][number]) {

@@ -23,9 +23,16 @@ public sealed record CostPlanLine(string ItemCode, string Description, string Un
     string? GroupName, string Kind, decimal OriginalQuantity, decimal CurrentQuantity, decimal UnconfirmedQuantity,
     decimal? UnitPrice, decimal? CurrentAmount, decimal BoughtQuantity, decimal PendingQuantity, decimal? Percent,
     decimal? ProjectedAmount, bool OverPlan, bool MixedSources, bool PartialPrice,
-    IReadOnlyList<CostPlanContract>? Contracts);
+    IReadOnlyList<CostPlanContract>? Contracts)
+{
+    /// <summary>How the projected amount was priced, when it is not all at contract price before VAT.</summary>
+    public string? Basis { get; init; }
+}
 
 public sealed record CostPlanContract(int ContractId, string ContractNumber, string Counterparty, bool Signed,
-    decimal Ordered, decimal Delivered);
+    decimal Ordered, decimal Delivered)
+{
+    public bool Cancelled { get; init; }
+}
 
 public sealed record CostPlanExport(byte[] Content, string FileName);

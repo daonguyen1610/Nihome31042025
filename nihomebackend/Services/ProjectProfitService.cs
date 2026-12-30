@@ -160,7 +160,8 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                     .Select(id => ledger.Contracts[id])
                     .OrderBy(x => x.Number)
                     .Select(x => new CostSource(x.Id, x.Number, x.Counterparty, x.Type, x.IsSigned,
-                        quantities[x.Id].Sum() + waiting[x.Id].Sum(), arrived[x.Id].Sum()))
+                        quantities[x.Id].Sum() + waiting[x.Id].Sum(), arrived[x.Id].Sum())
+                    { Cancelled = x.Status == ContractStatus.Cancelled })
                     .ToList();
                 var named = rows.Select(x => (x.ItemCode, x.Description, x.Unit))
                     .Concat(committed[key].Select(x => (x.ItemCode, x.Description, x.Unit)))
@@ -196,7 +197,7 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
             hasBudget ? lines.Sum(x => x.OriginalBudget ?? 0) : null,
             hasBudget ? lines.Sum(x => x.CurrentBudget ?? 0) : null,
             lines.Sum(x => x.Committed), lines.Sum(x => x.Actual), lines.Sum(x => x.InStock),
-            lines.Sum(x => x.Projected), unallocated.Sum(x => x.AmountVnd), lines.Count(x => x.Remaining < 0),
+            lines.Sum(x => x.Projected), unallocated.Sum(x => x.AmountVnd), lines.Count(x => x.Projected > 0 && x.Remaining < 0),
             lines.Count(x => !x.InBoq), lines.Count(x => x.InBoq && (x.CurrentBudget == null || x.PartialBudget)));
         return new ProjectCostReport(projectId, code, name, budget.Count > 0, totals, lines, unallocated,
             ledger.UsdVndRate);

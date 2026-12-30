@@ -97,8 +97,8 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         if (includeMoney)
         {
             var valued = rows.Where(x => x.Issue != BoqComparisonIssue.NotInBoq && x.Price != null).ToList();
-            response.OriginalValue = valued.Count == 0 ? null : valued.Sum(x => x.Original * x.Price);
-            response.CurrentValue = valued.Count == 0 ? null : valued.Sum(x => x.CurrentValue!.Value);
+            response.OriginalValue = valued.Count == 0 ? null : Dong(valued.Sum(x => x.Original * x.Price));
+            response.CurrentValue = valued.Count == 0 ? null : Dong(valued.Sum(x => x.CurrentValue!.Value));
             response.CertifiedValue = toDate.Count == 0 ? null : toDate.Sum(x => x.Amount);
         }
         response.Lines = rows.Select(row => Line(row, actual)).ToList();
@@ -156,11 +156,15 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
             var completed = actual ? BoqComparisonMath.PlannedDonePercent(totals) : null;
             result.Add(new(month.ToString(MonthFormat, CultureInfo.InvariantCulture), target, completed, completed - target,
                 actual ? BoqComparisonMath.Percent(totals) : null,
-                valued && plan != null ? totals.Sum(x => x.Price * x.PlanToDate) : null,
-                valued && actual ? totals.Sum(x => x.Price * x.DoneToDate) : null, month < submittedMonth));
+                valued && plan != null ? Dong(totals.Sum(x => x.Price * x.PlanToDate)) : null,
+                valued && actual ? Dong(totals.Sum(x => x.Price * x.DoneToDate)) : null, month < submittedMonth));
         }
         return result;
     }
+
+    /// <summary>Unit prices stay unrounded, so each total is rounded after multiplying (007 FR-058).</summary>
+    private static decimal? Dong(decimal? amount) =>
+        amount is { } value ? Math.Round(value, 0, MidpointRounding.AwayFromZero) : null;
 
     public async Task<ProjectScheduleQuantityResponse> QuantityAsync(int projectId, CancellationToken ct)
     {

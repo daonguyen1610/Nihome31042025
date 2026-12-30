@@ -2770,7 +2770,7 @@ Trong tab **Lãi lỗ**, bấm một tháng để lọc chứng từ. Bấm **T�
 
 Nhập đơn giá QS đầu ra trước VAT theo BOQ hợp đồng. Báo cáo dùng tỷ giá trong **Cài đặt chung** và ghi rõ khoản nào gồm VAT, tạm tính theo BOQ hoặc tính bằng 0 vì thiếu đơn giá.
 
-**So chi phí với Dự chi.** Dự chi là khối lượng và đơn giá trước VAT của BOQ hợp đồng, cộng mọi VO đã duyệt. Mở tab **Chi phí so với Dự chi** để xem số lũy kế đến hiện tại, bất kể năm đã chọn. Tìm theo mã, tên hoặc đơn vị. Chọn **Chỉ hiện mục vượt ngân sách** để xem dòng có chi phí dự kiến cao hơn Dự chi hiện hành. Phần VO chủ đầu tư chưa xác nhận được ghi riêng dưới Dự chi hiện hành. Cảnh báo không chặn thao tác. Khi chưa có BOQ được duyệt, bạn vẫn xem được phần đã ký và đã dùng. Cam kết chưa phân về hạng mục hiện riêng, gồm VAT và không cộng vào bảng.
+**So chi phí với Dự chi.** Dự chi là khối lượng và đơn giá trước VAT của BOQ hợp đồng, cộng mọi VO đã duyệt. Mở tab **Chi phí so với Dự chi** để xem số lũy kế đến hiện tại, bất kể năm đã chọn. Tìm theo mã, tên hoặc đơn vị. Chọn **Chỉ hiện mục vượt Dự chi** để xem dòng có chi phí dự kiến cao hơn Dự chi hiện hành. Phần VO chủ đầu tư chưa xác nhận được ghi riêng dưới Dự chi hiện hành. Cảnh báo không chặn thao tác. Khi chưa có BOQ được duyệt, bạn vẫn xem được phần đã ký và đã dùng. Cam kết chưa phân về hạng mục hiện riêng, gồm VAT và không cộng vào bảng.
 
 ### 3.7 Tài liệu dự án và Google Drive
 

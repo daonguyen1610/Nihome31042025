@@ -119,6 +119,14 @@ public sealed class CostPlanServiceTests
     }
 
     [Fact]
+    public async Task DiscountLine_IsNotOverPlanWhenNothingWasBought()
+    {
+        var plan = await PlanAsync(Manager, Line("STEEL", -1m, 0m, amount: -500_000m));
+
+        Assert.False(plan.Lines.Single().OverPlan);
+    }
+
+    [Fact]
     public async Task MixedSources_MeansSupplyAndSubcontract()
     {
         var plan = await PlanAsync(Manager,

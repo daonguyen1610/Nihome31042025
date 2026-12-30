@@ -80,7 +80,10 @@ public sealed record ProjectCostLine(string ItemCode, string Description, string
 }
 
 public sealed record CostSource(int ContractId, string ContractNumber, string Counterparty, ContractType Type,
-    bool Signed, decimal Ordered, decimal Delivered);
+    bool Signed, decimal Ordered, decimal Delivered)
+{
+    public bool Cancelled { get; init; }
+}
 
 /// <summary>Committed money with no BOQ line: a contract without lines, or approved appendices. VAT included.</summary>
 public sealed record UnallocatedCommitment(int ContractId, string ContractNumber, string Counterparty,
