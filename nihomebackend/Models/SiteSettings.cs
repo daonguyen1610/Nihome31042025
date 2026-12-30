@@ -167,7 +167,8 @@ public class SiteSettings
 
     public string? NotificationEmail { get; set; }
 
-    public int AuditLogRetentionMinutes { get; set; } = 43200;
+    /// <summary>0 keeps every row; ADMIN may set a period (#867 item 21).</summary>
+    public int AuditLogRetentionMinutes { get; set; }
 
     public int ContractMaxFileSizeMb { get; set; } = DefaultContractMaxFileSizeMb;
 

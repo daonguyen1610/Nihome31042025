@@ -646,7 +646,8 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
     /// </summary>
     private async Task EnsureNeedDateAheadAsync(ConstructionResourceRequest row, CancellationToken ct)
     {
-        if (row.Type == ConstructionResourceType.Material && !ProcurementService.IsNeedDateAhead(await NeedInstantAsync(row.NeedByDate, ct), DateTime.UtcNow))
+        if (row.Type == ConstructionResourceType.Material && !ProcurementService.IsNeedDateAhead(
+                await NeedInstantAsync(row.NeedByDate, ct), DateTime.UtcNow, await DisplaySettings.ZoneAsync(db, ct)))
             throw ProcurementService.NeedDateBehind();
     }
 

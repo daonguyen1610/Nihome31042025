@@ -4809,7 +4809,7 @@ và từ khóa. Mỗi trang có tối đa 200 dòng. `actions` và `resourceType
 trong toàn bộ nhật ký để lọc theo mã. Mỗi dòng giữ mã vai trò lúc thao tác trong `actorRole`.
 Nếu vai trò còn tồn tại, `actorRoleName` và `actorRoleLabelKey` lấy theo cấu hình hiện tại.
 `GET/PUT /config` đọc và đặt thời gian lưu
-(`SiteSettings.AuditLogRetentionMinutes`, mặc định 43.200 phút tương đương 30 ngày).
+(`SiteSettings.AuditLogRetentionMinutes`, mặc định 0, không tự xóa).
 Giá trị 0 tắt tự động xóa. Tác vụ nền quét mỗi 30 phút và xóa dòng quá hạn.
 `system.audit:manage` cho phép đặt thời hạn. Cả `DELETE /{id}` và `DELETE` theo bộ lọc
 trả 403 cho mọi tài khoản đã đăng nhập, kể cả quản trị viên. Quy tắc này cũng áp dụng cho API v1.

@@ -146,6 +146,26 @@ public sealed class ProjectBoqWorkbookParserTests
     }
 
     [Fact]
+    public void Parse_AddedRowNumberedWithADot_IsReadAsAnItem()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            sheet.Row(18).InsertRowsAbove(1);
+            sheet.Cell("A18").Value = "15.1";
+            sheet.Cell("B18").Value = "Đầu báo khói bổ sung";
+            sheet.Cell("D18").Value = "cái";
+            sheet.Cell("E18").Value = 4;
+            sheet.Cell("F18").Value = 300000;
+            sheet.Cell("G18").FormulaA1 = "E18*F18";
+            sheet.Cell("G102").FormulaA1 = "G16+G17+G18+G30+G33+G96";
+        }), Template);
+
+        Assert.True(result.IsValid, string.Join(", ", Issues(result)));
+        var added = Assert.Single(result.Lines, line => line.Description == "Đầu báo khói bổ sung");
+        Assert.Equal((18, 4m, 1200000m), (added.SourceRow, added.Quantity, added.Amount));
+    }
+
+    [Fact]
     public void Parse_ColumnTheUserAdded_IsNamedAndNotRead()
     {
         Assert.DoesNotContain(ProjectBoqWorkbookParser.Parse(Filled(), Template).Warnings, w => w.Code == "columnIgnored");

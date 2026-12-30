@@ -74,6 +74,7 @@ import {
   formatMoney,
   numberFormatter,
   toDateTimeLocalValue,
+  todayIsoDate,
   DATE_TIME_2DIGIT,
 } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
@@ -278,7 +279,7 @@ const MaterialRequestDetailPage = () => {
   const save = () => {
     if (!request) return;
     const requiredAt = dateTimeLocalToIso(form.requiredAt, request.requiredAt);
-    if (!requiredAt || Date.parse(requiredAt) <= Date.now()) {
+    if (!requiredAt || form.requiredAt.slice(0, 10) < todayIsoDate()) {
       setFormError(t("procurement.validation.request"));
       return;
     }

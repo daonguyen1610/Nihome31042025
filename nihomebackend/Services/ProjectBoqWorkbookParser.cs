@@ -513,7 +513,8 @@ public static partial class ProjectBoqWorkbookParser
     }
 
     private static bool IsItem(IXLWorksheet sheet, BoqTemplateSheet profile, int row, string stt, string unit) =>
-        !profile.ItemsWithoutStt ? IsWholeNumber(stt)
+        // A row the customer adds may be numbered 1.1 (#867); it needs a unit, unlike a heading numbered so.
+        !profile.ItemsWithoutStt ? IsWholeNumber(stt) || (unit.Length > 0 && DottedNumber().IsMatch(stt))
             : (HasPrice(sheet, profile, row) || Filled(sheet.Cell($"{profile.AmountColumn}{row}")))
               && (unit.Length > 0 || Filled(sheet.Cell($"{profile.QuantityColumn}{row}")));
 
@@ -611,6 +612,9 @@ public static partial class ProjectBoqWorkbookParser
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"^\d+(\.\d+)+$")]
+    private static partial Regex DottedNumber();
 
     [GeneratedRegex("^[A-Z]+")]
     private static partial Regex Letters();

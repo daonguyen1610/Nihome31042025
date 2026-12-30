@@ -2456,7 +2456,7 @@ Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng
 
 **Vượt BOQ.** Khi bấm trình một phiếu vật tư có dòng vượt phần còn lại, hệ thống liệt kê từng dòng: khối lượng gửi ngay và khối lượng chờ VO. Bấm xác nhận thì phần trong BOQ đi tiếp luồng duyệt, phần vượt thành một phiếu Nháp mang nhãn **Chờ VO**. Nếu không dòng nào còn hạn mức, phiếu chưa được gửi và mang nhãn Chờ VO. Khi VO được duyệt và làm tăng khối lượng, người lập nhận thông báo; mở phiếu, chọn người duyệt và trình lại. Máy và nhân công vượt hạn mức vẫn bị chặn cả phiếu. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.
 
-Đề xuất vật tư BCH chỉ trình được khi ngày cần còn ở phía trước. Ngày hôm nay vẫn chọn và lưu nháp được, nhưng sau 07:00 sáng (giờ Việt Nam) thì bấm gửi bị từ chối: hãy sửa sang ngày sau rồi gửi lại. Quy tắc cho trình đến hết ngày với lý do gửi gấp đã chốt 28/12/2026 theo ủy quyền và chưa triển khai (#867 mục 11).
+Đề xuất vật tư BCH trình được khi ngày cần là hôm nay hoặc sau đó. Phiếu cần trong hôm nay gửi được đến hết ngày (giờ Việt Nam) và phải nhập lý do gửi gấp. Ngày cần đã qua thì bị từ chối: sửa ngày rồi gửi lại.
 
 **Gửi gấp.** Phiếu vật tư, thiết bị hoặc nhân công gửi khi ngày cần còn ít hơn số ngày báo trước (mặc định 7) thì hộp **chọn người duyệt** hiện thêm ô **Lý do gửi gấp**. Nhập ít nhất 3 ký tự rồi gửi. Người duyệt thấy số ngày còn lại, số ngày quy định và lý do ngay trên phiếu và trong hộp duyệt; lịch sử phiếu giữ lại. Phiếu có ngày cần đã qua thì không gửi được. ADMIN đổi số ngày ở **Cài đặt → Thời hạn báo trước cho yêu cầu vật tư, thiết bị và nhân công**. Nhập số nguyên từ 7 đến 90.
 
@@ -3019,6 +3019,8 @@ Người khóa kỳ mở `/admin/kpi` sẽ thấy ngay tháng vừa kết thúc;
 | Thiếu cấu hình mục tiêu | Quản trị viên nhập mục tiêu rồi tính lại | Có |
 | Dữ liệu nguồn lỗi | Sửa bản ghi nguồn rồi tính lại | Có |
 
+Hệ thống đặt sẵn mục tiêu khởi đầu cho 14 chỉ số: 100% cho chi phí so với ngân sách và 12 chỉ số đúng hạn hoặc đầy đủ, 5% cho độ lệch S-Curve. Người có quyền cấu hình KPI sửa được. Chỉ số còn lại cần nhập mục tiêu trước khi khóa kỳ.
+
 Kỳ cũng chưa khóa được khi thiếu đánh giá của quản lý, khi không có chỉ số định lượng nào có số liệu, khi nhân viên còn khiếu nại chưa xử lý, hoặc khi còn đề nghị loại trừ chưa được duyệt. Kỳ đã khóa giữ nguyên kết quả, mục tiêu, tỷ lệ và tên chỉ số, kể cả khi cấu hình đổi sau đó. Không mở khóa lại được. Đổi số ngày khiếu nại hay bật tắt tự tính không bắt phải tính lại. Khi tính hoặc khóa cả tháng đã qua, hệ thống chỉ lấy người có kỳ KPI trong tháng đó, tức người đã đi làm tháng đó.
 
 **Loại trừ có duyệt.** Khi một bản ghi trễ không do lỗi của nhân viên (ví dụ chủ đầu tư giao mặt bằng trễ), người xem được KPI của nhân viên đó chọn chỉ số, bản ghi, lý do và ghi giải thích trong mục **Loại trừ bản ghi**. Lý do lấy từ danh mục `kpi_exclusion_reason` trong Danh mục dùng chung, quản trị viên thêm hoặc tắt được. Ban Giám đốc duyệt hoặc từ chối mọi bản ghi; PM chỉ duyệt bản ghi thuộc dự án mình quản lý (cả hai cần quyền `analytics.kpi.exclusions.approve`), kèm ghi chú. Người đề nghị và chính người được chấm không tự duyệt được. Khi có đề nghị mới, Ban Giám đốc và PM của dự án có bản ghi nhận thông báo. Bấm thông báo mở trang KPI kèm thẻ đề nghị để duyệt hoặc từ chối; thẻ chỉ có đề nghị, nên PM duyệt được cả khi không xem được KPI của người đó. PM không xem được KPI của người đó thì sau khi duyệt không nhận lại nội dung KPI. Duyệt và tính lại kỳ cùng thành công hoặc cùng không lưu; bản ghi chuyển sang phần đã loại trừ của bằng chứng. Bản ghi có dữ liệu lỗi được loại trừ thì chỉ số hết lỗi. Mọi bước đều có trong nhật ký thao tác.
@@ -3406,7 +3408,7 @@ Người có quyền xem nhật ký còn thấy khối **Nhật ký hoạt độ
 
 Mỗi dòng hiển thị tên hành động và nội dung gốc bên dưới nếu có. Nội dung gốc có thể bằng tiếng Anh. Để tìm bằng từ khóa, nhập nội dung gốc hoặc mã. Mở chi tiết để xem mã bên dưới tên khi cần báo cho bộ phận hỗ trợ. Nếu chưa có bản dịch, bạn sẽ thấy mã.
 
-Không tài khoản nào được xóa nhật ký thủ công. Nếu có quyền quản lý nhật ký, bạn có thể đặt thời hạn lưu. Hệ thống tự xóa các dòng quá hạn trong lần quét tiếp theo. Mặc định là 30 ngày. Đặt 0 để tắt tự động xóa.
+Không tài khoản nào được xóa nhật ký thủ công. Nếu có quyền quản lý nhật ký, bạn có thể đặt thời hạn lưu. Hệ thống tự xóa các dòng quá hạn trong lần quét tiếp theo. Mặc định là 0, tức không tự xóa. Nhập số phút lớn hơn 0 để hệ thống tự dọn; khi để 0, theo dõi dung lượng cơ sở dữ liệu.
 
 **Luồng duyệt.** Trang **Cấu hình → Luồng duyệt** liệt kê từng nghiệp vụ cùng chuỗi người duyệt theo thứ tự (ví dụ "1 Phụ trách Pháp lý › 2 Trưởng phòng Kinh doanh"), tìm được theo tên luồng hoặc vai trò duyệt. Mỗi luồng có tối đa 3 bước (Lập → Kiểm tra → Phê duyệt); người lập không tính là một bước. Khi luồng đã có 3 bước, nút **Thêm bước** bị khóa và trang nói rõ lý do; muốn thêm bước thì bỏ hoặc gộp một bước hiện có. Luồng **Gói thầu – duyệt chuyển bước** là ngoại lệ vì mỗi bước ứng với một bước của gói thầu. Luồng đang có hơn 3 bước từ trước vẫn chạy, nhưng khi sửa phải đưa về tối đa 3 bước mới lưu được. Luồng **Nộp hồ sơ dự thầu** mặc định là Trưởng phòng Kinh doanh kiểm tra, rồi Ban Giám đốc phê duyệt.
 

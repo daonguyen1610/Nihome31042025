@@ -772,7 +772,7 @@ public sealed partial class ProcurementService(
         if (!legacyConstructionSubmission)
         {
             foreach (var line in entity.Lines) EnsureBoqUnit(line.ProjectBoqLine);
-            if (!IsNeedDateAhead(entity.RequiredAt, now))
+            if (!IsNeedDateAhead(entity.RequiredAt, now, await DisplaySettings.ZoneAsync(db, ct)))
                 throw NeedDateBehind();
             await EnsureCurrentBoqRevisionAsync(entity, ct);
             var excess = await ExcessRowsAsync(entity, ct);
@@ -1796,15 +1796,21 @@ public sealed partial class ProcurementService(
         entity.CostTotal = entity.Lines.Sum(item => item.Amount);
     }
 
-    /// <summary>A need date counts until the instant stored for it; site screens send company midnight.</summary>
-    public static bool IsNeedDateAhead(DateTime needBy, DateTime nowUtc) => needBy > nowUtc;
+    /// <summary>A need date counts to the end of its day in the company time zone (006 FR-052).</summary>
+    public static bool IsNeedDateAhead(DateTime needBy, DateTime nowUtc, TimeZoneInfo zone) =>
+        LocalDay(needBy, zone) >= LocalDay(nowUtc, zone);
+
+    private static DateTime LocalDay(DateTime instant, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(
+        instant.Kind == DateTimeKind.Local ? instant.ToUniversalTime() : DateTime.SpecifyKind(instant, DateTimeKind.Utc),
+        zone).Date;
 
     public static ProcurementOperationException NeedDateBehind() =>
-        new("Ngày cần đã qua. Chọn ngày cần sau hôm nay rồi gửi lại.", "MATERIAL_REQUEST_NEED_DATE_PAST");
+        new("Ngày cần đã qua. Chọn ngày cần từ hôm nay trở đi rồi gửi lại.", "MATERIAL_REQUEST_NEED_DATE_PAST");
 
     private async Task ValidateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, CancellationToken ct)
     {
-        if (request.RequiredAt is { } needBy && !IsNeedDateAhead(needBy, DateTime.UtcNow))
+        if (request.RequiredAt is { } needBy &&
+            !IsNeedDateAhead(needBy, DateTime.UtcNow, await DisplaySettings.ZoneAsync(db, ct)))
             throw NeedDateBehind();
         await ValidateProjectUserAsync(projectId, request.ResponsibleSiteUserId, null, "Người chịu trách nhiệm tại công trường", ct);
         await ValidateProjectUserAsync(projectId, request.AssignedProcurementUserId, BuyerPermission, "Nhân viên mua hàng", ct);
