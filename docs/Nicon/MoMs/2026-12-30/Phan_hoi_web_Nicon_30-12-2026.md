@@ -2,9 +2,9 @@
 
 Nguồn: bảng "Điều chỉnh web NICON v2" do đại diện NICON gửi trong nhóm trao đổi ngày 30/12/2026, gồm 19 ảnh chụp màn hình có ghi chú và hai file mẫu (kế hoạch đấu thầu, phiếu yêu cầu vật tư). NICON đề nghị họp trực tiếp sau khi đội phát triển xem xong.
 
-File gốc, giữ nguyên từng byte:
+File đính kèm:
 
-- [Dieu_chinh_web_Nicon_v2.xlsx](Dieu_chinh_web_Nicon_v2.xlsx): bảng góp ý kèm ảnh chụp.
+- [Dieu_chinh_web_Nicon_v2.xlsx](Dieu_chinh_web_Nicon_v2.xlsx): bảng góp ý kèm ảnh chụp, đã căn lại cột, dòng và ảnh cho dễ đọc; chữ, ảnh và vị trí ô giữ nguyên, thêm số thứ tự. Bản gốc ở commit `00297d792`.
 - [Mau_ke_hoach_dau_thau.xlsx](Mau_ke_hoach_dau_thau.xlsx): mẫu kế hoạch đấu thầu.
 - [Mau_phieu_yeu_cau_vat_tu.xlsx](Mau_phieu_yeu_cau_vat_tu.xlsx): mẫu phiếu yêu cầu vật tư.
 

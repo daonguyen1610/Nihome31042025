@@ -153,14 +153,15 @@ public sealed class ScheduleExtensionsControllerTests(NihomeWebApplicationFactor
         var documentId = await UploadAsync(fixture.ProjectId, "bao-gia.pdf", "CrmPreDesign");
         await LoginAsync("SITE_COMMANDER");
 
-        (await PostAsync($"/api/operational-projects/{fixture.ProjectId}/construction/schedule-extensions", new
+        using var refused = await PostAsync($"/api/operational-projects/{fixture.ProjectId}/construction/schedule-extensions", new
         {
             constructionTaskId = fixture.TaskId,
             extraDays = 3,
             cause = "Material",
             explanation = "Vật tư về muộn ba ngày so với kế hoạch.",
             evidenceDocumentIds = new[] { documentId },
-        }, HttpStatusCode.BadRequest)).Dispose();
+        }, HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("PROJECT_DOCUMENT_NOT_READABLE");
 
         (await WithDbAsync(db => db.ScheduleExtensionRequests.AnyAsync(x => x.OperationalProjectId == fixture.ProjectId)))
             .Should().BeFalse();

@@ -460,6 +460,9 @@ public sealed class PunchEvidenceConcurrencyTests
     private sealed class RowAndFileDocuments(AppDbContext db, MemoryStorage storage, Action? afterSave = null)
         : IProjectDocumentService
     {
+        public Task<bool> CanOpenFinanceFoldersAsync(int projectId, int userId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
         public async Task<ProjectDocumentResponse?> UploadAsync(int projectId, ProjectDocumentUploadRequest request,
             int callerUserId, bool canSeeAll, CancellationToken ct = default)
         {
@@ -480,6 +483,7 @@ public sealed class PunchEvidenceConcurrencyTests
         public Task<IReadOnlyList<ProjectDocumentResponse>?> ListAsync(int projectId, int callerUserId, bool canSeeAll, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ProjectDocumentResponse>?> ListForDesignAsync(int projectId, int designProjectId, int callerUserId, bool canSeeAll, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ProjectDocumentDownload?> DownloadAsync(int projectId, long documentId, int callerUserId, bool canSeeAll, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ProjectDocumentDownload?> DownloadLinkedAsync(int projectId, long documentId, int callerUserId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ProjectDocumentResponse?> ClassifyAsync(int projectId, long documentId, ClassifyProjectDocumentRequest request, int callerUserId, bool canSeeAll, NihomeBackend.Services.ClearDriveFolderAccess clearAccess, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ProjectDocumentResponse?> ResolveConflictAsync(int projectId, long documentId, ResolveProjectDocumentConflictRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> DeleteAsync(int projectId, long documentId, int callerUserId, bool canSeeAll, CancellationToken ct = default) => throw new NotSupportedException();

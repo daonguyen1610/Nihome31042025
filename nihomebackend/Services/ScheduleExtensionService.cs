@@ -188,7 +188,8 @@ public sealed class ScheduleExtensionService(
         if (evidence.Count != request.EvidenceDocumentIds.Count)
             throw Error("Mỗi tài liệu chứng minh chỉ chọn một lần.");
         await EnsureTaskAndEvidenceAsync(projectId, request.ConstructionTaskId, evidence, ct);
-        await EnsureReadableAsync(projectId, userId, evidence, ct);
+        // A file already attached stays: its author may no longer see its folder and cannot untick it.
+        await EnsureReadableAsync(projectId, userId, evidence.Except(EvidenceOf(entity)).ToList(), ct);
         entity.ConstructionTaskId = request.ConstructionTaskId;
         entity.ExtraDays = request.ExtraDays;
         entity.Cause = cause;
@@ -211,11 +212,8 @@ public sealed class ScheduleExtensionService(
     // Readers of the request download its evidence, so the requester attaches only what they can read.
     private async Task EnsureReadableAsync(int projectId, int userId, IReadOnlyCollection<long> evidence, CancellationToken ct)
     {
-        if (evidence.Count == 0) return;
-        var canSeeAll = await permissions.HasAsync(userId, "operations.projects.view.all", ct);
-        var readable = await documents.ListAsync(projectId, userId, canSeeAll, ct) ?? [];
-        if (!evidence.All(readable.Select(x => x.Id).ToHashSet().Contains))
-            throw Error("Chỉ đính kèm được tài liệu dự án mà bạn được quyền xem.");
+        if (!await documents.CanReadAllAsync(permissions, projectId, userId, evidence, ct))
+            throw new ConstructionOperationException(ProjectDocumentReadability.Message, ProjectDocumentReadability.Code);
     }
 
     private static List<long> EvidenceOf(ScheduleExtensionRequest entity) =>

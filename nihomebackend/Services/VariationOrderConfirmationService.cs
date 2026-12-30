@@ -104,7 +104,7 @@ public sealed class VariationOrderConfirmationService(
             .Where(x => x.OperationalProjectId == projectId && x.Id == id)
             .Select(x => x.ClientConfirmationDocumentId).SingleOrDefaultAsync(ct);
         return documentId is long value
-            ? await documents.DownloadAsync(projectId, value, userId, canSeeAll: true, ct)
+            ? await documents.DownloadLinkedAsync(projectId, value, userId, ct)
             : null;
     }
 

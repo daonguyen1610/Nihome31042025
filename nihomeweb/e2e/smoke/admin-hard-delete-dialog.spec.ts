@@ -77,8 +77,9 @@ test("hard-delete dialog discloses impact and requires exact typed confirmation"
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/timeline$`),
     (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
-  await page.route(new RegExp("/api/(?:v1/)?operational-projects/document-categories$"), (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  await page.route(
+    new RegExp("/api/(?:v1/)?operational-projects/document-categories(\\?.*)?$"),
+    (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/documents$`),
@@ -166,7 +167,7 @@ test("hard-delete dialog shows blockers and disables deletion", async ({
     );
   await page
     .context()
-    .route(new RegExp("/api/(?:v1/)?operational-projects/document-categories$"), (route) =>
+    .route(new RegExp("/api/(?:v1/)?operational-projects/document-categories(\\?.*)?$"), (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
     );
   await page
@@ -291,8 +292,9 @@ test("hard-delete dialog polls pending work and completes only after retry succe
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/timeline$`),
     (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
-  await page.route(new RegExp("/api/(?:v1/)?operational-projects/document-categories$"), (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  await page.route(
+    new RegExp("/api/(?:v1/)?operational-projects/document-categories(\\?.*)?$"),
+    (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/documents$`),

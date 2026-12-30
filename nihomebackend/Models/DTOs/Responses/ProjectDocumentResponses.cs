@@ -2,6 +2,7 @@ namespace NihomeBackend.Models.DTOs.Responses;
 
 public sealed class ProjectDocumentCategoryResponse
 {
+    public bool CanUpload { get; set; }
     public string Value { get; set; } = string.Empty;
     public string FolderPath { get; set; } = string.Empty;
     public string TranslationKey { get; set; } = string.Empty;

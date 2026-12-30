@@ -101,7 +101,9 @@ public sealed class ConstructionEvidenceConcurrencyTests
     private static async Task BindConstructionEvidenceAsync(AppDbContext db, EvidenceDatabase database,
         bool quantitySurvey, bool updating)
     {
-        var operations = new ConstructionOperationsService(db, null!, new PermissionService(db));
+        var permissions = new PermissionService(db);
+        var operations = new ConstructionOperationsService(db, null!, permissions,
+            new ProjectDocumentService(db, null!, null!, null!, null!, permissions));
         if (quantitySurvey)
         {
             var request = new CreateConstructionQsBatchRequest

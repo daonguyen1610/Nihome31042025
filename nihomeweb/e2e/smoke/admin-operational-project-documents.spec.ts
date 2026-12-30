@@ -141,12 +141,14 @@ test("project manager operates the responsive Drive document catalog", async ({
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/timeline$`),
     (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
-  await page.route(new RegExp("/api/(?:v1/)?operational-projects/document-categories$"), (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(categories),
-    }),
+  await page.route(
+    new RegExp("/api/(?:v1/)?operational-projects/document-categories(\\?.*)?$"),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(categories),
+      }),
   );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/documents$`),
