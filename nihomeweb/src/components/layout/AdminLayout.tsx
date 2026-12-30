@@ -214,7 +214,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   const dashboardItem: NavItem = useMemo(
     () => ({
       to: "/admin",
-      label: t("nav.dashboard"),
+      label: t("dash.wo.pageTitle"),
       icon: LayoutDashboard,
       end: true,
       permission: ADMIN_PERMS.dashboard,
@@ -973,7 +973,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   ]);
 
   const breadcrumb = useMemo(() => {
-    const crumbs: { label: string; to?: string }[] = [{ label: t("nav.dashboard"), to: "/admin" }];
+    const crumbs: { label: string; to?: string }[] = [{ label: t("dash.wo.pageTitle"), to: "/admin" }];
     if (location.pathname === "/admin/approval-delegations") {
       return [
         ...crumbs,
@@ -1120,7 +1120,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         ref={sidebarRef}
         role={!isDesktop && open ? "dialog" : undefined}
         aria-modal={!isDesktop && open ? true : undefined}
-        aria-label={t("nav.dashboard")}
+        aria-label={t("dash.wo.pageTitle")}
         className={cn(
           "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,width,visibility] duration-200 ease-out bg-gradient-to-b from-[#0F172A] via-[#131F38] to-[#0D1526] text-slate-200 border-r border-slate-800/80 shadow-[4px_0_24px_-8px_rgba(15,23,42,0.35)] flex flex-col",
           effectiveCollapsed ? "lg:w-16" : "lg:w-64",

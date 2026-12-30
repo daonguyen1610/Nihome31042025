@@ -18,6 +18,13 @@ export interface MyWorkItem {
   plannedStart?: string | null;
   plannedEnd?: string | null;
   isToday: boolean;
+  /** Open and due today; `isToday` means today falls inside the planned range. */
+  isDueToday: boolean;
+  /** Open, not late and ahead of the plan for today. */
+  isEarly: boolean;
+  /** A task the caller added for themselves, which they may edit. */
+  isPersonal: boolean;
+  note?: string | null;
   isDueSoon: boolean;
   isOverdue: boolean;
   overdueDays?: number | null;
@@ -98,6 +105,22 @@ export interface DepartmentDailyReports {
   missingMembers: { userId: number; name: string }[];
 }
 
+/** A task a person adds for themselves; the assignee is always the caller. */
+export interface PersonalTask {
+  name: string;
+  plannedStart: string;
+  plannedEnd: string;
+  priority: TaskPriority;
+  note?: string;
+}
+
+export interface PersonalTaskSaved {
+  id: number;
+  workPackageId: number;
+  code: string;
+  rowVersion: string;
+}
+
 export const myWorkApi = {
   get: (params: { from?: string; to?: string } = {}) =>
     api.get<MyWorkResponse>("/my-work", { params }),
@@ -111,6 +134,9 @@ export const myWorkApi = {
   weeklySummaryTime: () => api.get<{ time: string }>("/site-settings/weekly-summary-time"),
   setWeeklySummaryTime: (time: string) =>
     api.put<{ time: string }>("/site-settings/weekly-summary-time", { time }),
+  addTask: (body: PersonalTask) => api.post<PersonalTaskSaved>("/my-work/tasks", body),
+  updateTask: (id: number, body: PersonalTask & { rowVersion: string }) =>
+    api.put<PersonalTaskSaved>(`/my-work/tasks/${id}`, body),
   approvals: () => api.get<{ items: PendingApprovalItem[] }>("/my-work/approvals"),
   todayReport: () => api.get<DailyWorkReport>("/my-work/daily-reports/today"),
   myReports: () => api.get<DailyWorkReport[]>("/my-work/daily-reports/mine"),
