@@ -354,7 +354,7 @@ export const constructionApi = {
     api.get<DeletionImpactResponse>(`/site-diaries/${id}/deletion-impact`),
   purgeSiteDiary: (id: number, { planToken, confirmation }: ConfirmDeletionRequest) =>
     api.delete(`/site-diaries/${id}`, { data: { planToken, confirmation } }),
-  listPunchItems: (params: PunchItemListParams = {}, signal?: AbortSignal) => {
+  listPunchItems: (params: PunchItemListParams = {}, signal?: AbortSignal, timeout?: number) => {
     const q = new URLSearchParams();
     if (params.archived) q.append("archived", "true");
     if (params.operationalProjectId != null)
@@ -371,11 +371,11 @@ export const constructionApi = {
     const qs = q.toString();
     return api.get<PunchItemListResponse>(`/punch-items${qs ? `?${qs}` : ""}`, {
       signal,
-      timeout: 20_000,
+      timeout,
     });
   },
-  getPunchItem: (id: number, signal?: AbortSignal) =>
-    api.get<PunchItemResponse>(`/punch-items/${id}`, { signal, timeout: 20_000 }),
+  getPunchItem: (id: number, signal?: AbortSignal, timeout?: number) =>
+    api.get<PunchItemResponse>(`/punch-items/${id}`, { signal, timeout }),
   getPunchEvidence: (id: number, signal: AbortSignal) =>
     api.get<PunchEvidenceResponse>(`/punch-items/${id}/evidence`, { signal }),
   addPunchEvidence: (

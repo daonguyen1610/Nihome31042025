@@ -307,7 +307,11 @@ export function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] 
     setBusy(true);
     setError("");
     try {
-      if (action === "export") return saveBlob(await readFile(photo), photo.name);
+      if (action === "export") {
+        const file = await readFile(photo);
+        if (!file) return setError(t("offline.unreadablePhoto"));
+        return saveBlob(file, photo.name);
+      }
       if (action === "discard") {
         const discard = await confirm(t("offline.confirmDiscard"), {
           confirmLabel: t("offline.discard"),
@@ -347,6 +351,7 @@ export function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] 
   }
 
   const blocked = isBlocked(photo);
+  const canAttach = !blocked && photo.issue !== "offline.unreadablePhoto";
   const state = sending
     ? "offline.sending"
     : (photo.issue ?? (photo.target ? "offline.pending" : "offline.waitingForItem"));
@@ -366,7 +371,7 @@ export function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] 
       </p>
       {!sending && (
         <>
-          {items && (!photo.target || photo.issue) && !blocked && (
+          {items && (!photo.target || photo.issue) && canAttach && (
             <PunchChoice
               id={photo.operationId}
               items={items}
@@ -375,7 +380,7 @@ export function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] 
             />
           )}
           <div className="flex flex-wrap gap-2">
-            {target && !blocked && (
+            {target && canAttach && (
               <Button variant="outline" disabled={busy} onClick={() => void act("attach")}>
                 {t("offline.attach")}
               </Button>

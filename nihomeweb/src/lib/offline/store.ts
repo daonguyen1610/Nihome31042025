@@ -145,17 +145,16 @@ export async function save(photo: Photo, file: File) {
 }
 
 export async function readFile(photo: Photo) {
-  const file = await transaction<File>(["bytes"], "readonly", (tx, finish) => {
+  const bytes = await transaction<unknown>(["bytes"], "readonly", (tx, finish) => {
     const request = tx.objectStore("bytes").get(key(photo));
-    request.onsuccess = () => {
-      if (!(request.result instanceof Blob) || currentOwner() !== photo.userId) return tx.abort();
-      finish(
-        new File([request.result], photo.name, { type: photo.type, lastModified: photo.modified }),
-      );
-    };
+    request.onsuccess = () => finish(request.result);
   });
-  if (!(await isPhoto(file)) || currentOwner() !== photo.userId) throw new Error();
-  return file;
+  if (currentOwner() !== photo.userId) throw new Error();
+  if (!(bytes instanceof Blob)) return undefined;
+  const file = new File([bytes], photo.name, { type: photo.type, lastModified: photo.modified });
+  const valid = await isPhoto(file);
+  if (currentOwner() !== photo.userId) throw new Error();
+  return valid ? file : undefined;
 }
 
 // A stale tab cannot remove or redirect a photo another tab has already claimed.

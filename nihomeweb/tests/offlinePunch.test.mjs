@@ -184,7 +184,7 @@ test("claim excludes another sender and replace rejects stale or active claims",
   await assert.rejects(store.replace(claimed, undefined, "sync"));
   await store.replace(reclaimed, undefined, "sync");
   assert.equal((await store.pending(5)).rows.length, 0);
-  await assert.rejects(store.readFile(photo));
+  assert.equal(await store.readFile(photo), undefined);
 });
 
 test("withdraw offline moves the bytes and prevents late upload completion", async () => {
@@ -196,7 +196,7 @@ test("withdraw offline moves the bytes and prevents late upload completion", asy
   const withdrawn = { ...photo, operationId: "withdrawn", target: null };
   await store.replace(claimed, withdrawn);
   await assert.rejects(store.replace(claimed, undefined, "sync"));
-  await assert.rejects(store.readFile(photo));
+  assert.equal(await store.readFile(photo), undefined);
   assert.deepEqual(await (await store.readFile(withdrawn)).arrayBuffer(), await file.arrayBuffer());
   assert.equal((await store.pending(5)).rows[0].target, null);
 });
@@ -220,9 +220,14 @@ test("denyAccess drops only the affected project and retains its blocked photo",
 
 async function photoSync(navigator, store, uploads) {
   const constructionApi = {
-    getPunchItem: async () => ({
-      data: { ...photo.target, operationalProjectId: photo.projectId },
-    }),
+    listPunchItems: async (params, signal, timeout) => {
+      assert.equal(timeout, 20_000);
+      return { data: { items: [] } };
+    },
+    getPunchItem: async (id, signal, timeout) => {
+      assert.equal(timeout, 20_000);
+      return { data: { ...photo.target, operationalProjectId: photo.projectId } };
+    },
     addPunchEvidence: async (...args) => {
       uploads.push(args);
       return { status: 204 };
@@ -232,6 +237,8 @@ async function photoSync(navigator, store, uploads) {
     "sync",
     {
       "./store": store,
+      axios: { default: { isAxiosError: () => false } },
+      "@/lib/chunkedUpload": { ChunkedUploadError: class extends Error {} },
       "@/lib/adminPermissions": {
         ADMIN_PERMS: { constructionPunch: "view", constructionPunchManage: "manage" },
       },
@@ -243,6 +250,14 @@ async function photoSync(navigator, store, uploads) {
     navigator,
   );
 }
+
+test("project checks and offline preparation limit Punch list requests to 20 seconds", async () => {
+  const navigator = { onLine: true };
+  const store = await photoStore(navigator);
+  const { checkProject, openItems } = await photoSync(navigator, store, []);
+  assert.equal(await checkProject(photo.userId, photo.projectId), true);
+  assert.equal((await openItems(photo.projectId)).length, 0);
+});
 
 test("storage failure sends the original file only when online and assigned", async () => {
   const navigator = { onLine: false, storage: { estimate: async () => ({ quota: 1 }) } };
@@ -270,6 +285,28 @@ test("storage failure sends the original file only when online and assigned", as
   assert.equal(uploads.length, 1);
 });
 
+test("a temporary IndexedDB read failure leaves the photo queued for retry", async () => {
+  const navigator = { onLine: true };
+  const store = await photoStore(navigator);
+  await store.save(photo, file);
+  let reads = 0;
+  store.readFile = async () => {
+    reads++;
+    throw new Error("IndexedDB timed out");
+  };
+  const uploads = [];
+  const { sync, stopSync } = await photoSync(navigator, store, uploads);
+  const before = Date.now();
+  await sync(5);
+  stopSync();
+  const [row] = (await store.pending(5)).rows;
+  assert.equal(reads, 1);
+  assert.equal(row.issue, undefined);
+  assert.equal(row.claim, undefined);
+  assert.ok(row.retryAt > before);
+  assert.equal(uploads.length, 0);
+});
+
 test("unreadable stored bytes stop automatic retries", async () => {
   const navigator = { onLine: true };
   const store = await photoStore(navigator);
@@ -277,7 +314,7 @@ test("unreadable stored bytes stop automatic retries", async () => {
   const uploads = [];
   const { sync } = await photoSync(navigator, store, uploads);
   await sync(5);
-  assert.equal((await store.pending(5)).rows[0].issue, "offline.needsReview");
+  assert.equal((await store.pending(5)).rows[0].issue, "offline.unreadablePhoto");
   assert.equal(await store.claim(5, false), undefined);
   assert.equal(uploads.length, 0);
 });

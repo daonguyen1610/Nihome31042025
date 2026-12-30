@@ -44,15 +44,14 @@ const scenarios = [
   "loss of project access",
   "reconnect before save",
   "reconnect with camera open",
+  "status change before save",
 ];
 for (const interruption of scenarios) {
-  test(`Punch photo survives offline reload after ${interruption}`, async ({
-    api,
-    loginAs,
-    loginInBrowserAs,
-    page,
-    context,
-  }) => {
+  const statusChange = interruption === "status change before save";
+  const testName = statusChange
+    ? "An unsaved Punch photo survives a status change in the same cycle"
+    : `Punch photo survives offline reload after ${interruption}`;
+  test(testName, async ({ api, loginAs, loginInBrowserAs, page, context }) => {
     test.slow();
     const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
     const customerId = await createOwnCustomer(api, headers, "Punch");
@@ -90,6 +89,30 @@ for (const interruption of scenarios) {
         (r) => r.url().endsWith(evidence) && r.request().method() === "POST" && r.status() === 204,
       );
     await loginInBrowserAs(page, TEST_USERS.siteQaQc);
+    if (statusChange) {
+      await page.goto(`/admin/construction/punchlist?projectId=${projectId}`);
+      await page.locator(`[data-testid="punch-view-${id}"]:visible`).click();
+      await page.locator('input[capture="environment"]').setInputFiles({
+        name: "wall.png",
+        mimeType: "image/png",
+        buffer: png(8),
+      });
+      const save = page.getByTestId("save-photo");
+      await expect(save).toBeEnabled();
+      const refreshed = page.waitForResponse(
+        (r) => r.url().endsWith(evidence) && r.request().method() === "GET" && r.ok(),
+      );
+      await page.getByTestId("punch-start").click();
+      await expect(page.getByTestId("punch-fix")).toBeVisible();
+      await refreshed;
+      await expect(page.getByText("wall.png", { exact: true })).toBeVisible();
+      const received = waitForUpload();
+      await save.click();
+      await received;
+      const result = await api.get(evidence, { headers: actor });
+      expect((await result.json()).files).toMatchObject([{ fileName: "wall.png", reopenCycle: 0 }]);
+      return;
+    }
     const punchList = "/admin/construction/bch/qa-qc?tab=punchlist";
     const url = `${punchList}&projectId=${projectId}`;
     const switchProject = interruption === "switch project before save";

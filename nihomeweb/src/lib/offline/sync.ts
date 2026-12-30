@@ -21,10 +21,11 @@ import {
 } from "./store";
 
 const photoPermissions = [ADMIN_PERMS.constructionPunch, ADMIN_PERMS.constructionPunchManage];
+const checkTimeout = 20_000;
 
 export async function permitted(userId: number, signal?: AbortSignal) {
   try {
-    const { data } = await rbacApi.getMyPermissions(signal, 20_000);
+    const { data } = await rbacApi.getMyPermissions(signal, checkTimeout);
     const granted = photoPermissions.every((code) => data.permissions.includes(code));
     if (granted) return currentOwner() === userId;
   } catch (error) {
@@ -36,7 +37,11 @@ export async function permitted(userId: number, signal?: AbortSignal) {
 
 export async function checkProject(userId: number, projectId: number, signal?: AbortSignal) {
   try {
-    await constructionApi.listPunchItems({ operationalProjectId: projectId, pageSize: 1 }, signal);
+    await constructionApi.listPunchItems(
+      { operationalProjectId: projectId, pageSize: 1 },
+      signal,
+      checkTimeout,
+    );
     return currentOwner() === userId;
   } catch (error) {
     if (!axios.isAxiosError(error) || ![403, 404].includes(error.response?.status)) throw error;
@@ -62,6 +67,7 @@ export async function openItems(projectId: number, signal?: AbortSignal) {
     const { data } = await constructionApi.listPunchItems(
       { operationalProjectId: projectId, openOnly: true, page, pageSize: 200 },
       signal,
+      checkTimeout,
     );
     items.push(...data.items.filter((item) => canAttach(item, projectId)).map(targetOf));
     if (!data.items.length || page * data.pageSize >= data.total) return items;
@@ -83,11 +89,11 @@ async function uploadPhoto(photo: Photo, signal: AbortSignal, directFile?: File)
   const { target, projectId } = photo;
   if (!(await permitted(photo.userId, signal))) return "offline.accessLost";
   try {
-    const { data: item } = await constructionApi.getPunchItem(target.id, signal);
+    const { data: item } = await constructionApi.getPunchItem(target.id, signal, checkTimeout);
     if (!canAttach(item, projectId)) return "offline.needsReview";
     if (item.reopenCount !== target.reopenCount) return "punch.evidence.cycleChanged";
-    const file = directFile ?? (await readFile(photo).catch(() => undefined));
-    if (!file) return "offline.needsReview";
+    const file = directFile ?? (await readFile(photo));
+    if (!file) return "offline.unreadablePhoto";
     const owner = { userId: photo.userId, operationId: photo.operationId };
     const response = await constructionApi.addPunchEvidence(
       target.id,

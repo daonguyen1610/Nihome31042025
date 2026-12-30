@@ -410,7 +410,11 @@ flowchart TD
   I -->|Không| E
   E -->|Chọn lỗi và lần mở| F
   E -->|Lưu ra máy hoặc xác nhận bỏ| J["Giữ bản sao hoặc bỏ ảnh trên máy"]
-  I -->|Có| K["Gửi ảnh"]
+  I -->|Có| P{"Đọc được ảnh đã lưu?"}
+  P -->|Lỗi IndexedDB tạm thời| F
+  P -->|Mất dữ liệu hoặc sai định dạng| Q["Báo người chụp bỏ ảnh và chụp lại"]
+  Q -->|Xác nhận bỏ| J
+  P -->|Có| K["Gửi ảnh"]
   K -->|Mất phản hồi hoặc PUNCH_CHANGED| F
   K -->|Máy chủ xác nhận| L["Bỏ bản chờ, đồng bộ Drive riêng"]
 ```
@@ -940,7 +944,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
   - Khi có mạng trở lại, giữ màn hình chụp đến khi người dùng lưu hoặc hủy. Khi bấm lưu, ứng dụng lưu JPG, PNG trên máy trước khi gửi. Nếu không lưu được, chỉ gửi trực tiếp khi có mạng và đã chọn lỗi. Chỉ tự gửi vào đúng Dự án, lỗi và lần mở lúc chụp. Video, ghim, thay đổi lỗi và các bước duyệt cần mạng.
   - Hiện “Chờ gửi” cho ảnh đã gắn lỗi và tuổi ảnh chờ lâu nhất theo phút, giờ hoặc ngày. Khi mất mạng hoặc hết hạn giữ lượt gửi, cho rút ảnh, lưu ra máy hoặc bỏ có xác nhận. Ảnh đã rút và ảnh chưa gắn chờ người chụp chọn lỗi. Nếu lỗi đã mở lại, người chụp phải xem lại trước khi gắn. Không tạo lại lỗi đã xóa.
   - Mất quyền thì dừng gửi và ẩn chi tiết Dự án, lỗi và tên tệp. Chủ ảnh vẫn có thể thử lại, lưu ra máy hoặc xác nhận bỏ ở đầu trang quản trị và trên trang từ chối truy cập, kể cả khi chưa chuẩn bị Dự án. Thử lại phải kiểm tra quyền và phạm vi Dự án.
-  - Thử gửi trước khi đăng xuất. Nếu còn ảnh, cho gửi lại, ở lại hoặc đăng xuất và giữ ảnh. Không đặt hạn xóa. Người khác chỉ thấy thông báo chung. Sau khi đăng xuất, chủ ảnh phải đăng nhập lại khi có mạng.
+  - Thử gửi trước khi đăng xuất. Nếu còn ảnh, cho gửi lại, ở lại hoặc đăng xuất và giữ ảnh. Không đặt hạn xóa. Khi đăng nhập, ứng dụng xóa danh sách Dự án mà các tài khoản khác đã chuẩn bị trên máy và giữ ảnh chưa gửi của họ. Người khác chỉ thấy thông báo chung. Sau khi đăng xuất, chủ ảnh phải đăng nhập lại khi có mạng.
   - Giờ máy chỉ để tham khảo. Máy chủ ghi thời điểm nhận, tính trễ và ghi nhật ký. Ảnh chờ chưa là bằng chứng. Gửi lại cùng ảnh trong cùng vòng chỉ ghi một lần (FR-072).
   - Chốt theo ủy quyền ngày 30/12/2026 từ góp ý lập trình v2 dòng 92 và PRD v2 dòng 168, 331. Theo [Procore](https://v2.support.procore.com/faq-can-i-use-procores-mobile-application-offline), chuẩn bị trước khi mất mạng. Giữ ảnh chưa gửi để tránh mất dữ liệu khi [đồng bộ lỗi](https://help.fieldwire.com/hc/en-us/articles/360000567483-How-to-troubleshoot-Sync-issues-on-an-Android-device). [WebKit](https://webkit.org/blog/14403/updates-to-storage-policy/) có thể thu hồi bộ nhớ.
 - **FR-023a** (Implemented, [issue #737](https://github.com/daonguyen1610/Nihome31042025/issues/737) và [issue #738](https://github.com/daonguyen1610/Nihome31042025/issues/738)): Hồ sơ nguồn lực gửi mới hoặc gửi lại MUST qua Chỉ huy trưởng trước bước duyệt theo hạn mức A. Phiếu đã gửi MUST hoàn tất theo luồng tại lúc gửi. Chỉ huy trưởng phải có quyền kiểm tra và còn trong đội dự án. Khi trả về, MUST có lý do, thời điểm và người kiểm tra. Người lập sửa và gửi lại. Người lập hoặc gửi không tự kiểm tra hay duyệt. Với máy và nhân công, tính khối lượng nhân đơn giá ngân sách từ dòng BOQ được duyệt, đúng dự án và đơn vị. Áp dụng ngoại lệ 006 FR-047 chỉ khi dòng được phép thiếu giá và có giới hạn khối lượng BOQ. Hồ sơ chưa có căn cứ tính thì vẫn lưu nháp. Chốt giá trị và hạn mức lúc gửi. PM duyệt trong hạn mức, BGĐ duyệt khi vượt A. Chỉ lần duyệt cuối chuyển cho Cung ứng.

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -41,6 +41,7 @@ export function PunchEvidence({
   const evidence = useQuery({
     queryKey: [...queryKey, item.status, item.reopenCount],
     queryFn: async ({ signal }) => (await adminApi.getPunchEvidence(item.id, signal)).data,
+    placeholderData: keepPreviousData,
     staleTime: 0,
     gcTime: 0,
     retry: false,

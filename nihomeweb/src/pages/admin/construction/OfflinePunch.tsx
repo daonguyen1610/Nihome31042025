@@ -10,6 +10,7 @@ import { hasOfflineText, useI18n } from "@/lib/i18n";
 import { denyAccess, prepare } from "@/lib/offline/store";
 import { openItems, permitted } from "@/lib/offline/sync";
 import { usePhotos } from "@/lib/offline/usePhotos";
+import { meApi } from "@/services/meApi";
 import { useAppDispatch } from "@/store";
 import { refreshThunk } from "@/store/authSlice";
 import { PhotoInput, PhotoQueue } from "./PunchPhotos";
@@ -143,27 +144,37 @@ export function OfflinePunch() {
   const project = projects.find((entry) => entry.projectId === id) ?? projects[0];
 
   useEffect(() => {
-    const reconnect = () => setReconnected(true);
-    const retry = () => {
-      if (!document.hidden && navigator.onLine) reconnect();
+    let probing = false;
+    let disposed = false;
+    const retry = async () => {
+      if (probing || document.hidden || !navigator.onLine) return;
+      if (!userId) return navigate("/login", { replace: true });
+      probing = true;
+      try {
+        await meApi.getMe();
+        if (!disposed) setReconnected(true);
+      } catch {
+        // Keep the camera available until the server responds.
+      } finally {
+        probing = false;
+      }
     };
     const timer = window.setInterval(retry, 60_000);
-    window.addEventListener("online", reconnect);
+    window.addEventListener("online", retry);
     document.addEventListener("visibilitychange", retry);
     return () => {
+      disposed = true;
       window.clearInterval(timer);
-      window.removeEventListener("online", reconnect);
+      window.removeEventListener("online", retry);
       document.removeEventListener("visibilitychange", retry);
     };
-  }, []);
+  }, [navigate, userId]);
 
   useEffect(() => {
     if (!reconnected || capturing) return;
     setReconnected(false);
-    if (!navigator.onLine) return;
-    if (userId) void dispatch(refreshThunk());
-    else navigate("/login", { replace: true });
-  }, [capturing, dispatch, navigate, reconnected, userId]);
+    if (userId && navigator.onLine) void dispatch(refreshThunk());
+  }, [capturing, dispatch, reconnected, userId]);
 
   return (
     <main className="admin-scope construction-touch min-h-screen space-y-4 bg-card p-4 text-sm">
