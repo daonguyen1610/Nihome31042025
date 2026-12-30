@@ -63,7 +63,8 @@ public class ConstructionTasksController(
     public async Task<ActionResult<IReadOnlySet<int>>> AssignableUsers(
         [FromQuery] int? operationalProjectId, [FromQuery] int? designProjectId, CancellationToken ct) =>
         GetUserId() is { } userId
-            ? await this.ConstructionAssigneesAsync(projectAccess, userId, operationalProjectId, designProjectId, ct)
+            ? await this.ConstructionAssigneesAsync(projectAccess, userId, operationalProjectId, designProjectId, ct,
+                list: projectId => projectAccess.GetConstructionTaskAssigneeIdsAsync(projectId, ct))
             : Unauthorized();
 
     [HttpPost]

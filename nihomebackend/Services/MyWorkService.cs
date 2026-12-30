@@ -9,6 +9,9 @@ public static class MyWorkSources
 {
     public const string WorkTask = "WorkTask";
     public const string DesignTask = "DesignTask";
+    public const string ConstructionTask = "ConstructionTask";
+
+    public static bool IsKnown(string? source) => source is WorkTask or DesignTask or ConstructionTask;
 }
 
 /// <summary>How the caller is linked to an item of "Việc của tôi".</summary>
@@ -49,12 +52,19 @@ public sealed class MyWorkService(AppDbContext db)
             .Where(task => task.Status != WorkTaskStatus.Cancelled && task.Status != WorkTaskStatus.Disabled);
         var designTasks = db.DesignScheduleTasks.AsNoTracking()
             .Where(task => task.AssigneeMember.UserId == userId || task.CreatedByUserId == userId);
+        // Site work of a closed Project can no longer be reported, so it leaves the list (spec 001 FR-106).
+        var constructionTasks = db.ConstructionTasks.AsNoTracking()
+            .Where(task => task.OwnerUserId == userId && task.ArchivedAt == null &&
+                task.Status != ConstructionTaskStatus.Cancelled &&
+                task.OperationalProject.Status != OperationalProjectStatus.Completed &&
+                task.OperationalProject.Status != OperationalProjectStatus.Cancelled);
         if (from.HasValue && to.HasValue)
         {
             var fromAt = from.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             var toAt = to.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             workTasks = workTasks.Where(task => task.PlannedStart <= toAt && task.PlannedEnd >= fromAt);
             designTasks = designTasks.Where(task => task.PlannedStart <= to.Value && task.PlannedEnd >= from.Value);
+            constructionTasks = constructionTasks.Where(task => task.PlannedStart <= to.Value && task.PlannedEnd >= from.Value);
         }
         else
         {
@@ -63,6 +73,7 @@ public sealed class MyWorkService(AppDbContext db)
             // Nobody can act on a closed dossier, so its unfinished tasks leave the to-do list.
             designTasks = designTasks.Where(task => task.Status != DesignScheduleStatus.Completed &&
                 task.DesignProject.Status != DesignProjectStatus.Cancelled);
+            constructionTasks = constructionTasks.Where(task => task.Status != ConstructionTaskStatus.Completed);
         }
 
         var items = new List<MyWorkItemResponse>();
@@ -129,6 +140,29 @@ public sealed class MyWorkService(AppDbContext db)
                 task.Status.ToString(), task.Status != DesignScheduleStatus.Completed,
                 task.ProgressPercent, task.PlannedStart, task.PlannedEnd,
                 task.Priority, task.IsCritical || task.Priority.IsRaised(), $"/admin/design-projects/{task.DesignProjectId}?tab=schedule"));
+        }
+
+        foreach (var task in await constructionTasks.Select(task => new
+        {
+            task.Id,
+            task.OperationalProjectId,
+            task.TaskCode,
+            task.Name,
+            task.Status,
+            task.ProgressPercent,
+            task.PlannedStart,
+            task.PlannedEnd,
+            task.Priority,
+            AssigneeName = task.Owner == null ? null : task.Owner.FullName ?? task.Owner.Email,
+            ProjectCode = task.OperationalProject.Code,
+            ProjectName = task.OperationalProject.Name,
+        }).ToListAsync(ct))
+        {
+            items.Add(Item(today, dueSoonDays, MyWorkSources.ConstructionTask, task.Id, task.TaskCode, task.Name,
+                task.ProjectCode, task.ProjectName, false, MyWorkRelations.Assigned, task.AssigneeName,
+                task.Status.ToString(), task.Status != ConstructionTaskStatus.Completed,
+                task.ProgressPercent, task.PlannedStart, task.PlannedEnd, task.Priority, task.Priority.IsRaised(),
+                ConstructionTaskLinks.Of(task.OperationalProjectId, task.Id)));
         }
 
         return new MyWorkResponse

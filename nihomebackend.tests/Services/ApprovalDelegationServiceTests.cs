@@ -63,7 +63,7 @@ public class ApprovalDelegationServiceTests
 
         var permissions = new PermissionService(db);
         var pending = new PendingApprovalService(db, permissions, null!, null!, null!);
-        var hr = new HrRequestService(db, permissions, new NoOpNotificationService(), new MyWorkService(db), pending,
+        var hr = new HrRequestService(db, permissions, new NoOpNotificationService(), new MyWorkService(db), new ProjectAccessService(db, permissions), pending,
             null!, new NoOpAuditLogger(), NullLogger<HrRequestService>.Instance);
         var service = new ApprovalDelegationService(db, pending, permissions, null!, new NoOpAuditLogger(),
             NullLogger<ApprovalDelegationService>.Instance, null!, hr, new ProjectAccessService(db, permissions));

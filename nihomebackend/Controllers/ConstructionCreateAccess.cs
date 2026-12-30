@@ -8,12 +8,14 @@ internal static class ConstructionCreateAccess
     /// <summary>Who a construction record of this Project can be given to, for a caller who sees the Project.</summary>
     public static async Task<ActionResult<IReadOnlySet<int>>> ConstructionAssigneesAsync(this ControllerBase controller,
         IProjectAccessService access, int userId, int? operationalProjectId, int? designProjectId, CancellationToken ct,
-        string? viewAllPermission = null)
+        string? viewAllPermission = null, Func<int, Task<IReadOnlySet<int>>>? list = null)
     {
         if (await access.ResolveConstructionCreateProjectIdAsync(operationalProjectId, designProjectId, ct) is not { } projectId ||
             !await access.CanAccessConstructionProjectsAsync(userId, [projectId], ct, viewAllPermission))
             return controller.NotFound();
-        return controller.Ok(await access.GetConstructionAssigneeIdsAsync(projectId, ct, viewAllPermission));
+        return controller.Ok(list is null
+            ? await access.GetConstructionAssigneeIdsAsync(projectId, ct, viewAllPermission)
+            : await list(projectId));
     }
 
     /// <summary>

@@ -143,7 +143,7 @@ public partial class ConstructionTaskService(
         {
             throw new ConstructionTaskOperationException($"Người phụ trách #{request.OwnerUserId} không tồn tại.");
         }
-        await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, operationalProjectId, "ownerUserId", ct);
+        await RequireTaskOwnerAsync(request.OwnerUserId, operationalProjectId, ct);
 
         var code = (request.TaskCode ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(code))
@@ -228,13 +228,19 @@ public partial class ConstructionTaskService(
         }
         // Only a new owner is checked, so a task whose owner left the team can still be edited.
         if (request.OwnerUserId != entity.OwnerUserId)
-            await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, entity.OperationalProjectId, "ownerUserId", ct);
+            await RequireTaskOwnerAsync(request.OwnerUserId, entity.OperationalProjectId, ct);
         await using var transaction = await BeginFrameTransactionAsync(true, ct);
         await ValidateProjectScheduleNodeAsync(entity.OperationalProjectId, request.ProjectScheduleNodeId,
             request.PlannedStart, request.PlannedEnd, entity, ct);
 
+        var (resolvedStatus, resolvedActualEnd) = ApplyStatusRules(
+            nextStatus, request.ActualStart, request.ActualEnd, request.ProgressPercent,
+            await DisplaySettings.TodayAsync(db, ct));
         var progressChanged = entity.ProgressPercent != request.ProgressPercent;
-        if (progressChanged) await EnsureProgressReporterAsync(entity.Id, callerUserId, ct);
+        // Completed counts as 100% in the Project schedule, so it follows the same reporter as the percent (005 FR-082).
+        if (progressChanged || entity.ActualStart != request.ActualStart || entity.ActualEnd != resolvedActualEnd ||
+            (entity.Status == ConstructionTaskStatus.Completed) != (resolvedStatus == ConstructionTaskStatus.Completed))
+            await EnsureProgressReporterAsync(entity.Id, callerUserId, ct);
         entity.Wbs = TrimOrNull(request.Wbs);
         entity.ProjectScheduleNodeId = request.ProjectScheduleNodeId;
         entity.Name = name;
@@ -247,9 +253,6 @@ public partial class ConstructionTaskService(
         entity.Priority = await TaskPriorityHistory.ChangeAsync(db, TaskPrioritySources.ConstructionTask, entity.Id,
             entity.Priority, request.Priority, request.PriorityReason, callerUserId,
             message => new ConstructionTaskOperationException(message), ct);
-        var (resolvedStatus, resolvedActualEnd) = ApplyStatusRules(
-            nextStatus, request.ActualStart, request.ActualEnd, request.ProgressPercent,
-            await DisplaySettings.TodayAsync(db, ct));
         entity.Status = resolvedStatus;
         entity.ActualEnd = resolvedActualEnd;
         // Checked whatever status was read: another request may have cancelled the task and archived a predecessor.
@@ -347,6 +350,15 @@ public partial class ConstructionTaskService(
         TaskPriorityRules.TryRead(value, current, out var priority)
             ? priority
             : throw new ConstructionTaskOperationException(TaskPriorityRules.InvalidMessage);
+
+    /// <summary>A new owner must be on the Project and be able to open the task (001 FR-106).</summary>
+    private async Task RequireTaskOwnerAsync(int? userId, int operationalProjectId, CancellationToken ct)
+    {
+        await ConstructionProjectKey.RequireAssigneeAsync(access, userId, operationalProjectId, "ownerUserId", ct);
+        if (userId is { } id && !(await access.GetConstructionTaskAssigneeIdsAsync(operationalProjectId, ct)).Contains(id))
+            throw new ConstructionProjectKeyException(ConstructionProjectKey.AssigneeWithoutTaskViewCode, "ownerUserId",
+                "Người này chưa có quyền Xem công việc thi công (construction.tasks.view). Nhờ Quản trị cấp quyền, hoặc chọn người khác.");
+    }
 
     private async Task EnsureProgressReporterAsync(int taskId, int callerUserId, CancellationToken ct)
     {

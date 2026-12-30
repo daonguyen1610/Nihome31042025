@@ -95,8 +95,8 @@ public sealed class DailyWorkReportService(AppDbContext db, MyWorkService myWork
         report.UpdatedAt = now;
         report.Items = request.Items.Select((item, index) => new DailyWorkReportItem
         {
-            SourceType = item.SourceType is MyWorkSources.WorkTask or MyWorkSources.DesignTask ? item.SourceType : null,
-            SourceId = item.SourceType is MyWorkSources.WorkTask or MyWorkSources.DesignTask ? item.SourceId : null,
+            SourceType = MyWorkSources.IsKnown(item.SourceType) ? item.SourceType : null,
+            SourceId = MyWorkSources.IsKnown(item.SourceType) ? item.SourceId : null,
             Title = item.Title.Trim(),
             ProgressPercent = item.ProgressPercent,
             Note = string.IsNullOrWhiteSpace(item.Note) ? null : item.Note.Trim(),

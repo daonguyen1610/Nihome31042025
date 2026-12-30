@@ -559,6 +559,14 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         return await TeamProjects(userId).CountAsync(project => wanted.Contains(project.Id), ct) == wanted.Count;
     }
 
+    public async Task<IReadOnlySet<int>> GetConstructionTaskAssigneeIdsAsync(int operationalProjectId,
+        CancellationToken ct = default)
+    {
+        var candidates = await GetConstructionAssigneeIdsAsync(operationalProjectId, ct);
+        var viewers = await permissions.FilterByRolePermissionAsync(candidates.ToList(), ConstructionProjectKey.TasksView, ct);
+        return viewers.ToHashSet();
+    }
+
     public async Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId,
         CancellationToken ct = default, string? viewAllPermission = null)
     {
