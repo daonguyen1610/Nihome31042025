@@ -25,6 +25,7 @@ import {
   toDateTimeLocalValue,
 } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 import { randomId } from "@/lib/randomId";
 import {
   adminApi,
@@ -193,7 +194,8 @@ export function HseFinePanel({
           bookedOn: FIELDS[action].includes("bookedOn") ? values.bookedOn : undefined,
           reference: action === "collect" ? values.reference.trim() : undefined,
           // A zero rate goes to the server, which refuses it, instead of silently using the default.
-          exchangeRateToVnd: action === "collect" && fine.currency !== "VND" ? values.rate : undefined,
+          exchangeRateToVnd:
+            action === "collect" && fine.currency !== "VND" ? values.rate : undefined,
           approverUserId: values.approverId ? Number(values.approverId) : undefined,
           reason: values.reason || undefined,
           notifiedOn: action === "notify" ? values.notifiedOn : undefined,
@@ -284,7 +286,9 @@ export function HseFinePanel({
 
   const fieldMessage = (field: Field) => {
     if (field === "bookedOn" && collectedOn)
-      return t("cashFlow.error.CASH_REVERSAL_DATE_INVALID", { from: formatDate(collectedOn, lang) });
+      return t("cashFlow.error.CASH_REVERSAL_DATE_INVALID", {
+        from: formatDate(collectedOn, lang),
+      });
     if (field === "bookedOn") return t("hse.fine.error.RECEIPT_DATE");
     if (field === "reference") return t("hse.fine.error.RECEIPT_REFERENCE");
     if (field === "reason" && form?.collection)
@@ -292,6 +296,28 @@ export function HseFinePanel({
     if (field === "reason") return t("hse.fine.error.REASON");
     if (field === "contract" && !contracts.length) return t("hse.fine.error.CONTRACT");
     return t("hse.fine.completeField", { field: fieldLabel(field) });
+  };
+
+  // A recorded receipt keeps the VND of its own rate, as the cash flow does.
+  const eventAmount = (event: HseFine["events"][number], currency: string) =>
+    event.amount != null && event.exchangeRateToVnd
+      ? formatMoney(event.amount * event.exchangeRateToVnd, "VND")
+      : formatMoney(event.amount, currency);
+  const bookedLine = (event: HseFine["events"][number], currency: string) => {
+    const dateLabel = t(
+      event.action === "Reverse" ? "cashFlow.field.reversedOn" : "cashFlow.field.receivedOn",
+    );
+    return [
+      event.bookedOn
+        ? `${dateLabel}: ${formatDate(event.bookedOn, lang)}`
+        : t("cashFlow.unverified"),
+      event.reference,
+      currency !== "VND" && event.exchangeRateToVnd
+        ? `${t("cashFlow.field.rate")}: ${groupNumber(event.exchangeRateToVnd)}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   };
 
   // The label and its control share `id`, which the field label check reads.
@@ -423,10 +449,13 @@ export function HseFinePanel({
         <p className="text-sm text-muted-foreground">{t("hse.fine.clearsConsent")}</p>
       )}
       {form.collection && form.fine && (
-        <p className="break-words text-sm">
-          {formatMoney(form.collection.amount!, form.fine.currency)} ·{" "}
-          {fileNames.get(form.collection.documentId!)}
-        </p>
+        <div className="break-words text-sm">
+          <p>
+            {eventAmount(form.collection, form.fine.currency)} ·{" "}
+            {fileNames.get(form.collection.documentId!)}
+          </p>
+          <p className="text-muted-foreground">{bookedLine(form.collection, form.fine.currency)}</p>
+        </div>
       )}
       {required.map((field) => {
         const id = `hse-fine-${record.id}-${field}`;
@@ -440,7 +469,7 @@ export function HseFinePanel({
               *
             </Label>
             {control(field, id)}
-            {field === "reference" && currency !== "VND" && (
+            {field === "amount" && form.action === "collect" && currency !== "VND" && (
               <div className="space-y-1.5 pt-1.5">
                 <Label htmlFor={`${id}-rate`}>{t("cashFlow.field.rate")}</Label>
                 <MoneyInput
@@ -586,14 +615,9 @@ export function HseFinePanel({
                   <li key={event.id} className="break-words">
                     {t(`hse.fine.event.${event.action}`)}
                     {event.reversed && <strong> · {t("hse.fine.reversed")}</strong>}
-                    {event.amount != null && ` · ${formatMoney(event.amount, fine.currency)}`}
+                    {event.amount != null && ` · ${eventAmount(event, fine.currency)}`}
                     {(event.action === "Collect" || event.action === "Reverse") && (
-                      <span className="block">
-                        {event.bookedOn
-                          ? formatDate(event.bookedOn, lang)
-                          : t("cashFlow.unverified")}
-                        {event.reference && ` · ${event.reference}`}
-                      </span>
+                      <span className="block">{bookedLine(event, fine.currency)}</span>
                     )}
                     {event.documentId != null && (
                       <span className="block">{fileNames.get(event.documentId)}</span>
