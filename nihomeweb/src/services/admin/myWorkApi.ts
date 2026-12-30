@@ -1,5 +1,5 @@
 import type { TaskPriority } from "@/lib/taskPriority";
-import api from "@/lib/api";
+import api, { withIdempotencyKey } from "@/lib/api";
 
 export interface MyWorkItem {
   source: "WorkTask" | "DesignTask" | "ConstructionTask";
@@ -134,7 +134,8 @@ export const myWorkApi = {
   weeklySummaryTime: () => api.get<{ time: string }>("/site-settings/weekly-summary-time"),
   setWeeklySummaryTime: (time: string) =>
     api.put<{ time: string }>("/site-settings/weekly-summary-time", { time }),
-  addTask: (body: PersonalTask) => api.post<PersonalTaskSaved>("/my-work/tasks", body),
+  addTask: (body: PersonalTask, idempotencyKey: string) =>
+    api.post<PersonalTaskSaved>("/my-work/tasks", body, withIdempotencyKey(idempotencyKey)),
   updateTask: (id: number, body: PersonalTask & { rowVersion: string }) =>
     api.put<PersonalTaskSaved>(`/my-work/tasks/${id}`, body),
   approvals: () => api.get<{ items: PendingApprovalItem[] }>("/my-work/approvals"),

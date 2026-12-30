@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { StatusPill, STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -497,19 +496,16 @@ function MyHistory() {
   );
 }
 
-export default function DailyReports() {
-  const { t } = useI18n();
+/** The daily report, shown as a section of My Work (009 FR-031). */
+export function DailyReportsBody() {
   const { has } = usePermissions();
   const canViewAll = has(ADMIN_PERMS.workPackagesViewAll);
   const isHead = has(ADMIN_PERMS.dailyReportsReview);
   return (
-    <AdminLayout>
-      <div className="space-y-5">
-        <PageHeader title={t("dailyReport.title")} description={t("dailyReport.subtitle")} />
-        <TodayReport />
-        {(isHead || canViewAll) && <DepartmentReports canViewAll={canViewAll} />}
-        <MyHistory />
-      </div>
-    </AdminLayout>
+    <div className="space-y-5">
+      <TodayReport />
+      {(isHead || canViewAll) && <DepartmentReports canViewAll={canViewAll} />}
+      <MyHistory />
+    </div>
   );
 }

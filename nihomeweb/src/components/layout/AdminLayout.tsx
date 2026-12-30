@@ -47,7 +47,6 @@ import {
   ClipboardList,
   ClipboardPen,
   ListTodo,
-  NotebookPen,
   PenTool,
   Scale,
   HardHat,
@@ -149,9 +148,7 @@ const TOP_ITEM_ICON_COLOR: Record<string, string> = {
   "/admin/notifications": "text-amber-400",
   "/admin/my-work": "text-sky-400",
   "/admin/hr-requests": "text-lime-400",
-  "/admin/daily-reports": "text-teal-400",
   "/admin/work-packages": "text-indigo-400",
-  "/admin/complaints": "text-orange-400",
 };
 
 /** Which part of the company each menu group belongs to; groups keep their own order. */
@@ -257,25 +254,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     }),
     [t],
   );
-  const dailyReportItem: NavItem = useMemo(
-    () => ({
-      to: "/admin/daily-reports",
-      label: t("nav.dailyReports"),
-      icon: NotebookPen,
-      permission: ADMIN_PERMS.workPackages,
-    }),
-    [t],
-  );
-  const complaintsItem: NavItem = useMemo(
-    () => ({
-      to: "/admin/complaints",
-      label: t("nav.complaints"),
-      icon: MessageSquareWarning,
-      permission: COMPLAINT_PERMS,
-    }),
-    [t],
-  );
-
   const rawGroups: NavGroup[] = useMemo(
     () => [
       {
@@ -332,6 +310,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("nav.contracts"),
             icon: FileText,
             permission: ADMIN_PERMS.contracts,
+          },
+          {
+            to: "/admin/complaints",
+            label: t("nav.complaints"),
+            icon: MessageSquareWarning,
+            permission: [...COMPLAINT_PERMS],
           },
           {
             to: "/admin/reports/projects",
@@ -868,7 +852,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     !notificationsItem.permission || permissions.has(notificationsItem.permission as string);
   const showWorkPackages =
     !workPackagesItem.permission || permissions.has(workPackagesItem.permission as string);
-  const showComplaints = COMPLAINT_PERMS.some((code) => permissions.has(code));
   const showHrRequests = permissions.has(ADMIN_PERMS.hrRequests);
 
   // Group expand/collapse: keep group containing active route open
@@ -950,8 +933,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       { to: notificationsItem.to, label: notificationsItem.label, icon: notificationsItem.icon },
       { to: workPackagesItem.to, label: workPackagesItem.label, icon: workPackagesItem.icon },
       { to: myWorkItem.to, label: myWorkItem.label, icon: myWorkItem.icon },
-      { to: dailyReportItem.to, label: dailyReportItem.label, icon: dailyReportItem.icon },
-      { to: complaintsItem.to, label: complaintsItem.label, icon: complaintsItem.icon },
       { to: hrRequestsItem.to, label: hrRequestsItem.label, icon: hrRequestsItem.icon },
     ];
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
@@ -961,19 +942,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       }
     }
     return all;
-  }, [
-    dashboardItem,
-    notificationsItem,
-    workPackagesItem,
-    myWorkItem,
-    dailyReportItem,
-    complaintsItem,
-    hrRequestsItem,
-    groups,
-  ]);
+  }, [dashboardItem, notificationsItem, workPackagesItem, myWorkItem, hrRequestsItem, groups]);
 
   const breadcrumb = useMemo(() => {
-    const crumbs: { label: string; to?: string }[] = [{ label: t("dash.wo.pageTitle"), to: "/admin" }];
+    const crumbs: { label: string; to?: string }[] = [
+      { label: t("dash.wo.pageTitle"), to: "/admin" },
+    ];
     if (location.pathname === "/admin/approval-delegations") {
       return [
         ...crumbs,
@@ -1000,22 +974,18 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     () => [
       ...(showDashboard ? [] : [dashboardItem.to]),
       ...(showNotifications ? [] : [notificationsItem.to]),
-      ...(showWorkPackages ? [] : [myWorkItem.to, dailyReportItem.to, workPackagesItem.to]),
-      ...(showComplaints ? [] : [complaintsItem.to]),
+      ...(showWorkPackages ? [] : [myWorkItem.to, workPackagesItem.to]),
       ...(showHrRequests ? [] : [hrRequestsItem.to]),
     ],
     [
       showDashboard,
       showNotifications,
       showWorkPackages,
-      showComplaints,
       showHrRequests,
       dashboardItem.to,
       notificationsItem.to,
       myWorkItem.to,
-      dailyReportItem.to,
       workPackagesItem.to,
-      complaintsItem.to,
       hrRequestsItem.to,
     ],
   );
@@ -1169,9 +1139,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             {showDashboard && renderItem(dashboardItem)}
             {showNotifications && renderItem(notificationsItem)}
             {showWorkPackages && renderItem(myWorkItem)}
-            {showWorkPackages && renderItem(dailyReportItem)}
-            {showWorkPackages && renderItem(workPackagesItem)}
-            {showComplaints && renderItem(complaintsItem)}
             {showHrRequests && renderItem(hrRequestsItem)}
 
             {/* Groups */}
