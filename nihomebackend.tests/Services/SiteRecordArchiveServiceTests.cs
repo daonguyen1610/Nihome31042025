@@ -25,7 +25,7 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
         [
             new ConstructionTaskArchivePolicy(_db), new PunchItemArchivePolicy(_db), new HseViolationArchivePolicy(_db),
             new QaQcDossierArchivePolicy(_db), new ResourceRequestArchivePolicy(_db, procurement),
-            new QsBatchArchivePolicy(_db, new ConstructionOperationsService(_db, procurement, _permissions.Object)),
+            new QsBatchArchivePolicy(_db, new ConstructionOperationsService(_db, procurement, _permissions.Object, ProjectDocumentsFake.Readable())),
         ];
         _sut = new SiteRecordArchiveService(_db, _permissions.Object, new NoOpAuditLogger(), policies);
         _policies = policies;

@@ -40,7 +40,8 @@ public interface IQaQcAcceptanceService
 /// commander (CHT) checks, Phòng CM approves, and only a dossier that passed both is taken to the owner.
 /// </summary>
 public sealed class QaQcAcceptanceService(
-    AppDbContext db, IConstructionOperationsService operations, ILockedRecordPdfService? lockedPdfs = null)
+    AppDbContext db, IConstructionOperationsService operations, IProjectDocumentService projectDocuments,
+    IPermissionService permissions, ILockedRecordPdfService? lockedPdfs = null)
     : IQaQcAcceptanceService
 {
     /// <summary>
@@ -157,7 +158,11 @@ public sealed class QaQcAcceptanceService(
             Require(valid, QaQcAcceptanceCodes.SignedScanInvalid, "Bản scan phải là tài liệu còn hiệu lực của dự án này.", "signedDocumentId");
             // As evidence the scan is protected from deletion by the same guard as the rest of the dossier.
             if (item.Evidence.All(x => x.ProjectDocumentId != documentId))
+            {
+                Require(await projectDocuments.CanReadAllAsync(permissions, projectId, userId, [documentId], ct),
+                    ProjectDocumentReadability.Code, ProjectDocumentReadability.Message, "signedDocumentId");
                 item.Evidence.Add(new QaQcDossierEvidence { ProjectDocumentId = documentId, EvidenceType = QaQcEvidenceType.AcceptanceRecord });
+            }
             item.Status = QaQcDossierStatus.OwnerAccepted;
             Log(item, QaQcReviewAction.OwnerAccepted, userId, now, date, comment, documentId);
         }, async item => lockedPdfs is not null && item.Status == QaQcDossierStatus.OwnerAccepted

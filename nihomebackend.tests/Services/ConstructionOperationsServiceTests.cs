@@ -47,7 +47,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
             ],
         });
         _db.SaveChanges();
-        _sut = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db));
+        _sut = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db),
+            ProjectDocumentsFake.Readable());
     }
 
     [Fact]
@@ -378,6 +379,35 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         legacy.EvidenceDocumentIds = [903];
         var legacyCreated = await _sut.CreateDossierAsync(ProjectId, legacy, BchUserId, default);
         Assert.Equal(QaQcEvidenceType.General, Assert.Single(legacyCreated.Evidence).EvidenceType);
+    }
+
+    [Fact]
+    public async Task Evidence_the_author_cannot_read_is_refused_but_attached_files_stay_on_update()
+    {
+        var templateId = await SeedQaQcReferencesAsync();
+        var documents = new Mock<IProjectDocumentService>();
+        var readable = new List<ProjectDocumentResponse> { new() { Id = 901 } };
+        documents.Setup(x => x.ListAsync(ProjectId, BchUserId, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => readable);
+        var sut = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db), documents.Object);
+        var request = QaQcRequest(templateId);
+        request.EvidenceDocumentIds = [902];
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            sut.CreateDossierAsync(ProjectId, request, BchUserId, default));
+
+        request.EvidenceDocumentIds = [901];
+        var created = await sut.CreateDossierAsync(ProjectId, request, BchUserId, default);
+        readable.Clear();
+
+        var updated = await sut.UpdateDossierAsync(ProjectId, created.Id, request, created.RowVersion, BchUserId, default);
+        Assert.Equal(901, Assert.Single(updated!.EvidenceDocumentIds));
+
+        await SeedDownstreamContractAsync();
+        var qs = QsRequest();
+        qs.EvidenceDocumentIds = [901];
+        var refused = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            sut.CreateQsAsync(ProjectId, qs, BchUserId, default));
+        Assert.Equal(ProjectDocumentReadability.Code, refused.Code);
     }
 
     [Fact]
@@ -1530,6 +1560,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         await SeedDownstreamContractAsync();
         var pdfs = new LockedPdfFixture(_db);
         var service = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db),
+            ProjectDocumentsFake.Readable(),
             lockedPdfs: pdfs.Service);
         var draft = await service.CreateQsAsync(ProjectId, QsRequest(), BchUserId, default);
         var sent = await service.SubmitQsAsync(ProjectId, draft.Id, QsSubmission(draft), BchUserId, default);
@@ -1725,6 +1756,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
             new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = sent.RowVersion }, CmUserId, default);
         var notifications = new Mock<INotificationService>();
         var service = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db),
+            ProjectDocumentsFake.Readable(),
             notifications.Object);
 
         await service.WithdrawQsAsync(ProjectId, sent.Id, QsReason(checkedBatch!), BchUserId, default);
