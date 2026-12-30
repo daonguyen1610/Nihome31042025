@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json;
+using ClosedXML.Excel;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.IntegrationTests.Infrastructure;
@@ -54,6 +56,77 @@ public sealed class ProjectProfitControllerTests(NihomeWebApplicationFactory fac
 
         await LoginAsync("SALE");
         (await Client.GetAsync($"{Url}/{other}?year=2026")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task CostPlan_HidesMoneyAndContracts_FromThoseWithoutTheRight()
+    {
+        var projectId = await SeedAsync("PM");
+        await WithDbAsync(async db =>
+        {
+            var warehouse = await db.Users
+                .Where(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["WAREHOUSE"])
+                .Select(x => x.Id).SingleAsync();
+            db.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = projectId,
+                UserId = warehouse,
+                Position = "Thủ kho",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = warehouse,
+                UpdatedByUserId = warehouse,
+            });
+            return await db.SaveChangesAsync();
+        });
+        var url = $"/api/operational-projects/{projectId}/procurement/cost-plan";
+
+        await LoginAsync("PM");
+        var full = await ReadJsonAsync(await Client.GetAsync(url));
+        full.GetProperty("state").GetString().Should().Be("Ready");
+        var line = full.GetProperty("lines").EnumerateArray().Single();
+        // Subcontract: ten ordered. One more received without a contract.
+        line.GetProperty("boughtQuantity").GetDecimal().Should().Be(11m);
+        line.GetProperty("overPlan").GetBoolean().Should().BeTrue();
+        line.GetProperty("currentAmount").GetDecimal().Should().Be(60_000_000m);
+        line.GetProperty("contracts").GetArrayLength().Should().Be(1);
+        // The same figure as the finance report.
+        var finance = await ReadJsonAsync(await Client.GetAsync($"{Url}/{projectId}/cost"));
+        full.GetProperty("projectedAmount").GetDecimal().Should()
+            .Be(finance.GetProperty("totals").GetProperty("projected").GetDecimal());
+        (await ExportColumnCountAsync(url)).Should().Be(14);
+
+        await LoginAsync("WAREHOUSE");
+        var limited = await ReadJsonAsync(await Client.GetAsync(url));
+        limited.GetProperty("projectedAmount").ValueKind.Should().Be(JsonValueKind.Null);
+        var hidden = limited.GetProperty("lines").EnumerateArray().Single();
+        hidden.GetProperty("projectedAmount").ValueKind.Should().Be(JsonValueKind.Null);
+        hidden.GetProperty("contracts").ValueKind.Should().Be(JsonValueKind.Null);
+        (await ExportColumnCountAsync(url)).Should().Be(13);
+
+        await LoginAsync("ACCOUNTANT");
+        (await Client.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.GetAsync($"{url}/export")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync("TENDER_QS");
+        (await Client.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // The audit entry is written in the background, so wait for it.
+        var logged = false;
+        for (var attempt = 0; !logged && attempt < 50; attempt++)
+        {
+            await Task.Delay(100);
+            logged = await WithDbAsync(db => db.AuditLogs
+                .AnyAsync(x => x.Action == "proc.boq.export" && x.ResourceId == projectId.ToString()));
+        }
+        logged.Should().BeTrue();
+    }
+
+    private async Task<int> ExportColumnCountAsync(string url)
+    {
+        var response = await Client.GetAsync($"{url}/export?language=vi");
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        using var workbook = new XLWorkbook(await response.Content.ReadAsStreamAsync());
+        return workbook.Worksheet(1).Row(1).CellsUsed().Count();
     }
 
     private Task LoginAsync(string role) =>

@@ -143,6 +143,10 @@ public static class ContractStatuses
         [ContractStatus.Signed, ContractStatus.InProgress, ContractStatus.OnHold, ContractStatus.Settled,
             ContractStatus.Liquidated];
 
+    /// <summary>Still being prepared or approved: not signed yet and not cancelled.</summary>
+    public static readonly IReadOnlyList<ContractStatus> Pending =
+        [ContractStatus.Draft, ContractStatus.UnderReview, ContractStatus.Approved];
+
     /// <summary>Execution is over: the final account is approved, or the contract is liquidated.</summary>
     public static readonly IReadOnlyList<ContractStatus> Closed = [ContractStatus.Settled, ContractStatus.Liquidated];
 }

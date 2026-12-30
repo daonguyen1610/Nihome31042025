@@ -1,3 +1,4 @@
+import { CostPlanPanel } from "./CostPlanPanel";
 import { ProcurementIfcInbox } from "./ProcurementIfcInbox";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
@@ -1128,8 +1129,9 @@ function ProcurementWorkspace({
               )}
 
               {canViewBoq && (
-                <TabsContent value="boq">
-                  <h2 className="sr-only">{t("procurement.boq.title")}</h2>
+                <TabsContent value="boq" className="min-w-0 space-y-5">
+                  <CostPlanPanel projectId={projectId} />
+                  <h2 className="text-base font-semibold">{t("costPlan.history")}</h2>
                   <ListPanel
                     search={
                       <div className="relative">

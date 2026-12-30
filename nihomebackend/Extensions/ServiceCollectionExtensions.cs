@@ -352,6 +352,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IContractReceiptService, ContractReceiptService>();
         services.AddScoped<ICashFlowService, CashFlowService>();
         services.AddScoped<IProjectProfitService, ProjectProfitService>();
+        services.AddScoped<ICostPlanService, CostPlanService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IPaymentBatchService, PaymentBatchService>();
         services.AddScoped<PaymentBatchEmails>();
