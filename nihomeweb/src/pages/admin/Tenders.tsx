@@ -89,9 +89,9 @@ type TenderView = "list" | "statistics";
 
 /** Fields the tender form requires, in the order they appear. */
 const TENDER_FIELDS = [
-  "name",
   "customer",
   "project",
+  "name",
   "invitationReceivedAt",
   "invitationSource",
   "deadline",

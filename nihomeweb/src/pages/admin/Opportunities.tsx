@@ -443,8 +443,8 @@ const AdminOpportunities = () => {
   const [createAttempted, setCreateAttempted] = useState(false);
   const createFieldErrors = useMemo(() => {
     const errors: Partial<Record<"name" | "customer", string>> = {};
-    if (!createForm.name.trim()) errors.name = t("opportunities.validation.nameRequired");
     if (!createForm.customerId) errors.customer = t("opportunities.validation.customerRequired");
+    if (!createForm.name.trim()) errors.name = t("opportunities.validation.nameRequired");
     return errors;
   }, [createForm.name, createForm.customerId, t]);
   const createFieldError = (field: "name" | "customer") =>
@@ -462,7 +462,7 @@ const AdminOpportunities = () => {
   const handleCreate = async () => {
     setCreateError(null);
     setCreateAttempted(true);
-    const firstInvalid = (["name", "customer"] as const).find((field) => createFieldErrors[field]);
+    const firstInvalid = (["customer", "name"] as const).find((field) => createFieldErrors[field]);
     if (firstInvalid) {
       focusFormField(firstInvalid);
       return;
@@ -1978,52 +1978,30 @@ const AdminOpportunities = () => {
                       editForm && (
                         <div className="space-y-5">
                           <FieldScope>
-                            <Label>{t("opportunities.field.name")}</Label>
-                            <Input
-                              value={editForm.name}
-                              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                            <Label>{t("opportunities.field.customer")}</Label>
+                            <SearchableSelect
+                              value={String(editForm.customerId)}
+                              onChange={(v) =>
+                                setEditForm({
+                                  ...editForm,
+                                  customerId: Number(v),
+                                  operationalProjectId: null,
+                                })
+                              }
+                              options={
+                                detail.customerArchived
+                                  ? [
+                                      ...customerChoices,
+                                      {
+                                        value: String(detail.customerId),
+                                        label: `${detail.customerName} · ${t("recordArchive.status.archived")}`,
+                                      },
+                                    ]
+                                  : customerChoices
+                              }
+                              searchPlaceholder={t("customers.picker.search")}
                             />
                           </FieldScope>
-                          <div className="grid gap-5 sm:grid-cols-2">
-                            <FieldScope>
-                              <Label>{t("opportunities.field.customer")}</Label>
-                              <SearchableSelect
-                                value={String(editForm.customerId)}
-                                onChange={(v) =>
-                                  setEditForm({
-                                    ...editForm,
-                                    customerId: Number(v),
-                                    operationalProjectId: null,
-                                  })
-                                }
-                                options={
-                                  detail.customerArchived
-                                    ? [
-                                        ...customerChoices,
-                                        {
-                                          value: String(detail.customerId),
-                                          label: `${detail.customerName} · ${t("recordArchive.status.archived")}`,
-                                        },
-                                      ]
-                                    : customerChoices
-                                }
-                                searchPlaceholder={t("customers.picker.search")}
-                              />
-                            </FieldScope>
-                            {canSeeAll && (
-                              <FieldScope>
-                                <Label>{t("opportunities.field.owner")}</Label>
-                                <SearchableSelect
-                                  value={editForm.ownerUserId ? String(editForm.ownerUserId) : ""}
-                                  onChange={(v) =>
-                                    setEditForm({ ...editForm, ownerUserId: Number(v) })
-                                  }
-                                  ariaLabel={t("people.select")}
-                                  options={[...salesUsers.map((person) => personOption(person, t))]}
-                                />
-                              </FieldScope>
-                            )}
-                          </div>
                           <FieldScope>
                             <Label>{t("opportunities.field.operationalProject")}</Label>
                             <SearchableSelect
@@ -2070,6 +2048,26 @@ const AdminOpportunities = () => {
                               />
                             )}
                           </FieldScope>
+                          <FieldScope>
+                            <Label>{t("opportunities.field.name")}</Label>
+                            <Input
+                              value={editForm.name}
+                              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                            />
+                          </FieldScope>
+                          {canSeeAll && (
+                            <FieldScope>
+                              <Label>{t("opportunities.field.owner")}</Label>
+                              <SearchableSelect
+                                value={editForm.ownerUserId ? String(editForm.ownerUserId) : ""}
+                                onChange={(v) =>
+                                  setEditForm({ ...editForm, ownerUserId: Number(v) })
+                                }
+                                ariaLabel={t("people.select")}
+                                options={[...salesUsers.map((person) => personOption(person, t))]}
+                              />
+                            </FieldScope>
+                          )}
                           <div className="grid gap-5 sm:grid-cols-2">
                             <FieldScope>
                               <Label>

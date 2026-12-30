@@ -407,16 +407,16 @@ const AdminDesignProjects = () => {
 
   const submitForm = async () => {
     setFormError(null);
-    if (!form.name.trim()) {
-      setFormError(t("designProjects.form.nameRequired"));
-      return;
-    }
     if (!form.customerId) {
       setFormError(t("designProjects.form.customerRequired"));
       return;
     }
     if (!isEdit && !form.operationalProjectId && !projectFromContract) {
       setFormError(t("designProjects.form.projectRequired"));
+      return;
+    }
+    if (!form.name.trim()) {
+      setFormError(t("designProjects.form.nameRequired"));
       return;
     }
     if (form.startDate && form.deadline && form.deadline < form.startDate) {

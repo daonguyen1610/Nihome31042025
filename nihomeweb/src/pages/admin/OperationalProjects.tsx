@@ -462,12 +462,12 @@ const OperationalProjects = () => {
     if (cancelling && (form.reason?.trim().length ?? 0) < 3) {
       return t("operationalProjects.cancel.reasonRequired");
     }
+    if (form.customerId < 1) return t("operationalProjects.validation.customer");
     if (!detail && !/^[A-Za-z0-9][A-Za-z0-9_-]{1,39}$/.test(form.code.trim())) {
       return t("operationalProjects.validation.code");
     }
     const name = form.name.trim();
     if (!name || name.length > 300) return t("operationalProjects.validation.name");
-    if (form.customerId < 1) return t("operationalProjects.validation.customer");
     if (form.startDate && form.endDate && form.endDate < form.startDate) {
       return t("operationalProjects.validation.dateRange");
     }
