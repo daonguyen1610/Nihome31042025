@@ -296,7 +296,8 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
             var other = Pending(3, fixture.BgdId);
             db.CmScheduleBaselines.AddRange(own, other);
             await db.SaveChangesAsync();
-            return (own.Id, other.Id);
+            return ((own.Id, RowVersion: CrmConcurrency.Encode(own.RowVersion)),
+                (other.Id, RowVersion: CrmConcurrency.Encode(other.RowVersion)));
         });
 
         await LoginAsync(away);
@@ -308,11 +309,14 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
             .Where(item => item.GetProperty("source").GetString() == PendingApprovalSources.CmSchedule)
             .Select(Id)
             .ToList();
-        waiting.Should().Contain(sentByOther).And.NotContain(sentByStandIn, "the sender never reviews, also not for the PM");
-        using var refused = await PostAsync(
-            $"/api/operational-projects/{fixture.ProjectId}/construction/schedule/baselines/{sentByStandIn}/decision",
-            new { approve = true, rowVersion = string.Empty });
-        refused.IsSuccessStatusCode.Should().BeFalse();
+        waiting.Should().Contain(sentByOther.Id).And.NotContain(sentByStandIn.Id, "the sender never reviews, also not for the PM");
+        Task<HttpResponseMessage> RejectAsync((int Id, string RowVersion) baseline) => PostAsync(
+            $"/api/operational-projects/{fixture.ProjectId}/construction/schedule/baselines/{baseline.Id}/decision",
+            new { approve = false, note = "Thiếu mốc nghiệm thu móng", rowVersion = baseline.RowVersion });
+        using var refused = await RejectAsync(sentByStandIn);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("CM_SCHEDULE_independentReview");
+        using var accepted = await RejectAsync(sentByOther);
+        accepted.StatusCode.Should().Be(HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
     }
 
     private sealed record Person(int Id, string Name, string Phone);

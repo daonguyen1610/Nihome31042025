@@ -274,7 +274,8 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         row.ReviewedByUserId = actor; row.ReviewNote = request.Note?.Trim();
         if (request.Approve) row.PublishedAt = DateTime.UtcNow;
         await mail.QueueResultAsync(row, request.Approve, row.ReviewNote, actor, actedByUserId, ct);
-        foreach (var recipient in (request.Approve ? new[] { row.CreatedByUserId, row.SiteManagerUserId } : new[] { row.CreatedByUserId }).Distinct())
+        foreach (var recipient in (request.Approve ? new[] { row.CreatedByUserId, row.SubmittedByUserId ?? row.CreatedByUserId, row.SiteManagerUserId }
+                     : new[] { row.CreatedByUserId, row.SubmittedByUserId ?? row.CreatedByUserId }).Distinct())
             await QueueNotificationAsync(recipient, projectId, request.Approve ? "cmSchedule.notice.published" : "cmSchedule.notice.rejected", row.Version.ToString(CultureInfo.InvariantCulture), ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
