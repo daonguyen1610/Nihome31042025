@@ -616,7 +616,7 @@ QT-11 và ma trận duyệt trong Bộ quy trình ngày 19/11/2026 (dòng 300 đ
 | Nhóm | Ô đếm (khối của trang chủ) | Bấm một dự án thì mở |
 |---|---|---|
 | CRM | Dự án, Kinh doanh | Trang Dự án |
-| Thiết kế | Hồ sơ thiết kế Đang làm, Tạm dừng | Trang Dự án |
+| Thiết kế | Hồ sơ thiết kế Đang chạy, Tạm dừng | Trang Dự án |
 | Cung ứng | Cung ứng | Quản lý cung ứng của dự án đó |
 | Tài chính | Tài chính | Thu chi của dự án đó, khi người dùng là PM của dự án hoặc có `finance.cashflow.view.all` |
 | Pháp lý | Giấy phép | Danh sách giấy phép của dự án đó |
