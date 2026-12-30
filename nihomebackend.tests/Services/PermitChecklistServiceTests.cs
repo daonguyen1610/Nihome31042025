@@ -246,6 +246,20 @@ public class PermitChecklistServiceTests : IDisposable
         Assert.Equal(2, list.Items.Single().ReturnCount);
     }
 
+    [Fact]
+    public async Task Update_PermitNeverSent_CannotBeRejected()
+    {
+        var id = await SubmittedPermitAsync(_userId);
+        var permit = await _db.PermitChecklistItems.SingleAsync(x => x.Id == id);
+        permit.Status = PermitStatus.Preparing;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<PermitChecklistOperationException>(() =>
+            _sut.UpdateAsync(id, new UpdatePermitChecklistItemRequest { Status = "Rejected" }, _userId));
+
+        Assert.Equal(0, (await _sut.GetAsync(id))!.ReturnCount);
+    }
+
     // ---------------- Create / Delete ----------------
 
     [Fact]
