@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -37,15 +37,18 @@ export function PunchEvidence({
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const client = useQueryClient();
-  const queryKey = ["punch-evidence", item.id];
+  const queryKey = useMemo(() => ["punch-evidence", item.id], [item.id]);
   const evidence = useQuery({
-    queryKey: [...queryKey, item.status, item.reopenCount],
+    queryKey,
     queryFn: async ({ signal }) => (await adminApi.getPunchEvidence(item.id, signal)).data,
-    placeholderData: keepPreviousData,
     staleTime: 0,
     gcTime: 0,
     retry: false,
   });
+  useEffect(() => {
+    void client.invalidateQueries({ queryKey });
+  }, [client, queryKey, item.status, item.reopenCount]);
+
   const [drawingId, setDrawingId] = useState("");
   const [openedPin, setOpenedPin] = useState<number | null>(null);
   const [pinSaved, setPinSaved] = useState(false);
@@ -220,7 +223,7 @@ export function PunchEvidence({
                 </Select>
                 {drawing && (
                   <PunchPlan
-                    key={drawing.ifcReleaseItemId}
+                    key={`${drawing.ifcReleaseItemId}-${item.reopenCount}`}
                     punchId={item.id}
                     drawing={drawing}
                     save={{

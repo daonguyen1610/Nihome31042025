@@ -152,7 +152,10 @@ export async function readFile(photo: Photo) {
   if (currentOwner() !== photo.userId) throw new Error();
   if (!(bytes instanceof Blob)) return undefined;
   const file = new File([bytes], photo.name, { type: photo.type, lastModified: photo.modified });
-  const valid = await isPhoto(file);
+  const valid = await isPhoto(file).catch((error) => {
+    if (error?.name === "NotFoundError") return false;
+    throw error;
+  });
   if (currentOwner() !== photo.userId) throw new Error();
   return valid ? file : undefined;
 }

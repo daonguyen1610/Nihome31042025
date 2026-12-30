@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
@@ -14,10 +15,20 @@ import { QaQcDossiersPanel } from "./QaQcWorkspacePage";
 
 type Tab = "dossiers" | "punchlist" | "acceptance" | "hse";
 
+const finePointer = "(pointer: fine)";
+
 export function BchQaQcPortal() {
   const { t } = useI18n();
   const { has } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
+  const listFirst = useSyncExternalStore(
+    (notify) => {
+      const media = window.matchMedia(finePointer);
+      media.addEventListener("change", notify);
+      return () => media.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(finePointer).matches,
+  );
 
   const allowed: { value: Tab; label: string }[] = [];
   if (has(ADMIN_PERMS.constructionQaQc))
@@ -55,6 +66,18 @@ export function BchQaQcPortal() {
     >
       {({ projectId: operationalProjectId, label, designProjectId, designProjects, browse }) => {
         const effectiveDesignProjectId = designProjectId ?? designProjects[0]?.id ?? null;
+        const photos = label && has(ADMIN_PERMS.constructionPunchManage) && (
+          <ProjectPhotos key={operationalProjectId} projectId={operationalProjectId} name={label} />
+        );
+        const list = (
+          <PunchListPanel
+            key="punchlist"
+            designProjectId={effectiveDesignProjectId}
+            designProjects={designProjects}
+            operationalProjectId={operationalProjectId}
+            scope="execute"
+          />
+        );
         return (
           <Tabs value={active} onValueChange={changeTab} className="space-y-4">
             <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
@@ -74,23 +97,8 @@ export function BchQaQcPortal() {
               </TabsContent>
             )}
             {has(ADMIN_PERMS.constructionPunch) && (
-              <TabsContent
-                value="punchlist"
-                className="data-[state=active]:flex data-[state=active]:flex-col"
-              >
-                {label && has(ADMIN_PERMS.constructionPunchManage) && (
-                  <ProjectPhotos
-                    key={operationalProjectId}
-                    projectId={operationalProjectId}
-                    name={label}
-                  />
-                )}
-                <PunchListPanel
-                  designProjectId={effectiveDesignProjectId}
-                  designProjects={designProjects}
-                  operationalProjectId={operationalProjectId}
-                  scope="execute"
-                />
+              <TabsContent value="punchlist">
+                {listFirst ? [list, photos] : [photos, list]}
               </TabsContent>
             )}
             {has(ADMIN_PERMS.constructionAcceptance) && (

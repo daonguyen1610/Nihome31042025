@@ -4,6 +4,7 @@ import { isAxiosError } from "axios";
 import { PhotoSummary } from "@/components/PhotoSession";
 import { Button } from "@/components/ui/button";
 import { useUiError } from "@/hooks/useUiError";
+import api from "@/lib/api";
 import { logout } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { formatDateTime, getDisplaySettings } from "@/lib/displaySettings";
@@ -11,7 +12,6 @@ import { hasOfflineText, useI18n } from "@/lib/i18n";
 import { denyAccess, prepare } from "@/lib/offline/store";
 import { openItems, permitted } from "@/lib/offline/sync";
 import { usePhotos } from "@/lib/offline/usePhotos";
-import { meApi } from "@/services/meApi";
 import { useAppDispatch } from "@/store";
 import { refreshThunk } from "@/store/authSlice";
 import { PhotoInput, PhotoQueue } from "./PunchPhotos";
@@ -88,11 +88,10 @@ export function ProjectPhotos({
   const install = needsHomeScreen();
   return (
     <section
-      // Capture leads on touch devices; with a mouse the Punch list leads.
       className={cn(
         "mb-4 min-w-0 space-y-3 border-b pb-4 text-sm",
         !offline &&
-          "[@media(pointer:fine)]:order-last [@media(pointer:fine)]:mb-0 [@media(pointer:fine)]:mt-4 [@media(pointer:fine)]:border-b-0 [@media(pointer:fine)]:border-t [@media(pointer:fine)]:pt-4",
+          "[@media(pointer:fine)]:mb-0 [@media(pointer:fine)]:mt-4 [@media(pointer:fine)]:border-b-0 [@media(pointer:fine)]:border-t [@media(pointer:fine)]:pt-4",
       )}
     >
       {!offline && (
@@ -159,7 +158,7 @@ export function OfflinePunch() {
       if (!userId) return navigate("/login", { replace: true });
       probing = true;
       try {
-        await meApi.getMe();
+        await api.get("/system/health", { timeout: 20_000 });
         if (!disposed) setReconnected(true);
       } catch {
         // Keep the camera available until the server responds.

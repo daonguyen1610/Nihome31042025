@@ -285,6 +285,18 @@ test("storage failure sends the original file only when online and assigned", as
   assert.equal(uploads.length, 1);
 });
 
+test("readFile returns undefined for a missing Blob and rethrows temporary errors", async (t) => {
+  const store = await photoStore();
+  await store.save(photo, file);
+  let readError = new DOMException("Busy", "NotReadableError");
+  t.mock.method(Blob.prototype, "arrayBuffer", async () => {
+    throw readError;
+  });
+  await assert.rejects(store.readFile(photo), (error) => error === readError);
+  readError = new DOMException("Gone", "NotFoundError");
+  assert.equal(await store.readFile(photo), undefined);
+});
+
 test("a temporary IndexedDB read failure leaves the photo queued for retry", async () => {
   const navigator = { onLine: true };
   const store = await photoStore(navigator);

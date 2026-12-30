@@ -344,7 +344,9 @@ export function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] 
       if (action !== "retry") discardStagedUploads(api, [photoResumeKey(photo)]);
       if (action === "retry" || action === "attach") void sync(photo.userId);
     } catch (cause) {
-      setError(uiError(cause, t("offline.storageFull")));
+      setError(
+        action === "export" ? t("offline.readFailed") : uiError(cause, t("offline.storageFull")),
+      );
     } finally {
       setBusy(false);
     }
