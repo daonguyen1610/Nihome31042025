@@ -405,7 +405,7 @@ Ngoài phạm vi: doanh thu, lãi lỗ, tồn kho, hiệu quả nhà cung cấp,
 
 - **FR-030** (Implemented, #953): Mỗi vành MUST có nút "Xem số liệu" mở hộp thoại ngay trên trang, liệt kê từng dự án (hoặc từng kế hoạch con) với số đã dùng để tính và lý do nếu chưa có số liệu. Số trên vành MUST tính lại được từ bảng này. Bấm một dòng thì mở dự án.
   - Mỗi vành tải bằng yêu cầu riêng và chỉ khi mở nhóm của nó. Một vành lỗi thì chỉ vành đó báo lỗi kèm nút thử lại.
-  - Phân biệt: đang tải, lỗi, chưa có dự án trong phạm vi, chưa có số liệu, có số. MUST NOT hiện 0% thay cho chưa có số liệu.
+  - Phân biệt: đang tải, lỗi, chưa có dự án trong phạm vi (vành Tiến độ, Khối lượng, Chi phí ghi "chưa có dự án đang chạy"), chưa có số liệu, có số. MUST NOT hiện 0% thay cho chưa có số liệu.
   - Mọi phần của vành có chữ và số trong chú giải; màu không phải dấu hiệu duy nhất. Ở 390 px các vành xếp một cột.
   - "Sớm" của một việc: việc chưa xong, chưa quá hạn, và % hoàn thành lớn hơn % kế hoạch hôm nay (`CmScheduleMath.Planned`, làm tròn một chữ số thập phân). "Trễ" là quá hạn như hiện nay. Các việc còn lại là đúng hạn.
   - Chỉ việc chưa xong được xếp sớm, đúng hạn hoặc trễ.

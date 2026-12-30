@@ -64,6 +64,7 @@ export function WorkOverviewPanel() {
   const scope = requested && groups.includes(requested) ? requested : fallback;
   const department = scope === "department" ? (params.get("department") ?? "") : "";
   const projects = has(ADMIN_PERMS.operationalProjects);
+  const [hasOwnTasks, setHasOwnTasks] = useState(false);
 
   if (!groups.length) return null;
 
@@ -105,7 +106,9 @@ export function WorkOverviewPanel() {
       {scope === "department" && (
         <DepartmentPicker value={department} onChange={(value) => change({ department: value })} />
       )}
-      {scope === "mine" && has(ADMIN_PERMS.workPackages) && <MyTaskLine explainEmpty={!projects} />}
+      {scope === "mine" && has(ADMIN_PERMS.workPackages) && (
+        <MyTaskLine explainEmpty={!projects} onHasTasks={setHasOwnTasks} />
+      )}
       <div className="grid gap-4 empty:hidden sm:grid-cols-2 xl:grid-cols-4">
         {visible.map((measure) =>
           scope === "department" && (measure === "quantity" || measure === "cost") ? (
@@ -120,6 +123,7 @@ export function WorkOverviewPanel() {
               measure={measure}
               scope={scope}
               department={department}
+              hasOwnTasks={hasOwnTasks}
             />
           ),
         )}
@@ -178,8 +182,16 @@ function DepartmentPicker({
   );
 }
 
+const isOwnOpen = (item: MyWorkItem) => item.isOpen && item.relation === "Assigned";
+
 /** The caller's own open tasks, counted late, on time and early (FR-027). */
-function MyTaskLine({ explainEmpty }: { explainEmpty: boolean }) {
+function MyTaskLine({
+  explainEmpty,
+  onHasTasks,
+}: {
+  explainEmpty: boolean;
+  onHasTasks: (has: boolean) => void;
+}) {
   const { t, lang } = useI18n();
   const [items, setItems] = useState<MyWorkItem[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -188,17 +200,21 @@ function MyTaskLine({ explainEmpty }: { explainEmpty: boolean }) {
     let current = true;
     myWorkApi
       .get()
-      .then((res) => current && setItems(res.data.items))
+      .then((res) => {
+        if (!current) return;
+        setItems(res.data.items);
+        onHasTasks(res.data.items.some(isOwnOpen));
+      })
       .catch(() => current && setFailed(true));
     return () => {
       current = false;
     };
-  }, []);
+  }, [onHasTasks]);
 
   if (failed) return <p className="text-sm text-destructive">{t("dash.wo.tasks.failed")}</p>;
   if (!items) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
 
-  const own = items.filter((item) => item.isOpen && item.relation === "Assigned");
+  const own = items.filter(isOwnOpen);
   // Without project access there is no ring to say that nothing is assigned yet.
   if (explainEmpty && !own.length)
     return <p className="text-sm text-muted-foreground">{t("dash.wo.noProjectsMine")}</p>;
@@ -231,14 +247,28 @@ function MyTaskLine({ explainEmpty }: { explainEmpty: boolean }) {
   );
 }
 
+/** Only the project ring counts every project; the other rings count the running ones. */
+function emptyKey(
+  state: WorkOverview["state"],
+  measure: OverviewMeasure,
+  scope: OverviewScope,
+  hasOwnTasks: boolean,
+) {
+  if (state === "NoData") return "dash.wo.noData";
+  if (measure !== "projects" || scope === "department") return "dash.wo.noActive";
+  return scope === "mine" && !hasOwnTasks ? "dash.wo.noProjectsMine" : "dash.wo.noProjects";
+}
+
 function Ring({
   measure,
   scope,
   department,
+  hasOwnTasks,
 }: {
   measure: OverviewMeasure;
   scope: OverviewScope;
   department: string;
+  hasOwnTasks: boolean;
 }) {
   const { t, lang } = useI18n();
   const uiError = useUiError();
@@ -281,13 +311,7 @@ function Ring({
           <Donut measure={measure} scope={scope} data={data} />
         ) : (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            {t(
-              data.state === "NoData"
-                ? "dash.wo.noData"
-                : scope === "mine"
-                  ? "dash.wo.noProjectsMine"
-                  : "dash.wo.noProjects",
-            )}
+            {t(emptyKey(data.state, measure, scope, hasOwnTasks))}
           </p>
         )}
         <Notes measure={measure} scope={scope} data={data} />

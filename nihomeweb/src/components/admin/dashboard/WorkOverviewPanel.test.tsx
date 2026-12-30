@@ -108,6 +108,21 @@ it("retries one failed ring and never shows a percent without figures", async ()
   expect(await within(progress).findByText("70%", { selector: "strong" })).toBeTruthy();
 });
 
+it("does not tell a viewer with projects in preparation that they have none", async () => {
+  get.mockImplementation((measure: string) =>
+    Promise.resolve({
+      data:
+        measure === "progress"
+          ? { ...figure, state: "NoProjects", percent: null, segments: [] }
+          : figure,
+    }),
+  );
+  renderPanel("/admin?group=mine", ADMIN_PERMS.operationalProjects);
+
+  const progress = await screen.findByTestId("work-overview-progress");
+  expect(await within(progress).findByText("dash.wo.noActive")).toBeTruthy();
+});
+
 it("shows the task line alone to a viewer without project access", async () => {
   renderPanel("/admin", ADMIN_PERMS.workPackages);
 

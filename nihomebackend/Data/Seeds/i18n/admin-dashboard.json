@@ -1208,6 +1208,14 @@
     "ja": "作業を読み込めませんでした。ページを再読み込みしてください。"
   },
   {
+    "key": "dash.wo.noActive",
+    "category": "dash",
+    "vi": "Chưa có dự án đang chạy trong phạm vi này",
+    "en": "No running projects in this scope yet",
+    "zh": "此范围内暂无进行中的项目",
+    "ja": "この範囲には進行中のプロジェクトがまだありません"
+  },
+  {
     "key": "dash.wo.noData",
     "category": "dash",
     "vi": "Chưa có số liệu để tính",
