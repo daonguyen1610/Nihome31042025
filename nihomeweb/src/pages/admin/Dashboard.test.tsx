@@ -10,6 +10,7 @@ import Dashboard from "./Dashboard";
 const { adminApi, approvals, get, myWork, recruitment } = vi.hoisted(() => ({
   adminApi: {
     listOperationalProjects: vi.fn(),
+    listDesignProjects: vi.fn(),
     listContracts: vi.fn(),
     listPaymentRequests: vi.fn(),
     listQuotes: vi.fn(),

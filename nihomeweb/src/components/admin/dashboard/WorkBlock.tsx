@@ -1,6 +1,15 @@
 import { useId, useState, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { Banknote, Building2, ClipboardCheck, FileCheck, HardHat, Tags, Truck } from "lucide-react";
+import {
+  Banknote,
+  Building2,
+  ClipboardCheck,
+  FileCheck,
+  HardHat,
+  PenTool,
+  Tags,
+  Truck,
+} from "lucide-react";
 import { StatTile } from "@/components/admin/StatTile";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
@@ -28,6 +37,10 @@ const requests: Record<RequestName, () => Promise<WorkCounts>> = {
     (await adminApi.listOperationalProjects({ status: "Active", pageSize: 1 })).data,
   onHoldProjects: async () =>
     (await adminApi.listOperationalProjects({ status: "OnHold", pageSize: 1 })).data,
+  activeDesigns: async () =>
+    (await adminApi.listDesignProjects({ status: "Active", pageSize: 1 })).data,
+  onHoldDesigns: async () =>
+    (await adminApi.listDesignProjects({ status: "OnHold", pageSize: 1 })).data,
   collections: async () =>
     (await adminApi.listContracts({ direction: "Upstream", overdueOnly: true, pageSize: 1 })).data,
   payments: async () => {
@@ -61,6 +74,7 @@ const requests: Record<RequestName, () => Promise<WorkCounts>> = {
 
 const icons = {
   projects: Building2,
+  design: PenTool,
   finance: Banknote,
   sales: Tags,
   permits: FileCheck,

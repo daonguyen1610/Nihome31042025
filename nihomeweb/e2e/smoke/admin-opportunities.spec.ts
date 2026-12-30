@@ -579,8 +579,8 @@ test("opportunity form points at each missing field and saves once they are fill
     });
 
     await dialog.getByRole("button", { name: /Tạo Cơ hội mới|New opportunity/i }).click();
+    await expect(dialog.locator('[data-form-field="customer"] [role="combobox"]')).toBeFocused();
     const name = dialog.locator("#opportunity-create-name");
-    await expect(name).toBeFocused();
     await expect(name).toHaveAttribute("aria-invalid", "true");
     await expect(dialog.getByText(/Nhập tên cơ hội/)).toBeVisible();
     await expect(dialog.getByText(/Chọn khách hàng của cơ hội/)).toBeVisible();

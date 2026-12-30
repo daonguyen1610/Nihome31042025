@@ -112,3 +112,58 @@ test("role draft survives permission refetch and reset uses the latest server sn
     expect(deleted.ok(), await deleted.text()).toBeTruthy();
   }
 });
+
+const overviews = [
+  ["sale", "crm", "CRM overview", /\/admin\/operational-projects\/\d+$/],
+  ["designLead", "design", "Design overview", /\/admin\/operational-projects\/\d+$/],
+  [
+    "procurement",
+    "procurement",
+    "Procurement overview",
+    /\/admin\/procurement-control\?projectId=/,
+  ],
+  [
+    "accountant",
+    "finance",
+    "Finance overview",
+    /\/admin\/(finance\/cash-flow\?project=|operational-projects\/)/,
+  ],
+  ["legalOfficer", "legal", "Legal overview", /\/admin\/permits\?operationalProjectId=/],
+  ["siteCommander", "site", "Site overview", /\/admin\/construction\/bch\/operations\?projectId=/],
+  ["cmHead", "cm", "CM overview", /\/admin\/construction\/cm\/schedule\?projectId=/],
+] as const;
+
+for (const [actor, area, heading, rowHref] of overviews) {
+  test(`the ${area} overview is first in its group for ${actor}`, async ({
+    page,
+    loginInBrowserAs,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+    await loginInBrowserAs(page, TEST_USERS[actor]);
+    await page.goto(`/admin/overview/${area}`);
+    const main = page.locator("main");
+    await expect(main.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    const link = page.locator("aside").first().locator(`a[href="/admin/overview/${area}"]`);
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(link.locator("xpath=..").locator("a").first()).toHaveAttribute(
+      "href",
+      `/admin/overview/${area}`,
+    );
+    const projects = main.getByRole("table", { name: "Projects" });
+    // The list loads after the heading; wait for its answer before looking for rows.
+    await expect(
+      projects.or(main.getByText("There is no project in your scope yet.")),
+    ).toBeVisible();
+    if (await projects.count()) {
+      await expect(projects.getByRole("link").first()).toHaveAttribute("href", rowHref);
+    }
+  });
+}
+
+test("the project form asks for the customer first", async ({ page, loginInBrowserAs }) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await loginInBrowserAs(page, TEST_USERS.sale);
+  await page.goto("/admin/operational-projects");
+  await page.getByRole("button", { name: "New project", exact: true }).click();
+  await expect(page.getByRole("dialog").locator("label").first()).toHaveText("Customer *");
+});

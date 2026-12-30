@@ -43,6 +43,7 @@ const ForgotPassword = lazyWithReload(() => import("./pages/ForgotPassword.tsx")
 const VendorRfqPortal = lazyWithReload(() => import("./pages/VendorRfqPortal.tsx"));
 const MyProfile = lazyWithReload(() => import("./pages/MyProfile.tsx"));
 const AdminDashboard = lazyWithReload(() => import("./pages/admin/Dashboard.tsx"));
+const DepartmentOverview = lazyWithReload(() => import("./pages/admin/DepartmentOverview"));
 const AdminNotifications = lazyWithReload(() => import("./pages/admin/Notifications.tsx"));
 const AdminUsers = lazyWithReload(() => import("./pages/admin/users/UserList.tsx"));
 const AdminRoles = lazyWithReload(() => import("./pages/admin/users/RoleList.tsx"));
@@ -265,6 +266,8 @@ const App = () => (
                     </Route>
                     <Route path="/forbidden" element={<Forbidden />} />
                     <Route element={<ProtectedRoute />}>
+                      {/* The page itself follows the menu's rules for who sees it. */}
+                      <Route path="/admin/overview/:area" element={<DepartmentOverview />} />
                       <Route element={<RequirePermission code={ADMIN_PERMS.dashboard} />}>
                         <Route path="/admin" element={<AdminDashboard />} />
                         <Route path="/admin/notifications" element={<AdminNotifications />} />

@@ -958,5 +958,101 @@
     "en": "Delete logs before",
     "zh": "删除此日期之前的日志",
     "ja": "この日付より前のログを削除"
+  },
+  {
+    "key": "nav.overview",
+    "category": "nav",
+    "vi": "Tổng quan",
+    "en": "Overview",
+    "zh": "概览",
+    "ja": "概要"
+  },
+  {
+    "key": "dash.work.design",
+    "category": "dash",
+    "vi": "Hồ sơ thiết kế",
+    "en": "Design dossiers",
+    "zh": "设计档案",
+    "ja": "設計案件"
+  },
+  {
+    "key": "departmentOverview.title.crm",
+    "category": "departmentOverview",
+    "vi": "Tổng quan CRM",
+    "en": "CRM overview",
+    "zh": "CRM 概览",
+    "ja": "CRM 概要"
+  },
+  {
+    "key": "departmentOverview.title.design",
+    "category": "departmentOverview",
+    "vi": "Tổng quan thiết kế",
+    "en": "Design overview",
+    "zh": "设计概览",
+    "ja": "設計の概要"
+  },
+  {
+    "key": "departmentOverview.title.procurement",
+    "category": "departmentOverview",
+    "vi": "Tổng quan cung ứng",
+    "en": "Procurement overview",
+    "zh": "采购概览",
+    "ja": "調達の概要"
+  },
+  {
+    "key": "departmentOverview.title.finance",
+    "category": "departmentOverview",
+    "vi": "Tổng quan tài chính",
+    "en": "Finance overview",
+    "zh": "财务概览",
+    "ja": "財務の概要"
+  },
+  {
+    "key": "departmentOverview.title.legal",
+    "category": "departmentOverview",
+    "vi": "Tổng quan pháp lý",
+    "en": "Legal overview",
+    "zh": "法务概览",
+    "ja": "法務の概要"
+  },
+  {
+    "key": "departmentOverview.title.site",
+    "category": "departmentOverview",
+    "vi": "Tổng quan công trường",
+    "en": "Site overview",
+    "zh": "工地概览",
+    "ja": "現場の概要"
+  },
+  {
+    "key": "departmentOverview.title.cm",
+    "category": "departmentOverview",
+    "vi": "Tổng quan Phòng CM",
+    "en": "CM overview",
+    "zh": "施工管理部概览",
+    "ja": "CM 部門の概要"
+  },
+  {
+    "key": "departmentOverview.projectList",
+    "category": "departmentOverview",
+    "vi": "Danh sách dự án",
+    "en": "Projects",
+    "zh": "项目列表",
+    "ja": "プロジェクト一覧"
+  },
+  {
+    "key": "departmentOverview.noProject",
+    "category": "departmentOverview",
+    "vi": "Chưa có dự án nào trong phạm vi của bạn.",
+    "en": "There is no project in your scope yet.",
+    "zh": "您的范围内暂无项目。",
+    "ja": "担当範囲のプロジェクトはまだありません。"
+  },
+  {
+    "key": "departmentOverview.emptyHint",
+    "category": "departmentOverview",
+    "vi": "Nhờ quản lý dự án thêm bạn vào đội dự án.",
+    "en": "Ask the project manager to add you to the project team.",
+    "zh": "请项目经理将您加入项目团队。",
+    "ja": "プロジェクトマネージャーにチームへの追加を依頼してください。"
   }
 ]

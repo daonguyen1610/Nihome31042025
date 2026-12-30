@@ -428,6 +428,7 @@ const AdminSurveys = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingDetail, setEditingDetail] = useState<SurveyResponse | null>(null);
   const [form, setForm] = useState<CreateSurveyRequest>(emptyForm());
+  const formProject = operationalProjects.find((item) => item.id === form.operationalProjectId);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const isEdit = !!editingDetail;
@@ -1054,6 +1055,11 @@ const AdminSurveys = () => {
                   ]}
                   placeholder={t("surveys.form.operationalProjectPlaceholder")}
                 />
+                {formProject && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("operationalProjects.field.customer")}: {formProject.customerName}
+                  </p>
+                )}
               </FieldScope>
               <FieldScope className="space-y-1">
                 <Label>{t("surveys.field.linkedOpportunity")}</Label>

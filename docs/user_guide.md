@@ -3430,7 +3430,7 @@ Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có q
 
 **Trang chủ.** Mở `/admin` để xem hồ sơ chờ bạn duyệt và số việc cần theo dõi trong các phân hệ bạn có quyền. Nếu có quyền mở **Việc của tôi**, trang chủ hiện tối đa 5 hồ sơ chờ duyệt, cũ nhất trước. Bấm **Xem tất cả** để mở danh sách đầy đủ. Nếu bạn không có quyền này, trang chủ hiện mọi hồ sơ đang chờ bạn duyệt. Ô việc quá hạn có số lớn hơn 0 được tô màu cảnh báo. Đợt thu không còn gì phải thu thì không tính là quá hạn.
 
-Bấm vào một số ở khối dự án, thu và chi, kinh doanh, pháp lý, cung ứng, thi công hoặc nghiệm thu để mở danh sách với bộ lọc tương ứng. Khi không tải được số liệu, bấm **Thử lại**. Nếu trang chủ không có việc cần theo dõi, mở thanh menu để vào phân hệ của bạn hoặc bấm **Xem thông báo**.
+Bấm vào một số ở khối dự án, hồ sơ thiết kế, thu và chi, kinh doanh, pháp lý, cung ứng, thi công hoặc nghiệm thu để mở danh sách với bộ lọc tương ứng. Khi không tải được số liệu, bấm **Thử lại**. Nếu trang chủ không có việc cần theo dõi, mở thanh menu để vào phân hệ của bạn hoặc bấm **Xem thông báo**.
 
 | Nhóm | Đường dẫn | Dùng cho |
 |---|---|---|
@@ -3467,6 +3467,17 @@ Không tài khoản nào được xóa nhật ký thủ công. Nếu có quyền
 **Xuất Excel.** Các danh sách liên hệ, hồ sơ ứng tuyển, bài đăng, dự án, bản dịch, danh mục hoạt động, hình thức làm việc, logo (khách hàng, đối tác, nhà cung cấp, giải thưởng) có nút **Xuất Excel**, tải dữ liệu đang lọc dưới dạng CSV UTF-8 mở được bằng Excel. Nút bị khóa khi danh sách trống.
 
 ---
+
+### Tổng quan phòng ban
+
+Bảy nhóm menu CRM, Thiết kế, Cung ứng, Tài chính, Pháp lý, Ban chỉ huy công trường và Phòng CM mở đầu bằng mục **Tổng quan**. Mục này chỉ hiện khi bạn mở được ít nhất một trang khác trong nhóm và có quyền xem một số liệu của nhóm hoặc quyền xem Dự án.
+
+Trang gồm hai phần:
+
+- **Ô đếm việc cần làm.** Bấm vào ô để mở danh sách đã lọc; số trên ô bằng số dòng của danh sách đó.
+- **Danh sách dự án.** Gồm dự án bạn là quản lý dự án, người tạo hoặc thành viên đội. Người có quyền xem mọi dự án thấy tất cả. Bấm tên dự án để mở trang của phòng cho dự án đó; khi bạn không có quyền mở trang ấy, trang Dự án mở ra. Riêng Thu chi chỉ mở cho quản lý dự án đó hoặc người xem được thu chi mọi dự án.
+
+Nếu danh sách trống, nhờ quản lý dự án thêm bạn vào đội dự án. Các biểu mẫu nhập khách hàng và dự án hỏi khách hàng trước, rồi dự án, rồi tên hồ sơ. Khảo sát và Khiếu nại lấy khách hàng từ dự án đã chọn.
 
 ## 8. Quản lý nội dung website
 

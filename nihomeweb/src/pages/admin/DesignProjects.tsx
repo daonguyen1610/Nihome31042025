@@ -137,7 +137,9 @@ const AdminDesignProjects = () => {
   const [pmId, setPmId] = useState<number | null>(null);
   const [leadId, setLeadId] = useState<number | null>(null);
   const [stage, setStage] = useState<DesignProjectStage | "">("");
-  const [status, setStatus] = useState<DesignProjectStatus | "">("");
+  const [status, setStatus] = useState<DesignProjectStatus | "">(
+    () => DESIGN_PROJECT_STATUSES.find((item) => item === searchParams.get("status")) ?? "",
+  );
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -276,7 +278,7 @@ const AdminDesignProjects = () => {
 
   const openDetail = (id: number) => navigate(`/admin/design-projects/${id}`);
 
-  const [filtersOpen, setFiltersOpen] = useState(customerId != null);
+  const [filtersOpen, setFiltersOpen] = useState(customerId != null || status !== "");
   const filterCount = [status, customerId, pmId, leadId].filter(
     (value) => value !== "" && value != null,
   ).length;
@@ -405,16 +407,16 @@ const AdminDesignProjects = () => {
 
   const submitForm = async () => {
     setFormError(null);
-    if (!form.name.trim()) {
-      setFormError(t("designProjects.form.nameRequired"));
-      return;
-    }
     if (!form.customerId) {
       setFormError(t("designProjects.form.customerRequired"));
       return;
     }
     if (!isEdit && !form.operationalProjectId && !projectFromContract) {
       setFormError(t("designProjects.form.projectRequired"));
+      return;
+    }
+    if (!form.name.trim()) {
+      setFormError(t("designProjects.form.nameRequired"));
       return;
     }
     if (form.startDate && form.deadline && form.deadline < form.startDate) {
@@ -847,14 +849,6 @@ const AdminDesignProjects = () => {
           {/* Fields shrink with the dialog, so a long value never pushes it off screen. */}
           <div className="grid min-w-0 gap-3 md:grid-cols-2 [&>*]:min-w-0">
             <FieldScope className="md:col-span-2">
-              <Label>{t("designProjects.field.name")}</Label>
-              <Input
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                autoFocus
-              />
-            </FieldScope>
-            <FieldScope className="md:col-span-2">
               <Label>{t("designProjects.field.customer")}</Label>
               <SearchableSelect
                 className="mt-1"
@@ -972,6 +966,13 @@ const AdminDesignProjects = () => {
                 )}
               </FieldScope>
             )}
+            <FieldScope className="md:col-span-2">
+              <Label>{t("designProjects.field.name")}</Label>
+              <Input
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
+            </FieldScope>
             {canPickUser ? (
               <>
                 <FieldScope>

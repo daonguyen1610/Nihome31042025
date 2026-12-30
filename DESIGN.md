@@ -447,6 +447,10 @@ company summaries.
 Administration. Command jump (`Ctrl K` / "Find a page") searches every page the
 account can open and ignores Vietnamese accents.
 
+### Department overview
+
+The first entry of a department menu group. A page heading, then the department's home page count blocks, then one `WorkBlockCard` with the projects the person may see (`RegisterTable`, ten rows a page). It adds no charts and no second navigation. The menu decides who sees it; the page follows the menu.
+
 ### Project workspace patterns
 
 **Project workspace.** A page that lists or edits records inside one project (the
