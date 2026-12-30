@@ -48,6 +48,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | Kế hoạch khối lượng của Phòng CM và so sánh ba bản (#741) | Implemented | FR-055 đến FR-063 |
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Implemented | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Phần vượt được tách thành phiếu chờ VO và báo mức Đỏ. Từ 95% QS ghi dự báo khối lượng còn cần (FR-019) |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024 |
+| Màn Dự chi cho Cung ứng và Phòng CM (#951) | Target | FR-066 đến FR-071 |
 
 ## Sơ đồ luồng
 
@@ -81,6 +82,21 @@ flowchart LR
   G -->|Có| H[Tỷ lệ dòng và tỷ lệ tổng]
   G -->|Không| I[Không có tỷ lệ hoặc Chưa có số liệu]
   H --> J[Dòng thiếu đơn giá khi dòng khác có giá:<br/>không vào tỷ lệ tổng]
+```
+
+### Dự chi (Target, #951)
+
+```mermaid
+flowchart LR
+  A["Hợp đồng bán ra đã ký"] --> B["BOQ hợp đồng đã duyệt"]
+  B --> C["Dự chi gốc"]
+  V["VO đã duyệt, gồm VO nội bộ"] --> D["Dự chi hiện hành"]
+  C --> D
+  H["Hợp đồng mua vào đã ký, hàng nhập kho, QS thầu phụ"] --> M["Đã mua"]
+  N["Hợp đồng mua vào chưa ký"] --> P["Đang làm hợp đồng"]
+  D --> S["Màn Dự chi: tỷ lệ đã mua, cảnh báo vượt, xuất Excel"]
+  M --> S
+  P --> S
 ```
 
 ### Máy móc và thiết bị
@@ -571,6 +587,22 @@ Phòng CM nhập khối lượng dự kiến làm trong từng tháng cho từng
 6. **Given** PM của dự án, **When** lưu hoặc gửi kế hoạch của dự án đó, **Then** server từ chối; **Given** người khác đã gửi, **When** PM duyệt, **Then** bản được công bố.
 7. **Given** BCH (quyền xem QS, không có quyền lập kế hoạch), **When** gọi API lưu kế hoạch, **Then** bị từ chối; người không xem được Dự án nhận "không tìm thấy"; người không có `proc.boq.view` không nhận số tiền.
 
+### User Story 15 - Dự chi của dự án (Priority: P1, Target, #951)
+
+Cung ứng, Phòng CM và PM mở một dự án và thấy từng hạng mục được mua bao nhiêu so với BOQ hợp đồng.
+
+**Independent Test**: Dự án có BOQ hợp đồng đã duyệt, một VO nội bộ đã duyệt, một hợp đồng cung ứng đã ký và một hợp đồng nháp; mở màn Dự chi bằng tài khoản Cung ứng.
+
+**Acceptance Scenarios**:
+
+1. **Given** dòng BOQ 100 tấn thép, hợp đồng đã ký 60 tấn và hợp đồng nháp 20 tấn, **When** mở Dự chi, **Then** đã mua 60, đang làm hợp đồng 20, tỷ lệ 60%.
+2. **Given** VO nội bộ đã duyệt tăng 10 tấn, **When** mở Dự chi, **Then** Dự chi hiện hành là 110 tấn, phần chủ đầu tư chưa xác nhận ghi 10 tấn, Dự chi gốc vẫn 100 tấn.
+3. **Given** hợp đồng đã quyết toán ký 60 tấn và giao 50 tấn, **Then** đã mua là 50.
+4. **Given** mã đã mua không có trong BOQ, **Then** dòng nằm ở nhóm Ngoài Dự chi và không có tỷ lệ.
+5. **Given** người không có `proc.contract-lines.view`, **Then** không nhận tiền đã mua; **Given** người không có `crm.contracts.view`, **Then** không nhận số hợp đồng và tên nhà cung cấp.
+6. **Given** dự án chưa ký hợp đồng bán ra, **Then** màn hình nói còn thiếu hợp đồng đã ký, không hiện bảng rỗng không lời giải thích.
+7. **Given** người không xem được dự án, **When** gọi API, **Then** nhận "không tìm thấy".
+
 ### Edge Cases
 
 - Mẫu BOQ khác: tổng giá trị nhập tay phải lớn hơn 0 khi có nhập; bỏ trống nghĩa là chưa nhập. Tổng sai định dạng hoặc âm bị từ chối với lỗi nêu rõ ô tổng giá trị.
@@ -681,6 +713,15 @@ Quyết định ủy quyền (NICON đã ủy quyền).
 - Q: Giá trị tính theo giá nào? → A: Gốc, kế hoạch và thực tế cùng nhân đơn giá BOQ để so được; số "Giá trị đã được duyệt (QS)" theo giá hợp đồng vẫn hiện riêng.
 - Người duyệt cố định là PM của Dự án là ngoại lệ của Principle X (ADMIN không chọn vai duyệt), theo tiền lệ tiến độ gốc 005 FR-004 và FR-060.
 - Rủi ro còn lại: khóa tháng đã qua cũng chặn sửa một kế hoạch cũ ghi sai (chấp nhận, để giữ lịch sử đối chiếu); VO đổi mẫu số nên tỷ lệ kế hoạch tháng cũ đổi theo (số đầu vào vẫn lưu nên tính lại được); bản đầu lập muộn có thể được viết cho khớp thực tế (tháng đã qua được ghi "Lập sau").
+
+### Session 2026-12-30 (#951, Dự chi)
+
+Quyết định theo ủy quyền (Opus 5.6). Góp ý NICON là `docs/Nicon/MoMs/2026-12-30/Phan_hoi_web_Nicon_30-12-2026.md`, B17, B18, B22.
+
+- Q: Dự chi có phải hồ sơ mới cần tạo và duyệt không? → A: Không. Đó là BOQ hợp đồng đã duyệt cộng VO, tự có.
+- Q: VO nội bộ và VO chủ đầu tư chưa xác nhận có vào Dự chi không? → A: Có, và hiện riêng phần chưa xác nhận.
+- Q: Có đơn giá dự chi riêng không? → A: Không. Giữ đơn giá BOQ hợp đồng, màn hình ghi đây chưa phải giá vốn.
+- Q: Cảnh báo hay chặn? → A: Chỉ cảnh báo. Việc chặn vẫn ở FR-019 và FR-033 đến FR-038.
 
 ## Requirements
 
@@ -833,7 +874,7 @@ Quyết định ủy quyền (NICON đã ủy quyền).
 
 #### So sánh khối lượng theo BOQ hợp đồng (Implemented, #741)
 
-Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Kế hoạch khối lượng của Phòng CM ở FR-055 đến FR-063; dự chi và gắn mốc tiến độ chưa có trong các yêu cầu này.
+Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Kế hoạch khối lượng của Phòng CM ở FR-055 đến FR-063; gắn mốc tiến độ chưa có trong các yêu cầu này.
 
 - **FR-048** (Implemented): Trang QS MUST có chế độ xem "So sánh BOQ" theo từng Dự án. Mỗi dòng là một mã hạng mục và đơn vị tính, gồm khối lượng gốc, khối lượng hợp đồng hiện hành, VO tăng chưa được tính, đã làm trong tháng, đã làm lũy kế, khối lượng ghi chờ VO, tỷ lệ trên hiện hành và tỷ lệ trên gốc (đã làm lũy kế chia khối lượng gốc; gốc bằng 0 thì không hiện tỷ lệ; không có tỷ lệ tổng trên gốc). Bảng MUST phân trang và tìm được theo mã hoặc tên. Người xem MUST có `construction.qs.view` và xem được Dự án. Phạm vi: xét các hợp đồng bán ra có BOQ riêng (bản đã duyệt, có dòng, không phải mẫu chỉ lưu file, không phải bản do VO tạo). Nếu mức trần của 005 FR-025 cho các hợp đồng đó lấy cùng một BOQ, hoặc không quá một hợp đồng có BOQ riêng, cả Dự án là một bảng gồm mọi đợt QS hướng chủ đầu tư và mọi VO. Nếu lấy từ hai BOQ khác nhau trở lên, mỗi BOQ là một bảng chỉ gồm đợt QS và VO của các hợp đồng tính theo BOQ đó, và màn hình MUST báo số đợt thuộc hợp đồng chưa có BOQ riêng nên chưa được tính; VO của các hợp đồng này cũng không được tính. Bỏ các đợt đó khác 005 FR-025 để một khối lượng không bị đếm hai lần; mức trần của FR-025 không đổi. Tiền MUST chỉ trả cho người có thêm `proc.boq.view`, quy về VND theo tỷ giá USD/VND của ADMIN: "Giá trị theo BOQ" là khối lượng hiện hành nhân đơn giá BOQ (tiền của bản BOQ), cộng trên các dòng có trong BOQ hoặc VO và có đơn giá; "Giá trị đã được duyệt (QS)" là tổng thành tiền mọi dòng đợt QS đã duyệt đến hết tháng (tiền của hợp đồng). Hai số có nguồn giá khác nhau nên màn hình MUST ghi rõ nguồn và không tính chênh lệch. Chi phí thực tế chưa có sổ ghi nên MUST hiện "Chưa có dữ liệu" (007 FR-013).
 - **FR-049** (Implemented): Khối lượng gốc MUST là BOQ hợp đồng được chốt theo 005 FR-025; chưa chốt thì là BOQ đã duyệt mới nhất và màn hình MUST nói số gốc còn có thể đổi. Khối lượng hiện hành bằng gốc cộng mọi VO giảm đã duyệt và các VO tăng được chủ đầu tư xác nhận; VO tăng đã duyệt nhưng chưa được xác nhận hoặc là VO nội bộ MUST nằm ở cột riêng. VO khác đơn vị với dòng BOQ thành một dòng riêng theo đơn vị của VO. Gốc, hiện hành và các cột VO tính theo thời điểm xem; đã làm và chờ VO tính đến hết tháng đã chọn. Đã làm MUST lấy các đợt QS hướng chủ đầu tư đã được Phòng CM duyệt, còn hiệu lực, không phải đợt đảo (như `001-projects` FR-068), trong phạm vi của bảng. Khối lượng ghi chờ VO là số đã ghi trên các đợt đó, không bao giờ cộng vào đã làm; màn hình MUST nói số này có thể đã được gửi lại ở đợt sau. Số đợt đang chờ Phòng CM duyệt (mọi kỳ, trong phạm vi bảng) MUST được báo và không được tính.
@@ -861,6 +902,17 @@ Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và l
   **Kịch bản chấp nhận.** Gửi lại hoặc xác nhận đạt một MR của Dự án Đã hủy trả lỗi nêu mã Dự án và giữ nguyên phiếu. Cùng Dự án đó, người có quyền vẫn hủy được MR ở trạng thái cho hủy hoặc từ chối MR đã trình kèm lý do. Dự án Hoàn thành vẫn chặn hai thao tác này.
 
 - **FR-065** (Implemented, [#922](https://github.com/daonguyen1610/Nihome31042025/issues/922)). Máy chủ chỉ trả danh sách hợp đồng của Dự án trong yêu cầu vật tư, phiếu nhập kho, phiếu xuất kho và cảnh báo vật tư cho người có `crm.contracts.view`. Quyền này cũng áp dụng cho số hợp đồng trên phiên bản BOQ, số hợp đồng và tên nhà cung cấp trên dòng nhập kho. Khi thiếu quyền, màn hình ẩn thông tin hợp đồng và hướng dẫn liên hệ quản trị viên. Sửa phiếu nhập vẫn giữ liên kết với dòng hợp đồng đã chọn. Tham khảo (đọc ngày 29/12/2026): [Procore – Commitments](https://en-gb.support.procore.com/faq/why-can-i-view-the-commitments-tool-but-cannot-see-any-commitments). Người không được cấp quyền không thấy hợp đồng và được hướng dẫn liên hệ quản trị dự án. NICON không nêu điểm này; theo Nguyên tắc X.
+
+- **FR-066** (Target, #951): Trang Cung ứng MUST có tab Dự chi cho từng dự án, đặt ở vị trí tab phiên bản BOQ; lịch sử phiên bản BOQ nằm dưới bảng Dự chi. Dự chi gồm khối lượng và đơn giá trước VAT của BOQ hợp đồng đã duyệt, cộng mọi VO đã duyệt (007 FR-059). Không có đối tượng, trạng thái hay bước duyệt riêng. Khi chưa có, màn hình MUST nói thiếu hợp đồng đã ký, thiếu BOQ hợp đồng đã duyệt, hay BOQ đang theo Mẫu khác.
+  - NICON: B17, B22 và PRD v2 dòng 39, 375 (BOQ hợp đồng là ngân sách gốc). Tham khảo (đọc ngày 30/12/2026): [Procore, Set up a Budget](https://v2.support.procore.com/product-manuals/budget-project/tutorials/set-up-a-budget-in-a-new-procore-project), [Lock a Budget](https://v2.support.procore.com/product-manuals/budget-project/tutorials/lock-a-budget). Kết luận: điều chỉnh, NICON muốn "tạo file", hệ thống dựng bảng từ BOQ và cho tải Excel.
+- **FR-067** (Target, #951): Mỗi dòng là một mã và đơn vị, gồm Dự chi gốc, Dự chi hiện hành, phần VO chủ đầu tư chưa xác nhận, đã mua, đang làm hợp đồng và tỷ lệ đã mua trên Dự chi hiện hành. Hợp đồng mua vào đã ký còn thực hiện tính số lớn hơn giữa khối lượng ký và khối lượng đã giao; hợp đồng đã quyết toán hoặc thanh lý chỉ tính phần đã giao; hàng nhập không gắn hợp đồng được cộng thêm; hợp đồng đo bằng QS tính theo QS đã duyệt. Hợp đồng chưa ký và chưa hủy vào cột Đang làm hợp đồng, không vào tỷ lệ. MR và RFQ không phải đã mua. Dự chi hiện hành bằng 0 hoặc âm thì không có tỷ lệ.
+  - NICON: B18 ("tổng khối lượng đã mua bao nhiêu so với dự chi"). Tham khảo: [Procore, Standard Budget View](https://v2.support.procore.com/faq-what-are-procores-standard-budget-views) (cam kết đã duyệt tách khỏi phần đang chờ), [Odoo 19, Budgets](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting/budget.html). Kết luận: theo.
+- **FR-068** (Target, #951): Người xem MUST lọc được theo sheet, nhóm, mã hoặc tên và "chỉ hiện mục vượt". Hạng mục chỉ có từ VO vào nhóm Phát sinh; mã mua không có trong BOQ vào nhóm Ngoài Dự chi. Tổng nhóm chỉ cộng tiền vì đơn vị khác nhau.
+- **FR-069** (Target, #951): Dòng có tỷ lệ trên 100% hoặc chi phí dự kiến lớn hơn Dự chi MUST được cảnh báo bằng chữ và màu. Màn hình không chặn thao tác. Dòng có cả hợp đồng cung ứng và thầu phụ MUST có ghi chú rằng khối lượng có thể được đếm hai lần. Khi BOQ đang làm hạn mức MR khác Dự chi (tải lại BOQ sau khi bản gốc đã chốt), màn hình MUST nói rõ và dẫn tới VO.
+  - NICON: B22 ("đánh dấu hạng mục vượt hoặc đúng kế hoạch"). Tham khảo: Odoo 19 tô đỏ dòng mua vượt ngân sách. Kết luận: theo, không thêm chỗ chặn.
+- **FR-070** (Target, #951): Xem Dự chi cần `proc.boq.view` và xem được dự án. Tiền đã mua cần thêm `proc.contract-lines.view`; số hợp đồng và tên nhà cung cấp cần thêm `crm.contracts.view` (FR-065). Thiếu quyền thì máy chủ không trả trường đó. Không thêm quyền mới.
+  - NICON: B17, B22, B29. Tham khảo: Procore cấp quyền theo công cụ. Kết luận: điều chỉnh, theo quyền chứ không theo phòng ban.
+- **FR-071** (Target, #951): Người xem được Dự chi MUST tải được bảng ra Excel theo ngôn ngữ đang dùng, chỉ gồm các trường họ được xem. Mỗi lần xuất ghi nhật ký. Phòng CM MUST mở được cùng màn này từ khu vực Khối lượng và chi phí, không có màn thứ hai.
 
 ### Key Entities
 
@@ -895,6 +947,8 @@ Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và l
 - **SC-010**: Với BOQ nhiều sheet, người xem tới được một hạng mục bất kỳ bằng một lần chọn tab và cuộn trong khung của nhóm đó; tổng thành tiền của các tab sheet và tab Khác bằng tổng thành tiền các dòng; 0 dòng bị mất khi đổi tab. Ở 390px không có cuộn ngang của cả trang.
 - **SC-011**: Hợp đồng thầu phụ có một dòng vượt đơn giá ngân sách và một dòng vượt khối lượng cộng dồn: khối Mức trần BOQ nêu đúng hai dòng; chế độ Chặn không cho gửi duyệt và chế độ Cảnh báo cho gửi, kèm bản ghi lúc gửi; sau khi sửa về trong mức trần, cả hai chế độ gửi được và khối báo trong mức trần. Trao thầu RFQ vượt mức trần bị chặn ở chế độ Chặn và không tạo hợp đồng.
 - **SC-012**: Với file BMA mẫu (23 sheet: 19 hạng mục, 3 VO, 1 GIẢM GIÁ; 859 hạng mục, gồm 858 dòng có Đơn vị và một dòng HVAC không có Đơn vị nhưng có khối lượng và đơn giá; 124 hạng mục chưa có đơn giá; 8 dòng khối lượng âm), QS upload xong trong một lần chọn mẫu, chọn file, xác nhận, lưu; số hạng mục, số dòng chưa có đơn giá và số dòng âm khớp với file; tổng BOQ bằng tổng cột Thành tiền của các hạng mục (66,531,755,147.07); mở được tab của bất kỳ sheet nào bằng một lần bấm; BOQ còn 124 dòng chưa có giá gửi duyệt được khi tích xác nhận và bị từ chối khi không tích.
+
+- **SC-013** (Target, #951): Với một dự án có BOQ hợp đồng, người xem biết được hạng mục nào đã mua vượt trong một màn hình, không phải mở từng hợp đồng. Số Dự chi hiện hành và chi phí dự kiến trên màn này bằng số ở báo cáo chi phí của Tài chính.
 
 ## Assumptions
 - Mức trần #643 (rủi ro đã ghi nhận): khối lượng cộng chung hợp đồng Cung ứng và Thầu phụ trên cùng một dòng BOQ (quyết định 17/12/2026). NICON thường mua bê tông tươi (Cung ứng) và thuê thầu phụ nhân công đổ cho cùng hạng mục, nên khối lượng đếm hai lần và báo vượt dù không mua quá. Chế độ mặc định là Cảnh báo; ADMIN chọn bật Chặn khi vận hành (nguyên tắc III), nên chỉ bật sau khi NICON tách các dòng như vậy trong BOQ.
