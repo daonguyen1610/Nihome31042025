@@ -1439,7 +1439,6 @@ stateDiagram-v2
   [*] --> ChuaChuanBi
   ChuaChuanBi --> DangChuanBi
   DangChuanBi --> DaNop: Cần bộ hồ sơ nộp và<br/>ngày nộp
-  DangChuanBi --> BiTuChoi
   DaNop --> DangThamDinh
   DaNop --> BoSung
   DaNop --> DaCap
@@ -1547,9 +1546,9 @@ Mỗi dòng ghi việc cần làm tiếp theo trạng thái: gia hạn, bổ sun
 | Trạng thái với cơ quan | Điều kiện |
 |---|---|
 | Chưa chuẩn bị, Đang chuẩn bị | — |
-| Đã nộp, Đang thẩm định, Bổ sung hồ sơ | Đã tải bộ hồ sơ nộp và ghi ngày nộp |
+| Đã nộp, Đang thẩm định, Bổ sung hồ sơ, Bị từ chối | Đã tải bộ hồ sơ nộp và ghi ngày nộp |
 | Đã cấp | Đã tải giấy phép và ghi ngày cấp |
-| Bị từ chối, Hết hạn | — |
+| Hết hạn | — |
 
 Trạng thái với cơ quan và trạng thái công việc nội bộ tách nhau. Chỉ khi giấy phép **Đã cấp**, người thực hiện mới gửi công việc liên kết là Hoàn thành. Người duyệt xác nhận hoặc trả lại kèm lý do bắt buộc; trả lại công việc không đổi trạng thái với cơ quan.
 
@@ -1560,7 +1559,7 @@ Trạng thái với cơ quan và trạng thái công việc nội bộ tách nha
 - Người phụ trách giấy phép xác nhận việc xong và nhận thông báo khi người thiết kế báo xong. Giấy phép cần có người phụ trách, và người đó không thể là người thiết kế của việc.
 - Trạng thái giấy phép không tự đổi khi việc xong: Pháp lý nộp lại rồi mới cập nhật. Nếu hệ thống không tạo được việc thì trạng thái giấy phép cũng không đổi.
 
-Mỗi giấy phép hiện **Số lần bị trả**: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối. Giấy phép đã bị trả không tính là đạt lần nộp đầu trong KPI Pháp lý; bằng chứng KPI hiện số lần bị trả của từng giấy phép.
+Mỗi giấy phép hiện **Số lần bị trả**: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối. Bị từ chối là trả lời của cơ quan nên chỉ chọn được sau khi đã nộp. Giấy phép đã bị trả không tính là đạt lần nộp đầu trong KPI Pháp lý; bằng chứng KPI hiện số lần bị trả của từng giấy phép.
 
 #### 3.3.3 Miễn áp dụng giấy phép khi khởi công
 

@@ -480,7 +480,7 @@ public class PermitChecklistService(
     private static PermitStatus[] NextStatuses(PermitStatus from) => from switch
     {
         PermitStatus.NotStarted => [PermitStatus.Preparing],
-        PermitStatus.Preparing => [PermitStatus.Submitted, PermitStatus.Rejected],
+        PermitStatus.Preparing => [PermitStatus.Submitted],
         PermitStatus.Submitted =>
             [PermitStatus.UnderReview, PermitStatus.NeedMoreDocs, PermitStatus.Issued, PermitStatus.Rejected],
         PermitStatus.UnderReview => [PermitStatus.NeedMoreDocs, PermitStatus.Issued, PermitStatus.Rejected],
@@ -502,9 +502,11 @@ public class PermitChecklistService(
             throw new PermitChecklistOperationException("Ngày cấp giấy phép không được trước ngày nộp hồ sơ.");
         if (entity.IssuedAt.HasValue && entity.ExpiresAt.HasValue && entity.ExpiresAt < entity.IssuedAt)
             throw new PermitChecklistOperationException("Ngày hết hạn không được trước ngày cấp giấy phép.");
-        if ((entity.Status is PermitStatus.Submitted or PermitStatus.UnderReview or PermitStatus.NeedMoreDocs) &&
+        // Rejected is the authority's answer, so there has to be something it answered (004 FR-015).
+        if ((entity.Status is PermitStatus.Submitted or PermitStatus.UnderReview or PermitStatus.NeedMoreDocs
+                or PermitStatus.Rejected) &&
             (!entity.SubmittedAt.HasValue || string.IsNullOrWhiteSpace(entity.SubmittedFilePath)))
-            throw new PermitChecklistOperationException("Trạng thái đã nộp/thẩm định yêu cầu ngày nộp và hồ sơ đã nộp.");
+            throw new PermitChecklistOperationException("Trạng thái đã nộp, thẩm định, bổ sung hoặc bị từ chối yêu cầu ngày nộp và hồ sơ đã nộp.");
         if (entity.Status == PermitStatus.Issued &&
             (!entity.IssuedAt.HasValue || string.IsNullOrWhiteSpace(entity.IssuedFilePath)))
             throw new PermitChecklistOperationException("Trạng thái Đã cấp yêu cầu ngày cấp và tệp giấy phép được cấp.");
