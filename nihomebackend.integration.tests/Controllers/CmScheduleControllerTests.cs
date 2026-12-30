@@ -200,6 +200,8 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         await Login("DEPT_HEAD:CONSTRUCTION");
         var pending = await Post(fixture.Project, $"baselines/{id}/submit", await SubmitToken(fixture.Project, created));
         pending.GetProperty("status").GetString().Should().Be("PendingApproval");
+        (await WithDbAsync(db => db.CmScheduleBaselines.Where(x => x.Id == id).Select(x => x.SubmittedByUserId).SingleAsync()))
+            .Should().Be(await User("DEPT_HEAD:CONSTRUCTION"), "the sender is stored so they never review their own send");
         var cancelled = await Post(fixture.Project, $"baselines/{id}/cancel", Token(pending));
         cancelled.GetProperty("status").GetString().Should().Be("Cancelled");
     }

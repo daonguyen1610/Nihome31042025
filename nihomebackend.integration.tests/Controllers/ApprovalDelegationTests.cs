@@ -273,6 +273,48 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         (await StatusAsync(Id(request))).Should().Be(MaterialRequestStatus.Submitted);
     }
 
+    [Fact]
+    public async Task TheDelegateWhoSentTheCmSchedule_CannotDecideIt_ForTheAwayPm()
+    {
+        var away = await NewPmAsync("Đỗ Văn Lâm");
+        var standIn = await NewPmAsync("Phạm Thu Hà");
+        var fixture = await SeedProjectAsync(away.Id);
+        var today = await TodayAsync();
+        var (sentByStandIn, sentByOther) = await WithDbAsync(async db =>
+        {
+            CmScheduleBaseline Pending(int version, int sender) => new()
+            {
+                OperationalProjectId = fixture.ProjectId,
+                Status = "PendingApproval",
+                Version = version,
+                SiteManagerUserId = fixture.SiteCommanderId,
+                ApproverUserId = away.Id,
+                CreatedByUserId = fixture.BgdId,
+                SubmittedByUserId = sender,
+            };
+            var own = Pending(2, standIn.Id);
+            var other = Pending(3, fixture.BgdId);
+            db.CmScheduleBaselines.AddRange(own, other);
+            await db.SaveChangesAsync();
+            return (own.Id, other.Id);
+        });
+
+        await LoginAsync(away);
+        await CreateAsync(standIn.Id, today, today);
+
+        await LoginAsync(standIn);
+        var waiting = (await ReadJsonAsync(await Client.GetAsync("/api/my-work/approvals"))).GetProperty("items")
+            .EnumerateArray()
+            .Where(item => item.GetProperty("source").GetString() == PendingApprovalSources.CmSchedule)
+            .Select(Id)
+            .ToList();
+        waiting.Should().Contain(sentByOther).And.NotContain(sentByStandIn, "the sender never reviews, also not for the PM");
+        using var refused = await PostAsync(
+            $"/api/operational-projects/{fixture.ProjectId}/construction/schedule/baselines/{sentByStandIn}/decision",
+            new { approve = true, rowVersion = string.Empty });
+        refused.IsSuccessStatusCode.Should().BeFalse();
+    }
+
     private sealed record Person(int Id, string Name, string Phone);
 
     /// <summary>Another PM of the construction department, signing in with the seeded password.</summary>

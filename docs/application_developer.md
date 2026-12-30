@@ -4206,7 +4206,7 @@ cho kiểm tra hạn mức MR của Cung ứng và BCH, và cho giảm khối l�
 | `GET /` | `construction.tasks.view` | Revision CRM, task, phiên bản CM, snapshot, số liệu thực tế, thành viên BCH hợp lệ |
 | `POST /baselines` | `construction.cm-preparation.manage` | Tạo bản nháp đánh số, giới hạn bởi revision CRM đã ban hành |
 | `GET /baselines/{id}/email-preview`, `POST /baselines/{id}/submit` | như trên | Preview rồi trình PM duyệt độc lập |
-| `POST /baselines/{id}/decision` | `construction.cm-preparation.view` | PM được giao duyệt/từ chối, tách tác giả |
+| `POST /baselines/{id}/decision` | `construction.cm-preparation.view` | PM được giao (hoặc người được ủy quyền) duyệt/từ chối; người lập và người gửi không được duyệt |
 | `POST /tasks/{taskId}/actual` | `construction.tasks.view` | Chỉ huy trưởng được giao cập nhật tiến độ thực tế |
 | `POST /snapshots` | `construction.tasks.view` | Chụp tiến độ; báo cáo BCH thiếu thì không tạo |
 | `GET /baselines/{baselineId}/report?period=day|month|year&throughDate=...` | `construction.tasks.view` | Đường cong CRM/CM và snapshot cuối kỳ |

@@ -1623,6 +1623,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<int?>("SubmittedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("VariationOrderId")
                         .HasColumnType("int");
 

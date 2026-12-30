@@ -20,6 +20,8 @@ public sealed class CmScheduleBaseline : IConcurrencyTracked
     /// <summary>Approved VO that allows this version to change scope during construction (FR-004c).</summary>
     public int? VariationOrderId { get; set; }
     public int CreatedByUserId { get; set; }
+    /// <summary>Who sent the version for review; null on versions sent before this was recorded.</summary>
+    public int? SubmittedByUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? PublishedAt { get; set; }
     public int? ReviewedByUserId { get; set; }
