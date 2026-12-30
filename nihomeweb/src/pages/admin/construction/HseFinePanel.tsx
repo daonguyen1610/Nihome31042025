@@ -395,6 +395,7 @@ export function HseFinePanel({
           <Input
             id={id}
             maxLength={100}
+            aria-describedby={`${id}-hint`}
             value={values.reference}
             onChange={(event) => set({ reference: event.target.value })}
           />
@@ -481,7 +482,9 @@ export function HseFinePanel({
               </div>
             )}
             {field === "reference" && form?.fine?.events.some((event) => event.reversed) && (
-              <p className="text-xs text-muted-foreground">{t("hse.fine.newReferenceHint")}</p>
+              <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+                {t("hse.fine.newReferenceHint")}
+              </p>
             )}
             {field === "maximumAmount" && (
               <p className="text-xs text-muted-foreground">{t("hse.fine.maximumHint")}</p>
