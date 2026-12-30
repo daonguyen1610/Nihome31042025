@@ -529,7 +529,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         {
             @"^/api/work-packages/\d+",
             @"^/api/operational-projects/\d+/hse-violations/\d+/fines",
-            @"^/api/operational-projects/\d+/(construction/quantity-plan|construction/schedule|master-schedule|design-schedule|closure)",
+            @"^/api/operational-projects/\d+/(construction/quantity-plan|construction/preparation-changes|construction/schedule|master-schedule|design-schedule|closure)",
             @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|procurement/rfqs|construction/qs-batches|construction/variation-orders|construction/schedule-extensions)/\d+",
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
             @"^/api/finance/payment-batches/\d+",
