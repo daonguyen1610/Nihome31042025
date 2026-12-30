@@ -126,7 +126,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
 | Vi phạm HSE | Phòng CM xác nhận và đóng vi phạm. Hệ thống cảnh báo sự cố nghiêm trọng và theo dõi tiền phạt thầu phụ (#895). |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
-| Tài chính | Đã có dòng tiền, lãi lỗ và so chi phí với BOQ. Còn thiếu hồ sơ thanh toán hai chiều và xuất dữ liệu cho phần mềm kế toán. |
+| Tài chính | Đã có dòng tiền, lãi lỗ và so chi phí với Dự chi. Còn thiếu hồ sơ thanh toán hai chiều và xuất dữ liệu cho phần mềm kế toán. |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
 | Báo cáo | Một phần. Chưa có báo cáo tổng hợp toàn phân hệ cho Ban giám đốc |
 | KPI | Một phần: 11 vị trí, 33 chỉ số mặc định; 29 chỉ số có nguồn số liệu, 4 chỉ số chưa có nguồn. Có loại trừ có duyệt và khiếu nại |
@@ -2756,7 +2756,7 @@ Trong tab **Lãi lỗ**, bấm một tháng để lọc chứng từ. Bấm **T�
 
 Nhập đơn giá QS đầu ra trước VAT theo BOQ hợp đồng. Báo cáo dùng tỷ giá trong **Cài đặt chung** và ghi rõ khoản nào gồm VAT, tạm tính theo BOQ hoặc tính bằng 0 vì thiếu đơn giá.
 
-**So chi phí với BOQ.** Mở tab **Chi phí so với BOQ** để xem số lũy kế đến hiện tại, bất kể năm đã chọn. Tìm theo mã, tên hoặc đơn vị. Chọn **Chỉ hiện mục vượt ngân sách** để xem dòng có dự chi cao hơn ngân sách gồm VO. Cảnh báo không chặn thao tác. Khi chưa có BOQ được duyệt, bạn vẫn xem được phần đã ký và đã dùng. Cam kết chưa phân về hạng mục hiện riêng, gồm VAT và không cộng vào bảng.
+**So chi phí với Dự chi.** Dự chi là khối lượng và đơn giá trước VAT của BOQ hợp đồng, cộng mọi VO đã duyệt. Mở tab **Chi phí so với Dự chi** để xem số lũy kế đến hiện tại, bất kể năm đã chọn. Tìm theo mã, tên hoặc đơn vị. Chọn **Chỉ hiện mục vượt ngân sách** để xem dòng có chi phí dự kiến cao hơn Dự chi hiện hành. Phần VO chủ đầu tư chưa xác nhận được ghi riêng dưới Dự chi hiện hành. Cảnh báo không chặn thao tác. Khi chưa có BOQ được duyệt, bạn vẫn xem được phần đã ký và đã dùng. Cam kết chưa phân về hạng mục hiện riêng, gồm VAT và không cộng vào bảng.
 
 ### 3.7 Tài liệu dự án và Google Drive
 

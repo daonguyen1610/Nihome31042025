@@ -310,6 +310,22 @@ public sealed class ProjectProfitTests
     }
 
     [Fact]
+    public async Task Cost_PlanTakesVariationsTheOwnerHasNotConfirmed()
+    {
+        var boq = new Mock<IBoqComparisonService>();
+        boq.Setup(x => x.BudgetRowsAsync(_project.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new BoqComparisonRow("CONCRETE", "Bê tông", "m3", 10m, 12m, 3m, 0m, 0m, 0m, 1_000_000m,
+                null, [])]);
+
+        var report = (await new ProjectProfitService(_db, _permissions.Object, boq.Object)
+            .GetCostAsync(_project.Id, Accountant, default))!;
+
+        var line = Assert.Single(report.Lines);
+        Assert.Equal((10_000_000m, 15_000_000m, 3_000_000m),
+            (line.OriginalBudget, line.CurrentBudget, line.UncountedVo));
+    }
+
+    [Fact]
     public async Task Cost_ComparesBudgetCommitmentAndActualPerItem()
     {
         SeedWork();

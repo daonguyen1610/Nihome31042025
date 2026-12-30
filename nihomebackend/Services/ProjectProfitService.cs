@@ -129,16 +129,17 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                     .Concat(itemCosts.Select(x => (x.ItemCode, x.Description, x.Unit)))
                     .Concat(receipts.Select(x => (x.ItemCode, x.Description, x.Unit))).First();
                 var priced = rows.Where(x => x.Price != null).ToList();
+                // The cost plan takes every approved VO. UncountedVo is the part the owner has not confirmed.
                 return new ProjectCostLine(named.ItemCode, named.Description, named.Unit, rows.Count > 0,
                     priced.Count == 0 ? null : Dong(priced.Sum(x => x.Original * x.Price!.Value)),
-                    priced.Count == 0 ? null : Dong(priced.Sum(x => x.Current * x.Price!.Value)),
+                    priced.Count == 0 ? null : Dong(priced.Sum(x => (x.Current + x.UncountedVo) * x.Price!.Value)),
                     priced.Count == 0 ? null : Dong(priced.Sum(x => x.UncountedVo * x.Price!.Value)),
                     Dong(orders.Sum(x => x.Sum())), actual,
                     Dong(stock[key].Sum()),
                     Math.Max(Dong(projected), actual),
                     itemCosts.Select(x => x.Basis).Concat(receipts.Select(x => x.Basis)).DefaultIfEmpty().Max(),
                     // A BOQ without a price for the item adds nothing to the budget, so the budget is too low.
-                    priced.Count > 0 && rows.Any(x => x.Price == null && (x.Original != 0 || x.Current != 0)));
+                    priced.Count > 0 && rows.Any(x => x.Price == null && (x.Original != 0 || x.Current + x.UncountedVo != 0)));
             }).ToList();
 
         var unallocated = await UnallocatedAsync(signed.Values.Where(x => x.IsOpen).ToList(), ledger,

@@ -27,7 +27,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Hồ sơ thanh toán hai chiều, điều kiện thanh toán theo QS hai chiều | Partial | Chưa có chứng từ cho 4 loại gói |
 | Thông báo và công văn thanh toán khi đợt thu quá hạn (HD-06) | Implemented | FR-019 đến FR-025 |
 | Thu, chi thực tế và dòng tiền dự án (#753) | Implemented | FR-043 đến FR-051 |
-| Lãi lỗ dự án, so chi phí với BOQ và phần đã ký (#753) | Implemented | FR-055 đến FR-061 |
+| Lãi lỗ dự án, so chi phí với Dự chi và phần đã ký (#753) | Implemented | FR-055 đến FR-061 |
 | Xuất phiếu thu, phiếu chi cho phần mềm kế toán (#753) | Implemented | FR-062 |
 | Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
 | Chặn thanh toán vượt giá trị hợp đồng mua vào và vượt giá trị QS đầu vào (#743) | Implemented | FR-035 đến FR-037, FR-039 |
@@ -248,7 +248,7 @@ flowchart TD
   H --> I
   B --> J["Lãi gộp theo tháng,<br/>năm và lũy kế"]
   I --> J
-  I --> K["So với ngân sách BOQ,<br/>phần đã ký và dự chi"]
+  I --> K["So với Dự chi,<br/>phần đã ký và chi phí dự kiến"]
 ```
 
 ## User Scenarios & Testing
@@ -380,15 +380,15 @@ Kế toán ghi tiền khách chuyển nhiều lần cho một đợt và đối 
 
 ### User Story 7 - Xem lãi lỗ và chi phí so với BOQ (Priority: P1)
 
-PM và Kế toán xem dự án đang lãi hay lỗ, và hạng mục nào sẽ vượt ngân sách trước khi tiền chi ra.
+PM và Kế toán xem dự án đang lãi hay lỗ, và hạng mục nào sẽ vượt Dự chi trước khi tiền chi ra.
 
 **Independent Test**: Duyệt một đợt QS đầu ra 80 triệu đồng và một đợt QS đầu vào 4 m3 có đơn giá hợp đồng 5 triệu. Xuất kho vật tư 3 triệu.
 
 **Acceptance Scenarios**:
 
 1. **Then** doanh thu 80 triệu, chi phí 23 triệu, lãi gộp 57 triệu, dù đơn giá QS đầu vào gồm VAT.
-2. **Given** ngân sách một mã là 2.5 triệu và đã ký hai hợp đồng tổng 3.5 triệu, **Then** báo cáo hiện vượt 1 triệu khi mới dùng 1.5 triệu.
-3. **Given** hợp đồng đã quyết toán, **Then** dự chi chỉ còn phần đã giao.
+2. **Given** Dự chi một mã là 2.5 triệu và đã ký hai hợp đồng tổng 3.5 triệu, **Then** báo cáo hiện vượt 1 triệu khi mới dùng 1.5 triệu.
+3. **Given** hợp đồng đã quyết toán, **Then** chi phí dự kiến chỉ còn phần đã giao.
 4. **Given** đề nghị đã chi không gắn QS, **Then** báo cáo nêu tên đề nghị và không tính vào chi phí.
 5. **Given** PM của dự án khác, **Then** máy chủ trả không tìm thấy.
 
@@ -552,13 +552,14 @@ Các quy tắc FR-055 đến FR-061 áp dụng cho #753, giai đoạn 2 (quyết
   - Hợp đồng đã có đợt QS đầu vào hợp lệ thì chi phí lấy từ QS. Hàng nhập kho của hợp đồng đó vào kho với giá 0 để không tính hai lần.
   - Căn cứ: Thông tư 99/2025/TT-BTC, Phụ lục II, phần nguyên tắc kế toán hàng tồn kho, mục 9.b cho phép tính giá trung bình sau từng lô hàng nhập về. NICON chưa góp ý về cách tính giá xuất.
 - **FR-058** (Implemented): Ngoại tệ MUST quy đổi theo tỷ giá USD/VND do ADMIN nhập trong Cài đặt chung, vì đợt QS và dòng hợp đồng không lưu tỷ giá. Đề nghị đã chi dùng tỷ giá lưu trên chứng từ. Từng số tiền làm tròn đến đồng, sau khi nhân khối lượng với đơn giá. Màn hình ghi tỷ giá máy chủ đã dùng cho báo cáo.
-- **FR-059** (Implemented): Báo cáo chi phí so với BOQ MUST liệt kê từng mã hàng và đơn vị, lũy kế đến hiện tại, trước VAT. Đợt QS có kỳ kết thúc sau hôm nay (theo múi giờ công ty) chưa được tính.
-  - Ngân sách gốc là khối lượng BOQ hợp đồng nhân đơn giá BOQ. Ngân sách hiện tại cộng VO đã được tính theo `006-procurement-boq` FR-049. VO chưa được tính hiện riêng.
+- **FR-059** (Implemented): Báo cáo chi phí so với Dự chi MUST liệt kê từng mã hàng và đơn vị, lũy kế đến hiện tại, trước VAT. Đợt QS có kỳ kết thúc sau hôm nay (theo múi giờ công ty) chưa được tính.
+  - Dự chi là tên hiển thị của ngân sách BOQ hợp đồng. Dự chi gốc là khối lượng BOQ hợp đồng nhân đơn giá BOQ, trước VAT. Dự chi hiện hành cộng mọi VO đã duyệt, gồm VO nội bộ và VO chủ đầu tư chưa xác nhận. Phần chưa xác nhận hiện riêng dưới dạng "trong đó". Bảng so sánh QS và trần QS đầu ra vẫn tính theo `006-procurement-boq` FR-048, FR-049, vì đó là số để thu tiền.
   - Đã ký là khối lượng nhân đơn giá của các dòng hợp đồng đầu vào đã ký. Đã dùng là chi phí theo FR-055. Vật tư còn trong kho hiện riêng.
-  - Dự chi của hợp đồng đang thực hiện là số lớn hơn giữa đã ký và đã giao. Hợp đồng đã quyết toán hoặc thanh lý chỉ tính phần đã giao. Hàng nhập không gắn hợp đồng được cộng thêm.
-  - Còn lại là ngân sách hiện tại trừ dự chi. Số âm là vượt ngân sách. Báo cáo chỉ cảnh báo, không chặn thao tác nào.
-  - Mã ngoài BOQ và mã BOQ chưa có đơn giá được đánh dấu. Một mã có ở nhiều BOQ mà có BOQ chưa có đơn giá thì ngân sách chỉ gồm phần có giá và được đánh dấu là thiếu. Hợp đồng không có dòng khối lượng và phụ lục đã duyệt nằm ở danh sách riêng, gồm VAT, không cộng vào tổng.
+  - Chi phí dự kiến của hợp đồng đang thực hiện là số lớn hơn giữa đã ký và đã giao. Hợp đồng đã quyết toán hoặc thanh lý chỉ tính phần đã giao. Hàng nhập không gắn hợp đồng được cộng thêm.
+  - Còn lại là Dự chi hiện hành trừ chi phí dự kiến. Số âm là vượt Dự chi. Báo cáo chỉ cảnh báo, không chặn thao tác nào.
+  - Mã ngoài BOQ và mã BOQ chưa có đơn giá được đánh dấu. Một mã có ở nhiều BOQ mà có BOQ chưa có đơn giá thì Dự chi chỉ gồm phần có giá và được đánh dấu là thiếu. Hợp đồng không có dòng khối lượng và phụ lục đã duyệt nằm ở danh sách riêng, gồm VAT, không cộng vào tổng.
   - Góp ý NICON: dòng 93 (Q-04) và PRD v2 dòng 236 so chi phí với BOQ hợp đồng cộng VO đã duyệt. Giữ nguyên. Thêm phần đã ký theo Procore: ngân sách so với chi phí dự kiến gồm cả cam kết, để thấy vượt trước khi tiền chi ra.
+  - Quyết định theo ủy quyền ngày 30/12/2026 (issue #951): góp ý NICON 30/12 (`Phan_hoi_web_Nicon_30-12-2026.md`, B17, B18) gọi ngân sách từ BOQ đã chốt là "Dự chi"; PRD v2 dòng 236 và 375 lấy BOQ hợp đồng cộng VO đã duyệt làm ngân sách. Theo [Procore, Lock a Budget](https://v2.support.procore.com/product-manuals/budget-project/tutorials/lock-a-budget) (sau khi khóa, ngân sách chỉ đổi qua change order hoặc budget change) và [Standard Budget View](https://v2.support.procore.com/faq-what-are-procores-standard-budget-views) (thay đổi ngân sách đã duyệt được cộng cả khi chưa có change order với chủ đầu tư). Không tạo bảng dữ liệu hay bước duyệt riêng.
 - **FR-060** (Implemented): Báo cáo MUST chỉ tính chi phí trực tiếp gắn được vào dự án. Lương, chi phí quản lý chung và bút toán điều chỉnh không được phân bổ (Chuẩn mực kế toán số 15, đoạn 20). Báo cáo nêu tên hồ sơ chưa vào số, tính đến hết năm đã chọn (hợp đồng theo ngày ký, QS theo kỳ, đề nghị theo ngày chi, phiếu nhập theo ngày ghi sổ):
   - hợp đồng đầu ra đã ký mà chưa có đợt QS được duyệt;
   - đề nghị đã chi không gắn QS của hợp đồng khác loại Cung ứng (có thể là tạm ứng, bảo lưu hoặc khối lượng chưa duyệt);
