@@ -120,9 +120,14 @@ function OverviewBody({ area }: { area: DepartmentAreaId }) {
   return (
     <div className="space-y-4">
       <PageHeader title={t(`departmentOverview.title.${area}`)} />
-      {blocks.map((block) => (
-        <WorkBlock key={block.id} block={block} />
-      ))}
+      {blocks.length > 0 && (
+        // As on the home page: blocks of counts share a row when there is room.
+        <div className="flex flex-wrap gap-4 [&>*]:min-w-0 [&>*]:basis-96 [&>*]:grow">
+          {blocks.map((block) => (
+            <WorkBlock key={block.id} block={block} />
+          ))}
+        </div>
+      )}
       {has(ADMIN_PERMS.operationalProjects) && <ProjectList area={area} />}
     </div>
   );
