@@ -2105,7 +2105,7 @@ Người thấy được lỗi, có quyền quản lý (`construction.punch.mana
 **Chụp ảnh Punch khi mất mạng**
 
 1. Khi có mạng, mở Nicon qua HTTPS. Đăng nhập bằng tài khoản có quyền xem và quản lý lỗi. Vào trang quản trị và cài ứng dụng từ trình đơn trình duyệt. Trên iPhone, chọn **Chia sẻ → Thêm vào MH chính**, rồi mở Nicon từ màn hình chính.
-2. Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Punchlist**, chọn Dự án rồi bấm **Chuẩn bị Dự án để chụp ảnh**. Kiểm tra tên Dự án, giờ cập nhật và dòng **Sẵn sàng ngoại tuyến** trước khi đi đến nơi mất sóng.
+2. Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Punchlist**, chọn Dự án rồi bấm **Chuẩn bị Dự án để chụp ảnh** (trên điện thoại ở đầu tab, trên máy tính ở dưới bảng lỗi). Kiểm tra tên Dự án, giờ cập nhật và dòng **Sẵn sàng ngoại tuyến** trước khi đi đến nơi mất sóng.
 3. Mở lại ứng dụng khi mất mạng. Chọn đúng Dự án, lỗi và lần mở. Nếu chưa có lỗi, để **Chưa gắn lỗi**. Bấm **Chụp ảnh** hoặc **Chọn ảnh**, rồi **Lưu ảnh và gửi khi có mạng**. Dùng JPG hoặc PNG tối đa 100 MB. Video, ghim bản vẽ và đổi trạng thái lỗi cần mạng.
 4. Nếu có mạng trở lại khi đang chụp hoặc đã chọn ảnh, bạn vẫn cần bấm lưu. Đợi ảnh hiện **Chờ gửi**, **Chờ chọn lỗi để gắn ảnh** hoặc thông báo máy chủ đã nhận. Đầu trang cho biết ảnh cũ nhất đã chờ bao nhiêu phút, giờ hoặc ngày. **Rút ảnh khỏi hàng gửi** giữ ảnh trên máy để chọn lỗi sau.
 5. Khi có mạng, mở Nicon và để ứng dụng chạy đến khi máy chủ nhận ảnh. Giờ chụp trên máy chỉ để tham khảo. Hệ thống ghi nhận theo giờ máy chủ. Tệp có thể vẫn đang đồng bộ lên Drive.

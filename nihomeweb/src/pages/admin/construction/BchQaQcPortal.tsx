@@ -74,7 +74,10 @@ export function BchQaQcPortal() {
               </TabsContent>
             )}
             {has(ADMIN_PERMS.constructionPunch) && (
-              <TabsContent value="punchlist">
+              <TabsContent
+                value="punchlist"
+                className="data-[state=active]:flex data-[state=active]:flex-col"
+              >
                 {label && has(ADMIN_PERMS.constructionPunchManage) && (
                   <ProjectPhotos
                     key={operationalProjectId}

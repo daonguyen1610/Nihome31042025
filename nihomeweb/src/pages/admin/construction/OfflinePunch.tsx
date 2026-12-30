@@ -5,6 +5,7 @@ import { PhotoSummary } from "@/components/PhotoSession";
 import { Button } from "@/components/ui/button";
 import { useUiError } from "@/hooks/useUiError";
 import { logout } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 import { formatDateTime, getDisplaySettings } from "@/lib/displaySettings";
 import { hasOfflineText, useI18n } from "@/lib/i18n";
 import { denyAccess, prepare } from "@/lib/offline/store";
@@ -86,7 +87,14 @@ export function ProjectPhotos({
 
   const install = needsHomeScreen();
   return (
-    <section className="mb-4 min-w-0 space-y-3 border-b pb-4 text-sm">
+    <section
+      // Capture leads on touch devices; with a mouse the Punch list leads.
+      className={cn(
+        "mb-4 min-w-0 space-y-3 border-b pb-4 text-sm",
+        !offline &&
+          "[@media(pointer:fine)]:order-last [@media(pointer:fine)]:mb-0 [@media(pointer:fine)]:mt-4 [@media(pointer:fine)]:border-b-0 [@media(pointer:fine)]:border-t [@media(pointer:fine)]:pt-4",
+      )}
+    >
       {!offline && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t("offline.photos")}</h2>
