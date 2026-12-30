@@ -2,6 +2,12 @@
 
 Nguồn: bảng "Điều chỉnh web NICON v2" do đại diện NICON gửi trong nhóm trao đổi ngày 30/12/2026, gồm 19 ảnh chụp màn hình có ghi chú và hai file mẫu (kế hoạch đấu thầu, phiếu yêu cầu vật tư). NICON đề nghị họp trực tiếp sau khi đội phát triển xem xong.
 
+File gốc, giữ nguyên từng byte:
+
+- [Dieu_chinh_web_Nicon_v2.xlsx](Dieu_chinh_web_Nicon_v2.xlsx): bảng góp ý kèm ảnh chụp.
+- [Mau_ke_hoach_dau_thau.xlsx](Mau_ke_hoach_dau_thau.xlsx): mẫu kế hoạch đấu thầu.
+- [Mau_phieu_yeu_cau_vat_tu.xlsx](Mau_phieu_yeu_cau_vat_tu.xlsx): mẫu phiếu yêu cầu vật tư.
+
 Tài liệu này là góp ý, chưa phải quy tắc (hiến chương, nguyên tắc I). Mỗi quy tắc được chốt theo mục Delegated business decisions trong `CLAUDE.md` trước khi làm. Số dòng dạng B3, B29 là ô trong bảng gốc.
 
 Đội dự án đề nghị ưu tiên hai phần đã bàn ở cuộc họp trước: tiến độ dự án tổng cùng tiến độ con của các phòng ban, và BOQ dự án.
