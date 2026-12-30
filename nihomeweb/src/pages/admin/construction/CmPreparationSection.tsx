@@ -916,10 +916,12 @@ function PreparationChanges({
     <section className="space-y-3 border-y py-4">
       {pending ? (
         <>
-          <h3 className="font-semibold">
-            {t("cmChange.proposal", { version: pending.baseVersion + 1 })} ·{" "}
-            {t("cmChange.notice.PendingApproval")}
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-semibold">
+              {t("cmChange.proposal", { version: pending.baseVersion + 1 })}
+            </h3>
+            <StatusPill tone="warning">{t("cmSchedule.status.PendingApproval")}</StatusPill>
+          </div>
           <ChangeDetails row={pending} />
           {(pending.canDecide || delegate) && (
             <>
@@ -989,6 +991,11 @@ function PreparationChanges({
             onChange={setOrder}
             hint={t("cmChange.voHint")}
           />
+          {!dirty && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("error.CM_PREPARATION_CHANGE_NO_CHANGE")}
+            </p>
+          )}
           {missingReferences && (
             <p role="status" className="text-sm text-warning-strong">
               {t("error.CM_PREPARATION_CHANGE_REFERENCES_REQUIRED")}
