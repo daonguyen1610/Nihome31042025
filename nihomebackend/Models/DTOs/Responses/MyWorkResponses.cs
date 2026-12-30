@@ -36,6 +36,14 @@ public sealed class MyWorkItemResponse
     public DateOnly? PlannedStart { get; set; }
     public DateOnly? PlannedEnd { get; set; }
     public bool IsToday { get; set; }
+    /// <summary>Open and due today, the "Hôm nay" filter of My work (009-reports-kpi FR-031).</summary>
+    public bool IsDueToday { get; set; }
+    /// <summary>Open, not late and ahead of the plan for today (009-reports-kpi FR-030).</summary>
+    public bool IsEarly { get; set; }
+    /// <summary>A task the caller added for themselves, which they may edit (009-reports-kpi FR-032).</summary>
+    public bool IsPersonal { get; set; }
+    /// <summary>The note of a personal task; empty for other rows.</summary>
+    public string? Note { get; set; }
     public bool IsDueSoon { get; set; }
     public bool IsOverdue { get; set; }
     public int? OverdueDays { get; set; }

@@ -15,6 +15,12 @@ public interface IProjectScheduleProgressService
     Task<IReadOnlyList<ProjectScheduleLinkedWorkResponse>?> GetLinkedWorkAsync(
         int projectId, int version, Guid nodeId, int callerUserId, CancellationToken ct);
 
+    /// <summary>
+    /// The Project's progress, or one sub-plan's when <paramref name="subPlanKey"/> is given; null while no master
+    /// schedule is published. The caller checks permission and scope (009-reports-kpi FR-027).
+    /// </summary>
+    Task<ProjectProgress?> SubPlanProgressAsync(int projectId, string? subPlanKey, DateOnly today, CancellationToken ct);
+
     /// <summary>Writes today's snapshot for an active Project and tells the PM when it turns late.</summary>
     Task CaptureAsync(int projectId, DateOnly today, CancellationToken ct);
 }
@@ -32,11 +38,11 @@ public sealed class ProjectScheduleProgressService(
     public const string DelayedTemplateCode = "project.schedule.delayed";
     private const string QsViewPermission = "construction.qs.view";
 
-    private const string DesignKey = "design";
-    private const string ConstructionKey = "construction";
-    private const string DesignSubPlan = "Design";
-    private const string ConstructionSubPlan = "Construction";
-    private const string DepartmentSubPlan = "Department";
+    public const string DesignKey = "design";
+    public const string ConstructionKey = "construction";
+    public const string DesignSubPlan = "Design";
+    public const string ConstructionSubPlan = "Construction";
+    public const string DepartmentSubPlan = "Department";
 
     private sealed record Loaded(ProjectScheduleRevision Revision, ProjectProgress Progress, decimal Threshold,
         IReadOnlyList<ProgressItem> Items, IReadOnlyList<SubPlanWork> Work);
@@ -44,7 +50,7 @@ public sealed class ProjectScheduleProgressService(
     /// <summary>One piece of work of a sub-plan, linked to a master-schedule item or not.</summary>
     private sealed record SubPlanWork(string Key, Guid? NodeId, int Percent, DateOnly PlannedEnd, bool IsOpen);
 
-    private static string DepartmentKey(int departmentRoleGroupId) => $"department:{departmentRoleGroupId}";
+    public static string DepartmentKey(int departmentRoleGroupId) => $"department:{departmentRoleGroupId}";
 
     public async Task<ProjectScheduleProgressResponse?> GetAsync(int projectId, int callerUserId, CancellationToken ct)
     {
@@ -93,6 +99,16 @@ public sealed class ProjectScheduleProgressService(
                 }).ToList(),
             SubPlans = await SubPlansAsync(projectId, loaded, today, ct),
         };
+    }
+
+    public async Task<ProjectProgress?> SubPlanProgressAsync(int projectId, string? subPlanKey, DateOnly today,
+        CancellationToken ct)
+    {
+        if (await LoadAsync(projectId, today, ct) is not { } loaded) return null;
+        return subPlanKey is null
+            ? loaded.Progress
+            : ProjectScheduleProgressMath.Calculate(loaded.Items,
+                Linked(loaded.Work.Where(row => row.Key == subPlanKey)), today, loaded.Threshold);
     }
 
     public async Task CaptureAsync(int projectId, DateOnly today, CancellationToken ct)
