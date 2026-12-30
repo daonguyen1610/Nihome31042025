@@ -610,7 +610,7 @@ export function HseFinePanel({
                 </dt>
                 <dd>{formatMoney(fine.maximumAmount, fine.currency)}</dd>
               </dl>
-              <ol className="mt-2 space-y-1 border-l border-border pl-3">
+              <ol className="mt-2 space-y-3 border-l border-border pl-3">
                 {fine.events.map((event) => (
                   <li key={event.id} className="break-words">
                     {t(`hse.fine.event.${event.action}`)}
