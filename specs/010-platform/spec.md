@@ -38,6 +38,7 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Tuyển dụng trên website, liên hệ | Implemented | FR-016 |
 | Phiếu nhân sự nội bộ PH-14 | Implemented | Đề nghị tuyển dụng, nghỉ phép, nghỉ việc (FR-041 đến FR-055, [issue #757](https://github.com/daonguyen1610/Nihome31042025/issues/757)) |
 | Ma trận duyệt thống nhất, trình dựng luồng duyệt | Target | |
+| Khung menu phòng ban: Tổng quan đầu mỗi nhóm | Target | FR-060 đến FR-064, [#952](https://github.com/daonguyen1610/Nihome31042025/issues/952) |
 | Tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án | Target | |
 | Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Target | Mã dự án và thời hạn lưu đã chốt (FR-021, Quyết định ủy quyền 28/12/2026); ủy quyền phát hành điện tử theo #867 |
 
@@ -257,6 +258,22 @@ flowchart TD
   J -->|"Đã khóa thủ công"| M["Ghi thời điểm khóa"]
   L --> M
   M --> N["Người có quyền xác nhận<br/>đã gỡ quyền Drive"]
+```
+
+### Khung menu phòng ban (Target, #952)
+
+```mermaid
+flowchart TD
+  A["Mở menu quản trị"] --> B{"Có quyền mở trang chi tiết<br/>nào trong nhóm?"}
+  B -- "Không" --> C["Nhóm không hiện"]
+  B -- "Có" --> D["Nhóm hiện, Tổng quan đứng đầu<br/>khi có số liệu hoặc quyền xem dự án"]
+  D --> E["Ô đếm theo quyền từng số"]
+  D --> F{"Có operations.projects.view.all?"}
+  F -- "Có" --> G["Danh sách mọi dự án"]
+  F -- "Không" --> H["Dự án mình là PM, người tạo<br/>hoặc thành viên đội"]
+  E --> I["Danh sách đã lọc"]
+  G --> J["Trang chi tiết của nhóm<br/>hoặc trang Dự án"]
+  H --> J
 ```
 
 ## User Scenarios & Testing
@@ -571,6 +588,19 @@ QT-11 và ma trận duyệt trong Bộ quy trình ngày 19/11/2026 (dòng 300 đ
 | Chỉ thông báo trong ứng dụng, không thêm mẫu email | Kế hoạch #757, mục thông báo. FR-008 quy định cách mở phiếu từ thông báo |
 | Hai vai trò hệ thống xem được mọi phiếu, dù Bộ quy trình chỉ nêu HCNS và BGĐ, đã chốt 28/12/2026 theo ủy quyền | Bộ quy trình dòng 346. Hiến pháp Principle X giữ quyền của vai trò hệ thống |
 | Danh sách bàn giao trên màn hình thay biên bản BB-13 của bước nghỉ việc, đã chốt 28/12/2026 theo ủy quyền | QT-11 bước 7 ghi PH-14 và BB-13 |
+
+#### Khung menu phòng ban (#952)
+
+- **FR-060** (Target, #952): Bảy nhóm CRM, Thiết kế, Cung ứng, Tài chính, Pháp lý, Ban chỉ huy công trường và Phòng CM MUST có Tổng quan là mục đầu tiên. Các mục sau là trang chi tiết. Menu MUST giữ hai cấp: nhóm rồi trang. Bấm tên nhóm chỉ mở hoặc đóng nhóm, không tự chuyển trang. Sau đăng nhập, hệ thống vẫn mở trang chủ, không tự chọn Tổng quan theo phòng ban của tài khoản.
+  - Góp ý: MoM dòng 17 (B4, B23). Tham chiếu: [Procore, Portfolio](https://v2.support.procore.com/product-manuals/procore-home/) (tổng quan mọi dự án, bấm để mở trang chi tiết hơn). Kết luận: điều chỉnh. Giữ Tổng quan đứng đầu. Không thêm cấp menu Chi tiết vì `DESIGN.md` (Menu depth) chỉ cho hai cấp. Không tự chuyển trang để người dùng không mất dữ liệu đang nhập.
+- **FR-061** (Target, #952): Nhóm chỉ hiện khi người dùng có quyền mở ít nhất một trang chi tiết trong nhóm. Riêng mục Tổng quan MUST NOT làm nhóm hiện ra. Mục Tổng quan hiện khi người dùng có quyền xem ít nhất một số liệu của nhóm hoặc có `operations.projects.view`. Menu, trang và API MUST NOT xét mã vai trò, phòng ban hay nhóm phòng ban của tài khoản. Không thêm quyền mới, vì mỗi số liệu đã có quyền xem riêng.
+  - Góp ý: MoM dòng 17 và 106 (B4). Tham chiếu: [Procore, Permissions](https://v2.support.procore.com/en-gb/faq-what-are-permissions-in-procore-and-how-do-they-work) (mức None thì công cụ không hiện trong menu); [Odoo 19, Access rights](https://www.odoo.com/documentation/19.0/applications/general/users/access_rights.html) (quyền đặt theo ứng dụng và nhóm quyền). Kết luận: giữ phần "được phân quyền", từ chối phạm vi theo phòng ban vì trái Nguyên tắc X.
+- **FR-062** (Target, #952): Tổng quan MUST gồm hai phần. (a) Ô đếm việc cần làm của nhóm, dùng chung nguồn với trang chủ (`009-reports-kpi` FR-021 đến FR-023). Người dùng chỉ thấy ô mình có quyền, và số trên ô bằng tổng của danh sách mở ra. (b) Danh sách dự án người dùng được xem, gồm tên, mã, khách hàng, PM và trạng thái. Bấm một dòng thì mở trang chi tiết của nhóm với dự án đó. Khi nhóm chưa có trang lọc theo dự án hoặc người dùng thiếu quyền mở trang đó, dòng mở trang Dự án. Người không có `operations.projects.view` không thấy phần (b). Trang MUST phân biệt đang tải, chưa có dự án và lỗi tải; lỗi có nút thử lại.
+  - Góp ý: MoM dòng 17, 64, 73, 80, 83. Tham chiếu: [Procore, Project Overview](https://support.procore.com/products/online/user-guide/project-level/project-overview/tutorials/about-the-project-overview) (chỉ thấy mục đang mở của công cụ mình có quyền). Kết luận: điều chỉnh. Trang Procore này ghi số đếm gồm mọi mục, còn danh sách chỉ hiện mục người xem được vào. Nihome giữ hai số bằng nhau theo `009-reports-kpi` FR-021.
+- **FR-063** (Implemented cho danh sách dự án và hồ sơ theo dự án; Target cho Tổng quan, #952): Người dùng MUST chỉ thấy dự án mình là PM, người tạo hoặc thành viên đội đang hoạt động, trừ khi có `operations.projects.view.all` (`001-projects` FR-004). Tổng quan MUST dùng đúng phạm vi này ở máy chủ. Quyền xem tất cả riêng của từng phân hệ và quyền xem khi được ủy quyền duyệt giữ như hiện tại. ADMIN cấp quyền xem tất cả trong ma trận vai trò. Danh mục dùng chung (nhà cung cấp, thiết bị, định mức, hồ sơ năng lực) và Gói thầu theo quyền xem riêng của phân hệ.
+  - Góp ý: MoM dòng 18 (B17). Tham chiếu: [Procore, Portfolio permissions](https://support.procore.com/products/online/user-guide/company-level/portfolio-company) (mức Standard và Read Only chỉ thấy dự án mình thuộc về); [Odoo 19, Project visibility](https://www.odoo.com/documentation/19.0/applications/services/project/project_management.html) (dự án riêng tư chỉ mở cho người theo dõi và quản trị dự án). Kết luận: theo góp ý, kèm ngoại lệ theo quyền cho người giám sát nhiều dự án.
+- **FR-064** (Target, #952): Biểu mẫu nhập cả khách hàng và dự án MUST đặt Khách hàng trước, Dự án ngay sau, rồi mới tới tên hồ sơ. Danh sách dự án chỉ gồm dự án của khách đã chọn; đổi khách thì bỏ dự án không thuộc khách mới. Biểu mẫu tạo Dự án đặt Khách hàng trước mã và tên. Biểu mẫu chỉ cần dự án MUST hiện khách hàng lấy từ dự án, không bắt nhập lại. Dự án bắt buộc hay không do spec của từng phân hệ quy định. Mỗi biểu mẫu chuyển sang thứ tự này trong issue sở hữu nó: Khảo sát và Hợp đồng #954, Báo giá và Gói thầu #955, Hồ sơ thiết kế #956.
+  - Góp ý: MoM dòng 19 và 104 (B7). Tham chiếu: [Odoo 19, Create quotations](https://www.odoo.com/documentation/19.0/applications/sales/sales/sales_quotations/create_quotations.html) (bắt đầu bằng trường Customer ở đầu biểu mẫu, bắt buộc). Kết luận: giữ thứ tự; từ chối "dự án không bắt buộc" cho mọi biểu mẫu, vì `OperationalProject` là gốc nghiệp vụ.
 
 ### Key Entities
 
