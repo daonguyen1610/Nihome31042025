@@ -80,15 +80,11 @@ public sealed class ApprovalDelegationService(
         var onBehalf = await FindAsync(callerUserId, source, recordKey, ct);
         if (onBehalf is null) return await decide(callerUserId);
 
-        var revocation = source is PendingApprovalSources.HrRequest or PendingApprovalSources.RfqSelection
-                or PendingApprovalSources.QsBatch or PendingApprovalSources.CmPreparationChange
-                or PendingApprovalSources.HseFine
-            ? db.Entry(await db.ApprovalDelegations.SingleAsync(item => item.Id == onBehalf.Delegation.Id, ct))
-                .Property(item => item.RevokedAt)
-            : null;
-        if (revocation?.CurrentValue is not null) return await decide(callerUserId);
+        var revocation = db.Entry(await db.ApprovalDelegations.SingleAsync(item => item.Id == onBehalf.Delegation.Id, ct))
+            .Property(item => item.RevokedAt);
+        if (revocation.CurrentValue is not null) return await decide(callerUserId);
         // Update the unchanged value with the decision so a concurrent revocation fails the same save.
-        if (revocation is not null) revocation.IsModified = true;
+        revocation.IsModified = true;
 
         var item = onBehalf.Entry.Item;
         var use = new ApprovalDelegationUse
@@ -112,14 +108,14 @@ public sealed class ApprovalDelegationService(
         catch
         {
             Forget(use);
-            if (revocation is not null) revocation.IsModified = false;
+            revocation.IsModified = false;
             throw;
         }
 
         if (result is null)
         {
             Forget(use);
-            if (revocation is not null) revocation.IsModified = false;
+            revocation.IsModified = false;
             return result;
         }
         if (db.Entry(use).State == EntityState.Added)

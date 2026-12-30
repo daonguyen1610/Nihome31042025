@@ -8,8 +8,8 @@ using NihomeBackend.Models;
 namespace NihomeBackend.Services;
 
 /// <summary>
-/// The approval emails of a CM plan (issue #571, phase 5): the request to the project PM copying the author, the result to
-/// the author copying the PM, and the withdrawn notice to the PM copying the author. The author confirms the request in a
+/// The approval emails of a CM plan (issue #571, phase 5): the request to the project PM copying the sender, the result to
+/// the sender copying the PM, and the withdrawn notice to the PM copying the author. The sender confirms the request in a
 /// preview; the queued row is the one that was shown. Rows are added to the context; the caller's save commits them.
 /// </summary>
 public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider protection, ApprovalEmailService emails,
@@ -31,29 +31,29 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
 
     public async Task<ProjectScheduleEmailPreviewResponse> PreviewAsync(CmScheduleBaseline baseline, int actor, CancellationToken ct)
     {
-        var rendered = await RenderAsync(baseline, ct);
+        var rendered = await RenderAsync(baseline, actor, ct);
         return preview.Create(baseline.Id, actor, baseline.RowVersion, rendered.Row);
     }
 
     /// <summary>Queues the request exactly as previewed; a changed plan, template or recipient asks for a new preview.</summary>
     public async Task QueueAsync(CmScheduleBaseline baseline, int actor, string previewToken, CancellationToken ct)
     {
-        var rendered = await RenderAsync(baseline, ct);
+        var rendered = await RenderAsync(baseline, actor, ct);
         if (!preview.Matches(previewToken, baseline.Id, actor, baseline.RowVersion, rendered.Row))
             throw new CmScheduleException("emailPreviewRequired");
-        await Emails.EnqueueRequestAsync(Requested, RefType, baseline.Id, baseline.ApproverUserId, baseline.CreatedByUserId,
-            new HashSet<int> { baseline.CreatedByUserId }, rendered.Values, rendered.Link, ct);
+        await Emails.EnqueueRequestAsync(Requested, RefType, baseline.Id, baseline.ApproverUserId, actor,
+            new HashSet<int> { baseline.CreatedByUserId, actor }, rendered.Values, rendered.Link, ct);
     }
 
-    /// <summary>The decision goes to the author, copying the PM and a delegate who pressed the button.</summary>
+    /// <summary>The decision goes to the sender, copying the PM and a delegate who pressed the button.</summary>
     public async Task QueueResultAsync(CmScheduleBaseline baseline, bool approved, string? note, int deciderId, int? actedByUserId,
         CancellationToken ct)
     {
         if (Link(baseline) is not { } link) return;
         var values = await ValuesAsync(baseline, approved ? "Kế hoạch CM đã được duyệt" : "Kế hoạch CM bị trả lại", ct);
         if (!approved) values["reason"] = note ?? "";
-        await EnqueueResultAsync(approved ? Approved : Rejected, RefType, baseline.Id, baseline.CreatedByUserId, deciderId,
-            actedByUserId, values, link, ct, [baseline.ApproverUserId]);
+        await EnqueueResultAsync(approved ? Approved : Rejected, RefType, baseline.Id,
+            baseline.SubmittedByUserId ?? baseline.CreatedByUserId, deciderId, actedByUserId, values, link, ct, [baseline.ApproverUserId]);
     }
 
     /// <summary>The author withdrew a plan still waiting: the PM and the delegates who got the request no longer need to decide; the author is copied.</summary>
@@ -71,7 +71,7 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
 
     private string? Link(CmScheduleBaseline baseline) => LinkOf(LinkPath(baseline.OperationalProjectId), RefType, baseline.Id);
 
-    private async Task<Rendered> RenderAsync(CmScheduleBaseline baseline, CancellationToken ct)
+    private async Task<Rendered> RenderAsync(CmScheduleBaseline baseline, int senderId, CancellationToken ct)
     {
         await EnsurePmAsync(await db.OperationalProjects.AsNoTracking().Where(x => x.Id == baseline.OperationalProjectId)
             .Select(x => x.ProjectManagerUserId).SingleAsync(ct), ct);
@@ -79,9 +79,9 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
         await Emails.EnsureReachableAsync(Requested, [baseline.ApproverUserId], ct);
         var link = Link(baseline) ?? throw new CmScheduleException("emailPreviewRequired");
         var values = await ValuesAsync(baseline, "Yêu cầu duyệt kế hoạch CM", ct);
-        values["senderName"] = await Emails.NameOfAsync(baseline.CreatedByUserId, ct);
-        var row = await Emails.PreviewRequestAsync(Requested, RefType, baseline.Id, baseline.ApproverUserId, baseline.CreatedByUserId,
-            new HashSet<int> { baseline.CreatedByUserId }, values, link, ct);
+        values["senderName"] = await Emails.NameOfAsync(senderId, ct);
+        var row = await Emails.PreviewRequestAsync(Requested, RefType, baseline.Id, baseline.ApproverUserId, senderId,
+            new HashSet<int> { baseline.CreatedByUserId, senderId }, values, link, ct);
         return new(row, values, link);
     }
 

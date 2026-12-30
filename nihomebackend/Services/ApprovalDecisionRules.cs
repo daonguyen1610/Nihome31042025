@@ -100,10 +100,11 @@ public static class ApprovalDecisionRules
 
     /// <summary>
     /// The PM named on a CM schedule baseline decides it, only while they are still the project's PM
-    /// and never when they wrote it.
+    /// and never when they wrote or sent it.
     /// </summary>
-    public static bool CmBaselineApproverMayDecide(int approverUserId, int? projectManagerUserId, int createdByUserId, int userId) =>
-        approverUserId == userId && projectManagerUserId == userId && createdByUserId != userId;
+    public static bool CmBaselineApproverMayDecide(int approverUserId, int? projectManagerUserId, int createdByUserId,
+        int userId, int? submittedByUserId = null) =>
+        approverUserId == userId && projectManagerUserId == userId && createdByUserId != userId && submittedByUserId != userId;
 
     public static bool QsActorIsIndependent(int creator, int lastEditor, int? checker, int actor) =>
         actor != creator && actor != lastEditor && actor != checker;

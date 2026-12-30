@@ -1269,11 +1269,13 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectManagerUserId = baseline.OperationalProject.ProjectManagerUserId,
                 baseline.ApproverUserId,
                 baseline.CreatedByUserId,
+                baseline.SubmittedByUserId,
                 baseline.CreatedAt,
             }).ToListAsync(ct);
         return waiting
             .Where(baseline => ApprovalDecisionRules.CmBaselineApproverMayDecide(
-                baseline.ApproverUserId, baseline.ProjectManagerUserId, baseline.CreatedByUserId, userId))
+                baseline.ApproverUserId, baseline.ProjectManagerUserId, baseline.CreatedByUserId,
+                userId, baseline.SubmittedByUserId))
             .Select(baseline => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.CmSchedule,
@@ -1283,8 +1285,9 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectCode = baseline.ProjectCode,
                 SubmittedAt = baseline.CreatedAt,
                 LinkUrl = $"/admin/construction/cm/schedule?projectId={baseline.OperationalProjectId}",
-            }, baseline.CreatedByUserId)
+            }, baseline.SubmittedByUserId ?? baseline.CreatedByUserId)
             {
+                OtherAuthors = [baseline.CreatedByUserId],
                 ProjectId = baseline.OperationalProjectId,
             }).ToList();
     }

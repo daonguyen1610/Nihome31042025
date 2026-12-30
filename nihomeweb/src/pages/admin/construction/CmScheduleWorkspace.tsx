@@ -1261,7 +1261,7 @@ export function CmScheduleWorkspace({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("cmSchedule.review")}</DialogTitle>
-            <DialogDescription>{t("cmSchedule.independent")}</DialogDescription>
+            <DialogDescription>{t("cmSchedule.reviewGuide")}</DialogDescription>
           </DialogHeader>
           {decision && data && <VersionChanges row={decision} data={data} />}
           <Label htmlFor="cm-review-note">{t("cmSchedule.reason")}</Label>

@@ -176,6 +176,88 @@ public class ApprovalDelegationServiceTests
     }
 
     [Fact]
+    public async Task CmScheduleDecision_RollsBackWhenRevocationWinsAfterTheDelegationLookup()
+    {
+        await using var db = DbContextFactory.CreateRelational();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(db.Database.GetDbConnection()).Options;
+        var role = new Role { Code = "PM_REVIEWER", Name = "PM reviewer", IsActive = true };
+        db.RolePermissions.Add(new RolePermission
+        {
+            Role = role,
+            Permission = new Permission { Module = "construction.cm-preparation", Action = "view", IsActive = true },
+        });
+        ApplicationUser Colleague(string phone) => new()
+        {
+            PhoneNumber = phone,
+            Email = $"{phone}@nicon.vn",
+            RoleEntity = role,
+            IsActive = true,
+        };
+        var author = Colleague("0911111141");
+        var approver = Colleague("0911111142");
+        var delegateUser = Colleague("0911111143");
+        db.Users.AddRange(author, approver, delegateUser);
+        await db.SaveChangesAsync();
+        var project = new OperationalProject
+        {
+            Code = "PJ-CM",
+            Name = "CM project",
+            CreatedByUserId = approver.Id,
+            ProjectManagerUserId = approver.Id,
+        };
+        db.Add(project);
+        await db.SaveChangesAsync();
+
+        var today = await DisplaySettings.TodayAsync(db, CancellationToken.None);
+        var delegation = new ApprovalDelegation
+        {
+            DelegatorUserId = approver.Id,
+            DelegateUserId = delegateUser.Id,
+            CreatedByUserId = approver.Id,
+            StartDate = today,
+            EndDate = today,
+            Sources = PendingApprovalSources.CmSchedule,
+            Reason = "Nghỉ phép",
+        };
+        var baseline = new CmScheduleBaseline
+        {
+            OperationalProjectId = project.Id,
+            Version = 1,
+            Status = "PendingApproval",
+            ApproverUserId = approver.Id,
+            CreatedByUserId = author.Id,
+            SubmittedByUserId = author.Id,
+        };
+        db.AddRange(delegation, baseline);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var permissions = new PermissionService(db);
+        var pending = new PendingApprovalService(db, permissions, null!, null!, null!);
+        var service = new ApprovalDelegationService(db, pending, permissions, null!, new NoOpAuditLogger(),
+            NullLogger<ApprovalDelegationService>.Instance, null!, null!, new ProjectAccessService(db, permissions));
+
+        await Assert.ThrowsAsync<CrmConcurrencyException>(() => service.DecideAsync(delegateUser.Id,
+            PendingApprovalSources.CmSchedule, baseline.Id, ApprovalDelegationActions.Reject, async actor =>
+            {
+                Assert.Equal(approver.Id, actor);
+                await using var revoker = new SqliteAppDbContext(options);
+                var revoked = await revoker.ApprovalDelegations.SingleAsync(x => x.Id == delegation.Id);
+                revoked.RevokedAt = DateTime.UtcNow;
+                await revoker.SaveChangesAsync();
+                var row = await db.CmScheduleBaselines.SingleAsync();
+                row.Status = "Rejected";
+                await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
+                return row;
+            }));
+
+        db.ChangeTracker.Clear();
+        Assert.Equal("PendingApproval", await db.CmScheduleBaselines.Select(x => x.Status).SingleAsync());
+        Assert.NotNull(await db.ApprovalDelegations.Select(x => x.RevokedAt).SingleAsync());
+        Assert.Empty(await db.ApprovalDelegationUses.ToListAsync());
+    }
+
+    [Fact]
     public async Task Candidates_AreNobody_WhenTheDelegatorHoldsNoApprovalRight()
     {
         using var db = DbContextFactory.Create();

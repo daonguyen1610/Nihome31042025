@@ -242,6 +242,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         CrmConcurrency.Apply(db, row, token);
         await mail.QueueAsync(row, actor, previewToken, ct);
         row.Status = "PendingApproval";
+        row.SubmittedByUserId = actor;
         await QueueNotificationAsync(row.ApproverUserId, projectId, "cmSchedule.notice.approval", row.Version.ToString(CultureInfo.InvariantCulture), ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
@@ -254,7 +255,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var row = await BaselineAsync(projectId, id, ct);
         var pm = await db.OperationalProjects.Where(x => x.Id == projectId).Select(x => x.ProjectManagerUserId).SingleAsync(ct);
-        Require(ApprovalDecisionRules.CmBaselineApproverMayDecide(row.ApproverUserId, pm, row.CreatedByUserId, actor), "independentReview");
+        Require(ApprovalDecisionRules.CmBaselineApproverMayDecide(row.ApproverUserId, pm, row.CreatedByUserId, actor, row.SubmittedByUserId), "independentReview");
         Require(row.Status == "PendingApproval", "stateInvalid");
         Require(request.Approve || request.Note?.Trim().Length >= 3, "reasonRequired");
         if (request.Approve)
@@ -273,7 +274,8 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         row.ReviewedByUserId = actor; row.ReviewNote = request.Note?.Trim();
         if (request.Approve) row.PublishedAt = DateTime.UtcNow;
         await mail.QueueResultAsync(row, request.Approve, row.ReviewNote, actor, actedByUserId, ct);
-        foreach (var recipient in (request.Approve ? new[] { row.CreatedByUserId, row.SiteManagerUserId } : new[] { row.CreatedByUserId }).Distinct())
+        foreach (var recipient in (request.Approve ? new[] { row.CreatedByUserId, row.SubmittedByUserId ?? row.CreatedByUserId, row.SiteManagerUserId }
+                     : new[] { row.CreatedByUserId, row.SubmittedByUserId ?? row.CreatedByUserId }).Distinct())
             await QueueNotificationAsync(recipient, projectId, request.Approve ? "cmSchedule.notice.published" : "cmSchedule.notice.rejected", row.Version.ToString(CultureInfo.InvariantCulture), ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);

@@ -244,12 +244,12 @@
     "ja": "計画終了"
   },
   {
-    "key": "cmSchedule.independent",
+    "key": "cmSchedule.reviewGuide",
     "category": "construction",
-    "vi": "Chỉ PM được chỉ định và khác người lập được duyệt. Phát hành giữ nguyên bản cũ trong lịch sử.",
-    "en": "Only the assigned PM, distinct from the author, can approve. Previous published versions remain in history.",
-    "zh": "仅指定PM且非编制者可批准。以前发布的版本保留在历史中。",
-    "ja": "作成者と異なる指定PMのみが承認できます。以前の発行版は履歴に残ります。"
+    "vi": "Chỉ PM được chỉ định hoặc người được PM ủy quyền được duyệt, và không phải người lập hay người gửi. Phát hành giữ nguyên bản cũ trong lịch sử.",
+    "en": "The assigned PM or the PM's delegate approves, never the author or the sender. Previous published versions remain in history.",
+    "zh": "仅指定PM或其受托人可批准，且不能是编制者或提交者。以前发布的版本保留在历史中。",
+    "ja": "指定PMまたはPMの代理人が承認します。作成者と送信者は承認できません。以前の発行版は履歴に残ります。"
   },
   {
     "key": "cmSchedule.recoveryHint",
@@ -566,10 +566,10 @@
   {
     "key": "cmSchedule.error.independentReview",
     "category": "construction",
-    "vi": "Người duyệt phải là PM được chỉ định và khác người lập; người kiểm tra phục hồi phải khác người giải trình.",
-    "en": "The assigned PM must be distinct from the baseline author. Recovery reviewers must differ from the recovery author.",
-    "zh": "指定PM须不同于基准编制者；恢复计划审核者须不同于填报者。",
-    "ja": "指定PMは基準作成者と異なる必要があります。回復計画も作成者以外が確認してください。"
+    "vi": "Người duyệt phải là PM được chỉ định hoặc người được PM ủy quyền, không phải người lập hay người gửi; người kiểm tra phục hồi phải khác người giải trình.",
+    "en": "Only the assigned PM or the PM's delegate can approve, never the author or the sender. Recovery reviewers must differ from the recovery author.",
+    "zh": "仅指定PM或其受托人可批准，且不能是基准的编制者或提交者；恢复计划审核者须不同于填报者。",
+    "ja": "承認できるのは指定PMまたはPMの代理人で、基準の作成者と送信者はできません。回復計画も作成者以外が確認してください。"
   },
   {
     "key": "cmSchedule.error.crmChanged",

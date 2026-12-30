@@ -198,8 +198,13 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         var id = created.GetProperty("id").GetInt32();
 
         await Login("DEPT_HEAD:CONSTRUCTION");
+        var preview = await ReadJsonAsync(await Client.GetAsync(Root(fixture.Project) + $"/baselines/{id}/email-preview"));
+        preview.GetProperty("emails")[0].GetProperty("ccEmails")[0].GetString()
+            .Should().Be(TestDataSeeder.BusinessRoleEmail("DEPT_HEAD:CONSTRUCTION"), "the request copies its sender, not the author");
         var pending = await Post(fixture.Project, $"baselines/{id}/submit", await SubmitToken(fixture.Project, created));
         pending.GetProperty("status").GetString().Should().Be("PendingApproval");
+        (await WithDbAsync(db => db.CmScheduleBaselines.Where(x => x.Id == id).Select(x => x.SubmittedByUserId).SingleAsync()))
+            .Should().Be(await User("DEPT_HEAD:CONSTRUCTION"), "the sender is stored so they never review their own send");
         var cancelled = await Post(fixture.Project, $"baselines/{id}/cancel", Token(pending));
         cancelled.GetProperty("status").GetString().Should().Be("Cancelled");
     }
