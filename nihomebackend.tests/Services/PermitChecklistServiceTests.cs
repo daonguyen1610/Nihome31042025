@@ -526,6 +526,35 @@ public class PermitChecklistServiceTests : IDisposable
         Assert.Empty(_db.ApprovalEmails);
     }
 
+    [Theory]
+    [InlineData(ConstructionPreparationStatus.Draft, true)]
+    [InlineData(ConstructionPreparationStatus.InConstruction, false)]
+    public async Task Ending_an_exemption_touches_the_preparation_only_before_the_start(
+        ConstructionPreparationStatus status, bool touched)
+    {
+        await SeedPermitsAsync();
+        var permit = _db.PermitChecklistItems.First();
+        var preparation = new ConstructionPreparation
+        {
+            OperationalProjectId = _operationalProjectId,
+            Version = 1,
+            Status = status,
+        };
+        _db.ConstructionPreparations.Add(preparation);
+        _db.PermitExemptions.Add(new PermitExemption
+        {
+            PermitChecklistItemId = permit.Id,
+            Status = PermitExemptionStatus.Approved,
+            RequestedByUserId = _userId,
+        });
+        await _db.SaveChangesAsync();
+
+        await _sut.UpdateAsync(permit.Id,
+            new UpdatePermitChecklistItemRequest { ExpiresAt = DateTime.UtcNow.Date.AddDays(30) }, _userId);
+
+        Assert.Equal(touched, preparation.UpdatedByUserId == _userId);
+    }
+
     [Fact]
     public async Task Deadlines_CountByTheCompanyCalendarDay()
     {

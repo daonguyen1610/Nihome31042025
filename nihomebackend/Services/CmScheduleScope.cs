@@ -14,7 +14,7 @@ public static class CmScheduleScope
     /// <summary>
     /// Compares the weighted leaf tasks of two versions by task id (FR-004b). Splitting a task keeps the scope
     /// when the old task remains, only new tasks sit under its WBS and the branch keeps its weight. An old task
-    /// moved under it is a merge.
+    /// moved anywhere under it is a merge.
     /// </summary>
     public static CmScheduleScopeChange Diff(IReadOnlyCollection<CmScheduleLine> previous, IReadOnlyCollection<CmScheduleLine> next)
     {
@@ -24,15 +24,17 @@ public static class CmScheduleScope
         var after = next.Where(Weighted).ToDictionary(x => x.TaskId);
         var added = after.Values.Where(x => !before.ContainsKey(x.TaskId)).ToList();
         var removed = before.Values.Where(x => !after.ContainsKey(x.TaskId)).ToList();
-        var known = previous.Select(x => x.TaskId).ToHashSet();
+        var scheduled = previous.ToDictionary(x => x.TaskId);
         var explained = new HashSet<int>();
         foreach (var old in removed)
         {
             var parent = next.FirstOrDefault(x => x.TaskId == old.TaskId && !x.IsLeaf);
             if (parent is null) continue;
-            var branch = after.Values.Where(x => x.Wbs.StartsWith(parent.Wbs + ".", StringComparison.Ordinal)).ToList();
-            if (branch.Count == 0 || branch.Any(x => known.Contains(x.TaskId)) ||
-                Math.Abs(branch.Sum(x => x.Weight) - old.Weight) > WeightTolerance) continue;
+            var under = next.Where(x => x.Wbs.StartsWith(parent.Wbs + ".", StringComparison.Ordinal)).ToList();
+            // Nothing already scheduled may move into the branch, except a milestone that stays one.
+            if (under.Any(x => scheduled.TryGetValue(x.TaskId, out var was) && !(was.IsMilestone && x.IsMilestone))) continue;
+            var branch = under.Where(Weighted).ToList();
+            if (branch.Count == 0 || Math.Abs(branch.Sum(x => x.Weight) - old.Weight) > WeightTolerance) continue;
             explained.Add(old.TaskId);
             explained.UnionWith(branch.Select(x => x.TaskId));
         }

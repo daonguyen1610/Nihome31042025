@@ -51,6 +51,15 @@ public class CmScheduleScopeTests
     }
 
     [Fact]
+    public void Diff_NestedMergeSharingOneNewTask_RequiresVariationOrder()
+    {
+        var change = CmScheduleScope.Diff([Line(1, "1", 20), Line(2, "2", 20), Line(3, "3", 60)],
+            [Line(1, "1", 0, leaf: false), Line(2, "1.1", 0, leaf: false), Line(4, "1.1.1", 20), Line(3, "3", 80)]);
+
+        Assert.True(change.RequiresVariationOrder);
+    }
+
+    [Fact]
     public void Diff_OldMilestoneMadeATaskUnderASplit_RequiresVariationOrder()
     {
         var change = CmScheduleScope.Diff([Line(1, "1", 100), Line(2, "2", 0, milestone: true)],
