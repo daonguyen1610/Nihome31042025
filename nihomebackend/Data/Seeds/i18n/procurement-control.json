@@ -9,7 +9,7 @@
   {"key":"procurement.project.placeholder","category":"procurement","vi":"Chọn dự án","en":"Choose a project","zh":"选择项目","ja":"プロジェクトを選択"},
   {"key":"procurement.project.emptySelection","category":"procurement","vi":"Chọn một dự án để mở không gian kiểm soát cung ứng.","en":"Choose a project to open its procurement workspace.","zh":"请选择项目以打开采购工作区。","ja":"プロジェクトを選択して調達ワークスペースを開いてください。"},
   {"key":"procurement.project.empty","category":"procurement","vi":"Không có dự án nào khả dụng.","en":"No projects are available.","zh":"没有可用的项目。","ja":"利用可能なプロジェクトがありません。"},
-  {"key":"procurement.tabs.boq","category":"procurement","vi":"Phiên bản BOQ","en":"BOQ revisions","zh":"BOQ 版本","ja":"BOQ改訂"},
+  {"key":"procurement.tabs.boq","category":"procurement","vi":"Dự chi","en":"Cost plan","zh":"支出计划","ja":"支出計画"},
   {"key":"procurement.tabs.requests","category":"procurement","vi":"Yêu cầu vật tư","en":"Material requests","zh":"材料申请","ja":"資材依頼"},
   {"key":"procurement.tabs.contracts","category":"procurement","vi":"Dòng hợp đồng","en":"Contract lines","zh":"合同明细","ja":"契約明細"},
   {"key":"procurement.tabs.warehouse","category":"procurement","vi":"Nhập / xuất kho","en":"Warehouse receipts / issues","zh":"仓库收货 / 发料","ja":"倉庫入庫 / 出庫"},

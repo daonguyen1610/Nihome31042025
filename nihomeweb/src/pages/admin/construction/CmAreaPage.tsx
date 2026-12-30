@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
@@ -151,6 +152,13 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
 
   return (
     <div className="min-w-0 space-y-4">
+      {area === "commercial" && scope.projectId != null && has(ADMIN_PERMS.procurement) && (
+        <Button asChild variant="outline">
+          <Link to={`/admin/procurement-control?tab=boq&projectId=${scope.projectId}`}>
+            {t("procurement.tabs.boq")}
+          </Link>
+        </Button>
+      )}
       {showDesignProjectPicker && (
         <div className="max-w-md space-y-1.5">
           <Label htmlFor="cm-design-project">{t("construction.common.designProject")}</Label>
