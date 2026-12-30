@@ -8,8 +8,8 @@ using NihomeBackend.Models;
 namespace NihomeBackend.Services;
 
 /// <summary>
-/// The approval emails of a CM plan (issue #571, phase 5): the request to the project PM copying the author, the result to
-/// the author copying the PM, and the withdrawn notice to the PM copying the author. The author confirms the request in a
+/// The approval emails of a CM plan (issue #571, phase 5): the request to the project PM copying the sender, the result to
+/// the sender copying the PM, and the withdrawn notice to the PM copying the author. The sender confirms the request in a
 /// preview; the queued row is the one that was shown. Rows are added to the context; the caller's save commits them.
 /// </summary>
 public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider protection, ApprovalEmailService emails,

@@ -566,10 +566,10 @@
   {
     "key": "cmSchedule.error.independentReview",
     "category": "construction",
-    "vi": "Người duyệt phải là PM được chỉ định, không phải người lập hay người gửi; người kiểm tra phục hồi phải khác người giải trình.",
-    "en": "The assigned PM must not be the author or the sender of the baseline. Recovery reviewers must differ from the recovery author.",
-    "zh": "指定PM不能是基准的编制者或提交者；恢复计划审核者须不同于填报者。",
-    "ja": "指定PMは基準の作成者や送信者であってはいけません。回復計画も作成者以外が確認してください。"
+    "vi": "Người duyệt phải là PM được chỉ định hoặc người được PM ủy quyền, không phải người lập hay người gửi; người kiểm tra phục hồi phải khác người giải trình.",
+    "en": "Only the assigned PM or the PM's delegate can approve, never the author or the sender. Recovery reviewers must differ from the recovery author.",
+    "zh": "仅指定PM或其受托人可批准，且不能是基准的编制者或提交者；恢复计划审核者须不同于填报者。",
+    "ja": "承認できるのは指定PMまたはPMの代理人で、基準の作成者と送信者はできません。回復計画も作成者以外が確認してください。"
   },
   {
     "key": "cmSchedule.error.crmChanged",

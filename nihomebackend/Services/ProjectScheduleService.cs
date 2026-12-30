@@ -337,7 +337,7 @@ public sealed class ProjectScheduleService(
         }
         if (revision.Status == ProjectScheduleRevisionStatus.Rejected)
             await mail.QueueRejectedAsync(revision, callerUserId, actedByUserId, revision.ReviewComment!, ct);
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         if (revision.Status == ProjectScheduleRevisionStatus.Published)
         {
             await NotifyAffectedDepartmentsAsync(projectId, revision, publicationUsers, publicationChanges, ct);

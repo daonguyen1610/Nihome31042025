@@ -129,7 +129,7 @@ flowchart TD
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["CM lập baseline: tỷ trọng<br/>công việc lá cộng đúng<br/>100%"] --> B["Gửi PM duyệt, người lập<br/>không tự duyệt"]
+  A["CM lập baseline: tỷ trọng<br/>công việc lá cộng đúng<br/>100%"] --> B["Gửi PM duyệt, người lập và<br/>người gửi không tự duyệt"]
   B --> C["Baseline đã công bố"]
   C -->|"Tạo phiên bản mới"| H{"Đang thi công và<br/>đổi phạm vi?"}
   H -->|"Có"| I["Kiểm tra VO cùng dự án<br/>khi tạo, gửi và duyệt"]
@@ -627,7 +627,7 @@ CM lập baseline, Chỉ huy trưởng cập nhật thực tế, hệ thống t�
 7. **Given** lịch làm việc, **Then** mặc định Thứ Hai đến Thứ Bảy, Chủ nhật nghỉ, khóa theo phiên bản.
 9. **Given** dự án Đang thi công và một VO đã duyệt cho phần thêm mới, **When** lập phiên bản tiến độ có công việc mới hoặc đổi tài liệu ngân sách mà không chọn VO, **Then** server chặn; chọn VO đó thì gửi PM duyệt được (`Implemented`).
 10. **Given** dự án Đang thi công, **When** chỉ xếp lại ngày công việc sau mưa hoặc thay tài liệu tổ chức BCH, **Then** phiên bản mới không đòi VO và vẫn cần PM duyệt; dự án vẫn Đang thi công (`Implemented`).
-11. **Given** người gửi bản tiến độ được PM ủy quyền, **When** mở việc chờ duyệt hoặc duyệt bản đó, **Then** không thấy và server từ chối (`Implemented`, issue #938).
+12. **Given** người gửi bản tiến độ được PM ủy quyền, **When** mở việc chờ duyệt hoặc duyệt bản đó, **Then** không thấy và server từ chối (`Implemented`, issue #938).
 11. **Given** đề nghị đổi hồ sơ chuẩn bị đang chờ duyệt hoặc bị từ chối, **Then** dự án vẫn Đang thi công theo bản cũ; người lập và người gửi không duyệt được (`Implemented`).
 12. **Given** dự án Đang thi công, **When** đề nghị bỏ trống biên bản bàn giao mặt bằng hoặc tắt yêu cầu kế hoạch HSE, **Then** server chặn (`Implemented`).
 13. **Given** một công việc được chia nhỏ với tổng tỷ trọng giữ nguyên, **Then** không đòi VO; **When** đổi một công việc thường thành mốc, **Then** đòi VO (`Implemented`).
