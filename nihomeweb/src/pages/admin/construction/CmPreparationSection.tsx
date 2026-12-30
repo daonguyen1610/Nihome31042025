@@ -420,11 +420,11 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                   <PendingRequiredTemplates projectId={projectId} />
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button asChild variant="outline">
-                    <Link to="/admin/construction/cm/schedule?tab=tasks">
-                      {t("nav.constructionTasks")}
-                    </Link>
-                  </Button>
+                  {has(ADMIN_PERMS.constructionTasks) && (
+                    <Button asChild variant="outline">
+                      <a href="#construction-tasks">{t("cmSchedule.openTasks")}</a>
+                    </Button>
+                  )}
                   {canManage && (
                     <Button
                       variant={hasUnsavedChanges ? "default" : "outline"}

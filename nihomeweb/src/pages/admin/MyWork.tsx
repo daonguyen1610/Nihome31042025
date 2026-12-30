@@ -38,9 +38,8 @@ import {
   type PendingApprovalItem,
 } from "@/services/admin/myWorkApi";
 import MyWorkBoard from "./MyWorkBoard";
-import { workPlace } from "./myWorkPlace";
+import { myWorkStatusKey, workPlace } from "./myWorkPlace";
 import { groupNumber } from "@/lib/numberFormat";
-import { taskStatusKey } from "@/pages/admin/work-packages/workPackageFormatting";
 import { InfoTip } from "@/components/ui/info-tip";
 
 type Period = "day" | "week" | "month" | "year";
@@ -221,20 +220,13 @@ function PendingApprovalsPanel({
   );
 }
 
-/** Where the task sits: its work package or design schedule, by code and name. */
 function containerText(item: MyWorkItem, t: (key: string) => string) {
-  const source = t(
-    item.source === "WorkTask" ? "myWork.source.WorkTask" : "myWork.source.DesignTask",
-  );
+  const source = t(`myWork.source.${item.source}`);
   return `${source}: ${workPlace(item, t)}`;
 }
 
 function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }) {
   const { t, lang } = useI18n();
-  const statusKey =
-    item.source === "WorkTask"
-      ? taskStatusKey(item.status)
-      : `designProjects.schedule.status.${item.status}`;
   return (
     <li>
       <Link to={item.linkUrl} className={ROW_LINK}>
@@ -283,7 +275,7 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
             </p>
           )}
           <p className="tabular-nums text-muted-foreground">
-            {t(statusKey)} · {item.progressPercent}%
+            {t(myWorkStatusKey(item))} · {item.progressPercent}%
           </p>
           {item.progressPercent > 0 && (
             <Progress

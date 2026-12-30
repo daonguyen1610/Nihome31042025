@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { isAxiosError } from "axios";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
@@ -67,6 +68,7 @@ export function ConstructionWorkspaceShell({
     project: Parameters<typeof ProjectBar>[0]["projects"][number];
     scope: ConstructionProjectScope | null;
     error?: string;
+    notFound?: boolean;
   } | null>(null);
 
   const showsRecord = Boolean(recordView && projectId != null);
@@ -135,6 +137,7 @@ export function ConstructionWorkspaceShell({
               : String(projectId),
           },
           scope: delegated ? { ...allProjects, projectId, browse: false, delegated: true } : null,
+          notFound: isAxiosError(cause) && cause.response?.status === 404,
           error: delegated ? undefined : uiError(cause, t("construction.common.projectsLoadError")),
         });
       });
@@ -157,6 +160,7 @@ export function ConstructionWorkspaceShell({
     "dossierId",
     "batchId",
     "planId",
+    "taskId",
     "violationId",
   ];
   const backToList = new URLSearchParams(searchParams);
@@ -268,7 +272,14 @@ export function ConstructionWorkspaceShell({
         ) : selected?.scope ? (
           children(selected.scope)
         ) : selected?.error ? (
-          <PageError message={selected.error} onRetry={() => setReload((value) => value + 1)} />
+          <PageError
+            message={
+              selected.notFound && searchParams.has("taskId")
+                ? t("constructionTasks.projectAccessLost")
+                : selected.error
+            }
+            onRetry={() => setReload((value) => value + 1)}
+          />
         ) : (
           <PageLoading />
         )}

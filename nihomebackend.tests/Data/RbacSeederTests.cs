@@ -311,6 +311,23 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(RolesWith("create", "cm-review"), RolesWith("restore"));
     }
 
+    [Fact]
+    public void ConstructionHead_ReceivesTaskRightsOnce_AndRevocationsSurviveReseeding()
+    {
+        RbacSeeder.Seed(_db);
+        string[] actions = ["archive", "manage", "restore"];
+        var grants = _db.RolePermissions.Where(x => x.Role.Code == "DEPT_HEAD" &&
+            x.RoleGroup!.Code == "CONSTRUCTION" && x.Permission.Module == "construction.tasks" &&
+            actions.Contains(x.Permission.Action));
+
+        Assert.Equal(actions, grants.Select(x => x.Permission.Action).OrderBy(x => x).ToList());
+        _db.RolePermissions.RemoveRange(grants);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(grants);
+    }
+
     // FR-024a – HSE (#883): the construction head reviews, the PM no longer does, and a revocation stays.
     [Fact]
     public void HseReviewGrants_BelongToTheConstructionHead_AndStayRevoked()

@@ -23,13 +23,13 @@ import {
   type TaskPriorityFilterValue,
 } from "@/lib/taskPriority";
 import { useUiError } from "@/hooks/useUiError";
-import { getUiError } from "@/lib/apiError";
+import { isAxiosError } from "axios";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, Fragment } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState, Fragment } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Archive, ListChecks, Plus, RefreshCcw } from "lucide-react";
 import { type DesignProjectScopeProps } from "./constructionScope";
@@ -39,7 +39,6 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { extractApiError } from "@/lib/apiError";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
 import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
@@ -216,22 +215,25 @@ const buildGantt = (tasks: ConstructionTaskResponse[]) => {
 // ------------------------------- page ---------------------------------
 
 export function ConstructionTasksPanel({
+  scheduleVersion,
+  onChanged,
   designProjectId,
   designProjects = [],
   operationalProjectId = null,
   scope = "review",
-}: DesignProjectScopeProps) {
+}: DesignProjectScopeProps & { scheduleVersion: number; onChanged: () => void }) {
   const uiError = useUiError();
   const projectFilter = useContext(ConstructionProjectFilterContext);
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
   const currentUserId = useAppSelector((state) => state.auth.user?.userId ?? null);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [archived, setArchived] = useState(false);
-  const canArchive = !archived && has("construction.tasks.archive");
+  const canArchive = !archived && scope === "review" && has("construction.tasks.archive");
   const canManage = !archived && scope === "review" && has(ADMIN_PERMS.constructionTasksManage);
   const canListUsers = has(ADMIN_PERMS.peopleDirectory);
+  const canViewSchedule = has(ADMIN_PERMS.operationalProjects);
 
   // list state
   const [rows, setRows] = useState<ConstructionTaskResponse[]>([]);
@@ -246,7 +248,6 @@ export function ConstructionTasksPanel({
   // filters
   const taskIdParam = Number(searchParams.get("taskId"));
   const requestedTaskId = Number.isInteger(taskIdParam) && taskIdParam > 0 ? taskIdParam : null;
-  const openedTaskIdRef = useRef<number | null>(null);
   const [status, setStatus] = useState<ConstructionTaskStatus | "">("");
   const [ownerUserId, setOwnerUserId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -270,6 +271,9 @@ export function ConstructionTasksPanel({
 
   const [detail, setDetail] = useState<ConstructionTaskResponse | null>(null);
   const canEditDetail = canManage && !detail?.archivedAt;
+  const reporterOnly =
+    detail?.progressReporterUserId != null && detail.progressReporterUserId !== currentUserId;
+  const [conflict, setConflict] = useState(false);
   const [detailForm, setDetailForm] = useState<EditForm | null>(null);
   const [detailPreds, setDetailPreds] = useState<number[]>([]);
   /**
@@ -320,7 +324,7 @@ export function ConstructionTasksPanel({
   useEffect(() => {
     let cancelled = false;
     setCreateScheduleFailed(false);
-    if (!operationalProjectId) {
+    if (!canManage || !canViewSchedule || !operationalProjectId) {
       setCreateScheduleItems([]);
       return () => {
         cancelled = true;
@@ -349,13 +353,13 @@ export function ConstructionTasksPanel({
     return () => {
       cancelled = true;
     };
-  }, [operationalProjectId]);
+  }, [canManage, canViewSchedule, operationalProjectId]);
 
   useEffect(() => {
     let cancelled = false;
     const detailProjectId = detail?.operationalProjectId;
     setDetailScheduleFailed(false);
-    if (!detailProjectId) {
+    if (!canViewSchedule || !detailProjectId) {
       setDetailScheduleItems([]);
       return () => {
         cancelled = true;
@@ -385,7 +389,7 @@ export function ConstructionTasksPanel({
     return () => {
       cancelled = true;
     };
-  }, [detail?.operationalProjectId]);
+  }, [canViewSchedule, detail?.operationalProjectId]);
 
   const startListRequest = useRequestGuard();
   const fetchList = useCallback(async () => {
@@ -446,7 +450,7 @@ export function ConstructionTasksPanel({
 
   useEffect(() => {
     void fetchList();
-  }, [fetchList]);
+  }, [fetchList, scheduleVersion]);
 
   const sourceDossierOptions = useMemo(
     () => [
@@ -471,11 +475,10 @@ export function ConstructionTasksPanel({
     designProjectId,
     canManage,
   );
-  // The current owner stays listed even after leaving the team.
-  const ownerOptions = (current: number | null) =>
-    users
-      .filter((u) => !ownerIds || ownerIds.has(u.id) || u.id === current)
-      .map((u) => personOption(u, t));
+  const ownerOptions = useMemo(
+    () => users.filter((u) => ownerIds?.has(u.id)).map((u) => personOption(u, t)),
+    [users, ownerIds, t],
+  );
 
   const resetFilters = () => {
     if (projectFilter?.projectId != null) projectFilter.select("all");
@@ -541,7 +544,7 @@ export function ConstructionTasksPanel({
       await adminApi.createConstructionTask(body);
       toast({ title: t("constructionTasks.created") });
       setCreating(false);
-      await fetchList();
+      onChanged();
     } catch (err) {
       setCreateError(uiError(err));
     } finally {
@@ -563,9 +566,9 @@ export function ConstructionTasksPanel({
         ]),
       ),
     );
-    setDetailSiblings([]);
     setPredecessorSearch("");
     setDetailError(null);
+    setConflict(false);
   }, []);
 
   const detailProjectId = detail?.operationalProjectId;
@@ -590,37 +593,49 @@ export function ConstructionTasksPanel({
     };
   }, [canManage, detailProjectId, predecessorTerm]);
 
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const [detailVersion, setDetailVersion] = useState(0);
+  const taskId = selectedTaskId ?? requestedTaskId;
+  const [openError, setOpenError] = useState<string | null>(null);
+  const openRow = (row: ConstructionTaskResponse) => setSelectedTaskId(row.id);
   useEffect(() => {
-    if (requestedTaskId == null || openedTaskIdRef.current === requestedTaskId) return;
-    openedTaskIdRef.current = requestedTaskId;
+    if (taskId == null) return;
+    let active = true;
+    setOpenError(null);
     void adminApi
-      .getConstructionTask(requestedTaskId)
-      .then(({ data }) => openDetail(data))
-      .catch((err) =>
-        toast({
-          title: t("common.error"),
-          description: uiError(err),
-          variant: "destructive",
-        }),
-      );
-  }, [openDetail, requestedTaskId, t, toast, uiError]);
+      .getConstructionTask(taskId)
+      .then(({ data }) => {
+        if (!active) return;
+        if (operationalProjectId == null || data.operationalProjectId === operationalProjectId)
+          openDetail(data);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setOpenError(
+          taskId === requestedTaskId && isAxiosError(err) && err.response?.status === 404
+            ? t("constructionTasks.projectAccessLost")
+            : uiError(err),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [openDetail, operationalProjectId, requestedTaskId, taskId, detailVersion, t, uiError]);
+  const reloadDetail = () => setDetailVersion((version) => version + 1);
   const closeDetail = () => {
+    if (requestedTaskId != null) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("taskId");
+      setSearchParams(next, { replace: true, preventScrollReset: true });
+    }
+    setSelectedTaskId(null);
+    setOpenError(null);
     setDetail(null);
     setDetailForm(null);
     setDetailPreds([]);
     setDetailSiblings([]);
     setDetailError(null);
   };
-
-  // Safety net: if a rapid click changes `detail` before we set the form
-  // and pred set in `openDetail`, this resyncs on the id change so the
-  // sheet never renders stale data.
-  useEffect(() => {
-    if (!detail) return;
-    setDetailForm(editFormFrom(detail));
-    setDetailPreds(detail.predecessors.map((p) => p.predecessorTaskId));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detail?.id]);
 
   const submitDetail = async () => {
     if (!detail || !detailForm) return;
@@ -661,6 +676,7 @@ export function ConstructionTasksPanel({
     setDetailSaving(true);
     try {
       const body: UpdateConstructionTaskRequest = {
+        expectedUpdatedAt: detail.updatedAt,
         wbs: detailForm.wbs.trim() || undefined,
         name: detailForm.name.trim(),
         description: detailForm.description.trim() || undefined,
@@ -675,27 +691,19 @@ export function ConstructionTasksPanel({
         projectScheduleNodeId: detailForm.projectScheduleNodeId || undefined,
         status: detailForm.status,
       };
-      const { data: updated } = await adminApi.updateConstructionTask(detail.id, body);
-      // Only push predecessors if the operator actually changed the set,
-      // so we don't add a redundant audit entry on plain edits.
       const originalPreds = new Set(detail.predecessors.map((p) => p.predecessorTaskId));
-      const nextPreds = new Set(detailPreds);
-      const changed =
-        originalPreds.size !== nextPreds.size ||
-        [...nextPreds].some((id) => !originalPreds.has(id));
-      let latest = updated;
-      if (changed) {
-        const resp = await adminApi.setConstructionTaskPredecessors(detail.id, {
-          predecessorTaskIds: detailPreds,
-        });
-        latest = resp.data;
+      if (
+        originalPreds.size !== detailPreds.length ||
+        detailPreds.some((id) => !originalPreds.has(id))
+      ) {
+        body.predecessorTaskIds = detailPreds;
       }
+      const { data: updated } = await adminApi.updateConstructionTask(detail.id, body);
       toast({ title: t("constructionTasks.updated") });
-      setDetail(latest);
-      setDetailForm(editFormFrom(latest));
-      setDetailPreds(latest.predecessors.map((p) => p.predecessorTaskId));
-      await fetchList();
+      openDetail(updated);
+      onChanged();
     } catch (err) {
+      setConflict(isAxiosError(err) && err.response?.status === 409);
       setDetailError(uiError(err));
     } finally {
       setDetailSaving(false);
@@ -704,11 +712,13 @@ export function ConstructionTasksPanel({
 
   // The owner may re-rank an open task without the right to edit the rest of it.
   const canRankDetail =
+    has(ADMIN_PERMS.constructionTasks) &&
     detail !== null &&
     !detail.archivedAt &&
     detail.status !== "Completed" &&
     detail.status !== "Cancelled" &&
-    (has(ADMIN_PERMS.constructionTasksManage) || detail.ownerUserId === currentUserId);
+    currentUserId != null &&
+    detail.ownerUserId === currentUserId;
 
   const [prioritySaving, setPrioritySaving] = useState(false);
   const changePriority = async (value: TaskPriority, reason: string) => {
@@ -718,7 +728,7 @@ export function ConstructionTasksPanel({
       const { data } = await adminApi.setConstructionTaskPriority(detail.id, value, reason);
       setDetail(data);
       toast({ title: t("taskPriority.saved") });
-      await fetchList();
+      onChanged();
     } catch (cause) {
       setDetailError(uiError(cause));
     } finally {
@@ -806,7 +816,9 @@ export function ConstructionTasksPanel({
           ? "constructionTasks.emptyFiltered"
           : archived
             ? "recordArchive.empty"
-            : "constructionTasks.empty",
+            : canManage
+              ? "constructionTasks.empty"
+              : "constructionTasks.emptyReadOnly",
       )}
       action={
         canManage &&
@@ -832,7 +844,7 @@ export function ConstructionTasksPanel({
     />
   );
 
-  const archiveActions = detail && (
+  const archiveActions = scope === "review" && detail && (
     <SiteRecordArchiveActions
       record={detail}
       name={detail.taskCode}
@@ -841,14 +853,19 @@ export function ConstructionTasksPanel({
       note={t("recordArchive.baselineNote")}
       onChanged={() => {
         closeDetail();
-        void fetchList();
+        onChanged();
       }}
     />
   );
 
   return (
     <>
-      <div data-testid="construction-tasks-page">
+      <div
+        id="construction-tasks"
+        className="min-w-0 scroll-mt-24"
+        data-testid="construction-tasks-page"
+      >
+        {openError && !detail && <PageError message={openError} onRetry={reloadDetail} />}
         <ListPanel
           views={
             <ListTabs
@@ -889,9 +906,6 @@ export function ConstructionTasksPanel({
                   setSelected(new Set());
                 }}
               />
-              <Button variant="ghost" asChild>
-                <Link to="/admin/construction/cm/schedule">{t("cmSchedule.title")}</Link>
-              </Button>
               {!archived && (
                 <Button
                   type="button"
@@ -1009,14 +1023,14 @@ export function ConstructionTasksPanel({
           ) : rows.length === 0 ? (
             <div className="p-3">{emptyList}</div>
           ) : view === "gantt" && !archived ? (
-            <GanttChart data={ganttData} lang={lang} t={t} onOpen={openDetail} />
+            <GanttChart data={ganttData} lang={lang} t={t} onOpen={openRow} />
           ) : (
             <RegisterTable
-              label={t("nav.constructionTasks")}
+              label={t("constructionTasks.title")}
               rows={rows}
               emptyMessage={t("constructionTasks.empty")}
               rowTestId={(row) => `construction-row-${row.id}`}
-              onOpen={(row) => void openDetail(row)}
+              onOpen={openRow}
               columns={[
                 {
                   header: t("constructionTasks.field.name"),
@@ -1230,7 +1244,7 @@ export function ConstructionTasksPanel({
                     onChange={(v) =>
                       setCreateForm((f) => ({ ...f, ownerUserId: v ? Number(v) : null }))
                     }
-                    options={ownerOptions(createForm.ownerUserId)}
+                    options={ownerOptions}
                     placeholder="—"
                   />
                 ) : (
@@ -1254,7 +1268,7 @@ export function ConstructionTasksPanel({
         <Sheet
           open={detail !== null}
           onOpenChange={(open) => {
-            if (!open) closeDetail();
+            if (!open && !prioritySaving && !detailSaving) closeDetail();
           }}
         >
           <SheetContent side="right" className="w-full max-w-xl overflow-y-auto sm:max-w-xl">
@@ -1272,6 +1286,19 @@ export function ConstructionTasksPanel({
                 <div className="mt-4 space-y-4">
                   <div className="flex flex-wrap items-center gap-2">
                     {renderStatusBadge(detail)}
+                    {scope === "execute" && has(ADMIN_PERMS.constructionTasksManage) && (
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="h-auto max-w-full whitespace-normal py-2"
+                      >
+                        <Link
+                          to={`/admin/construction/cm/schedule?tab=plan&projectId=${detail.operationalProjectId}&taskId=${detail.id}`}
+                        >
+                          {t("constructionTasks.openInPlan")}
+                        </Link>
+                      </Button>
+                    )}
                   </div>
                   {/* An archived record leads with why it was archived and how to restore it. */}
                   {detail.archivedAt && archiveActions}
@@ -1297,16 +1324,27 @@ export function ConstructionTasksPanel({
                       <Select
                         value={detailForm.status}
                         onValueChange={(v) =>
-                          setDetailForm((f) => f && { ...f, status: v as ConstructionTaskStatus })
+                          setDetailForm(
+                            (f) =>
+                              f && {
+                                ...f,
+                                status: v as ConstructionTaskStatus,
+                                progressPercent: v === "Completed" ? 100 : f.progressPercent,
+                              },
+                          )
                         }
-                        disabled={!canEditDetail}
+                        disabled={!canEditDetail || (reporterOnly && detail.status === "Completed")}
                       >
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           {CONSTRUCTION_STATUSES.map((s) => (
-                            <SelectItem key={s} value={s}>
+                            <SelectItem
+                              key={s}
+                              value={s}
+                              disabled={reporterOnly && s === "Completed"}
+                            >
                               {t(`constructionTasks.status.${s}`)}
                             </SelectItem>
                           ))}
@@ -1434,7 +1472,7 @@ export function ConstructionTasksPanel({
                         onChange={(e) =>
                           setDetailForm((f) => f && { ...f, actualStart: e.target.value })
                         }
-                        disabled={!canEditDetail}
+                        disabled={!canEditDetail || reporterOnly}
                       />
                     </FieldScope>
                     <FieldScope>
@@ -1445,7 +1483,7 @@ export function ConstructionTasksPanel({
                         onChange={(e) =>
                           setDetailForm((f) => f && { ...f, actualEnd: e.target.value })
                         }
-                        disabled={!canEditDetail}
+                        disabled={!canEditDetail || reporterOnly}
                       />
                     </FieldScope>
                   </div>
@@ -1462,21 +1500,26 @@ export function ConstructionTasksPanel({
                       onChange={(e) =>
                         setDetailForm((f) => f && { ...f, progressPercent: Number(e.target.value) })
                       }
-                      disabled={!canEditDetail}
+                      disabled={!canEditDetail || reporterOnly}
                       data-testid="construction-progress-slider"
                     />
+                    {canEditDetail && reporterOnly && (
+                      <p className="text-sm text-muted-foreground">
+                        {t("construction.error.progressReporterOnly")}
+                      </p>
+                    )}
                   </FieldScope>
                   <FieldScope>
                     <Label>{t("constructionTasks.field.owner")}</Label>
-                    {canListUsers ? (
+                    {canEditDetail && canListUsers ? (
                       <SearchableSelect
                         ariaLabel={t("constructionTasks.field.owner")}
                         value={detailForm.ownerUserId == null ? "" : String(detailForm.ownerUserId)}
                         onChange={(v) =>
                           setDetailForm((f) => f && { ...f, ownerUserId: v ? Number(v) : null })
                         }
-                        options={ownerOptions(detailForm.ownerUserId)}
-                        placeholder="—"
+                        options={ownerOptions}
+                        placeholder={detail.ownerName ?? "—"}
                       />
                     ) : (
                       <Input value={detail.ownerName ?? "—"} disabled />
@@ -1484,9 +1527,11 @@ export function ConstructionTasksPanel({
                   </FieldScope>
                   <FieldScope>
                     <Label>{t("constructionTasks.field.predecessors")}</Label>
-                    <p className="text-xs text-muted-foreground">
-                      {t("constructionTasks.detail.selectPredecessors")}
-                    </p>
+                    {canEditDetail && (
+                      <p className="text-xs text-muted-foreground">
+                        {t("constructionTasks.detail.selectPredecessors")}
+                      </p>
+                    )}
                     {canEditDetail && (
                       <Input
                         type="search"
@@ -1539,17 +1584,30 @@ export function ConstructionTasksPanel({
                     taskId={detail.id}
                     canManage={canEditDetail}
                   />
-                  {detailError && <div className="text-sm text-destructive">{detailError}</div>}
-                  <div className="flex items-center justify-between pt-2">
+                  {(openError || detailError) && (
+                    <div role="alert" className="text-sm text-destructive">
+                      {openError || detailError}
+                    </div>
+                  )}
+                  {conflict && (
+                    <Button variant="outline" onClick={reloadDetail}>
+                      {t("constructionTasks.reload")}
+                    </Button>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                     {!detail.archivedAt && archiveActions}
                     <div className="flex gap-2">
-                      <Button variant="ghost" onClick={closeDetail} disabled={detailSaving}>
+                      <Button
+                        variant="ghost"
+                        onClick={closeDetail}
+                        disabled={detailSaving || prioritySaving}
+                      >
                         {t("common.close")}
                       </Button>
                       {canEditDetail && (
                         <Button
                           onClick={submitDetail}
-                          disabled={detailSaving}
+                          disabled={detailSaving || conflict}
                           data-testid="construction-detail-save"
                         >
                           {detailSaving ? t("common.saving") : t("common.save")}
@@ -1563,13 +1621,14 @@ export function ConstructionTasksPanel({
           </SheetContent>
         </Sheet>
 
+        {priorityChange.reasonDialog}
         <ArchiveRecordDialog
           target={archiveTarget}
           api={taskArchiveApi}
           onClose={() => setArchiveTarget(null)}
           onArchived={() => {
             setSelected(new Set());
-            void fetchList();
+            onChanged();
           }}
           note={t("recordArchive.baselineNote")}
         />

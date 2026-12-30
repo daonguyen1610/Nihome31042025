@@ -38,6 +38,10 @@ public sealed class CmActualUpdateRequest
 {
     [Required] public DateTime? ExpectedUpdatedAt { get; set; }
     [Required, Range(0, 100)] public int? ProgressPercent { get; set; }
+    /// <summary>Omitted keeps the recorded start, or today at the first report.</summary>
+    public DateOnly? ActualStart { get; set; }
+    /// <summary>Read at 100% only; omitted means today.</summary>
+    public DateOnly? ActualEnd { get; set; }
 }
 
 public sealed class CmScheduleSubmitRequest

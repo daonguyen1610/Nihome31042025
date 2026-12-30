@@ -63,7 +63,8 @@ public class ConstructionTasksController(
     public async Task<ActionResult<IReadOnlySet<int>>> AssignableUsers(
         [FromQuery] int? operationalProjectId, [FromQuery] int? designProjectId, CancellationToken ct) =>
         GetUserId() is { } userId
-            ? await this.ConstructionAssigneesAsync(projectAccess, userId, operationalProjectId, designProjectId, ct)
+            ? await this.ConstructionAssigneesAsync(projectAccess, userId, operationalProjectId, designProjectId, ct,
+                list: projectId => projectAccess.GetConstructionTaskAssigneeIdsAsync(projectId, ct))
             : Unauthorized();
 
     [HttpPost]
@@ -131,7 +132,11 @@ public class ConstructionTasksController(
         }
         catch (ConstructionTaskOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { code = ex.Code, message = ex.Message });
+        }
+        catch (CrmConcurrencyException ex)
+        {
+            return Conflict(new { message = ex.Message });
         }
     }
 
@@ -199,7 +204,7 @@ public class ConstructionTasksController(
         }
         catch (ConstructionTaskOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { code = ex.Code, message = ex.Message });
         }
     }
 

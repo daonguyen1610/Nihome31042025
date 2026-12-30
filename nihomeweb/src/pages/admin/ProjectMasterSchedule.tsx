@@ -1,6 +1,6 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { personOption, reachableWhen } from "@/lib/people";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAppSelector } from "@/store";
@@ -39,6 +39,7 @@ import {
   ScheduleProgressList,
   ScheduleProgressSummary,
   ScheduleProgressToolbar,
+  ScheduleSubPlans,
   type ScheduleRowFilter,
   type ScheduleView,
 } from "@/pages/admin/ProjectScheduleProgress";
@@ -351,6 +352,14 @@ export const ProjectMasterSchedule = ({
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [rowFilter, setRowFilter] = useState<ScheduleRowFilter>("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPlan = searchParams.get("subPlan");
+  function selectSubPlan(key: string | null) {
+    const next = new URLSearchParams(searchParams);
+    if (key) next.set("subPlan", key);
+    else next.delete("subPlan");
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  }
 
   useEffect(() => {
     setFromDate("");
@@ -436,9 +445,7 @@ export const ProjectMasterSchedule = ({
     null,
   );
   const errorRef = useRef<HTMLDivElement>(null);
-  const openPublished = useRef(
-    new URLSearchParams(window.location.search).get("view") === "progress",
-  );
+  const openPublished = useRef(searchParams.get("view") === "progress" || !!requestedPlan);
   const [emailPreview, setEmailPreview] = useState<ProjectScheduleEmailPreviewResponse | null>(
     null,
   );
@@ -565,7 +572,7 @@ export const ProjectMasterSchedule = ({
   );
   const rangeStart = invalidRange ? null : dayNumber(fromDate);
   const rangeEnd = invalidRange ? null : dayNumber(toDate);
-  const rangeItems = useMemo(() => {
+  const dateItems = useMemo(() => {
     if (rangeStart == null && rangeEnd == null) return viewItems;
     return viewItems.filter((item) => {
       const start = dayNumber(item.plannedStart);
@@ -578,6 +585,20 @@ export const ProjectMasterSchedule = ({
       );
     });
   }, [viewItems, rangeStart, rangeEnd]);
+  const subPlan = progress?.subPlans?.find((plan) => plan.key === requestedPlan);
+  const rangeItems = useMemo(() => {
+    if (!subPlan) return dateItems;
+    const keep = new Set<string>();
+    for (const item of dateItems) {
+      if (!progressRows.get(item.nodeId)?.subPlanKeys.includes(subPlan.key)) continue;
+      let id = item.nodeId;
+      while (id && !keep.has(id)) {
+        keep.add(id);
+        id = itemsById.get(id)?.parentNodeId ?? "";
+      }
+    }
+    return viewItems.filter((item) => keep.has(item.nodeId));
+  }, [dateItems, itemsById, progressRows, subPlan, viewItems]);
   const rangeProgress = useMemo(() => {
     if (!progress || rangeItems === viewItems) return progress;
     const ids = new Set(rangeItems.map((item) => item.nodeId));
@@ -612,6 +633,7 @@ export const ProjectMasterSchedule = ({
   );
   const listMode = showActual && view === "list";
   const showLateItems = () => {
+    if (subPlan) selectSubPlan(null);
     setFromDate("");
     setToDate("");
     setRowFilter("Delayed");
@@ -1863,7 +1885,7 @@ export const ProjectMasterSchedule = ({
             )}
             {schedule.publishedRevisionId != null && has(ADMIN_PERMS.constructionTasks) && (
               <Button asChild variant="outline" className="w-full sm:w-auto">
-                <Link to={`/admin/construction/cm/schedule?projectId=${projectId}`}>
+                <Link to={`/admin/construction/cm/schedule?projectId=${projectId}&tab=tasks`}>
                   {t("projectScheduleProgress.openConstruction")}
                 </Link>
               </Button>
@@ -2313,6 +2335,13 @@ export const ProjectMasterSchedule = ({
                           )}
                         </div>
                       </div>
+                      {!!progress?.subPlans?.length && (
+                        <ScheduleSubPlans
+                          plans={progress.subPlans}
+                          selected={subPlan?.key}
+                          onSelect={selectSubPlan}
+                        />
+                      )}
                       {rangeProgress && (
                         <ScheduleProgressToolbar
                           progress={rangeProgress}

@@ -294,7 +294,14 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         await ReportAllLeaves(fixture.Project);
         var workspace = await ReadJsonAsync(await Client.GetAsync(Root(fixture.Project)));
         var input = workspace.GetProperty("actualInputs").EnumerateArray().Single(x => x.GetProperty("taskId").GetInt32() == fixture.Leaf);
-        var body = new { expectedUpdatedAt = input.GetProperty("updatedAt").GetString(), progressPercent = 100 };
+        var today = workspace.GetProperty("asOfDate").Deserialize<DateOnly>();
+        var body = new
+        {
+            expectedUpdatedAt = input.GetProperty("updatedAt").GetString(),
+            progressPercent = 100,
+            actualStart = today.AddDays(-4),
+            actualEnd = today.AddDays(-1),
+        };
         await Login("PM");
         await Error(fixture.Project, $"tasks/{fixture.Leaf}/actual", body, "siteManagerRequired");
         await Login("SITE_COMMANDER");
@@ -303,12 +310,19 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
             using var invalid = await Send(fixture.Project, $"tasks/{fixture.Leaf}/actual", new { expectedUpdatedAt = body.expectedUpdatedAt, progressPercent = progress });
             invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
+        await Error(fixture.Project, $"tasks/{fixture.Leaf}/actual",
+            new { body.expectedUpdatedAt, body.progressPercent, body.actualStart, actualEnd = today.AddDays(1) }, "actualDateInvalid");
         var updated = await Post(fixture.Project, $"tasks/{fixture.Leaf}/actual", body);
         updated.GetProperty("snapshots")[0].GetProperty("actualPercent").GetDecimal().Should().Be(60m);
         using var stale = await Send(fixture.Project, $"tasks/{fixture.Leaf}/actual", new { body.expectedUpdatedAt, progressPercent = 50 });
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await WithDbAsync(db => db.ConstructionTasks.SingleAsync(x => x.Id == fixture.Leaf))).ProgressPercent.Should().Be(100);
+        var completed = await WithDbAsync(db => db.ConstructionTasks.SingleAsync(x => x.Id == fixture.Leaf));
+        completed.ProgressPercent.Should().Be(100);
+        completed.ActualStart.Should().Be(body.actualStart);
+        completed.ActualEnd.Should().Be(body.actualEnd);
         var current = updated.GetProperty("actualInputs").EnumerateArray().Single(x => x.GetProperty("taskId").GetInt32() == fixture.Leaf);
+        current.GetProperty("actualStart").Deserialize<DateOnly>().Should().Be(body.actualStart);
+        current.GetProperty("actualEnd").Deserialize<DateOnly>().Should().Be(body.actualEnd);
         var corrected = await Post(fixture.Project, $"tasks/{fixture.Leaf}/actual", new { expectedUpdatedAt = current.GetProperty("updatedAt").GetString(), progressPercent = 50 });
         corrected.GetProperty("snapshots")[0].GetProperty("actualPercent").GetDecimal().Should().Be(30m);
         var task = await WithDbAsync(db => db.ConstructionTasks.SingleAsync(x => x.Id == fixture.Leaf));

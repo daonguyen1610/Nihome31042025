@@ -78,6 +78,27 @@ test("CM groups controls into five areas and keeps linked pages on the same proj
           scenario.labels[area.labelIndex],
         );
         await expect(areaPage.getByTestId(`${area.testId}-project`)).toContainText(PROJECT_NAME);
+        if (area.path === "schedule") {
+          await expect(areaPage.getByTestId("construction-new")).toBeVisible();
+          await expect(areaPage.getByTestId("cm-schedule-setup")).toBeVisible();
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(scenario.width);
+          await areaPage
+            .getByRole("tab", { name: /^(Kiểm soát tiến độ|Progress control|进度控制|進捗管理)$/ })
+            .click();
+          await expect(areaPage.getByTestId("construction-tasks-page")).toBeVisible();
+          await expect(areaPage.getByTestId("construction-new")).toHaveCount(0);
+          await expect(
+            areaPage.getByTestId("cm-schedule-workspace").getByRole("link"),
+          ).toHaveAttribute(
+            "href",
+            `/admin/construction/cm/schedule?tab=plan&projectId=${projectId}`,
+          );
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(scenario.width);
+        }
         if (area.path === "contracts")
           await expect(page.getByTestId("cm-contracts-panel")).toBeVisible();
       }

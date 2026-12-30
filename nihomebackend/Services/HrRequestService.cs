@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -49,6 +50,7 @@ public sealed class HrRequestService(
     IPermissionService permissions,
     INotificationService notifications,
     MyWorkService myWork,
+    IProjectAccessService projectAccess,
     PendingApprovalService pending,
     UserService users,
     IAuditLogger audit,
@@ -614,9 +616,11 @@ public sealed class HrRequestService(
         var notices = new List<(IReadOnlyCollection<int> Users, string What)>();
         var managers = await HoldersAsync(ManageResignationsPermission, ct);
         var receiver = entity.HandoverUserId;
+        var movedSiteTasks = new List<ConstructionTask>();
         if (receiver is { } receiverId && (await ReceiversAsync(entity.RequesterUserId, ct)).Any(x => x.Id == receiverId))
         {
-            var moved = await MoveWorkAsync(entity, receiverId, ct);
+            movedSiteTasks = await MoveSiteTasksAsync(entity, receiverId, ct);
+            var moved = await MoveWorkAsync(entity, receiverId, ct) + movedSiteTasks.Count;
             if (moved > 0)
             {
                 // Advance the request version so a concurrent receiver change cannot save.
@@ -659,9 +663,38 @@ public sealed class HrRequestService(
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         if (entity.AccessLockedAt is not null) Audit(entity, Events.AccessLocked);
+        // Written after the commit, so a rolled-back run leaves no trace of a move.
+        foreach (var task in movedSiteTasks)
+            audit.Log("construction-task.update", EntityTypes.ConstructionTask, task.Id.ToString(CultureInfo.InvariantCulture),
+                $"Handed over task {task.TaskCode} from user #{entity.RequesterUserId} to #{task.OwnerUserId} ({entity.Code}).");
         foreach (var (userIds, what) in notices) await NotifyAsync(userIds, entity, what);
         // Tasks that cannot move and pending approvals stay on the locked account until someone reassigns them.
         if (left > 0) await NotifyAsync(managers, entity, $"đã khóa tài khoản, còn {left} việc mở cần giao lại");
+    }
+
+    /// <summary>Open site tasks move when the receiver could be given them by hand (001 FR-106).</summary>
+    private async Task<List<ConstructionTask>> MoveSiteTasksAsync(HrRequest request, int receiverId, CancellationToken ct)
+    {
+        var tasks = await db.ConstructionTasks
+            .Where(x => x.OwnerUserId == request.RequesterUserId && x.ArchivedAt == null &&
+                x.Status != ConstructionTaskStatus.Completed && x.Status != ConstructionTaskStatus.Cancelled &&
+                x.OperationalProject.Status != OperationalProjectStatus.Completed &&
+                x.OperationalProject.Status != OperationalProjectStatus.Cancelled)
+            .ToListAsync(ct);
+        var moved = new List<ConstructionTask>();
+        var finalApproverId = QuoteApprovalChain.Read(request.StepsJson)[^1].ApproverUserId;
+        foreach (var project in tasks.GroupBy(x => x.OperationalProjectId))
+        {
+            if (!(await projectAccess.GetConstructionTaskAssigneeIdsAsync(project.Key, ct)).Contains(receiverId)) continue;
+            foreach (var task in project)
+            {
+                task.OwnerUserId = receiverId;
+                task.UpdatedAt = DateTime.UtcNow;
+                task.UpdatedByUserId = finalApproverId;
+                moved.Add(task);
+            }
+        }
+        return moved;
     }
 
     /// <summary>Moves the tasks that stay valid with the receiver; the rest stay listed for reassignment by hand.</summary>

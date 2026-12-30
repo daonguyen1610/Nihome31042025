@@ -160,6 +160,22 @@ public class PermissionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task BatchRolePermission_AModuleReadRightAnswersForItsViewCodesOnly()
+    {
+        var role = new NihomeBackend.Models.Rbac.Role { Code = "SITE_READER", Name = "Site reader", IsActive = true };
+        _db.Roles.Add(role);
+        _db.SaveChanges();
+        var module = _db.Permissions.Single(p => p.Module == "construction" && p.Action == "view");
+        _db.RolePermissions.Add(new NihomeBackend.Models.Rbac.RolePermission { RoleId = role.Id, PermissionId = module.Id });
+        _db.SaveChanges();
+        var reader = AddUser("0900000096", UserRole.USER, role.Id);
+
+        Assert.Contains(reader.Id, await _svc.FilterByRolePermissionAsync([reader.Id], "construction.tasks.view"));
+        Assert.DoesNotContain(reader.Id, await _svc.FilterByRolePermissionAsync([reader.Id], "construction.tasks.manage"));
+        Assert.DoesNotContain(reader.Id, await _svc.FilterByRolePermissionAsync([reader.Id], "proc.ifc.view"));
+    }
+
+    [Fact]
     public async Task SuperAdmin_ResolvesToFullCatalog()
     {
         var sa = _db.Roles.Single(r => r.Code == SystemRoleCodes.SuperAdmin);

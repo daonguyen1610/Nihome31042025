@@ -781,7 +781,8 @@ public static class RbacSeeder
                 .Where(permissionIdByCode.ContainsKey)
                 .Where(code => !role.InitialPermissionsSeeded ||
                     !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase) &&
-                    !IsRevocableGrant(code, newGrantOnceCodes) && !IsArchiveGrantCopiedOnce(code))
+                    !IsRevocableGrant(code, newGrantOnceCodes) && !IsArchiveGrantCopiedOnce(code) &&
+                    !IsSiteTaskGrantOnce(role.Code, groupCode, code))
                 .Select(code => permissionIdByCode[code])
                 .Where(id => !existingIds.Contains(id))
                 .Select(id => new RolePermission
@@ -823,6 +824,12 @@ public static class RbacSeeder
     private static bool IsArchiveGrantCopiedOnce(string code) =>
         code is "crm.contracts.appendix-archive" or "crm.contracts.appendix-restore"
             or "crm.customers.archive" or "crm.customers.restore";
+
+    // The head of Construction got these later (005 FR-082). Existing databases get them once from the
+    // GrantConstructionHeadTaskRights migration, so an ADMIN revoke is not undone at the next start.
+    private static bool IsSiteTaskGrantOnce(string roleCode, string groupCode, string code) =>
+        roleCode == RbacRoleCodes.DepartmentHead && groupCode == RoleGroupCodes.Construction &&
+        code is "construction.tasks.manage" or "construction.tasks.archive" or "construction.tasks.restore";
 
     private static void BackfillUserRoleEntityIds(AppDbContext db)
     {

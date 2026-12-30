@@ -90,6 +90,8 @@ export interface CmSnapshot {
 }
 export interface CmActualInput {
   taskId: number;
+  actualStart: string | null;
+  actualEnd: string | null;
   progressPercent: number;
   updatedAt: string;
   progressReportedAt: string | null;
@@ -160,6 +162,8 @@ export const cmScheduleApi = {
     postIdempotent<CmScheduleWorkspace>(`${root(id)}/tasks/${input.taskId}/actual`, {
       expectedUpdatedAt: input.updatedAt,
       progressPercent,
+      actualStart: input.actualStart || undefined,
+      actualEnd: progressPercent === 100 ? input.actualEnd || undefined : undefined,
     }),
   capture: (id: number) => postIdempotent<CmSnapshot>(`${root(id)}/snapshots`, {}),
   recover: (

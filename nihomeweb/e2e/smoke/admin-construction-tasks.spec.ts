@@ -11,8 +11,7 @@ import { seededUserId } from "../fixtures/seededUsers";
  * `docker compose` stack (API is not mocked). Verifies:
  *
  *   1. SUPER_ADMIN provisions a fresh design project via the API.
- *   2. The `/admin/construction/tasks` page renders and lets us filter
- *      to that project.
+ *   2. The PM opens the schedule plan for that project.
  *   3. The "New task" dialog creates a task; the row shows up.
  *   4. The detail sheet updates progress (auto-completes at 100 %).
  *   5. Bulk archive removes selected tasks and refreshes the counts.
@@ -65,9 +64,12 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
           r.url().includes("/api/construction-tasks") &&
           r.url().includes(`operationalProjectId=${operationalProjectId}`),
       ),
-      page.goto(`${baseURL}/admin/construction/tasks?projectId=${operationalProjectId}`, {
-        waitUntil: "networkidle",
-      }),
+      page.goto(
+        `${baseURL}/admin/construction/cm/schedule?tab=plan&projectId=${operationalProjectId}`,
+        {
+          waitUntil: "networkidle",
+        },
+      ),
     ]);
     await page.evaluate(() => {
       const region = document.querySelector('[aria-label*="Notifications ("]');
@@ -97,7 +99,7 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
     // actionability wait retries until the button is stable and receives the
     // event.
     await page.getByTestId("construction-new-save").click();
-    await postResponse;
+    const { id: taskId } = await (await postResponse).json();
     await getResponse;
     // The row itself is clickable now (no dedicated "Xem chi tiết"
     // button), so we assert the row exists by scoping to its testid.
@@ -106,12 +108,23 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
     });
     await expect(createdRow).toBeVisible();
 
-    // ---------- 4. Open detail sheet + push progress to 100 (auto-completes) ----------
+    // Control opens the same task in the plan for editing.
+    await page.getByRole("tab", { name: "Kiểm soát tiến độ" }).click();
     await createdRow.click();
+    await expect(page.getByTestId("construction-new")).toHaveCount(0);
+    await expect(page.getByTestId("construction-detail-save")).toHaveCount(0);
+    await expect(page.getByTestId("record-archive")).toHaveCount(0);
+    await page.getByRole("link", { name: "Mở trong Kế hoạch tiến độ" }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`tab=plan&projectId=${operationalProjectId}&taskId=${taskId}$`),
+    );
+
+    // ---------- 4. Push progress to 100 (auto-completes) ----------
     await expect(page.getByTestId("construction-detail-save")).toBeVisible();
     // Set actual end date so the auto-complete rule fires.
-    await page.locator('input[type="date"]').nth(2).fill(today); // actualStart
-    await page.locator('input[type="date"]').nth(3).fill(plusDays(1)); // actualEnd
+    const dates = page.getByRole("dialog").locator('input[type="date"]');
+    await dates.nth(2).fill(today); // actualStart
+    await dates.nth(3).fill(plusDays(1)); // actualEnd
     await page.getByTestId("construction-progress-slider").fill("100");
     // The save button lives at the bottom of a tall sheet. Scroll it into view
     // and click normally: the sheet animates in, so a forced click can fire at
