@@ -15,6 +15,8 @@ public static class CashFlowWorkbook
     {
         ["Receipt"] = "Thu",
         ["ReceiptReversal"] = "Đảo khoản thu",
+        ["ReceiptFine"] = "Thu tiền phạt thầu phụ",
+        ["ReceiptFineReversal"] = "Đảo thu tiền phạt thầu phụ",
         ["Payment"] = "Chi",
         ["PaymentReversal"] = "Đảo khoản chi",
     };

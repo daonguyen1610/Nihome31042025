@@ -46,6 +46,9 @@ public sealed class HseFineLedgerTests
         HseFineActionRequest request)
     {
         request.RowVersion = CrmConcurrency.Encode(fine.RowVersion);
+        if (action is HseFineAction.Collect or HseFineAction.Reverse)
+            request.BookedOn ??= DateOnly.FromDateTime(DateTime.UtcNow);
+        if (action == HseFineAction.Collect) request.Reference ??= "PT-01";
         var service = new HseFineService(db, Mock.Of<IPermissionService>(), Mock.Of<IProjectAccessService>());
         return service.ActAsync(1, fine.HseViolationId, fine.Id, action, request, 3, 3, default);
     }

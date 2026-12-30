@@ -16,7 +16,14 @@ import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatDate, formatDateTime, formatMoney, todayIsoDate } from "@/lib/displaySettings";
+import {
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  getDisplaySettings,
+  todayIsoDate,
+  toDateTimeLocalValue,
+} from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { randomId } from "@/lib/randomId";
 import {
@@ -40,6 +47,8 @@ type Field =
   | "reason"
   | "notifiedOn"
   | "replyDueOn"
+  | "bookedOn"
+  | "reference"
   | "document";
 
 const FINE_TONES: Record<string, StatusTone> = {
@@ -62,8 +71,8 @@ const FIELDS: Record<FormAction, Field[]> = {
   consent: ["document"],
   dispute: ["reason"],
   resolve: ["amount", "document"],
-  collect: ["amount", "document"],
-  reverse: ["reason"],
+  collect: ["amount", "bookedOn", "reference", "document"],
+  reverse: ["bookedOn", "reason"],
 };
 
 const emptyValues = () => ({
@@ -74,6 +83,9 @@ const emptyValues = () => ({
   amount: 0,
   approverId: "",
   reason: "",
+  bookedOn: todayIsoDate(),
+  reference: "",
+  rate: getDisplaySettings().usdVndRate,
   notifiedOn: todayIsoDate(),
   replyDueOn: "",
   documentId: "",
@@ -178,6 +190,10 @@ export function HseFinePanel({
         await adminApi.actOnHseFine(projectId, record.id, fine.id, action as HseFineAction, {
           rowVersion: fine.rowVersion,
           collectionId: form.collection?.id,
+          bookedOn: FIELDS[action].includes("bookedOn") ? values.bookedOn : undefined,
+          reference: action === "collect" ? values.reference.trim() : undefined,
+          exchangeRateToVnd:
+            action === "collect" && fine.currency !== "VND" ? values.rate || undefined : undefined,
           approverUserId: values.approverId ? Number(values.approverId) : undefined,
           reason: values.reason || undefined,
           notifiedOn: action === "notify" ? values.notifiedOn : undefined,
@@ -244,7 +260,19 @@ export function HseFinePanel({
   const repeatNotice = form?.action === "notify" && !!form.fine?.notifiedOn;
   const fields: Field[] = form ? FIELDS[form.action] : [];
   const required: Field[] = repeatNotice ? [...fields, "reason"] : fields;
+  const collectedOn = form?.collection
+    ? form.collection.bookedOn ?? toDateTimeLocalValue(form.collection.createdAt).slice(0, 10)
+    : undefined;
+  const today = todayIsoDate();
+  const fieldLabel = (field: Field) => {
+    if (field === "bookedOn")
+      return t(form?.collection ? "cashFlow.field.reversedOn" : "cashFlow.field.receivedOn");
+    if (field === "reference") return t("cashFlow.field.reference");
+    return t(`hse.fine.field.${field}`);
+  };
   const missing = required.find((field) => {
+    if (field === "bookedOn")
+      return !values.bookedOn || values.bookedOn > today || values.bookedOn < (collectedOn ?? "");
     if (field === "contract") return !values.contractId;
     if (field === "approver") return !values.approverId;
     if (field === "document") return !values.documentId;
@@ -253,6 +281,18 @@ export function HseFinePanel({
     if (field === "amount") return form?.action !== "resolve" && values.amount <= 0;
     return !values[field].trim();
   });
+
+  const fieldMessage = (field: Field) => {
+    if (field === "bookedOn" && collectedOn)
+      return t("cashFlow.error.CASH_REVERSAL_DATE_INVALID", { from: formatDate(collectedOn, lang) });
+    if (field === "bookedOn") return t("hse.fine.error.RECEIPT_DATE");
+    if (field === "reference") return t("hse.fine.error.RECEIPT_REFERENCE");
+    if (field === "reason" && form?.collection)
+      return t("cashFlow.error.CASH_REVERSAL_REASON_INVALID");
+    if (field === "reason") return t("hse.fine.error.REASON");
+    if (field === "contract" && !contracts.length) return t("hse.fine.error.CONTRACT");
+    return t("hse.fine.completeField", { field: fieldLabel(field) });
+  };
 
   // The label and its control share `id`, which the field label check reads.
   const control = (field: Field, id: string) => {
@@ -324,13 +364,22 @@ export function HseFinePanel({
             )}
           </div>
         );
+      case "reference":
+        return (
+          <Input
+            id={id}
+            maxLength={100}
+            value={values.reference}
+            onChange={(event) => set({ reference: event.target.value })}
+          />
+        );
       case "penaltyClause":
       case "deductionClause":
       case "reason":
         return (
           <Textarea
             id={id}
-            maxLength={2000}
+            maxLength={form?.action === "reverse" ? 500 : 2000}
             value={values[field]}
             onChange={(event) => set({ [field]: event.target.value })}
           />
@@ -351,6 +400,8 @@ export function HseFinePanel({
           <Input
             id={id}
             type="date"
+            min={field === "bookedOn" ? collectedOn : undefined}
+            max={field === "bookedOn" ? today : undefined}
             value={values[field]}
             onChange={(event) => set({ [field]: event.target.value })}
           />
@@ -365,8 +416,7 @@ export function HseFinePanel({
         <p className="text-sm text-muted-foreground">
           {t("hse.fine.collectLimit", {
             amount: formatMoney(form.fine.available, form.fine.currency),
-          })}{" "}
-          {t("hse.fine.cashFlowExclusion")}
+          })}
         </p>
       )}
       {repeatNotice && (
@@ -380,7 +430,7 @@ export function HseFinePanel({
       )}
       {required.map((field) => {
         const id = `hse-fine-${record.id}-${field}`;
-        const label = t(`hse.fine.field.${field}`);
+        const label = fieldLabel(field);
         return (
           <div key={field} className="space-y-1.5">
             <Label htmlFor={id}>
@@ -390,6 +440,17 @@ export function HseFinePanel({
               *
             </Label>
             {control(field, id)}
+            {field === "reference" && currency !== "VND" && (
+              <div className="space-y-1.5 pt-1.5">
+                <Label htmlFor={`${id}-rate`}>{t("cashFlow.field.rate")}</Label>
+                <MoneyInput
+                  id={`${id}-rate`}
+                  decimalScale={6}
+                  value={values.rate}
+                  onChange={(rate) => set({ rate })}
+                />
+              </div>
+            )}
             {field === "maximumAmount" && (
               <p className="text-xs text-muted-foreground">{t("hse.fine.maximumHint")}</p>
             )}
@@ -403,11 +464,7 @@ export function HseFinePanel({
       )}
       {missing && !error && (
         <p role="status" className="text-sm text-muted-foreground">
-          {missing === "reason"
-            ? t("hse.fine.error.REASON")
-            : missing === "contract" && !contracts.length
-              ? t("hse.fine.error.CONTRACT")
-              : t("hse.fine.completeField", { field: t(`hse.fine.field.${missing}`) })}
+          {fieldMessage(missing)}
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
@@ -527,6 +584,14 @@ export function HseFinePanel({
                     {t(`hse.fine.event.${event.action}`)}
                     {event.reversed && <strong> · {t("hse.fine.reversed")}</strong>}
                     {event.amount != null && ` · ${formatMoney(event.amount, fine.currency)}`}
+                    {(event.action === "Collect" || event.action === "Reverse") && (
+                      <span className="block">
+                        {event.bookedOn
+                          ? formatDate(event.bookedOn, lang)
+                          : t("cashFlow.unverified")}
+                        {event.reference && ` · ${event.reference}`}
+                      </span>
+                    )}
                     {event.documentId != null && (
                       <span className="block">{fileNames.get(event.documentId)}</span>
                     )}

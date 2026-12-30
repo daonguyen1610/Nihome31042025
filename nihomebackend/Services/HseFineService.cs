@@ -269,7 +269,15 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
                     x.DocumentId == request.DocumentId &&
                     !HseFineLedger.Reversed(fine, x)))
                     throw new HseViolationOperationException("Chứng từ này đã ghi thu.", "HSE_FINE_RECEIPT_USED");
+                if (request.BookedOn is not { } received || received > today)
+                    throw new HseViolationOperationException("Chọn ngày thu không sau hôm nay.", "HSE_FINE_RECEIPT_DATE");
+                if (request.Reference?.Trim() is not { Length: > 0 and <= 100 } reference)
+                    throw new HseViolationOperationException("Nhập số chứng từ từ 1 đến 100 ký tự.", "HSE_FINE_RECEIPT_REFERENCE");
+                await CashRules.EnsureOpenAsync(db, received, ct);
                 entry.Amount = amount;
+                entry.BookedOn = received;
+                entry.Reference = reference;
+                entry.ExchangeRateToVnd = await CashRules.RateAsync(db, fine.Currency, request.ExchangeRateToVnd, ct);
                 break;
             case HseFineAction.Reverse when fine.Status == HseFineStatus.Approved &&
                 fine.HseViolation.Status != HseViolationStatus.Cancelled:
@@ -279,8 +287,16 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
                     throw new HseViolationOperationException(
                         "Chọn khoản thu riêng chưa đảo trong lịch sử.",
                         "HSE_FINE_COLLECTION_INVALID");
+                if (request.BookedOn is not { } reversedOn)
+                    throw new HseViolationOperationException("Chọn ngày đảo.", "HSE_FINE_REVERSAL_DATE");
+                var collectedOn = collection.BookedOn ??
+                    CashRules.LocalDate(collection.CreatedAt, await DisplaySettings.ZoneAsync(db, ct));
+                entry.Reason = await CashRules.ReversalReasonAsync(db, new(reversedOn, entry.Reason, null), collectedOn, ct);
                 entry.Amount = -collection.Amount;
                 entry.DocumentId = collection.DocumentId;
+                entry.BookedOn = reversedOn;
+                entry.Reference = collection.Reference;
+                entry.ExchangeRateToVnd = collection.ExchangeRateToVnd;
                 fine.HseViolation.UpdatedAt = entry.CreatedAt;
                 fine.HseViolation.UpdatedByUserId = userId;
                 break;
@@ -345,5 +361,8 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
                 e.PaymentRequestId,
                 e.RevisionNumber,
                 e.PaymentRequest is null ? null : e.PaymentRequest.RevisionNumber != e.RevisionNumber
-                    ? "Superseded" : e.PaymentRequest.Status.ToString())).ToList());
+                    ? "Superseded" : e.PaymentRequest.Status.ToString(),
+                e.BookedOn,
+                e.Reference,
+                e.ExchangeRateToVnd)).ToList());
 }

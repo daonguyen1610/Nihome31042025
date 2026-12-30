@@ -404,6 +404,9 @@ const CODED_ERRORS: Record<string, string> = {
   HSE_FINE_CONSENT: "hse.fine.error.CONSENT",
   HSE_FINE_NOTICE_LOCKED: "hse.fine.error.NOTICE_LOCKED",
   HSE_FINE_COLLECTION_INVALID: "hse.fine.error.COLLECTION_INVALID",
+  HSE_FINE_RECEIPT_DATE: "hse.fine.error.RECEIPT_DATE",
+  HSE_FINE_RECEIPT_REFERENCE: "hse.fine.error.RECEIPT_REFERENCE",
+  HSE_FINE_REVERSAL_DATE: "hse.fine.error.REVERSAL_DATE",
   HSE_FINE_RECEIPT_USED: "hse.fine.error.RECEIPT_USED",
   HSE_FINE_OPEN: "hse.fine.error.CANCEL_VIOLATION",
   HSE_FINE_LINKED: "hse.fine.error.LINKED",
@@ -556,7 +559,9 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   const nested =
     "params" in data && data.params && typeof data.params === "object"
       ? (data.params as Record<string, unknown>)
-      : {};
+      : "values" in data && data.values && typeof data.values === "object"
+        ? (data.values as Record<string, unknown>)
+        : {};
   // The IFC endpoints send their context beside the code, not under params.
   const raw: Record<string, unknown> = /^(IFC_|APPROVAL_NO_HOLDER)/.test(data.code)
     ? { ...(data as Record<string, unknown>), ...nested }

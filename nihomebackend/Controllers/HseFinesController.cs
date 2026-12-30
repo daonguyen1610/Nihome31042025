@@ -145,6 +145,10 @@ public sealed class HseFinesController(IHseFineService service, IProjectAccessSe
             return StatusCode(ex.Code is "HSE_FINE_NOT_APPROVER" or "HSE_FINE_FORBIDDEN" ? 403 : 400,
                 new { code = ex.Code, message = ex.Message });
         }
+        catch (FinanceOperationException ex)
+        {
+            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, values = ex.Values });
+        }
         catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
         {
             return Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage });

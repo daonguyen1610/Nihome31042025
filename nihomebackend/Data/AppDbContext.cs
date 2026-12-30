@@ -4178,6 +4178,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.Reason).HasMaxLength(2000);
             b.Property(x => x.Amount).HasPrecision(18, 2);
             b.Property(x => x.PaymentAmount).HasPrecision(18, 2);
+            b.Property(x => x.Reference).HasMaxLength(100);
+            b.Property(x => x.ExchangeRateToVnd).HasPrecision(18, 6);
             b.HasOne(x => x.HseFine).WithMany(x => x.Events).HasForeignKey(x => x.HseFineId);
             b.HasOne(x => x.PaymentRequest).WithMany(x => x.FineAllocations)
                 .HasForeignKey(x => x.PaymentRequestId).OnDelete(DeleteBehavior.Restrict);

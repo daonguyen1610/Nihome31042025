@@ -74,7 +74,10 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
             .SelectMany(report => report.Transactions.Select(line => (report.Project, Line: line)))
             .Where(x => x.Line.Date >= from && x.Line.Date <= to && !x.Line.Unverified)
             .ToList();
-        var contractIds = lines.Where(x => IsReceipt(x.Line)).Select(x => x.Line.ContractId).Distinct().ToArray();
+        var fineContractIds = lines.Where(x => IsFine(x.Line)).Select(x => x.Line.ContractId).Distinct().ToArray();
+        var fineVendorTaxes = await db.Contracts.AsNoTracking().Where(x => fineContractIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Vendor!.TaxCode }).ToDictionaryAsync(x => x.Id, x => x.TaxCode, ct);
+        var contractIds = lines.Where(x => IsReceipt(x.Line) && !IsFine(x.Line)).Select(x => x.Line.ContractId).Distinct().ToArray();
         var customerTaxes = await db.Contracts.AsNoTracking().Where(x => contractIds.Contains(x.Id))
             .Select(x => new { x.Id, x.Customer.TaxId }).ToDictionaryAsync(x => x.Id, x => x.TaxId, ct);
         var requestIds = lines.Where(x => !IsReceipt(x.Line)).Select(x => x.Line.SourceId).Distinct().ToArray();
@@ -90,6 +93,8 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
             {
                 "Receipt" => "Thu",
                 "ReceiptReversal" => "Đảo khoản thu",
+                "ReceiptFine" => "Thu tiền phạt thầu phụ",
+                "ReceiptFineReversal" => "Đảo thu tiền phạt thầu phụ",
                 "Payment" => "Chi",
                 _ => "Đảo khoản chi",
             };
@@ -98,7 +103,8 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
             var number = reversal ? line.SourceCode + ReversalSuffix : line.SourceCode;
             var subject = reversal ? $"{kind} số {line.SourceCode}" : kind;
             return new AccountingVoucher(receipt, line.Date, number, kind, line.Counterparty,
-                receipt ? customerTaxes[line.ContractId] : request!.TaxCode, line.ContractNumber,
+                IsFine(line) ? fineVendorTaxes[line.ContractId]
+                    : receipt ? customerTaxes[line.ContractId] : request!.TaxCode, line.ContractNumber,
                 request?.SupplierInvoiceNumber, x.Project.ProjectCode, x.Project.ProjectName,
                 $"{subject} theo hợp đồng {line.ContractNumber}", line.Amount, line.Currency,
                 line.ExchangeRateToVnd, line.AmountVnd);
@@ -109,7 +115,50 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
 
     private sealed record Source(int ProjectId, int ContractId, string ContractNumber, string Counterparty,
         int Id, string Code, decimal Amount, string Currency, decimal Rate, DateOnly? BookedOn,
-        DateTime? PaidAt, DateOnly? ReversedOn, bool Unverified, bool Incoming);
+        DateTime? PaidAt, DateOnly? ReversedOn, bool Unverified, bool Incoming)
+    {
+        public bool Fine { get; init; }
+    }
+
+    // A separate fine collection is money received (007 FR-050a). A withheld fine already lowers the payment.
+    private async Task<List<Source>> FineSourcesAsync(int[] projectIds, TimeZoneInfo zone, CancellationToken ct)
+    {
+        var events = await db.HseFineEvents.AsNoTracking()
+            .Where(x => (x.Action == HseFineAction.Collect || x.Action == HseFineAction.Reverse) &&
+                x.HseFine.Contract.OperationalProjectId.HasValue &&
+                projectIds.Contains(x.HseFine.Contract.OperationalProjectId.Value))
+            .Select(x => new
+            {
+                x.Id,
+                x.HseFineId,
+                x.Action,
+                x.DocumentId,
+                x.Amount,
+                x.BookedOn,
+                x.CreatedAt,
+                x.Reference,
+                x.ExchangeRateToVnd,
+                ProjectId = x.HseFine.Contract.OperationalProjectId!.Value,
+                x.HseFine.ContractId,
+                x.HseFine.Contract.ContractNumber,
+                VendorName = x.HseFine.Contract.Vendor!.CompanyName,
+                x.HseFine.Currency,
+                x.HseFine.HseViolationId,
+                ViolationCode = x.HseFine.HseViolation.Code
+            }).ToListAsync(ct);
+        var reversals = events.Where(x => x.Action == HseFineAction.Reverse).ToLookup(x => (x.HseFineId, x.DocumentId));
+        return events.Where(x => x.Action == HseFineAction.Collect).Select(x =>
+        {
+            // The same pairing as HseFineLedger.Reversed: the first later reversal of the same receipt file.
+            var reversal = reversals[(x.HseFineId, x.DocumentId)].Where(r => r.Id > x.Id).MinBy(r => r.Id);
+            // An entry from before FR-050a has only its entry time, so it stays unverified and out of the export.
+            return new Source(x.ProjectId, x.ContractId, x.ContractNumber, x.VendorName, x.HseViolationId,
+                x.Reference ?? x.ViolationCode, x.Amount ?? 0m, x.Currency, x.ExchangeRateToVnd ?? 0m, x.BookedOn,
+                x.CreatedAt, reversal == null ? null : reversal.BookedOn ?? CashRules.LocalDate(reversal.CreatedAt, zone),
+                x.BookedOn == null, true)
+            { Fine = true };
+        }).ToList();
+    }
 
     private async Task<List<CashFlowReport>> ReportsAsync(int? projectId, int year, int userId, CancellationToken ct)
     {
@@ -135,6 +184,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
             .Select(x => new Source(x.Contract.OperationalProjectId!.Value, x.ContractId, x.Contract.ContractNumber,
                 x.Vendor.CompanyName, x.Id, x.Code, x.InvoiceAmount - x.FineDeduction, x.Currency, x.ExchangeRateToVnd ?? 0m,
                 x.PaidOn, x.PaidAt, x.ReversedOn, false, false)).ToListAsync(ct));
+        sources.AddRange(await FineSourcesAsync(ids, zone, ct));
         var usdRate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         var byProject = sources.ToLookup(x => x.ProjectId);
         var result = new List<CashFlowReport>();
@@ -169,7 +219,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
     private static IEnumerable<CashFlowTransaction> Movements(Source source, TimeZoneInfo zone, DateOnly? balanceDate)
     {
         var date = source.BookedOn ?? CashRules.LocalDate(source.PaidAt!.Value, zone);
-        var kind = source.Incoming ? "Receipt" : "Payment";
+        var kind = source.Fine ? "ReceiptFine" : source.Incoming ? "Receipt" : "Payment";
         CashFlowTransaction Line(DateOnly on, string type, decimal amount) =>
             new(on, type, amount, source.Currency, source.Rate,
                 Math.Round(amount * source.Rate, 0, MidpointRounding.AwayFromZero), source.Counterparty,
@@ -179,7 +229,9 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
         if (source.ReversedOn is DateOnly reversed) yield return Line(reversed, kind + "Reversal", -source.Amount);
     }
 
-    private static bool IsReceipt(CashFlowTransaction line) => line.Kind is "Receipt" or "ReceiptReversal";
+    private static bool IsReceipt(CashFlowTransaction line) => line.Kind.StartsWith("Receipt", StringComparison.Ordinal);
+
+    private static bool IsFine(CashFlowTransaction line) => line.Kind.StartsWith("ReceiptFine", StringComparison.Ordinal);
 
     private static CashFlowTotals Totals(decimal? opening, List<CashFlowTransaction> lines)
     {

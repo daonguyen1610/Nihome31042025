@@ -1346,6 +1346,8 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         result.GetProperty("eligible").GetBoolean().Should().BeFalse();
     }
 
+    private static string BookedToday() => DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
     [Fact]
     public async Task HseFine_SeparateCollectionChecksAvailableBalanceAndReceipt()
     {
@@ -1358,6 +1360,8 @@ public sealed class FinanceControllerTests : IntegrationTestBase
             rowVersion = Version(fine),
             documentId = receipt,
             amount = 100m,
+            bookedOn = BookedToday(),
+            reference = "PT-01",
         });
         fine.GetProperty("received").GetDecimal().Should().Be(100m);
         fine.GetProperty("available").GetDecimal().Should().Be(200m);
@@ -1367,7 +1371,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
             using var response = await SendAsync(
                 HttpMethod.Post,
                 $"{path}/collect",
-                new { rowVersion = Version(fine), documentId, amount });
+                new { rowVersion = Version(fine), documentId, amount, bookedOn = BookedToday(), reference = "PT-02" });
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be(code);
         }
@@ -1383,7 +1387,14 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         fine = await Post($"{path}/decision", new { rowVersion = Version(fine), approved = true });
         await Login(ConstructionHead);
         var receipt = await Upload(url, "receipt.pdf");
-        object Collect() => new { rowVersion = Version(fine), documentId = receipt, amount = 300m };
+        object Collect() => new
+        {
+            rowVersion = Version(fine),
+            documentId = receipt,
+            amount = 300m,
+            bookedOn = BookedToday(),
+            reference = "PT-01",
+        };
         using var denied = await SendAsync(HttpMethod.Post, $"{path}/collect", Collect());
         denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
@@ -1393,7 +1404,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         fine = await Post($"{path}/collect", Collect());
         fine.GetProperty("status").GetString().Should().Be("Collected");
         var collectionId = fine.GetProperty("events").EnumerateArray().Last().GetProperty("id").GetInt32();
-        object Reverse() => new { rowVersion = Version(fine), collectionId, reason = "Wrong receipt" };
+        object Reverse() => new { rowVersion = Version(fine), collectionId, reason = "Wrong receipt", bookedOn = BookedToday() };
         using var forbidden = await SendAsync(HttpMethod.Post, $"{path}/reverse", Reverse());
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 

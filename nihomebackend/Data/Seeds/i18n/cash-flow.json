@@ -35,6 +35,8 @@
   {"key":"cashFlow.documentsMonth","category":"cashFlow","vi":"Chứng từ {month}","en":"Documents in {month}","zh":"{month}单据","ja":"{month}の伝票"},
   {"key":"cashFlow.kind.Receipt","category":"cashFlow","vi":"Thu","en":"Money in","zh":"收款","ja":"入金"},
   {"key":"cashFlow.kind.ReceiptReversal","category":"cashFlow","vi":"Đảo khoản thu","en":"Receipt reversed","zh":"收款冲销","ja":"入金取消"},
+  {"key":"cashFlow.kind.ReceiptFine","category":"cashFlow","vi":"Thu tiền phạt thầu phụ","en":"Subcontractor fine received","zh":"收取分包商罚款","ja":"下請業者の違約金入金"},
+  {"key":"cashFlow.kind.ReceiptFineReversal","category":"cashFlow","vi":"Đảo thu tiền phạt thầu phụ","en":"Subcontractor fine receipt reversed","zh":"冲销分包商罚款收款","ja":"下請業者の違約金入金取消"},
   {"key":"cashFlow.kind.Payment","category":"cashFlow","vi":"Chi","en":"Money out","zh":"付款","ja":"出金"},
   {"key":"cashFlow.kind.PaymentReversal","category":"cashFlow","vi":"Đảo khoản chi","en":"Payment reversed","zh":"付款冲销","ja":"出金取消"},
   {"key":"cashFlow.unverified","category":"cashFlow","vi":"Chưa xác minh","en":"Unverified","zh":"未核实","ja":"未確認"},

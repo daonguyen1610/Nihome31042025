@@ -129,9 +129,7 @@ const CashFlowPage = () => {
             </div>
           }
         />
-        <p className="text-sm text-muted-foreground">
-          {t("cashFlow.basis")} {t("hse.fine.cashFlowExclusion")}
-        </p>
+        <p className="text-sm text-muted-foreground">{t("cashFlow.basis")}</p>
 
         {error ? (
           <PageError message={error} onRetry={() => void load()} />
@@ -340,8 +338,12 @@ const ProjectCashFlow = ({
           <PageEmpty message={t("cashFlow.noTransactions")} />
         ) : (
           <ul className="divide-y rounded-xl border bg-card">
-            {documents.map((line) => (
-              <DocumentLine key={`${line.kind}-${line.sourceId}`} line={line} />
+            {documents.map((line, index) => (
+              <DocumentLine
+                key={`${line.kind}-${line.sourceId}-${index}`}
+                line={line}
+                projectId={project.projectId}
+              />
             ))}
           </ul>
         )}
@@ -361,22 +363,25 @@ const ProjectCashFlow = ({
   );
 };
 
-const sourceLink = (line: CashFlowTransaction): string =>
-  line.kind.startsWith("Receipt")
-    ? `/admin/contracts/${line.contractId}?tab=schedule`
-    : `/admin/finance-control?tab=payments&request=${encodeURIComponent(line.sourceCode)}`;
-
-const DocumentLine = ({ line }: { line: CashFlowTransaction }) => {
+const DocumentLine = ({ line, projectId }: { line: CashFlowTransaction; projectId: number }) => {
   const { t, lang } = useI18n();
   const { has } = usePermissions();
-  const canOpen = line.kind.startsWith("Receipt") || has(ADMIN_PERMS.financePayments);
+  const fine = line.kind.startsWith("ReceiptFine");
+  const canOpen = fine
+    ? has(ADMIN_PERMS.constructionHse)
+    : line.kind.startsWith("Receipt") || has(ADMIN_PERMS.financePayments);
+  const sourceLink = fine
+    ? `/admin/construction/hse?projectId=${projectId}&violationId=${line.sourceId}`
+    : line.kind.startsWith("Receipt")
+      ? `/admin/contracts/${line.contractId}?tab=schedule`
+      : `/admin/finance-control?tab=payments&request=${encodeURIComponent(line.sourceCode)}`;
   return (
     <li className="flex flex-col gap-1 p-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         <p className="break-words font-medium">
           {t(`cashFlow.kind.${line.kind}`)} ·{" "}
           {canOpen ? (
-            <Link className="text-primary underline-offset-2 hover:underline" to={sourceLink(line)}>
+            <Link className="text-primary underline-offset-2 hover:underline" to={sourceLink}>
               {line.sourceCode}
             </Link>
           ) : (
