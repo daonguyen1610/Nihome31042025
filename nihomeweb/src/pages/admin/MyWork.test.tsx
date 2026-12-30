@@ -128,6 +128,19 @@ it("explains assigning to a viewer who may not assign", async () => {
   expect(screen.getByRole("link", { name: "myWork.assign.openPackages" })).toBeTruthy();
 });
 
+it("reads a finished task nobody verifies as completed", async () => {
+  get.mockResolvedValue({
+    data: {
+      today: "2026-12-31",
+      dueSoonDays: 3,
+      items: [{ ...item, status: "Completed", progressPercent: 100 }],
+    },
+  });
+  open("/admin/my-work", ADMIN_PERMS.workPackages);
+
+  expect(await screen.findByText(/workPackages\.status\.Completed/)).toBeTruthy();
+});
+
 it("shows the daily report as a section", async () => {
   open("/admin/my-work?tab=manage&section=report", ADMIN_PERMS.workPackages);
 
