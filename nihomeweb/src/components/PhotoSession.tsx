@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
+import { isBlocked } from "@/lib/offline/queue";
 import { changes, currentOwner, pending } from "@/lib/offline/store";
 import { reviewAccess, stopSync, sync } from "@/lib/offline/sync";
 import { usePhotos } from "@/lib/offline/usePhotos";
+import { queryClient } from "@/lib/queryClient";
 import { tokenUserId } from "@/lib/session";
+import { PendingPhoto } from "@/pages/admin/construction/PunchPhotos";
 import { store, useAppDispatch, useAppSelector } from "@/store";
 import { logoutThunk } from "@/store/authSlice";
 
@@ -17,28 +20,43 @@ export function PhotoSummary() {
   const oldest = rows[0]?.created;
   useEffect(() => {
     if (!oldest) return;
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, [oldest]);
   if (!other && !oldest) return null;
+  const minutes = Math.max(0, Math.floor((now - (oldest ?? now)) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  const ageKey = days ? "offline.oldestDays" : hours ? "offline.oldestHours" : "offline.oldest";
+  const summary = t(ageKey, { count: rows.length, minutes, hours, days });
+  const blocked = rows.filter(isBlocked);
+  const first = rows.find((photo) => !isBlocked(photo));
 
   return (
-    <div className="mb-4 space-y-1 text-sm" role="status">
-      {oldest && (
+    <div className="mb-4 space-y-1 text-sm">
+      {first ? (
         <Link
           className="block font-medium underline"
-          to={`/admin/construction/bch/qa-qc?tab=punchlist&projectId=${rows[0].projectId}`}
+          to={`/admin/construction/bch/qa-qc?tab=punchlist&projectId=${first.projectId}`}
         >
-          {t("offline.oldest", {
-            count: rows.length,
-            minutes: Math.max(0, Math.floor((now - oldest) / 60_000)),
-          })}
+          {summary}
         </Link>
+      ) : oldest ? (
+        <p role="status">{summary}</p>
+      ) : null}
+      {blocked.length > 0 && (
+        <ul className="divide-y">
+          {blocked.map((photo) => (
+            <PendingPhoto key={photo.operationId} photo={photo} />
+          ))}
+        </ul>
       )}
-      {rows.some((row) => row.issue === "offline.accessLost") && (
-        <p className="text-destructive">{t("offline.accessLost")}</p>
+      {other && (
+        <p role="status" data-testid="other-work">
+          {t("offline.otherAccount")}
+        </p>
       )}
-      {other && <p data-testid="other-work">{t("offline.otherAccount")}</p>}
     </div>
   );
 }
@@ -46,12 +64,24 @@ export function PhotoSummary() {
 export function PhotoSession() {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const admin = pathname === "/admin" || pathname.startsWith("/admin/");
   const dispatch = useAppDispatch();
   const { user, accessToken } = useAppSelector((state) => state.auth);
   const userId = user?.userId;
   const owner = tokenUserId(accessToken ?? "");
   const [warning, setWarning] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!admin || !userId || !import.meta.env.PROD) return;
+    const manifest = document.createElement("link");
+    manifest.rel = "manifest";
+    manifest.href = "/manifest.webmanifest";
+    document.head.append(manifest);
+    void navigator.serviceWorker?.register("/sw.js").catch(() => undefined);
+    return () => manifest.remove();
+  }, [admin, userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -62,10 +92,12 @@ export function PhotoSession() {
     };
     send();
     window.addEventListener("online", send);
+    window.addEventListener("offline", stopSync);
     document.addEventListener("visibilitychange", send);
     return () => {
       stopSync();
       window.removeEventListener("online", send);
+      window.removeEventListener("offline", stopSync);
       document.removeEventListener("visibilitychange", send);
     };
   }, [userId]);
@@ -87,6 +119,7 @@ export function PhotoSession() {
     setWarning(false);
     stopSync();
     void dispatch(logoutThunk());
+    if (!admin && pathname !== "/forbidden" && pathname !== "/my-profile") return;
     navigate(navigator.onLine ? "/login" : "/admin/construction/bch/qa-qc?tab=punchlist", {
       replace: true,
     });
@@ -95,25 +128,23 @@ export function PhotoSession() {
   async function trySending() {
     if (busy) return;
     setBusy(true);
-    try {
-      if (owner && (await pending(owner)).rows.length) {
-        // A stalled network must not trap a shared device in the signed-in account.
-        if (userId)
-          await Promise.race([sync(userId), new Promise((resolve) => setTimeout(resolve, 2000))]);
-        if ((await pending(owner)).rows.length) {
-          setWarning(true);
-          return;
-        }
-      }
-    } catch {
-      if ("indexedDB" in window) {
-        setWarning(true);
-        return;
-      }
-    } finally {
-      setBusy(false);
+    // Bound both storage reads as well as sync. Keep a known queue on a failed recheck.
+    const timeout = () => new Promise<null>((resolve) => window.setTimeout(resolve, 2000, null));
+    const read = () => Promise.race([pending(owner), timeout()]).catch(() => null);
+    const cached = queryClient.getQueryData<Awaited<ReturnType<typeof pending>>>([
+      "offline-punch",
+      owner,
+    ]);
+    const queue = owner ? ((await read()) ?? cached) : null;
+    let remaining = queue ? queue.rows.length > 0 : warning;
+    if (remaining && userId && navigator.onLine) {
+      await Promise.race([sync(userId), timeout()]).catch(() => undefined);
+      const after = await read();
+      if (after) remaining = after.rows.length > 0;
     }
-    signOut();
+    setBusy(false);
+    if (remaining) setWarning(true);
+    else signOut();
   }
 
   useEffect(() => {

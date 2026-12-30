@@ -2104,13 +2104,17 @@ Người thấy được lỗi, có quyền quản lý (`construction.punch.mana
 
 **Chụp ảnh Punch khi mất mạng**
 
-1. Khi có mạng, mở Nicon qua HTTPS. Cài ứng dụng từ trình đơn trình duyệt. Trên iPhone, chọn **Chia sẻ → Thêm vào MH chính**, rồi mở Nicon từ màn hình chính.
-2. Đăng nhập bằng tài khoản có quyền xem và quản lý lỗi. Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Punchlist**, chọn Dự án rồi bấm **Chuẩn bị Dự án để chụp ảnh**. Kiểm tra tên Dự án, giờ cập nhật và dòng **Sẵn sàng ngoại tuyến** trước khi đi đến nơi mất sóng.
+1. Khi có mạng, mở Nicon qua HTTPS. Đăng nhập bằng tài khoản có quyền xem và quản lý lỗi. Vào trang quản trị và cài ứng dụng từ trình đơn trình duyệt. Trên iPhone, chọn **Chia sẻ → Thêm vào MH chính**, rồi mở Nicon từ màn hình chính.
+2. Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Punchlist**, chọn Dự án rồi bấm **Chuẩn bị Dự án để chụp ảnh**. Kiểm tra tên Dự án, giờ cập nhật và dòng **Sẵn sàng ngoại tuyến** trước khi đi đến nơi mất sóng.
 3. Mở lại ứng dụng khi mất mạng. Chọn đúng Dự án, lỗi và lần mở. Nếu chưa có lỗi, để **Chưa gắn lỗi**. Bấm **Chụp ảnh** hoặc **Chọn ảnh**, rồi **Lưu ảnh và gửi khi có mạng**. Dùng JPG hoặc PNG tối đa 100 MB. Video, ghim bản vẽ và đổi trạng thái lỗi cần mạng.
-4. Đợi ảnh hiện **Chờ gửi** trước khi đóng ứng dụng. Kiểm tra thời gian chờ lâu nhất ở đầu trang. **Rút ảnh khỏi hàng gửi** giữ ảnh trên máy để chọn lỗi sau. Nếu không lưu được, giữ nguyên màn hình, kiểm tra bộ nhớ và thử lại.
+4. Nếu có mạng trở lại khi đang chụp hoặc đã chọn ảnh, bạn vẫn cần bấm lưu. Đợi ảnh hiện **Chờ gửi**, **Chờ chọn lỗi để gắn ảnh** hoặc thông báo máy chủ đã nhận. Đầu trang cho biết ảnh cũ nhất đã chờ bao nhiêu phút, giờ hoặc ngày. **Rút ảnh khỏi hàng gửi** giữ ảnh trên máy để chọn lỗi sau.
 5. Khi có mạng, mở Nicon và để ứng dụng chạy đến khi máy chủ nhận ảnh. Giờ chụp trên máy chỉ để tham khảo. Hệ thống ghi nhận theo giờ máy chủ. Tệp có thể vẫn đang đồng bộ lên Drive.
 
-**Ảnh chưa gắn hoặc lỗi đã mở lại.** Kiểm tra ảnh đã nhận để tránh gắn nhầm lần mở. Tạo lỗi khi có mạng nếu cần. Bấm **Cập nhật danh sách lỗi**, chọn lỗi dưới ảnh chờ rồi **Gắn vào lỗi đã chọn**. Bạn cũng có thể **Lưu ra máy** hoặc xác nhận **Bỏ ảnh**. Nếu mất quyền, xin lại quyền và kiểm tra ảnh đã nhận trước khi thử lại.
+**Ảnh chưa gắn hoặc lỗi đã mở lại.** Kiểm tra ảnh đã nhận để tránh gắn nhầm lần mở. Tạo lỗi khi có mạng nếu cần. Chuẩn bị Dự án hoặc bấm **Cập nhật danh sách lỗi**, chọn lỗi dưới ảnh chờ rồi **Gắn vào lỗi đã chọn**. Bạn cũng có thể **Lưu ra máy** hoặc xác nhận **Bỏ ảnh**.
+
+**Mất quyền hoặc Dự án đã bị xóa.** Tìm ảnh theo giờ lưu ở đầu trang quản trị hoặc trên trang từ chối truy cập. Ứng dụng ẩn tên tệp, Dự án và lỗi. Bạn vẫn có thể **Lưu ra máy** hoặc xác nhận **Bỏ ảnh**. Khi có quyền trở lại, kiểm tra ảnh đã nhận rồi bấm **Thử gửi lại**.
+
+**Máy không lưu được ảnh.** Khi có mạng và đã chọn lỗi, ứng dụng thử gửi trực tiếp. Giữ nguyên màn hình đến khi máy chủ nhận ảnh. Nếu chưa gửi được, kiểm tra mạng và dung lượng máy rồi thử lại trước khi đóng trang.
 
 **Máy dùng chung.** Khi đăng xuất, ứng dụng thử gửi trước. Nếu còn ảnh, chọn **Thử gửi lại**, **Ở lại** hoặc **Đăng xuất và giữ ảnh**. Tài khoản khác chỉ thấy thông báo chung. Đăng nhập lại bằng tài khoản cũ khi có mạng để gửi tiếp. Chuẩn bị lại Dự án trước lần mất mạng sau. Ứng dụng không đặt hạn xóa ảnh chờ. Xóa dữ liệu trình duyệt hoặc hết dung lượng có thể làm mất ảnh. Nên lưu bản sao ảnh quan trọng.
 

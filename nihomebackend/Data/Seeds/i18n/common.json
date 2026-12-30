@@ -536,14 +536,6 @@
     "ja": "ログアウトしてアカウントを切り替える"
   },
   {
-    "key": "forbidden.switchingAccount",
-    "category": "forbidden",
-    "vi": "Đang đăng xuất…",
-    "en": "Signing out…",
-    "zh": "正在退出…",
-    "ja": "ログアウト中…"
-  },
-  {
     "key": "forbidden.profile",
     "category": "forbidden",
     "vi": "Về hồ sơ của tôi",

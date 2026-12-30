@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirmation";
 import { Label } from "@/components/ui/label";
@@ -15,9 +15,16 @@ import { compressJpeg } from "@/lib/compressJpeg";
 import { photoResumeKey } from "@/lib/chunkedUpload";
 import { formatDateTime, getDisplaySettings } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
-import { isPhoto, targetOf, type Photo, type Target } from "@/lib/offline/queue";
+import {
+  isBlocked,
+  isPhoto,
+  isSending,
+  targetOf,
+  type Photo,
+  type Target,
+} from "@/lib/offline/queue";
 import { currentOwner, readFile, replace, save } from "@/lib/offline/store";
-import { checkProject, permitted, sync } from "@/lib/offline/sync";
+import { checkProject, permitted, sync, uploadPhoto } from "@/lib/offline/sync";
 import { usePhotos } from "@/lib/offline/usePhotos";
 import { randomId } from "@/lib/randomId";
 import { forgetStagedUploads } from "@/lib/uploadStaging";
@@ -41,13 +48,15 @@ export function PhotoInput({
   target: fixed,
   items,
   timeZone = getDisplaySettings().timeZoneId,
-  onVideo,
+  onUploaded,
+  onCapturing,
 }: {
   projectId: number;
   target?: Target;
   items?: Target[];
   timeZone?: string;
-  onVideo?: () => void;
+  onUploaded?: () => void;
+  onCapturing?: (active: boolean) => void;
 }) {
   const { t } = useI18n();
   const uiError = useUiError();
@@ -63,17 +72,35 @@ export function PhotoInput({
     fixed ??
     items?.find((item) => item.id === selected?.id && item.reopenCount === selected.reopenCount);
 
+  useEffect(() => {
+    if (!onCapturing || chosen) return;
+    const inputs = [camera.current, picker.current];
+    const cancel = () => onCapturing(false);
+    inputs.forEach((input) => input.addEventListener("cancel", cancel));
+    return () => inputs.forEach((input) => input.removeEventListener("cancel", cancel));
+  }, [chosen, onCapturing]);
+
+  function openPicker(input: HTMLInputElement) {
+    onCapturing?.(true);
+    input.click();
+  }
+
   async function choose(input: HTMLInputElement) {
     const original = input.files?.[0];
     input.value = "";
-    if (!original || !userId) return;
+    if (!original || !userId) {
+      if (!chosen) onCapturing?.(false);
+      return;
+    }
     setSaved("");
     setChosen(undefined);
-    const video = Boolean(onVideo && /\.(mp4|mov)$/i.test(original.name));
+    onCapturing?.(true);
+    const video = Boolean(onUploaded && /\.(mp4|mov)$/i.test(original.name));
     setBusy(true);
     const valid = original.size > 0 && original.size <= evidenceLimit;
     if (!valid || (!video && !(await isPhoto(original).catch(() => false)))) {
-      setError(t(onVideo ? "punch.evidence.fileInvalid" : "offline.photosOnly"));
+      setError(t(onUploaded ? "punch.evidence.fileInvalid" : "offline.photosOnly"));
+      onCapturing?.(false);
       setBusy(false);
       return;
     }
@@ -109,16 +136,27 @@ export function PhotoInput({
       if (video) {
         if (!navigator.onLine) return setError(t("offline.photosOnly"));
         await constructionApi.addPunchEvidence(photo.target.id, file, photo.target.reopenCount);
-        setSaved("punch.evidence.uploadSaved");
-        onVideo();
       } else {
-        await save(photo, file);
-        if (!photo.target) setSaved("offline.unassigned");
-        void sync(userId);
+        const stored = await save(photo, file).then(
+          () => true,
+          () => false,
+        );
+        if (stored) {
+          setChosen(undefined);
+          onCapturing?.(false);
+          void sync(userId);
+          return;
+        }
+        if (!navigator.onLine || !photo.target) return setError(t("offline.storageFull"));
+        const issue = await uploadPhoto(photo, new AbortController().signal, file);
+        if (issue) return setError(t(issue));
       }
       setChosen(undefined);
+      onCapturing?.(false);
+      setSaved("punch.evidence.uploadSaved");
+      onUploaded?.();
     } catch (cause) {
-      setError(video ? uiError(cause) : t("offline.storageFull"));
+      setError(uiError(cause));
     } finally {
       setBusy(false);
     }
@@ -130,7 +168,7 @@ export function PhotoInput({
         <PunchChoice id="capture-punch" items={items} value={target} onChange={setSelected} />
       )}
       <p className="text-muted-foreground">
-        {t(onVideo ? "punch.evidence.fileHelp" : "offline.photosOnly")}
+        {t(onUploaded ? "punch.evidence.fileHelp" : "offline.photosOnly")}
       </p>
       <input
         hidden
@@ -145,8 +183,8 @@ export function PhotoInput({
         hidden
         ref={picker}
         type="file"
-        accept={onVideo ? ".jpg,.jpeg,.png,.mp4,.mov" : ".jpg,.jpeg,.png"}
-        aria-label={t(onVideo ? "punch.evidence.addFile" : "offline.choose")}
+        accept={onUploaded ? ".jpg,.jpeg,.png,.mp4,.mov" : ".jpg,.jpeg,.png"}
+        aria-label={t(onUploaded ? "punch.evidence.addFile" : "offline.choose")}
         onChange={(event) => void choose(event.target)}
       />
       <div className="flex flex-wrap gap-2">
@@ -154,7 +192,7 @@ export function PhotoInput({
           type="button"
           variant="outline"
           disabled={busy}
-          onClick={() => camera.current?.click()}
+          onClick={() => openPicker(camera.current)}
         >
           {t("punch.evidence.takePhoto")}
         </Button>
@@ -162,9 +200,9 @@ export function PhotoInput({
           type="button"
           variant="outline"
           disabled={busy}
-          onClick={() => picker.current?.click()}
+          onClick={() => openPicker(picker.current)}
         >
-          {t(onVideo ? "punch.evidence.addFile" : "offline.choose")}
+          {t(onUploaded ? "punch.evidence.addFile" : "offline.choose")}
         </Button>
       </div>
       {chosen && (
@@ -184,7 +222,10 @@ export function PhotoInput({
             type="button"
             variant="ghost"
             disabled={busy}
-            onClick={() => setChosen(undefined)}
+            onClick={() => {
+              setChosen(undefined);
+              onCapturing?.(false);
+            }}
           >
             {t("common.cancel")}
           </Button>
@@ -235,7 +276,7 @@ function PunchChoice({
   );
 }
 
-function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] }) {
+export function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] }) {
   const { t, lang } = useI18n();
   const confirm = useConfirm();
   const [selected, setSelected] = useState<Target>();
@@ -245,6 +286,20 @@ function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] }) {
   const target = items?.find(
     (item) => item.id === selected?.id && item.reopenCount === selected.reopenCount,
   );
+  const [sending, setSending] = useState(() => isSending(photo, navigator.onLine, Date.now()));
+  useEffect(() => {
+    const update = () => setSending(isSending(photo, navigator.onLine, Date.now()));
+    update();
+    if (!photo.claim) return;
+    const timer = window.setTimeout(update, Math.max(0, photo.retryAt - Date.now()));
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, [photo]);
 
   async function act(action: "attach" | "discard" | "export" | "retry" | "withdraw") {
     if (busy || photo.userId !== currentOwner()) return;
@@ -259,14 +314,21 @@ function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] }) {
         if (!discard) return;
         await replace(photo);
       } else if (action === "retry") {
-        if (blocked) {
-          if (!(await permitted(photo.userId))) return;
-          if (!(await checkProject(photo.userId, photo.projectId))) return;
-        }
-        await replace(photo, { ...photo, retryAt: photo.notBefore ?? 0, issue: undefined });
+        if (
+          blocked &&
+          (!(await permitted(photo.userId)) || !(await checkProject(photo.userId, photo.projectId)))
+        )
+          return setError(t("offline.retryDenied"));
+        await replace(photo, {
+          ...photo,
+          claim: undefined,
+          retryAt: photo.notBefore ?? 0,
+          issue: undefined,
+        });
       } else {
         await replace(photo, {
           ...photo,
+          claim: undefined,
           target: action === "attach" ? target : null,
           operationId: randomId(),
           issue: undefined,
@@ -283,20 +345,25 @@ function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] }) {
     }
   }
 
-  const blocked = photo.issue === "offline.accessLost" || photo.issue === "offline.signIn";
-  const state = photo.claim ? "offline.sending" : (photo.issue ?? "offline.pending");
+  const blocked = isBlocked(photo);
+  const state = sending
+    ? "offline.sending"
+    : (photo.issue ?? (photo.target ? "offline.pending" : "offline.waitingForItem"));
   return (
     <li className="min-w-0 space-y-2 py-3 text-sm" data-testid="pending-photo">
       <p role="status" className="font-medium">
         {t(state)}
       </p>
-      {!blocked && (
-        <p className="break-words">
-          {photo.target ? <ItemLabel item={photo.target} /> : t("offline.unassigned")} ·{" "}
-          {photo.name} · {formatDateTime(photo.created, lang, { timeZone: photo.timeZone })}
-        </p>
-      )}
-      {!photo.claim && (
+      <p className="break-words">
+        {!blocked && photo.target && (
+          <>
+            <ItemLabel item={photo.target} /> ·{" "}
+          </>
+        )}
+        {!blocked && <>{photo.name} · </>}
+        {formatDateTime(photo.created, lang, { timeZone: photo.timeZone })}
+      </p>
+      {!sending && (
         <>
           {items && (!photo.target || photo.issue) && !blocked && (
             <PunchChoice
@@ -322,11 +389,9 @@ function PendingPhoto({ photo, items }: { photo: Photo; items?: Target[] }) {
                 {t("offline.retry")}
               </Button>
             )}
-            {!blocked && (
-              <Button variant="outline" disabled={busy} onClick={() => void act("export")}>
-                {t("offline.export")}
-              </Button>
-            )}
+            <Button variant="outline" disabled={busy} onClick={() => void act("export")}>
+              {t("offline.export")}
+            </Button>
             <Button
               variant="ghost"
               className="text-destructive"
@@ -356,7 +421,7 @@ export function PhotoQueue({
   const { rows, received } = usePhotos();
   const matches = (photo: Photo) =>
     photo.projectId === projectId && (!itemId || photo.target?.id === itemId);
-  const photos = rows.filter(matches);
+  const photos = rows.filter((photo) => matches(photo) && !isBlocked(photo));
   return (
     <>
       {photos.length > 0 && (

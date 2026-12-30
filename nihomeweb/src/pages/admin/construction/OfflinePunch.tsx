@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { PhotoSummary } from "@/components/PhotoSession";
 import { Button } from "@/components/ui/button";
@@ -26,10 +26,12 @@ export function ProjectPhotos({
   projectId,
   name,
   offline = false,
+  onCapturing,
 }: {
   projectId: number;
   name: string;
   offline?: boolean;
+  onCapturing?: (active: boolean) => void;
 }) {
   const { t, lang } = useI18n();
   const uiError = useUiError();
@@ -110,7 +112,12 @@ export function ProjectPhotos({
           </p>
           {!active && <p>{t("offline.noShell")}</p>}
           {!textReady && <p>{t("offline.storageFull")}</p>}
-          <PhotoInput projectId={projectId} items={project.items} timeZone={project.timeZone} />
+          <PhotoInput
+            projectId={projectId}
+            items={project.items}
+            timeZone={project.timeZone}
+            onCapturing={onCapturing}
+          />
         </>
       )}
       {(isError || error) && (
@@ -126,25 +133,33 @@ export function ProjectPhotos({
 export function OfflinePunch() {
   const { t } = useI18n();
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const [capturing, setCapturing] = useState(false);
+  const [reconnected, setReconnected] = useState(false);
   const { projects, userId, isPending, isError } = usePhotos();
   const [params, setParams] = useSearchParams();
   const id = Number(params.get("projectId"));
   const project = projects.find((entry) => entry.projectId === id) ?? projects[0];
 
   useEffect(() => {
-    const reconnect = () => {
-      if (userId) void dispatch(refreshThunk());
-      else location.reload();
-    };
+    const reconnect = () => setReconnected(true);
     window.addEventListener("online", reconnect);
     return () => window.removeEventListener("online", reconnect);
-  }, [dispatch, userId]);
+  }, []);
+
+  useEffect(() => {
+    if (!reconnected || capturing) return;
+    setReconnected(false);
+    if (!navigator.onLine) return;
+    if (userId) void dispatch(refreshThunk());
+    else navigate("/login", { replace: true });
+  }, [capturing, dispatch, navigate, reconnected, userId]);
 
   return (
     <main className="admin-scope construction-touch min-h-screen space-y-4 bg-card p-4 text-sm">
       <h1 className="text-2xl font-semibold">{t("offline.photos")}</h1>
       {userId && <PhotoSummary />}
-      {userId && project && !isError ? (
+      {userId && project ? (
         <>
           {projects.length > 1 && (
             <div className="flex flex-wrap gap-2">
@@ -167,6 +182,7 @@ export function OfflinePunch() {
             key={project.projectId}
             projectId={project.projectId}
             name={project.name}
+            onCapturing={setCapturing}
             offline
           />
         </>

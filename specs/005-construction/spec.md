@@ -393,20 +393,25 @@ Khi nguyên nhân là Thiết kế, Punch phải có bộ hồ sơ thiết kế 
 ```mermaid
 flowchart TD
   A["Đăng nhập và chuẩn bị Dự án khi có mạng"] --> B["Chụp hoặc chọn JPG, PNG"]
-  B --> C["Lưu ảnh trên máy"]
-  C --> D{"Đã chọn lỗi?"}
+  B -->|Bấm lưu| C["Lưu ảnh trên máy"]
+  C -->|Không lưu được, có mạng và đã chọn lỗi| M["Kiểm tra quyền, lỗi và lần mở trước khi gửi trực tiếp"]
+  M -->|Chưa gửi được| O["Giữ ảnh trên màn hình"]
+  O -->|Thử lưu lại| C
+  M -->|Máy chủ xác nhận| N["Báo đã nhận ảnh"]
+  C -->|Đã lưu| D{"Đã chọn lỗi?"}
   D -->|Chưa| E["Ảnh chưa gắn hoặc cần xem lại"]
   D -->|Rồi| F["Chờ gửi"]
   F -->|Rút| E
   F -->|Có mạng và đúng tài khoản| G{"Còn quyền?"}
   G -->|Không| H["Ẩn chi tiết, giữ ảnh"]
-  H -->|Có quyền trở lại, thử gửi| G
+  H -->|Thử lại| G
+  H -->|Lưu ra máy hoặc xác nhận bỏ| J
   G -->|Có| I{"Đúng lỗi và lần mở, còn nhận ảnh?"}
   I -->|Không| E
   E -->|Chọn lỗi và lần mở| F
   E -->|Lưu ra máy hoặc xác nhận bỏ| J["Giữ bản sao hoặc bỏ ảnh trên máy"]
   I -->|Có| K["Gửi ảnh"]
-  K -->|Mất phản hồi| F
+  K -->|Mất phản hồi hoặc PUNCH_CHANGED| F
   K -->|Máy chủ xác nhận| L["Bỏ bản chờ, đồng bộ Drive riêng"]
 ```
 
@@ -932,8 +937,10 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-021** (Partial): Điều kiện thanh toán đầu vào (hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt) SHOULD chuyển hồ sơ cho Kế toán xem xét, không tự thanh toán. Đã giao: đề nghị thanh toán chỉ gắn QS đầu vào đã được Phòng CM duyệt và còn hiệu lực; QS bị thay thế thì đề nghị phải tạo revision. Hợp đồng khác loại Cung cấp mà không gắn QS phải có lý do (`007-finance` FR-052). Khoảng trống: chưa bắt buộc phiếu nhập kho và hợp đồng đã ký (xem `007-finance` FR-012).
 - **FR-022** (Target): Màn hình BCH SHOULD ưu tiên mobile cho mạng yếu, có thử lại an toàn và làm việc offline. Màn hình CM ưu tiên desktop.
 - **FR-022a** (Implemented, #867, mục 9): BCH cài ứng dụng web, đăng nhập khi có mạng và chuẩn bị từng Dự án có quyền xem. Cần cả `construction.punch.view` và `construction.punch.manage`. Trên iPhone chỉ báo sẵn sàng khi mở từ màn hình chính. Mở lại khi mất mạng chỉ cho dùng phần ảnh Punch đã chuẩn bị.
-  - Lưu JPG, PNG trên máy trước khi gửi. Chỉ tự gửi vào đúng Dự án, lỗi và lần mở lúc chụp. Ảnh chưa có lỗi hoặc sai lần mở ở lại để người chụp chọn lỗi, lưu ra máy hoặc bỏ có xác nhận. Video, ghim, thay đổi lỗi và các bước duyệt cần mạng.
-  - Hiện “Chờ gửi” và tuổi ảnh chờ lâu nhất. Cho rút trước khi gửi. Thử gửi trước khi đăng xuất. Nếu còn ảnh, cho gửi lại, ở lại hoặc đăng xuất và giữ ảnh. Không đặt hạn xóa. Người khác chỉ thấy thông báo chung. Sau khi đăng xuất, chủ ảnh phải đăng nhập lại khi có mạng. Mất quyền thì dừng gửi và ẩn chi tiết. Không tạo lại lỗi đã xóa.
+  - Khi có mạng trở lại, giữ màn hình chụp đến khi người dùng lưu hoặc hủy. Khi bấm lưu, ứng dụng lưu JPG, PNG trên máy trước khi gửi. Nếu không lưu được, chỉ gửi trực tiếp khi có mạng và đã chọn lỗi. Chỉ tự gửi vào đúng Dự án, lỗi và lần mở lúc chụp. Video, ghim, thay đổi lỗi và các bước duyệt cần mạng.
+  - Hiện “Chờ gửi” cho ảnh đã gắn lỗi và tuổi ảnh chờ lâu nhất theo phút, giờ hoặc ngày. Khi mất mạng hoặc hết hạn giữ lượt gửi, cho rút ảnh, lưu ra máy hoặc bỏ có xác nhận. Ảnh đã rút và ảnh chưa gắn chờ người chụp chọn lỗi. Nếu lỗi đã mở lại, người chụp phải xem lại trước khi gắn. Không tạo lại lỗi đã xóa.
+  - Mất quyền thì dừng gửi và ẩn chi tiết Dự án, lỗi và tên tệp. Chủ ảnh vẫn có thể thử lại, lưu ra máy hoặc xác nhận bỏ ở đầu trang quản trị và trên trang từ chối truy cập, kể cả khi chưa chuẩn bị Dự án. Thử lại phải kiểm tra quyền và phạm vi Dự án.
+  - Thử gửi trước khi đăng xuất. Nếu còn ảnh, cho gửi lại, ở lại hoặc đăng xuất và giữ ảnh. Không đặt hạn xóa. Người khác chỉ thấy thông báo chung. Sau khi đăng xuất, chủ ảnh phải đăng nhập lại khi có mạng.
   - Giờ máy chỉ để tham khảo. Máy chủ ghi thời điểm nhận, tính trễ và ghi nhật ký. Ảnh chờ chưa là bằng chứng. Gửi lại cùng ảnh trong cùng vòng chỉ ghi một lần (FR-072).
   - Chốt theo ủy quyền ngày 30/12/2026 từ góp ý lập trình v2 dòng 92 và PRD v2 dòng 168, 331. Theo [Procore](https://v2.support.procore.com/faq-can-i-use-procores-mobile-application-offline), chuẩn bị trước khi mất mạng. Giữ ảnh chưa gửi để tránh mất dữ liệu khi [đồng bộ lỗi](https://help.fieldwire.com/hc/en-us/articles/360000567483-How-to-troubleshoot-Sync-issues-on-an-Android-device). [WebKit](https://webkit.org/blog/14403/updates-to-storage-policy/) có thể thu hồi bộ nhớ.
 - **FR-023a** (Implemented, [issue #737](https://github.com/daonguyen1610/Nihome31042025/issues/737) và [issue #738](https://github.com/daonguyen1610/Nihome31042025/issues/738)): Hồ sơ nguồn lực gửi mới hoặc gửi lại MUST qua Chỉ huy trưởng trước bước duyệt theo hạn mức A. Phiếu đã gửi MUST hoàn tất theo luồng tại lúc gửi. Chỉ huy trưởng phải có quyền kiểm tra và còn trong đội dự án. Khi trả về, MUST có lý do, thời điểm và người kiểm tra. Người lập sửa và gửi lại. Người lập hoặc gửi không tự kiểm tra hay duyệt. Với máy và nhân công, tính khối lượng nhân đơn giá ngân sách từ dòng BOQ được duyệt, đúng dự án và đơn vị. Áp dụng ngoại lệ 006 FR-047 chỉ khi dòng được phép thiếu giá và có giới hạn khối lượng BOQ. Hồ sơ chưa có căn cứ tính thì vẫn lưu nháp. Chốt giá trị và hạn mức lúc gửi. PM duyệt trong hạn mức, BGĐ duyệt khi vượt A. Chỉ lần duyệt cuối chuyển cho Cung ứng.

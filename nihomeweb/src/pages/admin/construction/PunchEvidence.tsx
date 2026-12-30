@@ -173,7 +173,7 @@ export function PunchEvidence({
               <PhotoInput
                 projectId={item.operationalProjectId}
                 target={item}
-                onVideo={() => void refresh()}
+                onUploaded={() => void refresh()}
               />
             )}
             {canManage && <PhotoQueue projectId={item.operationalProjectId} itemId={item.id} />}

@@ -7,7 +7,7 @@ const compiled = ts.transpileModule(
   await readFile(new URL("../src/lib/offline/queue.ts", import.meta.url), "utf8"),
   { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 } },
 ).outputText;
-const { nextPhoto, failure, canAttach, targetOf, isPhoto } = await import(
+const { nextPhoto, failure, canAttach, targetOf, isPhoto, isSending } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
 
@@ -57,6 +57,21 @@ test("the capture keeps its original cycle and excludes private item fields", ()
     assert.equal(canAttach({ ...item, status }, 2), false);
   }
   assert.equal(canAttach({ ...item, archivedAt: "2026-12-30" }, 2), false);
+});
+
+test("only an online photo with a live claim is sending", () => {
+  const photo = { claim: "tab", retryAt: 100 };
+  assert.equal(isSending(photo, true, 99), true);
+  assert.equal(isSending(photo, false, 99), false);
+  assert.equal(isSending(photo, true, 100), false);
+  assert.equal(isSending({ retryAt: 100 }, true, 99), false);
+});
+
+test("a concurrent Punch change retries, a different cycle needs review", () => {
+  const retry = failure(409, "PUNCH_CHANGED", 0, 100);
+  assert.equal(retry.issue, undefined);
+  assert.equal(retry.retryAt, 2100);
+  assert.equal(failure(409, "PUNCH_CYCLE_CHANGED").issue, "punch.evidence.cycleChanged");
 });
 
 test("network retries respect throttling and permanent failures require action", () => {

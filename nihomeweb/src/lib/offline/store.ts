@@ -1,6 +1,6 @@
 import { loadTokens, tokenUserId } from "@/lib/session";
 import { randomId } from "@/lib/randomId";
-import { nextPhoto, type Photo, type Project } from "./queue";
+import { isSending, nextPhoto, type Photo, type Project } from "./queue";
 
 export const currentOwner = () => tokenUserId(loadTokens()?.accessToken ?? "");
 export const changes = new EventTarget();
@@ -19,15 +19,27 @@ function changed() {
 function open() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open("nicon-punch", 1);
+    const unavailable = () => {
+      window.clearTimeout(timer);
+      request.onsuccess = () => request.result.close();
+      reject(new Error());
+    };
+    const timer = window.setTimeout(unavailable, 5000);
     request.onupgradeneeded = () => {
       const db = request.result;
       db.createObjectStore("projects", { keyPath: ["userId", "projectId"] });
       db.createObjectStore("photos", { keyPath: ["userId", "operationId"] });
       db.createObjectStore("bytes");
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error());
+    request.onsuccess = () => {
+      window.clearTimeout(timer);
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      window.clearTimeout(timer);
+      reject(request.error);
+    };
+    request.onblocked = unavailable;
   });
 }
 
@@ -88,8 +100,8 @@ export async function denyAccess(userId: number, projectId?: number) {
     const request = store.getAll(range(userId));
     request.onsuccess = () => {
       for (const row of request.result as Photo[]) {
-        if (row.claim || (projectId && row.projectId !== projectId)) continue;
-        store.put({ ...row, issue: "offline.accessLost" });
+        if (projectId && row.projectId !== projectId) continue;
+        store.put({ ...row, claim: undefined, issue: "offline.accessLost" });
       }
     };
   });
@@ -135,7 +147,7 @@ export function readFile(photo: Photo) {
 }
 
 // A stale tab cannot remove or redirect a photo another tab has already claimed.
-export async function replace(photo: Photo, next?: Photo) {
+export async function replace(photo: Photo, next?: Photo, source: "user" | "sync" = "user") {
   await transaction(["photos", "bytes"], "readwrite", (tx) => {
     const store = tx.objectStore("photos");
     const request = store.get(key(photo));
@@ -144,6 +156,7 @@ export async function replace(photo: Photo, next?: Photo) {
       if (
         !current ||
         current.claim !== photo.claim ||
+        (source === "user" && isSending(current, navigator.onLine, Date.now())) ||
         current.issue !== photo.issue ||
         current.attempts !== photo.attempts ||
         currentOwner() !== photo.userId
@@ -169,16 +182,21 @@ export async function replace(photo: Photo, next?: Photo) {
 
 export const leaseMs = 120_000;
 
-export function renewClaim(photo: Photo) {
-  return transaction(["photos"], "readwrite", (tx) => {
+export async function renewClaim(photo: Photo) {
+  await transaction(["photos"], "readwrite", (tx) => {
     const store = tx.objectStore("photos");
     const request = store.get(key(photo));
     request.onsuccess = () => {
-      if (request.result?.claim !== photo.claim || currentOwner() !== photo.userId)
+      if (
+        request.result?.claim !== photo.claim ||
+        !isSending(request.result, navigator.onLine, Date.now()) ||
+        currentOwner() !== photo.userId
+      )
         return tx.abort();
       store.put({ ...request.result, retryAt: Date.now() + leaseMs });
     };
   });
+  changed();
 }
 
 export async function claim(userId: number, locked: boolean) {
@@ -187,10 +205,11 @@ export async function claim(userId: number, locked: boolean) {
     const request = store.getAll(range(userId));
     request.onsuccess = () => {
       const rows: Photo[] = request.result;
+      if (!navigator.onLine || currentOwner() !== userId) return;
       const now = Date.now();
       for (const row of rows) {
         if (!row.claim) continue;
-        if (!locked && row.retryAt > now) return;
+        if (!locked && isSending(row, navigator.onLine, now)) return;
         row.claim = undefined;
         row.retryAt = 0;
         store.put(row);
@@ -200,7 +219,7 @@ export async function claim(userId: number, locked: boolean) {
         userId,
         now,
       );
-      if (!row || currentOwner() !== userId) return;
+      if (!row) return;
       row.claim = randomId();
       row.retryAt = now + leaseMs;
       store.put(row);

@@ -67,14 +67,14 @@ export async function openItems(projectId: number, signal?: AbortSignal) {
   }
 }
 
-async function upload(photo: Photo, signal: AbortSignal) {
+export async function uploadPhoto(photo: Photo, signal: AbortSignal, directFile?: File) {
   const { target, projectId } = photo;
   if (!(await permitted(photo.userId, signal))) return "offline.accessLost";
   try {
     const { data: item } = await constructionApi.getPunchItem(target.id, signal);
     if (!canAttach(item, projectId)) return "offline.needsReview";
     if (item.reopenCount !== target.reopenCount) return "punch.evidence.cycleChanged";
-    const file = await readFile(photo);
+    const file = directFile ?? (await readFile(photo));
     const owner = { userId: photo.userId, operationId: photo.operationId };
     const response = await constructionApi.addPunchEvidence(
       target.id,
@@ -108,7 +108,7 @@ async function send(photo: Photo, controller: AbortController) {
   }, leaseMs / 3);
   let outcome: Pick<Photo, "issue" | "retryAt"> | undefined;
   try {
-    const issue = await upload(photo, controller.signal);
+    const issue = await uploadPhoto(photo, controller.signal);
     if (issue) outcome = { issue, retryAt: 0 };
   } catch (cause) {
     const error = cause instanceof ChunkedUploadError ? cause.cause : cause;
@@ -125,11 +125,15 @@ async function send(photo: Photo, controller: AbortController) {
   }
   if (currentOwner() !== userId || controller.signal.aborted) return;
   if (outcome) {
-    if (outcome.issue === "offline.accessLost") await denyAccess(userId, photo.projectId);
-    await replace(photo, { ...photo, ...outcome, claim: undefined, attempts: photo.attempts + 1 });
+    if (outcome.issue === "offline.accessLost") return denyAccess(userId, photo.projectId);
+    await replace(
+      photo,
+      { ...photo, ...outcome, claim: undefined, attempts: photo.attempts + 1 },
+      "sync",
+    );
     if (outcome.issue === "offline.signIn") controller.abort();
   } else {
-    await replace(photo);
+    await replace(photo, undefined, "sync");
     forgetStagedUploads([photoResumeKey(photo)]);
     void queryClient.invalidateQueries({ queryKey: ["punch-evidence", target.id] });
     changes.dispatchEvent(new CustomEvent("received", { detail: photo }));

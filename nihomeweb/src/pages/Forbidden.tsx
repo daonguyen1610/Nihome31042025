@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useI18n } from "@/lib/i18n";
 import { logout } from "@/lib/auth";
+import { PhotoSummary } from "@/components/PhotoSession";
 
 const Forbidden = () => {
   const { t } = useI18n();
@@ -11,6 +12,7 @@ const Forbidden = () => {
         <h1 className="mb-4 text-4xl font-bold">403</h1>
         <p className="mb-2 text-xl font-semibold text-foreground">{t("forbidden.title")}</p>
         <p className="mb-6 text-sm text-muted-foreground">{t("forbidden.recovery")}</p>
+        <PhotoSummary />
         <div className="flex flex-wrap justify-center gap-3">
           <button
             type="button"

@@ -48,6 +48,14 @@ export function canAttach(item: PunchItemResponse, projectId: number) {
   );
 }
 
+export function isSending(photo: Photo, online: boolean, now: number) {
+  return online && Boolean(photo.claim) && photo.retryAt > now;
+}
+
+export function isBlocked(photo: Photo) {
+  return photo.issue === "offline.accessLost" || photo.issue === "offline.signIn";
+}
+
 export function nextPhoto(rows: Photo[], userId: number, now: number) {
   const seen = new Set<number>();
   for (const row of rows) {
@@ -65,7 +73,14 @@ export function failure(
   now: number,
   retryAfter?: string,
 ): Pick<Photo, "issue" | "retryAt" | "notBefore"> {
-  if (!status || status === 408 || status === 429 || status >= 500 || code === "UPLOAD_NOT_READY") {
+  if (
+    !status ||
+    status === 408 ||
+    (status === 409 && code === "PUNCH_CHANGED") ||
+    status === 429 ||
+    status >= 500 ||
+    code === "UPLOAD_NOT_READY"
+  ) {
     const delay = Math.min(300_000, 2000 * 2 ** attempts);
     const until = Number.isFinite(Number(retryAfter))
       ? now + Number(retryAfter) * 1000

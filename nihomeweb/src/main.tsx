@@ -20,9 +20,3 @@ render();
 // The language is set while the app first renders, so re-render after that pass finishes.
 subscribeDisplaySettings(() => queueMicrotask(render));
 void loadDisplaySettings();
-
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  void navigator.serviceWorker.register("/sw.js").catch(() => {
-    // Preparation checks for an active worker before reporting offline readiness.
-  });
-}

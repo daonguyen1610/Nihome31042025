@@ -33,7 +33,16 @@ function png(side: number) {
 
 test.afterEach(endAddedProjectMembers);
 
-const scenarios = ["multipart", "second chunk", "lost receipt", "reopen", "account switch"];
+const scenarios = [
+  "multipart",
+  "second chunk",
+  "lost receipt",
+  "reopen",
+  "account switch",
+  "loss of project access",
+  "reconnect before save",
+  "reconnect with camera open",
+];
 for (const interruption of scenarios) {
   test(`Punch photo survives offline reload after ${interruption}`, async ({
     api,
@@ -69,6 +78,10 @@ for (const interruption of scenarios) {
     expect(created.status()).toBe(201);
     const { id } = await created.json();
     const evidence = `/api/punch-items/${id}/evidence`;
+    const waitForUpload = () =>
+      page.waitForResponse(
+        (r) => r.url().endsWith(evidence) && r.request().method() === "POST" && r.status() === 204,
+      );
     await loginInBrowserAs(page, TEST_USERS.siteQaQc);
     const url = `/admin/construction/bch/qa-qc?tab=punchlist&projectId=${projectId}`;
     await page.goto(url);
@@ -76,18 +89,41 @@ for (const interruption of scenarios) {
     await page.getByTestId("prepare-punch").click();
     await expect(page.getByTestId("punch-prepared")).toBeVisible();
 
-    if (interruption === "account switch" || interruption === "reopen") {
+    const reconnect = interruption.startsWith("reconnect");
+    const accessLost = interruption === "loss of project access";
+    if (interruption === "account switch" || interruption === "reopen" || reconnect || accessLost) {
       await context.setOffline(true);
       await page.reload({ waitUntil: "domcontentloaded" });
-      if (interruption === "reopen") {
-        await page.locator("#capture-punch").click();
-        await page.getByRole("option").filter({ hasText: title }).click();
-      }
-      await page.locator('input[capture="environment"]').setInputFiles({
+      await page.locator("#capture-punch").click();
+      await page.getByRole("option").filter({ hasText: title }).click();
+      const photo = {
         name: "private.png",
         mimeType: "image/png",
         buffer: png(8),
-      });
+      };
+      if (reconnect) {
+        const chooser = page.waitForEvent("filechooser");
+        await page.getByRole("button", { name: /chụp ảnh|take photo/i }).click();
+        const camera = await chooser;
+        const save = page.getByTestId("save-photo");
+        if (interruption === "reconnect before save") {
+          await camera.setFiles(photo);
+          await expect(save).toBeVisible();
+        }
+        await context.setOffline(false);
+        await page.waitForFunction(() => navigator.onLine);
+        if (interruption === "reconnect with camera open") await camera.setFiles(photo);
+        await expect(page.getByText(photo.name, { exact: true })).toBeVisible();
+        const received = waitForUpload();
+        await save.click();
+        await received;
+        const result = await api.get(evidence, { headers: actor });
+        expect((await result.json()).files).toMatchObject([
+          { fileName: photo.name, reopenCycle: 0 },
+        ]);
+        return;
+      }
+      await page.locator('input[capture="environment"]').setInputFiles(photo);
       if (interruption === "account switch") {
         await page.evaluate(() => {
           navigator.storage.estimate = async () => ({ quota: 100, usage: 100 });
@@ -100,6 +136,23 @@ for (const interruption of scenarios) {
       await page.getByTestId("save-photo").click();
       const pending = page.getByTestId("pending-photo");
       await expect(pending).toContainText("private.png");
+      if (accessLost) {
+        await endAddedProjectMembers();
+        await context.setOffline(false);
+        await expect(pending).toContainText(/không truy cập được|access unavailable/i);
+        await expect(pending).not.toContainText(title);
+        await expect(pending).not.toContainText(photo.name);
+        await pending.getByRole("button", { name: /thử gửi lại|retry upload/i }).click();
+        await expect(pending.getByRole("alert")).toBeVisible();
+        const download = page.waitForEvent("download");
+        await pending.getByRole("button", { name: /lưu ra máy|save a copy/i }).click();
+        expect((await download).suggestedFilename()).toBe(photo.name);
+        const discard = /bỏ ảnh|discard photo/i;
+        await pending.getByRole("button", { name: discard }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: discard }).click();
+        await expect(pending).toHaveCount(0);
+        return;
+      }
       if (interruption === "reopen") {
         for (const status of ["InProgress", "Open"]) {
           const response = await api.post(`/api/punch-items/${id}/status`, {
@@ -117,13 +170,22 @@ for (const interruption of scenarios) {
         await expect(pending).toHaveCount(0);
         await context.setOffline(false);
         await page.waitForURL(/\/login/);
+        const posts: string[] = [];
+        page.on("request", (request) => {
+          if (request.method() === "POST" && request.url().endsWith(evidence))
+            posts.push(request.url());
+        });
         await loginInBrowserAs(page, TEST_USERS.pm);
         await page.goto("/admin/construction/bch/qa-qc?tab=punchlist");
         await expect(page.getByTestId("other-work")).toBeVisible();
         await expect(page.getByText("private.png", { exact: false })).toHaveCount(0);
+        await expect(pending).toHaveCount(0);
         await loginInBrowserAs(page, TEST_USERS.siteQaQc);
+        expect(posts).toEqual([]);
+        const received = waitForUpload();
         await page.goto(url);
-        await expect(pending).toContainText("private.png");
+        await received;
+        await expect(pending).toHaveCount(0);
         await expect(page.getByTestId("punch-prepared")).toHaveCount(0);
       }
       return;
@@ -155,9 +217,10 @@ for (const interruption of scenarios) {
     await expect.poll(() => interrupted, { timeout: 20000 }).toBe(true);
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("pending-photo")).toContainText("wall.png");
-    const received = page.waitForResponse(
-      (r) => r.url().endsWith(evidence) && r.request().method() === "POST" && r.status() === 204,
-    );
+    await expect(
+      page.getByTestId("pending-photo").getByRole("button", { name: /rút ảnh|withdraw/i }),
+    ).toBeVisible();
+    const received = waitForUpload();
     await context.setOffline(false);
     await received;
     await expect(page.getByTestId("punch-prepared")).toBeVisible();

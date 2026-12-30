@@ -32,8 +32,15 @@ self.addEventListener("fetch", (event) => {
     if (
       url.pathname === "/admin/construction/bch/qa-qc" &&
       url.searchParams.get("tab") === "punchlist"
-    )
-      event.respondWith(fetch(request).catch(() => cached("/index.html")));
+    ) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      event.respondWith(
+        fetch(request, { signal: controller.signal })
+          .catch(() => cached("/index.html"))
+          .finally(() => clearTimeout(timer)),
+      );
+    }
   } else if (!url.search && assets.includes(url.pathname)) {
     event.respondWith(cached(url.pathname).then((response) => response || fetch(request)));
   }

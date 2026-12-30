@@ -56,7 +56,6 @@ api.interceptors.request.use(async (config: TrackedConfig) => {
   if (config.photoOwner) {
     if (!tokens || tokenUserId(tokens.accessToken) !== expectedUser)
       throw new axios.CanceledError(undefined, config);
-    config.timeout = 90_000;
   }
   if (isMultipart && !config.retried) {
     // Queued photos have a private progress list. The shared tray outlives sign-out.
@@ -90,6 +89,7 @@ api.interceptors.request.use(async (config: TrackedConfig) => {
   if (rowVersion && !config.headers["If-Match"]) {
     config.headers["If-Match"] = `"${rowVersion}"`;
   }
+  if (config.photoOwner) watchPhotoRequest(config);
   return config;
 });
 
@@ -100,7 +100,35 @@ type TrackedConfig = InternalAxiosRequestConfig & {
   /** Bytes already sent in resumable chunks before this request. */
   stagedBytes?: number;
   uploadResumeKeys?: string[];
+  stopWatching?: () => void;
 };
+
+// A single chunk can take minutes on site. Only time out a stalled request.
+function watchPhotoRequest(config: TrackedConfig) {
+  const controller = new AbortController();
+  const signal = config.signal as AbortSignal | undefined;
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  else signal?.addEventListener("abort", abort, { once: true });
+  config.signal = controller.signal;
+  const progress = config.onUploadProgress;
+  let timer: number;
+  const reset = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(abort, 90_000);
+  };
+  reset();
+  config.onUploadProgress = (event) => {
+    reset();
+    progress?.(event);
+  };
+  config.stopWatching = () => {
+    window.clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+    config.signal = signal;
+    config.onUploadProgress = progress;
+  };
+}
 
 /**
  * Shows a file upload in the upload tray: its progress, and a cancel that
@@ -184,6 +212,7 @@ async function stageLargeFiles(config: TrackedConfig) {
 api.interceptors.response.use(
   (response) => {
     const config = response.config as TrackedConfig;
+    config.stopWatching?.();
     if (config.uploadTrackerId) uploadTracker.finish(config.uploadTrackerId);
     // The server closed the sessions with the successful request.
     if (config.uploadResumeKeys) forgetStagedUploads(config.uploadResumeKeys);
@@ -205,6 +234,7 @@ api.interceptors.response.use(
     const config = axios.isAxiosError(error)
       ? (error.config as TrackedConfig | undefined)
       : undefined;
+    config?.stopWatching?.();
     const sent = config && sentSessions.get(config);
     if (config?.signal?.aborted && !axios.isCancel(error))
       error = new axios.CanceledError(undefined, config);
