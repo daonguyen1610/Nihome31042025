@@ -2506,6 +2506,32 @@ kế hoạch, kích hoạt pháp lý của hợp đồng, file nguồn còn lạ
 local hay Drive. Thành công trả `204`. Xoá Operational Project coi gói là `Delete`;
 xoá Contract/Opportunity coi tham chiếu là `Unlink`.
 
+#### Tổng quan công việc
+
+`GET /api/work-overview/{projects|progress|quantity|cost}?scope=Company|Department|Mine&department=<key>` và
+`GET /api/work-overview/departments` (`WorkOverviewController`, cần `operations.projects.view`; `scope=Company` cần
+thêm `.view.all`; `quantity` cần `construction.qs.view`, `cost` cần `finance.profit.view`, cùng `.view.all` ở nhóm công ty).
+Máy chủ trả 403 khi người gọi không được xem nhóm hoặc vành; `quantity` và `cost` với `scope=Department` trả 400
+`WORK_OVERVIEW_NO_DEPARTMENT_SOURCE`.
+
+Mỗi vành trả `state` (`Ready`, `NoProjects`, `NoData`), `percent`, `segments`, `includedCount`/`totalCount` và `rows`
+(một dòng mỗi dự án, kèm `reason` khi chưa có số liệu). Chỉ vành chi phí trả số tiền. Công thức ở
+`Services/WorkOverviewMath.cs`, truy vấn ở `Services/WorkOverviewService.cs`; số liệu tiến độ lấy từ bản chụp của hôm
+nay hoặc hôm qua.
+
+#### Việc cá nhân trong Việc của tôi
+
+`POST /api/my-work/tasks` (`work.packages.progress`, bắt buộc `Idempotency-Key`) và `PUT /api/my-work/tasks/{id}`
+nhận `{ name, plannedStart, plannedEnd, priority?, note? }` (PUT thêm `rowVersion`) và trả
+`{ id, workPackageId, code, rowVersion }`. Máy chủ đặt người thực hiện là người gọi và đưa việc vào nhóm nội bộ
+riêng `PERSONAL-{userId}-{phòng}-{n}`. Mã lỗi: `PERSONAL_TASK_NO_DEPARTMENT`, `PERSONAL_TASK_DATES`,
+`PERSONAL_TASK_CLOSED`. Cập nhật %, đánh dấu xong và hủy dùng
+`PUT /api/work-packages/{packageId}/tasks/{taskId}/progress`. `GET /api/my-work` trả thêm `isDueToday`, `isEarly`,
+`isPersonal` và `note` (chỉ cho việc cá nhân). Giao diện: `components/admin/mywork/PersonalTaskDialog.tsx`.
+
+Địa chỉ tab cũ của Việc của tôi (`?tab=attention|approvals|plan|board`) và `/admin/daily-reports` chuyển hướng
+sang `?tab=overview` hoặc `?tab=manage&section=...`.
+
 #### Chờ tôi duyệt trong Việc của tôi
 
 `GET /api/my-work/approvals` (chỉ cần đăng nhập; mỗi nguồn tự kiểm quyền) trả `{ items: PendingApprovalItemResponse[] }`
@@ -2578,7 +2604,7 @@ Giao diện dùng `useOnBehalfDecisions` để hiện nút quyết định và n
 
 #### Bảng (Kanban) trong Việc của tôi
 
-Tab **Bảng** (`pages/admin/MyWorkBoard.tsx`) đọc `GET /api/my-work?from&to`, mặc định tháng hiện tại. Với công việc trong nhóm,
+Dạng **Bảng** (`pages/admin/MyWorkBoard.tsx`) đọc `GET /api/my-work?from&to`, mặc định tháng hiện tại. Với công việc trong nhóm,
 mỗi dòng trả thêm `containerId`, `rowVersion` và `requiresVerification`
 (`DepartmentWorkPackageService.RequiresConfirmation`: mọi việc giao cho người khác đều cần người giao xác nhận, theo Góp ý v2
 mục 4; chỉ việc nội bộ mà `ApproverUserId ?? LeadUserId` trùng người thực hiện mới xong khi hoàn thành. Việc dự án, việc có

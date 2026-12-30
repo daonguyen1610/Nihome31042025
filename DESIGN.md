@@ -440,8 +440,9 @@ When the header shows both the status and the next step, the facts column may
 follow the body.
 
 **Dashboard.** Executive greeting and action items waiting for this person
-(overdue, due soon, open, most urgent first) -> headline KPI tiles -> charts and
-company summaries.
+(overdue, due soon, open, most urgent first) -> the work overview (one group at a
+time: company, department, mine; donut rings, each with its figures table and a
+note of what it leaves out) -> department tiles -> company summaries.
 
 **Sidebar.** Groups sit under four headings: My work, Projects, Company,
 Administration. Command jump (`Ctrl K` / "Find a page") searches every page the
