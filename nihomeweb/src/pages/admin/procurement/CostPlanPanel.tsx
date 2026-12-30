@@ -317,7 +317,7 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
                         </p>
                       )}
                     </TableCell>
-                    <TableCell className="min-w-36">
+                    <TableCell className="min-w-48 sm:min-w-36">
                       {line.description}
                       {line.unit && <span className="text-muted-foreground"> ({line.unit})</span>}
                       {/* The quantity columns are off screen on a phone. */}
