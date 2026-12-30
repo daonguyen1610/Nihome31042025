@@ -26,8 +26,11 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
         initial.Available.Should().ContainSingle(x => x.IfcReleaseItemId == item);
         initial.Linked.Should().BeEmpty();
         var request = new { version = initial.Version, ifcReleaseItemIds = new[] { item } };
+        var openedAt = await WithDbAsync(db => db.ConstructionTasks.Where(x => x.Id == task).Select(x => x.UpdatedAt).SingleAsync());
         var saved = await Client.PutAsJsonAsync($"/api/construction-tasks/{task}/drawings", request);
         saved.EnsureSuccessStatusCode();
+        (await WithDbAsync(db => db.ConstructionTasks.Where(x => x.Id == task).Select(x => x.UpdatedAt).SingleAsync()))
+            .Should().Be(openedAt);
         var linked = (await saved.Content.ReadFromJsonAsync<ConstructionTaskDrawingsResponse>())!;
         linked.Linked.Should().ContainSingle(x => x.IfcReleaseItemId == item);
         linked.Version.Should().NotBe(initial.Version);
