@@ -58,6 +58,7 @@ export function RegisterTable<T extends { id: number }>({
   selectedId,
   rowTestId,
   scrollClassName,
+  rowClassName,
 }: {
   label: string;
   rows: T[];
@@ -68,6 +69,8 @@ export function RegisterTable<T extends { id: number }>({
   rowTestId?: (row: T) => string;
   /** A height limit for a long list; the column headings stay in view while it scrolls. */
   scrollClassName?: string;
+  /** Changes the phone block of a row, for example its number of columns. */
+  rowClassName?: string;
 }) {
   if (!rows.length) {
     return (
@@ -108,6 +111,7 @@ export function RegisterTable<T extends { id: number }>({
                 onOpen &&
                   "cursor-pointer hover:bg-workspace focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 row.id === selectedId && "bg-info-soft",
+                rowClassName,
               )}
               {...(onOpen ? rowAction(() => onOpen(row)) : {})}
             >

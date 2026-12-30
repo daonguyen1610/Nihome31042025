@@ -217,9 +217,12 @@ export function ScheduleSubPlans({
         label={title}
         rows={plans.map((plan, id) => ({ ...plan, id }))}
         emptyMessage={t("common.noResults")}
+        // Five short numbers: three per row keeps a phone block short.
+        rowClassName="grid-cols-3"
         columns={[
           {
             header: key("subPlans.filter"),
+            cellClassName: "col-span-3",
             cell: (plan) => (
               <Button
                 type="button"
