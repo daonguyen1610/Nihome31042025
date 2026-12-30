@@ -1168,12 +1168,12 @@
     "ja": "部門"
   },
   {
-    "key": "dash.wo.tasks.title",
+    "key": "dash.wo.tasks.assigned",
     "category": "dash",
-    "vi": "Việc của tôi: {count} việc đang mở",
-    "en": "My work: {count} open tasks",
-    "zh": "我的任务：{count} 项未完成",
-    "ja": "自分の作業：未完了 {count} 件"
+    "vi": "Việc được giao cho tôi: {count} đang mở",
+    "en": "Assigned to me: {count} open",
+    "zh": "分派给我的任务：{count} 项未完成",
+    "ja": "自分に割り当てられた作業：未完了 {count} 件"
   },
   {
     "key": "dash.wo.tasks.late",
@@ -1334,6 +1334,14 @@
     "en": "Overdue",
     "zh": "已逾期",
     "ja": "期限超過"
+  },
+  {
+    "key": "dash.wo.part.TaskDone",
+    "category": "dash",
+    "vi": "Xong",
+    "en": "Completed",
+    "zh": "完成",
+    "ja": "完了"
   },
   {
     "key": "dash.wo.part.Done",

@@ -49,6 +49,10 @@ const isPercent = (measure: OverviewMeasure) => measure !== "projects";
 const PROJECT_STATUSES = ["Planning", "Active", "OnHold", "Completed"];
 const TASK_PARTS = ["NotStarted", "InProgress", "Overdue", "Done"];
 
+/** A finished task reads "Xong"; finished work in the percent rings reads "Đã làm". */
+const partKey = (measure: OverviewMeasure, part: string) =>
+  `dash.wo.part.${measure === "projects" && part === "Done" ? "TaskDone" : part}`;
+
 export function WorkOverviewPanel() {
   const { t } = useI18n();
   const { has } = usePermissions();
@@ -209,7 +213,7 @@ function MyTaskLine({ explainEmpty }: { explainEmpty: boolean }) {
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-card px-4 py-3 text-sm">
       <span className="font-semibold">
-        {t("dash.wo.tasks.title", { count: formatNumber(own.length, lang) })}
+        {t("dash.wo.tasks.assigned", { count: formatNumber(own.length, lang) })}
       </span>
       {parts.map((part) => (
         <Link
@@ -217,7 +221,8 @@ function MyTaskLine({ explainEmpty }: { explainEmpty: boolean }) {
           className={`underline-offset-4 hover:underline pointer-coarse:py-2 ${
             part.view === "overdue" && part.count > 0 ? "font-semibold text-destructive" : ""
           }`}
-          to={`/admin/my-work?tab=overview&view=${part.view}`}
+          // The list counts the same tasks as this line: the ones assigned to the caller.
+          to={`/admin/my-work?tab=overview&show=Assigned&view=${part.view}`}
         >
           {part.label}: <span className="tabular-nums">{formatNumber(part.count, lang)}</span>
         </Link>
@@ -390,7 +395,7 @@ function Donut({
               className="h-3 w-3 shrink-0 rounded-sm"
               style={{ backgroundColor: COLORS[part.key] }}
             />
-            <span className="min-w-0 flex-1">{t(`dash.wo.part.${part.key}`)}</span>
+            <span className="min-w-0 flex-1">{t(partKey(kind, part.key))}</span>
             <span className="tabular-nums">
               {formatNumber(part.value, lang)}
               {unit}
@@ -471,7 +476,8 @@ function Rows({
 }) {
   const { t, lang } = useI18n();
   const percent = useCallback(
-    (value?: number | null) => (value == null ? "—" : `${formatNumber(value, lang)}%`),
+    (value?: number | null) =>
+      value == null ? "—" : `${formatNumber(value, lang, { maximumFractionDigits: 1 })}%`,
     [lang],
   );
 
@@ -516,7 +522,7 @@ function Rows({
     columns = [
       project,
       ...TASK_PARTS.map((key) =>
-        value(`dash.wo.part.${key}`, (row) =>
+        value(partKey(measure, key), (row) =>
           formatNumber(row.segments?.find((part) => part.key === key)?.value ?? 0, lang),
         ),
       ),
