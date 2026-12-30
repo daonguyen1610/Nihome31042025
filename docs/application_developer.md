@@ -2745,7 +2745,7 @@ công, máy); `measurementRows` và `measurementColumn` (dòng diễn giải kí
 hạng mục không phải hạng mục, khối lượng không đọc, có giá thì báo `sttRequired`);
 `specColumn` (nối cột quy cách vào tên). Nhãn tổng cũng được tìm ở cột STT.
 
-`ProjectBoqWorkbookParser` đọc từ dòng đầu tới dòng tổng: STT số nguyên là hạng mục,
+`ProjectBoqWorkbookParser` đọc từ dòng đầu tới dòng tổng: STT số nguyên là hạng mục (mẫu đánh số nhận thêm STT dạng 1.1 kèm đơn vị tính),
 dòng bắt đầu bằng tiền tố cộng phụ là subtotal, dòng chữ khác là nhóm. Hạng mục không
 có khối lượng bị bỏ qua (đếm riêng). Dòng giữ thành tiền workbook đã lưu khi khớp
 khối lượng × đơn giá. Mã hạng mục `S{sheet:00}-R{row:0000}`, đổi khi chèn dòng nên

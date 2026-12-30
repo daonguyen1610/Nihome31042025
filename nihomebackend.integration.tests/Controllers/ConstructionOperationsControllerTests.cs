@@ -193,10 +193,20 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             new { rowVersion = row.GetProperty("rowVersion").GetString(), approverUserIds = approvers, reason = "Urgent pour" });
         submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
         var submitted = await ReadJsonAsync(submission);
+        // The check can come a day later: the date passing by then does not refuse the approval.
+        var checkVersion = await WithDbAsync(async db =>
+        {
+            var held = await db.ConstructionResourceRequests.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId);
+            held.NeedByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(-1);
+            await db.SaveChangesAsync();
+            return Convert.ToBase64String(held.RowVersion);
+        });
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
         using var checkedRequest = await SendAsync(HttpMethod.Post, $"{item}/site-check",
-            new { approved = true, rowVersion = submitted.GetProperty("rowVersion").GetString() });
+            new { approved = true, rowVersion = checkVersion });
         checkedRequest.StatusCode.Should().Be(HttpStatusCode.OK, $"days={days}: {await checkedRequest.Content.ReadAsStringAsync()}");
+        (await WithDbAsync(db => db.MaterialRequests.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)))
+            .Should().Be(1);
     }
 
     [Theory]
@@ -1007,7 +1017,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var lateVersion = await WithDbAsync(async db =>
         {
             var held = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == waiting.Id);
-            held.NeedByDate = DateTime.UtcNow.Date;
+            held.NeedByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(-1);
             await db.SaveChangesAsync();
             return Convert.ToBase64String(held.RowVersion);
         });

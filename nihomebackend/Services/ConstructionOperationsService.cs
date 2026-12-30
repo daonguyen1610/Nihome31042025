@@ -640,9 +640,9 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
     }
 
     /// <summary>
-    /// The site check turns a material request into an MR, which needs a date still ahead. Every step of
-    /// sending refuses a date already behind, before any split. Editing does not: that is where the date is
-    /// corrected. The date can still pass before the site check: an open NICON question (#740).
+    /// Every step of sending refuses a date already behind, before any split. Editing does not: that is where
+    /// the date is corrected. A date that passes while the request waits for its check does not refuse the
+    /// approval; the MR keeps it (006 FR-052).
     /// </summary>
     private async Task EnsureNeedDateAheadAsync(ConstructionResourceRequest row, CancellationToken ct)
     {
@@ -941,7 +941,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         if (item.Type != ConstructionResourceType.Material) { item.HandoffEntityType = "ConstructionResourceRequest"; item.HandoffEntityId = item.Id; item.HandoffStatus = ConstructionHandoffStatus.ReadyForProcurementAndFinance; return; }
         if (item.ProjectBoqLineId is null || item.ResponsibleSiteUserId is null || item.AssignedProcurementUserId is null)
             throw new ConstructionOperationException("Yêu cầu vật tư phải có dòng BOQ, người phụ trách tại công trường và người mua hàng được phân công trước khi CM duyệt.");
-        var created = await procurement.CreateMaterialRequestAsync(item.OperationalProjectId, new MaterialRequestUpsertRequest
+        var created = await procurement.CreateHandoffMaterialRequestAsync(item.OperationalProjectId, new MaterialRequestUpsertRequest
         {
             ResponsibleSiteUserId = item.ResponsibleSiteUserId.Value,
             AssignedProcurementUserId = item.AssignedProcurementUserId.Value,

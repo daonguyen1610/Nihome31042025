@@ -214,7 +214,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         var input = MaterialRequest(lineId, 40m);
         input.NeedByDate = needBy;
         MaterialRequestUpsertRequest? sent = null;
-        _procurement.Setup(x => x.CreateMaterialRequestAsync(ProjectId, It.IsAny<MaterialRequestUpsertRequest>(), BchUserId, It.IsAny<CancellationToken>()))
+        _procurement.Setup(x => x.CreateHandoffMaterialRequestAsync(ProjectId, It.IsAny<MaterialRequestUpsertRequest>(), BchUserId, It.IsAny<CancellationToken>()))
             .Callback<int, MaterialRequestUpsertRequest, int, CancellationToken>((_, request, _, _) => sent = request)
             .ReturnsAsync(new MaterialRequestResponse { Id = 1 });
         var created = await _sut.CreateResourceAsync(ProjectId, input, BchUserId, default);

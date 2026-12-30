@@ -556,7 +556,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 1. Tải mẫu từ **Thư viện mẫu BOQ** (**Mẫu báo giá → BOQ**), điền khối lượng và đơn giá trong Excel. Giữ tên sheet và tiêu đề cột. Dòng không có khối lượng sẽ không thành dòng BOQ.
    - Được xoá sheet, dòng tổng, các dòng phía trên tiêu đề, và cột không bắt buộc: đơn vị, quy cách, xuất xứ, kích thước, đo bóc, STT ở mẫu không đánh số hạng mục.
    - Không được xoá hay đổi tên cột tên hạng mục, khối lượng, đơn giá, thành tiền, và STT ở mẫu đánh số hạng mục. Sheet thiếu một trong các cột này không được đọc.
-   - Được thêm dòng hạng mục vào giữa các dòng của mẫu (họp 12/12/2026). Dòng thêm cần STT là số nguyên như các dòng khác, và công thức tổng của sheet phải cộng cả dòng đó; nếu tổng lệch với các dòng, file bị chặn như thường.
+   - Được thêm dòng hạng mục vào giữa các dòng của mẫu (họp 12/12/2026). Dòng thêm cần STT là số nguyên như các dòng khác, hoặc dạng 1.1 kèm đơn vị tính, và công thức tổng của sheet phải cộng cả dòng đó; nếu tổng lệch với các dòng, file bị chặn như thường.
    - Sheet hay cột thêm vào không được đọc. Bước xem trước nêu tên cột thêm vào.
 2. Chọn **Upload BOQ từ Excel**, chọn mẫu, chọn hợp đồng hoặc giữ **Chưa có hợp đồng (BOQ dự thầu)**.
 3. Chọn **Kiểm tra file**. Bước này chưa lưu gì. Kết quả hiển thị từng sheet: số hạng mục, dòng bỏ qua, thiếu đơn giá/đơn vị, tổng; hoặc liệt kê lỗi theo sheet, ô và cách sửa. Nếu file thiếu phần nào của mẫu (sheet, cột, dòng tổng) hoặc có sheet không đọc được, khung vàng liệt kê từng phần. Đọc kỹ rồi tích **Tôi đã đọc các thông báo trên và vẫn muốn lưu BOQ này**; chưa tích thì không lưu được. Hệ thống ghi các thông báo này và người xác nhận vào nhật ký.
@@ -2452,11 +2452,11 @@ Nếu nhiều người cùng trình phiếu, hệ thống kiểm tra lại phầ
 
 | Đã huỷ | Hủy kèm lý do (từ trạng thái chưa kết thúc) |
 
-Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng mục không trùng trong BOQ hiện hành, dòng BOQ có khối lượng lớn hơn 0. Khối lượng vượt hạn mức còn lại vẫn lưu được.
+Khi tạo: chọn người trong dự án, ngày cần từ hôm nay trở đi, hạng mục không trùng trong BOQ hiện hành, dòng BOQ có khối lượng lớn hơn 0. Khối lượng vượt hạn mức còn lại vẫn lưu được.
 
 **Vượt BOQ.** Khi bấm trình một phiếu vật tư có dòng vượt phần còn lại, hệ thống liệt kê từng dòng: khối lượng gửi ngay và khối lượng chờ VO. Bấm xác nhận thì phần trong BOQ đi tiếp luồng duyệt, phần vượt thành một phiếu Nháp mang nhãn **Chờ VO**. Nếu không dòng nào còn hạn mức, phiếu chưa được gửi và mang nhãn Chờ VO. Khi VO được duyệt và làm tăng khối lượng, người lập nhận thông báo; mở phiếu, chọn người duyệt và trình lại. Máy và nhân công vượt hạn mức vẫn bị chặn cả phiếu. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.
 
-Đề xuất vật tư BCH trình được khi ngày cần là hôm nay hoặc sau đó. Phiếu cần trong hôm nay gửi được đến hết ngày (giờ Việt Nam) và phải nhập lý do gửi gấp. Ngày cần đã qua thì bị từ chối: sửa ngày rồi gửi lại.
+Đề xuất vật tư BCH trình được khi ngày cần là hôm nay hoặc sau đó. Phiếu cần trong hôm nay gửi được đến hết ngày (giờ Việt Nam) và phải nhập lý do gửi gấp. Ngày cần đã qua thì bị từ chối: sửa ngày rồi gửi lại. Phiếu đã gửi mà ngày cần qua đi trong lúc chờ Chỉ huy trưởng kiểm tra thì Chỉ huy trưởng vẫn duyệt được, yêu cầu vật tư giữ nguyên ngày cần và lý do gửi gấp.
 
 **Gửi gấp.** Phiếu vật tư, thiết bị hoặc nhân công gửi khi ngày cần còn ít hơn số ngày báo trước (mặc định 7) thì hộp **chọn người duyệt** hiện thêm ô **Lý do gửi gấp**. Nhập ít nhất 3 ký tự rồi gửi. Người duyệt thấy số ngày còn lại, số ngày quy định và lý do ngay trên phiếu và trong hộp duyệt; lịch sử phiếu giữ lại. Phiếu có ngày cần đã qua thì không gửi được. ADMIN đổi số ngày ở **Cài đặt → Thời hạn báo trước cho yêu cầu vật tư, thiết bị và nhân công**. Nhập số nguyên từ 7 đến 90.
 
@@ -3027,7 +3027,7 @@ Kỳ cũng chưa khóa được khi thiếu đánh giá của quản lý, khi kh
 
 **Khiếu nại.** Nhân viên gửi khiếu nại về KPI tháng của mình trong mục **Khiếu nại kết quả KPI**, đến hết số ngày sau khi tháng kết thúc do quản trị viên đặt (mặc định 2 ngày). Người chấm và người khóa kỳ nhận thông báo. Chỉ họ đóng được khiếu nại, kèm câu trả lời. Khiếu nại còn mở thì kỳ của nhân viên đó không khóa được.
 
-**Cấu hình.** Chỉ quản trị viên và Ban Giám đốc cấu hình KPI. Kế toán và Trưởng phòng Kinh doanh, Tài chính vẫn xem và xuất KPI nhưng không sửa cấu hình, nên không ai tự sửa mục tiêu của mình. Hệ thống có sẵn 11 vị trí, 33 chỉ số và 5 tiêu chí; mục tiêu để trống cho NICON nhập. Quản trị viên sửa được vai trò thuộc vị trí, người đánh giá, tỷ lệ định lượng riêng, trọng số, mục tiêu, điểm sàn, điểm trần, ngày khóa, số ngày khiếu nại và tự tính hằng đêm (mặc định tắt). Ô số để trống bị từ chối ngay tại ô đó, không lưu thành 0. Tổng trọng số của một vị trí phải bằng 100%. Thay đổi áp dụng cho kỳ chưa khóa ở lần tính tiếp theo.
+**Cấu hình.** Chỉ quản trị viên và Ban Giám đốc cấu hình KPI. Kế toán và Trưởng phòng Kinh doanh, Tài chính vẫn xem và xuất KPI nhưng không sửa cấu hình, nên không ai tự sửa mục tiêu của mình. Hệ thống có sẵn 11 vị trí, 33 chỉ số và 5 tiêu chí; 14 chỉ số có mục tiêu khởi đầu, chỉ số còn lại do người cấu hình KPI nhập. Quản trị viên sửa được vai trò thuộc vị trí, người đánh giá, tỷ lệ định lượng riêng, trọng số, mục tiêu, điểm sàn, điểm trần, ngày khóa, số ngày khiếu nại và tự tính hằng đêm (mặc định tắt). Ô số để trống bị từ chối ngay tại ô đó, không lưu thành 0. Tổng trọng số của một vị trí phải bằng 100%. Thay đổi áp dụng cho kỳ chưa khóa ở lần tính tiếp theo.
 
 Quản trị viên thêm, đổi tên và đổi thứ tự vị trí, chỉ số và tiêu chí bằng nút **Thêm** và **Sửa**. Hộp thoại chỉ nhập tên tiếng Việt. Tên Anh, Trung, Nhật dịch trong **Dịch nội dung** (`/admin/translations`), nơi mục mới hiện là chưa dịch; đổi tên tiếng Việt giữ nguyên bản dịch đã có. Người khác vừa lưu mục đó thì hệ thống báo tải lại trước khi lưu. Chỉ số mới chọn một cách tính có sẵn trong danh mục cách tính. Mục mới bắt đầu ở trạng thái tắt với trọng số 0, để quản trị viên chỉnh trọng số rồi bật. Mục đã có lịch sử thì tắt, không xóa.
 
@@ -3408,7 +3408,7 @@ Người có quyền xem nhật ký còn thấy khối **Nhật ký hoạt độ
 
 Mỗi dòng hiển thị tên hành động và nội dung gốc bên dưới nếu có. Nội dung gốc có thể bằng tiếng Anh. Để tìm bằng từ khóa, nhập nội dung gốc hoặc mã. Mở chi tiết để xem mã bên dưới tên khi cần báo cho bộ phận hỗ trợ. Nếu chưa có bản dịch, bạn sẽ thấy mã.
 
-Không tài khoản nào được xóa nhật ký thủ công. Nếu có quyền quản lý nhật ký, bạn có thể đặt thời hạn lưu. Hệ thống tự xóa các dòng quá hạn trong lần quét tiếp theo. Mặc định là 0, tức không tự xóa. Nhập số phút lớn hơn 0 để hệ thống tự dọn; khi để 0, theo dõi dung lượng cơ sở dữ liệu.
+Không tài khoản nào được xóa nhật ký thủ công. Nếu có quyền quản lý nhật ký, bạn có thể đặt thời hạn lưu. Hệ thống tự xóa các dòng quá hạn trong lần quét tiếp theo. Mặc định là 0, tức không tự xóa. Đặt thời hạn lớn hơn 0 (phút, giờ hoặc ngày) để hệ thống tự dọn; khi để 0, theo dõi dung lượng cơ sở dữ liệu.
 
 **Luồng duyệt.** Trang **Cấu hình → Luồng duyệt** liệt kê từng nghiệp vụ cùng chuỗi người duyệt theo thứ tự (ví dụ "1 Phụ trách Pháp lý › 2 Trưởng phòng Kinh doanh"), tìm được theo tên luồng hoặc vai trò duyệt. Mỗi luồng có tối đa 3 bước (Lập → Kiểm tra → Phê duyệt); người lập không tính là một bước. Khi luồng đã có 3 bước, nút **Thêm bước** bị khóa và trang nói rõ lý do; muốn thêm bước thì bỏ hoặc gộp một bước hiện có. Luồng **Gói thầu – duyệt chuyển bước** là ngoại lệ vì mỗi bước ứng với một bước của gói thầu. Luồng đang có hơn 3 bước từ trước vẫn chạy, nhưng khi sửa phải đưa về tối đa 3 bước mới lưu được. Luồng **Nộp hồ sơ dự thầu** mặc định là Trưởng phòng Kinh doanh kiểm tra, rồi Ban Giám đốc phê duyệt.
 

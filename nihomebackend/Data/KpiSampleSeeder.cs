@@ -61,10 +61,10 @@ public static class KpiSampleSeeder
 
     private static void ApplySampleTargets(AppDbContext db, Samples samples)
     {
-        foreach (var definition in db.KpiDefinitions.Where(item => item.Version == 1 && item.TargetValue == null).ToList())
+        foreach (var definition in db.KpiDefinitions.Where(item => item.Version == 1).ToList())
         {
             if (!samples.Targets.TryGetValue(definition.Code, out var sample)) continue;
-            definition.TargetValue = sample.Target;
+            definition.TargetValue ??= sample.Target;
             definition.ZeroScoreValue ??= definition.TargetDirection == KpiTargetDirection.LowerIsBetter ? sample.ZeroScoreValue : null;
         }
         db.SaveChanges();

@@ -166,6 +166,27 @@ public sealed class ProjectBoqWorkbookParserTests
     }
 
     [Fact]
+    public void Parse_AddedSectionAboveADottedRow_KeepsItsName()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            sheet.Row(18).InsertRowsAbove(2);
+            sheet.Cell("B18").Value = "PHẦN BỔ SUNG";
+            sheet.Cell("A19").Value = "15.1";
+            sheet.Cell("B19").Value = "Đầu báo khói bổ sung";
+            sheet.Cell("D19").Value = "cái";
+            sheet.Cell("E19").Value = 4;
+            sheet.Cell("F19").Value = 300000;
+            sheet.Cell("G19").FormulaA1 = "E19*F19";
+            sheet.Cell("G103").FormulaA1 = "G16+G17+G19+G31+G34+G97";
+        }), Template);
+
+        Assert.True(result.IsValid, string.Join(", ", Issues(result)));
+        var added = Assert.Single(result.Lines, line => line.Description == "Đầu báo khói bổ sung");
+        Assert.Equal("PHẦN BỔ SUNG", added.GroupName);
+    }
+
+    [Fact]
     public void Parse_ColumnTheUserAdded_IsNamedAndNotRead()
     {
         Assert.DoesNotContain(ProjectBoqWorkbookParser.Parse(Filled(), Template).Warnings, w => w.Code == "columnIgnored");
