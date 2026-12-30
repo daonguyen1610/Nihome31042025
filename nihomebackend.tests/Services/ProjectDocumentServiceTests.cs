@@ -70,6 +70,28 @@ public sealed class ProjectDocumentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FinanceFolders_NeedThePaymentPermissionOrBeingThePm()
+    {
+        var contract = AddDocument(ProjectDocumentCategory.FinanceContracts);
+        var money = AddDocument(ProjectDocumentCategory.Finance);
+        var drawing = AddDocument(ProjectDocumentCategory.DesignBasic);
+        project.CreatedByUserId = 50;
+        await db.SaveChangesAsync();
+        var creator = await MemberServiceAsync("operations.projects.view");
+
+        // Neither creating the Project nor seeing every Project opens the two folders.
+        Assert.Equal(new[] { drawing.Id }, (await creator.ListAsync(project.Id, 50, false))!.Select(item => item.Id));
+        Assert.Equal(new[] { drawing.Id }, (await creator.ListAsync(project.Id, 50, true))!.Select(item => item.Id));
+        Assert.Null(await creator.DownloadAsync(project.Id, money.Id, 50, canSeeAll: true));
+        Assert.False(await creator.DeleteAsync(project.Id, contract.Id, 50, false));
+        var scope = await creator.ReadScopeAsync(project.Id, 50);
+        Assert.DoesNotContain(ProjectDocumentCategory.Finance, scope.Categories);
+        Assert.DoesNotContain(contract.Id, scope.DocumentIds);
+
+        Assert.Equal(3, (await service.ListAsync(project.Id, 7, false))!.Count);
+    }
+
+    [Fact]
     public async Task ListAsync_UserOutsideProjectScope_ReturnsNull()
     {
         Assert.Null(await service.ListAsync(project.Id, 99, false));

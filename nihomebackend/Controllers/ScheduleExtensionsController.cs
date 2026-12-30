@@ -48,7 +48,7 @@ public sealed class ScheduleExtensionsController(IScheduleExtensionService servi
         try
         {
             // Project access and the attachment are checked above.
-            file = await documents.DownloadAsync(projectId, documentId, userId, canSeeAll: true, ct);
+            file = await documents.DownloadLinkedAsync(projectId, documentId, userId, ct);
         }
         catch (ProjectDocumentFileMissingException exception)
         {

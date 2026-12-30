@@ -2877,6 +2877,7 @@ Hệ thống còn dùng đường dẫn mặc định cũ được tự chuyển
 #### 3.7.3 Đồng bộ và xóa tệp
 
 - Khi Drive ngắt kết nối vẫn tải lên được: tệp lưu tạm trên máy chủ, hiện **Pending**. Khi kết nối lại, tệp được đẩy lên, kiểm tra nội dung rồi xóa bản tạm. Chỉ lỗi của riêng tệp mới tính vào giới hạn 3 lần thử tự động ([3.7.1](#371-kết-nối-google-drive)); tệp lỗi dùng **Gửi lại lên Drive** (vẫn dùng được khi đã hết lượt tự động). Không thử lại hay xóa được tệp đang đồng bộ.
+- Tài liệu trong `02_HopDong` và `07_TaiChinh` chỉ người có quyền xem thanh toán và PM của Dự án mở, xóa, phân loại được, trên web lẫn trên Drive. Người tạo Dự án và người xem được mọi Dự án không tự có quyền này. Tệp đính kèm một hồ sơ phát sinh hoặc xin gia hạn vẫn tải được từ hồ sơ đó.
 - Tải tệp luôn qua hệ thống để kiểm quyền. Google Docs/Sheets/Slides gốc chỉ mở qua liên kết Drive, không tải nhị phân được.
 - Tệp thêm hoặc sửa trực tiếp trong thư mục Drive được quản lý sẽ hiện trong danh mục. Hai bên cùng sửa thì giữ cả hai để xác nhận.
 - Tệp thuộc phân hệ khác phải xóa ở phân hệ đó. Tệp đang được hồ sơ QA/QC hoặc QS tham chiếu không xóa được ở đâu cả; xử lý ở hồ sơ nguồn trước. Hồ sơ đã duyệt giữ bằng chứng của nó.

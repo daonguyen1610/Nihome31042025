@@ -718,6 +718,23 @@ public sealed class OperationalProjectDocumentsControllerTests(
     }
 
     [Fact]
+    public async Task DepartmentHeadWithViewAll_DoesNotReadTheContractOrFinanceFolders()
+    {
+        var projectId = await CreateProjectAsync();
+        var drawing = await AddDocumentAsync(projectId, ProjectDocumentCategory.DesignBasic);
+        var financial = await AddDocumentAsync(projectId, ProjectDocumentCategory.FinanceContracts);
+        await AuthenticateAsAsync("DEPT_HEAD:DESIGN");
+
+        using var list = await Client.GetAsync($"/api/operational-projects/{projectId}/documents");
+
+        list.StatusCode.Should().Be(HttpStatusCode.OK, await list.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(list)).EnumerateArray().Select(item => item.GetProperty("id").GetInt64())
+            .Should().Equal(drawing.Id);
+        (await Client.GetAsync($"/api/operational-projects/{projectId}/documents/{financial.Id}/content"))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task DocumentFromDifferentProject_ReturnsNotFoundAndLeavesBothRowsUnchanged()
     {
         await AuthenticateAsAsync("SUPER_ADMIN");

@@ -234,6 +234,19 @@ public sealed class ProjectDocumentService(
         int projectId, long documentId, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         var readable = await ReadableDocumentsAsync(projectId, callerUserId, canSeeAll, ct);
+        return await DownloadFromAsync(readable, projectId, documentId, ct);
+    }
+
+    public async Task<ProjectDocumentDownload?> DownloadLinkedAsync(
+        int projectId, long documentId, int callerUserId, CancellationToken ct = default)
+    {
+        var readable = await ReadableDocumentsAsync(projectId, callerUserId, canSeeAll: true, ct, linkedRecord: true);
+        return await DownloadFromAsync(readable, projectId, documentId, ct);
+    }
+
+    private async Task<ProjectDocumentDownload?> DownloadFromAsync(
+        IQueryable<ProjectDocument>? readable, int projectId, long documentId, CancellationToken ct)
+    {
         if (readable is null) return null;
         var document = await readable.SingleOrDefaultAsync(item => item.Id == documentId, ct);
         if (document is null || !document.IsDownloadable) return null;
@@ -261,6 +274,9 @@ public sealed class ProjectDocumentService(
     {
         if (!await CanAccessProjectAsync(projectId, callerUserId, canSeeAll, ct)) return null;
         ValidateCategory(request.Category, allowUnclassified: false);
+        if (IsFinanceFolder(request.Category) && !await CanOpenFinanceFoldersAsync(projectId, callerUserId, ct))
+            throw new ProjectDocumentValidationException(
+                "Cần quyền xem thanh toán để đưa tệp vào thư mục hợp đồng hoặc tài chính.");
         var document = await FindAsync(projectId, documentId, ct);
         if (document is null) return null;
         if (document.Category != ProjectDocumentCategory.Unclassified)
@@ -304,7 +320,7 @@ public sealed class ProjectDocumentService(
         if (!await CanAccessProjectAsync(projectId, callerUserId, canSeeAll, ct)) return null;
         await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var document = await FindAsync(projectId, documentId, ct);
-        if (document is null) return null;
+        if (document is null || !await CanChangeAsync(document, callerUserId, ct)) return null;
         if (document.ConflictState != ProjectDocumentConflictState.PendingConfirmation)
             throw new ProjectDocumentValidationException("Tệp không có xung đột đang chờ xác nhận.");
         if (!request.ConfirmKeepBoth)
@@ -352,7 +368,7 @@ public sealed class ProjectDocumentService(
             ? await ConceptDossierTransaction.BeginAsync(db, checked((int)optionId.Value), ct)
             : db.Database.CurrentTransaction == null ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
         var document = await FindAsync(projectId, documentId, ct);
-        if (document is null) return false;
+        if (document is null || !await CanChangeAsync(document, callerUserId, ct)) return false;
         await EnsureConstructionEvidenceIsUnlinkedAsync(projectId, documentId, ct);
         if (await db.ConceptArtifacts.AnyAsync(item => item.ProjectDocumentId == documentId &&
                 item.ConceptRevision.FrozenAt != null, ct) ||
@@ -497,6 +513,20 @@ public sealed class ProjectDocumentService(
         await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId &&
             (canSeeAll || project.ProjectManagerUserId == callerUserId || project.CreatedByUserId == callerUserId), ct);
 
+    private static bool IsFinanceFolder(ProjectDocumentCategory category) =>
+        category is ProjectDocumentCategory.FinanceContracts or ProjectDocumentCategory.Finance;
+
+    // 02_HopDong and 07_TaiChinh need the payment permission or being the Project's PM (FR-010).
+    // Creating the Project or seeing every Project does not open them.
+    private async Task<bool> CanOpenFinanceFoldersAsync(int projectId, int userId, CancellationToken ct) =>
+        (await permissionService.GetForUserAsync(userId, ct)).Contains("finance.payments.view") ||
+        await db.OperationalProjects.AsNoTracking().AnyAsync(
+            project => project.Id == projectId && project.ProjectManagerUserId == userId, ct);
+
+    private async Task<bool> CanChangeAsync(ProjectDocument document, int userId, CancellationToken ct) =>
+        !IsFinanceFolder(document.Category) ||
+        await CanOpenFinanceFoldersAsync(document.OperationalProjectId, userId, ct);
+
     /// <summary>
     /// What one person reads in a project on the web, deleted rows included because their
     /// files may still sit on Drive (FR-026). Empty for someone with no access.
@@ -510,9 +540,11 @@ public sealed class ProjectDocumentService(
             ? await ReadableDocumentsAsync(projectId, userId, canSeeAll: false, ct, includeDeleted: true)
             : null;
         if (readable is null) return (new HashSet<ProjectDocumentCategory>(), new HashSet<long>());
-        var categories = await CanAccessProjectAsync(projectId, userId, canSeeAll: false, ct)
+        IEnumerable<ProjectDocumentCategory> categories = await CanAccessProjectAsync(projectId, userId, canSeeAll: false, ct)
             ? Enum.GetValues<ProjectDocumentCategory>()
-            : ReadableCategories(codes).ToArray();
+            : ReadableCategories(codes);
+        if (!await CanOpenFinanceFoldersAsync(projectId, userId, ct))
+            categories = categories.Where(category => !IsFinanceFolder(category));
         return (categories.ToHashSet(), (await readable.Select(item => item.Id).ToListAsync(ct)).ToHashSet());
     }
 
@@ -546,7 +578,8 @@ public sealed class ProjectDocumentService(
     }
 
     private async Task<IQueryable<ProjectDocument>?> ReadableDocumentsAsync(
-        int projectId, int userId, bool canSeeAll, CancellationToken ct, bool includeDeleted = false)
+        int projectId, int userId, bool canSeeAll, CancellationToken ct, bool includeDeleted = false,
+        bool linkedRecord = false)
     {
         var query = db.ProjectDocuments.AsNoTracking()
             .Include(item => item.OperationalProject).ThenInclude(project => project.Customer)
@@ -560,8 +593,15 @@ public sealed class ProjectDocumentService(
         var lockedTypes = LockedRecordPdfs.ViewPermissions.Where(pair => codes.Contains(pair.Value))
             .Select(pair => pair.Key).ToList();
         if (await CanAccessProjectAsync(projectId, userId, canSeeAll, ct))
+        {
+            // A file attached to a record the caller already may open stays readable through that record.
+            if (!linkedRecord && !await CanOpenFinanceFoldersAsync(projectId, userId, ct))
+                query = query.Where(item => item.SourceSlot == LockedRecordPdfs.Slot ||
+                    item.Category != ProjectDocumentCategory.FinanceContracts &&
+                    item.Category != ProjectDocumentCategory.Finance);
             return query.Where(item => item.SourceSlot != LockedRecordPdfs.Slot ||
                 lockedTypes.Contains(item.SourceEntityType!));
+        }
         var now = DateTime.UtcNow;
         var isOperationalMember = await db.OperationalProjectMembers.AsNoTracking().AnyAsync(item =>
             item.OperationalProjectId == projectId && item.UserId == userId && item.User.IsActive &&
