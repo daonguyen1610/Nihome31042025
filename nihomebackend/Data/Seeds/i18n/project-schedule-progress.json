@@ -1,5 +1,61 @@
 [
   {
+    "key": "projectScheduleProgress.subPlans.title",
+    "category": "operationalProjects",
+    "vi": "Kế hoạch con",
+    "en": "Sub-plans",
+    "zh": "子计划",
+    "ja": "サブ計画"
+  },
+  {
+    "key": "projectScheduleProgress.subPlans.showAll",
+    "category": "operationalProjects",
+    "vi": "Xem tất cả kế hoạch",
+    "en": "Show all plans",
+    "zh": "显示全部计划",
+    "ja": "すべての計画を表示"
+  },
+  {
+    "key": "projectScheduleProgress.subPlans.filter",
+    "category": "operationalProjects",
+    "vi": "Lọc theo kế hoạch",
+    "en": "Filter by plan",
+    "zh": "按计划筛选",
+    "ja": "計画で絞り込み"
+  },
+  {
+    "key": "projectScheduleProgress.subPlans.linked",
+    "category": "operationalProjects",
+    "vi": "Đã liên kết",
+    "en": "Linked tasks",
+    "zh": "已关联任务",
+    "ja": "連携済みの作業"
+  },
+  {
+    "key": "projectScheduleProgress.subPlans.uncounted",
+    "category": "operationalProjects",
+    "vi": "Chưa được tính",
+    "en": "Excluded from progress",
+    "zh": "未计入进度",
+    "ja": "進捗の集計対象外"
+  },
+  {
+    "key": "projectScheduleProgress.subPlans.overdue",
+    "category": "operationalProjects",
+    "vi": "Quá hạn",
+    "en": "Overdue",
+    "zh": "已逾期",
+    "ja": "期限超過"
+  },
+  {
+    "key": "projectScheduleProgress.subPlans.unlinkedOpen",
+    "category": "operationalProjects",
+    "vi": "Chưa xong, chưa liên kết",
+    "en": "Open and unlinked",
+    "zh": "未完成且未关联",
+    "ja": "未完了・未連携"
+  },
+  {
     "key": "projectScheduleProgress.noLinkedWork",
     "category": "operationalProjects",
     "vi": "Chưa có công việc nào của phòng ban được liên kết vào hạng mục lá của tiến độ tổng. Phòng ban cần chọn hạng mục tiến độ tổng khi tạo công việc để thấy tiến độ thực tế.",

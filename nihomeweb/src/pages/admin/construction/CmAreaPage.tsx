@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -179,16 +179,23 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
         {area === "schedule" && (
           <>
             {tabs.some((tab) => tab.value === "plan") && (
-              <TabsContent value="plan" className="space-y-5">
-                {scope.browse || scope.projectId == null ? (
+              <TabsContent value="plan" className="min-w-0 space-y-5">
+                {scope.projectId == null ||
+                (scope.browse && !has(ADMIN_PERMS.constructionTasks)) ? (
                   <ConstructionRegisterList register="projects" projectId={scope.projectId} />
                 ) : (
                   <>
-                    <CmScheduleWorkspace
-                      key={scope.projectId}
-                      projectId={scope.projectId}
-                      standalone
-                    />
+                    {has(ADMIN_PERMS.constructionTasks) && (
+                      <Fragment key={scope.projectId}>
+                        <ConstructionTasksPanel
+                          designProjectId={designProjectId}
+                          designProjects={scope.designProjects}
+                          operationalProjectId={scope.projectId}
+                          scope="review"
+                        />
+                        <CmScheduleWorkspace projectId={scope.projectId} mode="plan" />
+                      </Fragment>
+                    )}
                     {has(ADMIN_PERMS.constructionCmPreparation) && (
                       <CmPreparationSection projectId={scope.projectId} />
                     )}
@@ -197,13 +204,20 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
               </TabsContent>
             )}
             {tabs.some((tab) => tab.value === "tasks") && (
-              <TabsContent value="tasks">
+              <TabsContent value="tasks" className="min-w-0 space-y-5">
                 <ConstructionTasksPanel
                   designProjectId={designProjectId}
                   designProjects={scope.designProjects}
                   operationalProjectId={scope.projectId}
-                  scope="review"
+                  scope="execute"
                 />
+                {scope.projectId != null && (
+                  <CmScheduleWorkspace
+                    key={scope.projectId}
+                    projectId={scope.projectId}
+                    mode="control"
+                  />
+                )}
               </TabsContent>
             )}
             {tabs.some((tab) => tab.value === "diary") && (

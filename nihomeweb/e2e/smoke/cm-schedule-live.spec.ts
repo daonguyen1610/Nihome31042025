@@ -226,7 +226,8 @@ test("CM baseline approval, BCH offline retry and independent recovery work on C
     expect(readiness.missingConditions).not.toContain("HSE plan evidence");
     await expect(page.getByTestId("cm-preparation-start")).toBeDisabled();
 
-    const url = `/admin/construction/progress?projectId=${projectId}`;
+    const url = `/admin/construction/cm/schedule?projectId=${projectId}&tab=plan`;
+    const controlUrl = `/admin/construction/cm/schedule?projectId=${projectId}&tab=tasks`;
     await loginInBrowserAs(page, TEST_USERS.superAdmin);
     await page.goto("/");
     await page.evaluate(() => localStorage.setItem("nicon_lang", "en"));
@@ -286,6 +287,8 @@ test("CM baseline approval, BCH offline retry and independent recovery work on C
     await expect(page.getByRole("button", { name: "Create CM revision", exact: true })).toHaveCount(
       0,
     );
+    await expect(page.getByRole("button", { name: "Update site actuals" })).toHaveCount(0);
+    await page.getByRole("tab", { name: "Progress control" }).click();
     await page.getByRole("button", { name: "Update site actuals", exact: true }).click();
     await expect(page.locator("#cm-actual-progress")).toHaveValue("0");
     await page.locator("#cm-actual-progress").fill("20");
@@ -316,14 +319,14 @@ test("CM baseline approval, BCH offline retry and independent recovery work on C
       fullPage: true,
     });
     await loginInBrowserAs(page, pmUser);
-    await page.goto(url);
+    await page.goto(controlUrl);
     await page.getByRole("button", { name: "CM confirms review", exact: true }).click();
     await expect(page.getByRole("button", { name: "CM confirms review", exact: true })).toHaveCount(
       0,
     );
     for (const language of ["vi", "en", "zh", "ja"]) {
       await page.evaluate((lang) => localStorage.setItem("nicon_lang", lang), language);
-      await page.goto(url);
+      await page.goto(controlUrl);
       await expect(page.getByTestId("cm-schedule-workspace")).toBeVisible();
       await expect(page.getByTestId("cm-schedule-workspace")).not.toContainText(/cmSchedule\./);
       await page.screenshot({

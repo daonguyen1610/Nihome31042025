@@ -18,6 +18,27 @@ const { archiveFailureLine, extractDownloadError, extractApiError, getUiError } 
 
 const failure = (data) => ({ response: { status: 409, data }, message: "HTTP 409" });
 
+test("construction assignee guidance names the missing permission in every language", async () => {
+  const key = getUiError(
+    failure({
+      code: "CONSTRUCTION_ASSIGNEE_NO_TASK_VIEW",
+      field: "ownerUserId",
+      message: "Server reason",
+    }),
+    (id) => id,
+  );
+  assert.equal(key, "construction.error.assigneeNoTaskView");
+  const seed = JSON.parse(
+    await readFile(
+      new URL("../../nihomebackend/Data/Seeds/i18n/construction-operations.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const entry = seed.find((item) => item.key === key);
+  for (const lang of ["vi", "en", "zh", "ja"])
+    assert.match(entry[lang], /construction\.tasks\.view/);
+});
+
 test("project code locks use generic guidance when the contract number is hidden", () => {
   const lock = { code: "OPERATIONAL_PROJECT_CODE_LOCKED", message: "Locked" };
   assert.equal(

@@ -759,6 +759,14 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
         name: width === 390 ? "Danh sách" : "Gantt",
       });
       await expect(view).toHaveAttribute("aria-pressed", "true");
+      const plans = scheduleRows.getByRole("table", { name: "Kế hoạch con" });
+      const construction = plans.getByRole("button", { name: "Thi công", exact: true });
+      await construction.click();
+      await expect(page).toHaveURL(/subPlan=construction/);
+      await expect(construction).toHaveAttribute("aria-pressed", "true");
+      await expect(currentWbs).toBeVisible();
+      await scheduleRows.getByRole("button", { name: "Xem tất cả kế hoạch" }).click();
+      await expect(page).not.toHaveURL(/subPlan=/);
       await expect(currentWbs).toBeVisible();
       const from = scheduleRows.getByLabel("Từ ngày");
       const to = scheduleRows.getByLabel("Đến ngày");
@@ -936,7 +944,11 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
 
     // Dragging a design task past its master-schedule item asks why; cancelling keeps the old dates.
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/admin/design-projects/${designProject.id}/coordination?tab=schedule`);
+    await page.goto(`/admin/design-projects/${designProject.id}?tab=schedule`);
+    await expect(page.getByRole("tab", { name: "Lập kế hoạch công việc" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await page.getByRole("button", { name: "Theo ngày" }).click();
     const bar = page.getByRole("button", { name: new RegExp(`${designTaskTitle}: `) });
     const handle = page.getByTitle(new RegExp(`^Đổi ngày kết thúc của .*${designTaskTitle}$`));

@@ -106,11 +106,12 @@ const CM_STATUS_TONE = {
 
 export function CmScheduleWorkspace({
   projectId,
-  standalone = false,
+  mode,
 }: {
   projectId: number;
-  standalone?: boolean;
+  mode: "plan" | "control";
 }) {
+  const planning = mode === "plan";
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const { has } = usePermissions();
@@ -205,10 +206,13 @@ export function CmScheduleWorkspace({
       setBusy(false);
     }
   }
+  const published = data?.baselines.find((x) => x.status === "Published");
   const selected =
     data?.baselines.find((x) => String(x.id) === baselineId) ??
-    data?.baselines.find((x) => x.status === "Draft" || x.status === "PendingApproval") ??
-    data?.baselines.find((x) => x.status === "Published") ??
+    (planning
+      ? data?.baselines.find((x) => x.status === "Draft" || x.status === "PendingApproval")
+      : undefined) ??
+    published ??
     data?.baselines[0];
   const approverName = data?.members.find(
     (member) => member.userId === selected?.approverUserId,
@@ -224,7 +228,7 @@ export function CmScheduleWorkspace({
     [data, selected],
   );
   useEffect(() => {
-    if (!selected || !anchor) {
+    if (planning || !selected || !anchor) {
       setReport(null);
       return;
     }
@@ -246,7 +250,7 @@ export function CmScheduleWorkspace({
     return () => {
       active = false;
     };
-  }, [projectId, selected, period, anchor, revision, uiError]);
+  }, [planning, projectId, selected, period, anchor, revision, uiError]);
   const chart = useMemo(
     () =>
       report?.points.map((x) => ({
@@ -289,7 +293,7 @@ export function CmScheduleWorkspace({
           <li key={task.id}>
             <Link
               className="text-sm text-foreground underline decoration-border underline-offset-4 hover:decoration-current"
-              to={`/admin/construction/cm/schedule?tab=tasks&projectId=${projectId}&taskId=${task.id}`}
+              to={`/admin/construction/cm/schedule?tab=plan&projectId=${projectId}&taskId=${task.id}`}
             >
               {task.taskCode} · {task.name}
             </Link>
@@ -304,7 +308,7 @@ export function CmScheduleWorkspace({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="min-w-0 flex-1 text-base font-semibold">
           {t(
-            standalone
+            planning
               ? selected
                 ? "cmSchedule.planSection"
                 : "cmSchedule.setupTitle"
@@ -329,7 +333,20 @@ export function CmScheduleWorkspace({
       )}
       {data && (
         <>
-          {!selected && (
+          {!planning && !published && (
+            <p
+              role="status"
+              className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+            >
+              {t("cmSchedule.noPublished")}
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/admin/construction/cm/schedule?tab=plan&projectId=${projectId}`}>
+                  {t("cmAreas.tab.plan")}
+                </Link>
+              </Button>
+            </p>
+          )}
+          {planning && !selected && (
             <div
               className="space-y-5 rounded-xl border border-border/80 border-t-[3px] border-t-danger/50 bg-card p-5 sm:p-6 erp-surface"
               data-testid="cm-schedule-setup"
@@ -393,9 +410,7 @@ export function CmScheduleWorkspace({
                       data.unlinked.length === 0 &&
                       !data.proposed.length && (
                         <Button asChild size="sm" variant="outline">
-                          <Link to="/admin/construction/cm/schedule?tab=tasks">
-                            {t("cmSchedule.openTasks")}
-                          </Link>
+                          <a href="#construction-tasks">{t("cmSchedule.openTasks")}</a>
                         </Button>
                       )}
                   </div>
@@ -426,7 +441,7 @@ export function CmScheduleWorkspace({
               </ol>
             </div>
           )}
-          {selected && unlinkedTasks && (
+          {planning && selected && unlinkedTasks && (
             <div className="space-y-3 rounded-xl border bg-card p-5 sm:p-6">{unlinkedTasks}</div>
           )}
           {selected && (
@@ -472,12 +487,13 @@ export function CmScheduleWorkspace({
                 </Select>
               </div>
             )}
-            {selected && !data.hasSignedContract && (
+            {planning && selected && !data.hasSignedContract && (
               <p className="w-full text-sm text-muted-foreground">
                 {t("cmSchedule.error.signedContractRequired")}
               </p>
             )}
-            {manage &&
+            {planning &&
+              manage &&
               data.hasSignedContract &&
               (selected || planReady) &&
               !data.baselines.some(
@@ -507,31 +523,39 @@ export function CmScheduleWorkspace({
                   {t("cmSchedule.create")}
                 </Button>
               )}
-            {selected?.status === "Draft" && manage && selected.approverUserId !== userId && (
-              <>
+            {planning &&
+              selected?.status === "Draft" &&
+              manage &&
+              selected.approverUserId !== userId && (
+                <>
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void act(async () => {
+                        const { data } = await cmScheduleApi.previewSubmit(projectId, selected);
+                        setSubmission({ row: selected, preview: data });
+                      })
+                    }
+                  >
+                    {t("cmSchedule.submit")}
+                  </Button>
+                </>
+              )}
+            {planning &&
+              selected &&
+              ["Draft", "PendingApproval"].includes(selected.status) &&
+              manage && (
                 <Button
+                  variant="outline"
                   disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      const { data } = await cmScheduleApi.previewSubmit(projectId, selected);
-                      setSubmission({ row: selected, preview: data });
-                    })
-                  }
+                  onClick={() => void act(() => cmScheduleApi.cancel(projectId, selected))}
                 >
-                  {t("cmSchedule.submit")}
+                  {t("cmSchedule.discard")}
                 </Button>
-              </>
-            )}
-            {selected && ["Draft", "PendingApproval"].includes(selected.status) && manage && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => void act(() => cmScheduleApi.cancel(projectId, selected))}
-              >
-                {t("cmSchedule.discard")}
-              </Button>
-            )}
-            {selected?.status === "PendingApproval" &&
+              )}
+            {planning &&
+              has(ADMIN_PERMS.constructionCmPreparation) &&
+              selected?.status === "PendingApproval" &&
               (selected.approverUserId === userId || onBehalfOf("CmSchedule", selected.id)) &&
               selected.createdByUserId !== userId && (
                 <>
@@ -547,18 +571,17 @@ export function CmScheduleWorkspace({
                   </Button>
                 </>
               )}
-            {selected?.status === "Published" &&
-              selected.id === data.baselines.find((x) => x.status === "Published")?.id && (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void act(() => cmScheduleApi.capture(projectId))}
-                >
-                  {t("cmSchedule.capture")}
-                </Button>
-              )}
+            {!planning && selected && selected.id === published?.id && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void act(() => cmScheduleApi.capture(projectId))}
+              >
+                {t("cmSchedule.capture")}
+              </Button>
+            )}
           </div>
-          {selected && (
+          {planning && selected && (
             <>
               <DelegatedDecisionHistory
                 source="CmSchedule"
@@ -615,6 +638,10 @@ export function CmScheduleWorkspace({
                     </div>
                   ))}
               {selected.reviewNote && <p>{selected.reviewNote}</p>}
+            </>
+          )}
+          {!planning && selected && (
+            <>
               <div className="space-y-2">
                 <h3 className="font-semibold flex items-center gap-2">
                   {t("scheduleUx.curveTitle")}
@@ -773,10 +800,14 @@ export function CmScheduleWorkspace({
                   {t("cmSchedule.reportIncomplete")}
                 </p>
               )}
+            </>
+          )}
+          {selected && (
+            <>
               <div className="space-y-2 pt-3">
                 <h3 className="font-semibold flex items-center gap-2">
                   {t("scheduleUx.taskProgress")}
-                  <InfoTip>{t("scheduleUx.actualGuidance")}</InfoTip>
+                  {!planning && <InfoTip>{t("scheduleUx.actualGuidance")}</InfoTip>}
                 </h3>
               </div>
               <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
@@ -839,9 +870,9 @@ export function CmScheduleWorkspace({
                                 })}
                               </p>
                             )}
-                          {x.isLeaf &&
-                            selected.id ===
-                              data.baselines.find((b) => b.status === "Published")?.id &&
+                          {!planning &&
+                            x.isLeaf &&
+                            selected.id === published?.id &&
                             selected.siteManagerUserId === userId && (
                               <Button
                                 variant="outline"
@@ -891,6 +922,10 @@ export function CmScheduleWorkspace({
                   </tbody>
                 </table>
               </div>
+            </>
+          )}
+          {!planning && selected && (
+            <>
               <h3 className="font-semibold">{t("scheduleUx.history")}</h3>
               {snapshots.length === 0 && (
                 <p className="text-sm text-muted-foreground">{t("scheduleUx.noSnapshots")}</p>

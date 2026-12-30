@@ -157,6 +157,7 @@ export function ConstructionWorkspaceShell({
     "dossierId",
     "batchId",
     "planId",
+    "taskId",
     "violationId",
   ];
   const backToList = new URLSearchParams(searchParams);

@@ -46,6 +46,14 @@
     "ja": "CM版"
   },
   {
+    "key": "cmSchedule.noPublished",
+    "category": "construction",
+    "vi": "Chưa có kế hoạch thi công nào được phát hành.",
+    "en": "No construction baseline has been published yet.",
+    "zh": "尚未发布施工基准计划。",
+    "ja": "施工の基準計画はまだ公開されていません。"
+  },
+  {
     "key": "cmSchedule.noBaseline",
     "category": "construction",
     "vi": "Chưa có kế hoạch CM. Liên kết WBS và lập bản nháp trước.",
