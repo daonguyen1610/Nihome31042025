@@ -79,7 +79,7 @@ function ProjectList({ area }: { area: DepartmentAreaId }) {
               {
                 header: t("operationalProjects.field.code"),
                 cell: (project) => (
-                  <span className="inline-flex items-center break-all rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-xs font-semibold text-info-strong">
+                  <span className="inline-flex items-center whitespace-nowrap rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-xs font-semibold text-info-strong">
                     {project.code}
                   </span>
                 ),

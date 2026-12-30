@@ -408,8 +408,6 @@ const AdminSurveys = () => {
     [operationalProjects],
   );
 
-  const formProject = operationalProjects.find((item) => item.id === form.operationalProjectId);
-
   const openDetail = (id: number) => navigate(`/admin/surveys/${id}`);
 
   const resetFilters = () => {
@@ -430,6 +428,7 @@ const AdminSurveys = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingDetail, setEditingDetail] = useState<SurveyResponse | null>(null);
   const [form, setForm] = useState<CreateSurveyRequest>(emptyForm());
+  const formProject = operationalProjects.find((item) => item.id === form.operationalProjectId);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const isEdit = !!editingDetail;
