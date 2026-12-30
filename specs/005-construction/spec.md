@@ -25,6 +25,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Thành phần | Trạng thái | Ghi chú |
 |---|---|---|
 | Phân vai BCH và Phòng CM, tách người lập và người duyệt | Implemented | |
+| Đổi hồ sơ chuẩn bị và kiểm tra VO khi đang thi công (FR-004a đến FR-004c) | Implemented | Issue #885. PM hoặc người được ủy quyền duyệt. |
 | Chuẩn bị CM: WBS, Gantt, S-Curve kế hoạch, BCH, nguồn lực, Ngân sách cơ sở | Partial | Chưa có rà soát toàn danh mục dự án |
 | Điều kiện khởi công, lưu kết quả và người kiểm tra | Implemented | Server là nơi quyết định |
 | Tiến độ thi công, cập nhật thực tế, giải trình, S-Curve theo quyết định 09/11/2026 | Implemented | S-Curve tổng hợp toàn công ty chưa có |
@@ -102,7 +103,26 @@ flowchart LR
   F --> G["QS, nghiệm thu, hoàn công,<br/>bàn giao"]
 ```
 
-Gate khởi công cần: IFC đã phát hành cho mốc khởi công, giấy phép bắt buộc đã cấp và còn hạn hoặc được miễn áp dụng ([004 FR-018](../004-permits/spec.md)), tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Bàn giao mặt bằng, biện pháp thi công và kế hoạch HSE bắt buộc khi CM đánh dấu cho phiên bản chuẩn bị.
+Gate khởi công cần: IFC đã phát hành cho mốc khởi công, giấy phép bắt buộc đã cấp và còn hạn hoặc được miễn áp dụng ([004 FR-018](../004-permits/spec.md)), tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. BB-03 và BB-04 luôn bắt buộc. Biện pháp thi công và kế hoạch HSE bắt buộc khi CM đánh dấu cho phiên bản chuẩn bị.
+
+### Đổi hồ sơ chuẩn bị khi đang thi công
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["CM sửa hồ sơ và ghi lý do"] --> B{"Đổi WBS hoặc ngân sách?"}
+  B -->|"Có"| C["Chọn VO đã duyệt<br/>của cùng dự án"]
+  B -->|"Không, VO không bắt buộc"| D["Kiểm tra hồ sơ, VO đã chọn và PM<br/>khi xem trước email và gửi"]
+  C --> D
+  D -->|"Hợp lệ"| E["Chờ duyệt, giữ bản cũ"]
+  D -->|"Thiếu hoặc sai"| A
+  E -->|"CM rút"| F["Đã rút"]
+  E --> G{"PM hoặc người được<br/>ủy quyền độc lập"}
+  G -->|"Từ chối, ghi lý do"| H["Đã từ chối"]
+  G -->|"Duyệt"| I{"Bản gốc còn hiệu lực,<br/>tài liệu và VO hợp lệ?"}
+  I -->|"Không"| E
+  I -->|"Có"| J["Đã duyệt, bản cũ bị thay thế<br/>Bản mới giữ ngày khởi công<br/>và bằng chứng ban đầu"]
+```
 
 ### Baseline, tiến độ thực tế và cảnh báo chậm
 
@@ -111,7 +131,12 @@ Gate khởi công cần: IFC đã phát hành cho mốc khởi công, giấy ph�
 flowchart TD
   A["CM lập baseline: tỷ trọng<br/>công việc lá cộng đúng<br/>100%"] --> B["Gửi PM duyệt, người lập<br/>không tự duyệt"]
   B --> C["Baseline đã công bố"]
-  C -->|"Sửa: tạo phiên bản<br/>mới, PM duyệt lại"| B
+  C -->|"Tạo phiên bản mới"| H{"Đang thi công và<br/>đổi phạm vi?"}
+  H -->|"Có"| I["Kiểm tra VO cùng dự án<br/>khi tạo, gửi và duyệt"]
+  I -->|"VO đã duyệt"| B
+  I -->|"Thiếu hoặc sai"| C
+  H -->|"Không"| B
+  B -->|"PM từ chối"| C
   C --> D["Chỉ huy trưởng nhập % thực<br/>tế"]
   D --> E{"Độ chậm = % kế hoạch trừ %<br/>thực tế, so với ngưỡng"}
   E -->|"Bằng hoặc dưới ngưỡng,<br/>mặc định 5 điểm"| F["Bình thường"]
@@ -600,6 +625,11 @@ CM lập baseline, Chỉ huy trưởng cập nhật thực tế, hệ thống t�
 6. **Given** người lập baseline, **When** tự duyệt, **Then** server từ chối.
 8. **Given** bản nháp baseline do Phòng CM lập, **When** người khác có quyền chuẩn bị của Phòng CM xem trước email, gửi duyệt hoặc rút lại, **Then** được làm, vì quyền theo vai trò chứ không theo người tạo. **When** người đó chính là PM duyệt, **Then** server từ chối `independentReview`. Cập nhật 12/12/2026.
 7. **Given** lịch làm việc, **Then** mặc định Thứ Hai đến Thứ Bảy, Chủ nhật nghỉ, khóa theo phiên bản.
+9. **Given** dự án Đang thi công và một VO đã duyệt cho phần thêm mới, **When** lập phiên bản tiến độ có công việc mới hoặc đổi tài liệu ngân sách mà không chọn VO, **Then** server chặn; chọn VO đó thì gửi PM duyệt được (`Implemented`).
+10. **Given** dự án Đang thi công, **When** chỉ xếp lại ngày công việc sau mưa hoặc thay tài liệu tổ chức BCH, **Then** phiên bản mới không đòi VO và vẫn cần PM duyệt; dự án vẫn Đang thi công (`Implemented`).
+11. **Given** đề nghị đổi hồ sơ chuẩn bị đang chờ duyệt hoặc bị từ chối, **Then** dự án vẫn Đang thi công theo bản cũ; người lập và người gửi không duyệt được (`Implemented`).
+12. **Given** dự án Đang thi công, **When** đề nghị bỏ trống biên bản bàn giao mặt bằng hoặc tắt yêu cầu kế hoạch HSE, **Then** server chặn (`Implemented`).
+13. **Given** một công việc được chia nhỏ với tổng tỷ trọng giữ nguyên, **Then** không đòi VO; **When** đổi một công việc thường thành mốc, **Then** đòi VO (`Implemented`).
 
 ---
 
@@ -828,7 +858,12 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-001** (Implemented): Hệ thống MUST tách người lập và người duyệt cho đề xuất vật tư, QA/QC, QS, vi phạm HSE, VO. Server MUST từ chối duyệt độc lập hồ sơ do chính người đó lập. Nút duyệt MUST chỉ hiện với người duyệt. Quy tắc VO ghi ở `007-finance` FR-006, FR-007.
 - **FR-002** (Implemented): Phòng CM MUST làm việc trên chính hồ sơ BCH lập, mỗi khu vực CM hiện mọi trạng thái.
 - **FR-003** (Implemented): Server MUST chỉ cho dự án sang `ReadyToStart` hoặc `InConstruction` khi gate đạt: IFC đã phát hành cho mốc khởi công, giấy phép bắt buộc đã cấp và còn hạn hoặc được miễn áp dụng có người duyệt (chỉ xét mục bắt buộc theo [004 FR-011, FR-018](../004-permits/spec.md)), tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. BB-03 (kế hoạch chất lượng kèm quyết định thành lập BCH) và BB-04 (giao nhận và định vị mặt bằng) MUST luôn bắt buộc. BB-03 là chứng từ riêng (`QualityPlanDocumentId`), gắn bằng tài liệu dự án còn hiệu lực cùng dự án, theo cùng quy tắc minh chứng với BB-04. Form Điều kiện khởi công nêu BB-03 và BB-04 luôn bắt buộc, không còn ô bỏ chọn BB-04, và mọi chữ mới có đủ tiếng Việt, Anh, Trung, Nhật; giá trị cũ `SiteHandoverRequired` bị bỏ qua và server luôn ghi `true`. Một đánh giá cũ đạt mà thiếu BB-03 giữ nguyên làm lịch sử, lần đánh giá kế tiếp báo thiếu. Biện pháp thi công, kế hoạch HSE MUST bắt buộc khi CM đánh dấu cho phiên bản chuẩn bị. Gate MUST lưu bản chụp bằng chứng và người kiểm tra.
-- **FR-004** (Partial): Baseline đã công bố MUST NOT ghi đè hay mở khóa. Thay đổi MUST tạo phiên bản mới, PM duyệt, có lịch sử. Hệ thống chặn tạo phiên bản chuẩn bị mới khi dự án đã Đang thi công. `Target` là bắt buộc có VO đã duyệt khi đổi ngân sách hoặc phạm vi. Hiện chưa có luồng đổi ngân sách hoặc phạm vi gắn với VO.
+- **FR-004** (Implemented): Baseline đã công bố MUST NOT ghi đè hay mở khóa. Thay đổi MUST tạo phiên bản mới, PM duyệt, có lịch sử. Khi đang thi công, áp dụng FR-004a đến FR-004c.
+- **FR-004a** (Implemented, issue #885): Khi dự án Đang thi công, thay đổi hồ sơ chuẩn bị (tham chiếu và tài liệu WBS, tiến độ, S-curve, BCH, nguồn lực, ngân sách, BB-03, BB-04, biện pháp thi công, kế hoạch HSE) MUST đi qua một đề nghị. Đề nghị là bản ghi riêng, có lý do 3 đến 500 ký tự, và chỉ khi được duyệt mới sinh phiên bản mới. PM của dự án, hoặc người được PM ủy quyền mà không phải người gửi, duyệt; PM phải đang hoạt động, có quyền xem hồ sơ chuẩn bị và không phải người lập hay người gửi. Người duyệt được chốt lúc gửi: nếu dự án đổi PM hoặc PM đó mất quyền, không ai duyệt hay từ chối được, Phòng CM rút rồi gửi lại. Mỗi dự án có tối đa một đề nghị chờ duyệt; người có quyền chuẩn bị của Phòng CM rút được đề nghị, như bản nháp baseline tiến độ. Đề nghị chờ duyệt, bị từ chối hoặc đã rút MUST NOT đổi trạng thái dự án hay bản đang hiệu lực. Server MUST từ chối duyệt khi bản đang hiệu lực không còn là bản gốc của đề nghị. Khi duyệt, bản cũ thành Superseded, bản mới giữ Đang thi công, thời điểm khởi công, bản chụp gate của lần khởi công và các dấu đã đủ điều kiện; cổng khởi công không chạy lại. Tài liệu trong đề nghị phải còn hiệu lực, cùng dự án và không xóa được khi đề nghị chờ duyệt. Tài liệu bản đang hiệu lực đã có thì thay được nhưng MUST NOT bỏ trống. Yêu cầu bàn giao mặt bằng, biện pháp thi công và kế hoạch HSE MUST NOT chuyển từ có sang không; chuyển từ không sang có phải kèm tài liệu. Server MUST chặn đề nghị không đổi gì, thiếu một trong sáu tham chiếu, dùng một tài liệu cho hai ô, hoặc chọn tài liệu ngoài ba danh mục Nghiệm thu thi công, Chuẩn bị thi công và Bàn giao. Từ chối phải có lý do. Đổi nhân sự BCH làm ở thành viên dự án; chỉ tạo phiên bản khi thay tham chiếu hoặc tài liệu BCH.
+- **FR-004b** (Implemented, issue #885): Khi dự án Đang thi công, server MUST tự xác định đổi ngân sách hoặc phạm vi bằng cách so với bản đang hiệu lực. Hồ sơ chuẩn bị: một trong `BudgetBaselineReference`, `BudgetBaselineDocumentId`, `WbsBaselineReference`, `WbsBaselineDocumentId` khác (chuỗi so sau khi cắt khoảng trắng). Tiến độ: so tập công việc lá có tỷ trọng với bản đã công bố mới nhất, khớp theo mã nội bộ của công việc, không theo mã WBS. Thêm hoặc mất công việc, gộp công việc, hoặc đổi một công việc giữa việc thường và mốc là đổi phạm vi. Chia nhỏ một công việc không tính khi công việc cũ vẫn còn, mọi việc mới có WBS nằm dưới nó trong bản mới, không việc cũ nào chuyển vào nhánh (trừ mốc vẫn là mốc) và tổng tỷ trọng các việc lá của nhánh bằng tỷ trọng cũ (sai số 0,0001). Đổi ngày, quan hệ trước sau, lịch làm việc, tên, mã WBS, chỉ huy trưởng hoặc chỉ tỷ trọng không đòi VO. Thêm, bớt hoặc dời một mốc cũng không đòi VO, trừ khi thêm hoặc dời mốc vào làm con của một công việc lá có tỷ trọng, vì công việc đó không còn là việc lá. Trước khi duyệt, PM MUST thấy việc thêm, việc mất và chênh lệch tỷ trọng.
+- **FR-004c** (Implemented, issue #885): Khi đổi ngân sách hoặc phạm vi, phiên bản MUST chọn một VO (lệnh phát sinh, `007-finance` FR-006) Đã duyệt của cùng dự án. VO đã chọn luôn được kiểm, kể cả khi không bắt buộc. Thiếu khi bắt buộc hoặc không hợp lệ thì server chặn khi tạo, khi gửi và khi PM duyệt, với mã lỗi ổn định, nêu phần đã đổi và việc cần làm tiếp; bản nháp tiến độ thiếu VO không được lưu và màn hình giữ dữ liệu đã nhập. Màn hình xếp VO mới duyệt lên đầu nhưng không chọn sẵn. Một VO dùng được cho cả tiến độ và hồ sơ chuẩn bị, qua nhiều phiên bản. PM thấy mã, tên, hợp đồng, giá trị, ngày duyệt, xác nhận của chủ đầu tư và các phiên bản đã dùng VO đó. VO đổi giá hợp đồng chưa có xác nhận của chủ đầu tư thì không chặn, người gửi và PM thấy cảnh báo. Với hồ sơ chuẩn bị, đề nghị (gắn với phiên bản mới) lưu VO đã chọn, lý do, người gửi, người duyệt, thời điểm và ghi chú duyệt. Với tiến độ, phiên bản lưu VO đã chọn, người lập, PM duyệt, thời điểm công bố và ghi chú; lượt người được ủy quyền quyết được ghi ở nhật ký ủy quyền; bản cũ chỉ xem, bản chụp tiến độ cũ giữ bản baseline cũ.
+
+  Căn cứ (quyết định ủy quyền 28/12/2026 và 30/12/2026): [P6: About Baselines](https://docs.oracle.com/cd/G48897_01/p6help/en/6630_1.htm) coi baseline là ảnh chụp không đổi; [Procore: Lock a Budget](https://v2.support.procore.com/product-manuals/budget-project/tutorials/lock-a-budget) và [Configure Settings: Budget](https://v2.support.procore.com/product-manuals/budget-project/tutorials/configure-settings-budget) chỉ cho đổi ngân sách đã khóa qua chứng từ thay đổi; [Procore: trạng thái change order](https://support.procore.com/faq/what-are-the-default-statuses-for-change-orders-in-procore) và [so sánh phiên bản tiến độ](https://v2.support.procore.com/product-manuals/scheduling-project/tutorials/compare-and-manage-schedule-versions/). Góp ý NICON `Gop_y_lap_trinh_v2_NICON_Management_System.md` dòng 265 (đổi baseline có lý do, PM duyệt): theo. Dòng 288 (xác nhận trước khi thi công): chỉnh thành cảnh báo ở bước baseline, vì FR-025 đã chặn đưa khối lượng chưa xác nhận vào đợt gửi chủ đầu tư. Dòng 290 (VO duyệt xong tự cập nhật ngân sách): chỉnh; BOQ tự cập nhật, tài liệu ngân sách cơ sở vẫn qua phiên bản mới có PM duyệt. Rủi ro còn lại của cảnh báo: phần việc chưa được chủ đầu tư xác nhận vẫn có thể thi công và phát sinh chi phí. Người duyệt là PM của dự án, giống baseline tiến độ, không phải vai trò cấu hình ở Luồng duyệt. Không theo cách Admin mở khóa ngân sách hoặc khôi phục phiên bản tiến độ cũ, vì baseline đã khóa không mở lại. Ngoại lệ chia nhỏ công việc là suy luận của dự án, không lấy từ nguồn ngoài. Giới hạn: server so mã tài liệu và tham chiếu, không đọc nội dung tệp.
 - **FR-005** (Implemented): % thực tế MUST lấy từ báo cáo BCH với người và thời điểm. Tỷ trọng công việc lá MUST cộng đúng 100%, PM duyệt độc lập. Độ chậm MUST bằng % kế hoạch trừ % thực tế bằng điểm phần trăm. Chậm lớn hơn ngưỡng cấu hình MUST bắt buộc giải trình, kế hoạch khắc phục, hạn. Thiếu báo cáo MUST hiện chưa có dữ liệu.
 - **FR-005a** (Implemented): Nhiệm vụ thi công gắn mốc tiến độ tổng giữ khung cứng theo FR-019 của `001-projects`; muốn thêm thời gian thì lập phiếu gia hạn (FR-065). Phiếu đã duyệt không đổi ngày nhiệm vụ (FR-067): ngày chỉ nới được khi bản tiến độ tổng mới mở rộng mốc. Khi bản tiến độ mới đẩy nhiệm vụ ra ngoài mốc, chi tiết nhiệm vụ hiện lời nhắc, và lần lưu không đổi mốc và ngày không bị chặn.
 - **FR-006** (Implemented): Mỗi snapshot tiến độ MUST lưu đầu vào, phiên bản baseline và ngưỡng để tính lại. Ngưỡng mặc định 5 điểm (quyết định 24/10/2026), ADMIN đổi được ở `SiteSettings.CmScheduleDelayThresholdPercent`; chậm lớn hơn ngưỡng mới cảnh báo đỏ (hiến pháp, Principle III).
@@ -1069,7 +1104,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 
 - Mỗi dự án có BCH riêng. Một người tham gia nhiều BCH, quyền theo từng dự án (NICON 18/10/2026).
 - Kế hoạch cuốn chiếu chỉ lập cho tuần hiện tại (FR-051). Dòng của kế hoạch là công việc lá, không phải mốc, của tiến độ CM đã công bố. Người ghi nguyên nhân và nội dung vướng mắc là văn bản tự do của từng kế hoạch, không dịch, như phiếu mẫu vật tư. Việc xin gia hạn tiến độ (PH-09, issue #519) nằm ở User Story 11.
-- Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026. Quyết định ủy quyền 28/12/2026: độ trễ bằng % kế hoạch trừ % thực tế tại ngày chốt theo múi giờ công ty; tháng và năm lấy giá trị cuối kỳ; trễ hơn ngưỡng thì cảnh báo đỏ, đúng ngưỡng thì không; ngưỡng ADMIN đổi được, ban đầu 5 điểm phần trăm ([Oracle P6, % kế hoạch theo ngày dữ liệu](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-project/26/p6-help/percentcompletecolumnsoftheactivitytable-47228a.html)). Baseline đã khóa không mở lại được. Khi thay đổi, lập phiên bản mới, ghi lý do và gửi PM duyệt. `Target` theo FR-004 là chặn gửi duyệt khi đổi ngân sách hoặc phạm vi mà chưa chọn VO đã duyệt. Hiện máy chủ chưa kiểm tra điều kiện này khi gửi duyệt baseline ([Procore, khóa ngân sách](https://support.procore.com/products/online/user-guide/project-level/budget/tutorials/lock-a-budget)).
+- Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026. Quyết định ủy quyền 28/12/2026: độ trễ bằng % kế hoạch trừ % thực tế tại ngày chốt theo múi giờ công ty; tháng và năm lấy giá trị cuối kỳ; trễ hơn ngưỡng thì cảnh báo đỏ, đúng ngưỡng thì không; ngưỡng ADMIN đổi được, ban đầu 5 điểm phần trăm ([Oracle P6, % kế hoạch theo ngày dữ liệu](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-project/26/p6-help/percentcompletecolumnsoftheactivitytable-47228a.html)). Baseline đã khóa không mở lại được. Khi thay đổi, lập phiên bản mới, ghi lý do và gửi PM duyệt. Theo FR-004b và FR-004c, khi đang thi công, đổi ngân sách hoặc phạm vi mà chưa chọn VO đã duyệt thì bị chặn khi tạo, khi gửi và khi PM duyệt. ([Procore, khóa ngân sách](https://support.procore.com/products/online/user-guide/project-level/budget/tutorials/lock-a-budget)).
 - Mẫu ISO NICON (`docs/Nicon/ISO/`) chưa được CM duyệt thành checklist bắt buộc theo loại dự án.
 - Mẫu QA/QC nạp sẵn lấy từ biểu mẫu TC-M28 (`docs/Nicon/ISO/D.Quy trình chi tiết/D.4. Quy trình thi công lắp đặt/TC-M28-Biên bản nghiệm thu nội bộ/`). Chữ trong file dùng font VNI cũ và đã chuyển sang Unicode đúng dấu. Chủ sở hữu chọn nguồn này ngày 04/12/2026. Biểu mẫu không có cột tiêu chí đạt nên mẫu không có tiêu chí; trình sửa mẫu bắt nhập tiêu chí cho từng hạng mục, nên Phòng CM phải nhập lại khi tạo phiên bản mới. Tên Anh, Trung, Nhật do người làm dịch, NICON cần rà soát, sửa được trong Dịch nội dung. Mẫu nạp sẵn thuộc về hệ thống, không thuộc một người dùng. Không đổi cấu trúc `QaQcTemplate`, không có migration.
 - BB-03 và BB-04 là tài liệu dự án thuộc nhóm biên bản nghiệm thu thi công, chuẩn bị thi công hoặc bàn giao. BB-04 được kiểm trên bản chuẩn bị mới nhất của Dự án vận hành; nếu bản mới không còn BB-04 còn hiệu lực, Dự án chưa có nhật ký bị chặn trở lại. "Đã có nhật ký" tính theo Dự án (`OperationalProjectId`), kể cả nhật ký nháp. Quyết định thành lập BCH nằm trong chứng từ BB-03 theo QT-05 bước 1. Thay đổi model đi kèm: migration `LinkConstructionQualityPlanDocument`.

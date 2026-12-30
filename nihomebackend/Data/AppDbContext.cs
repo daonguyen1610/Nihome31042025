@@ -281,6 +281,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<HseViolationEvent> HseViolationEvents => Set<HseViolationEvent>();
     public DbSet<HseViolationEvidence> HseViolationEvidences => Set<HseViolationEvidence>();
     public DbSet<HseIncidentDeclaration> HseIncidentDeclarations => Set<HseIncidentDeclaration>();
+    public DbSet<ConstructionPreparationChange> ConstructionPreparationChanges =>
+        Set<ConstructionPreparationChange>();
     public DbSet<ConstructionPreparation> ConstructionPreparations => Set<ConstructionPreparation>();
     public DbSet<ConstructionResourceRequest> ConstructionResourceRequests => Set<ConstructionResourceRequest>();
     public DbSet<QaQcTemplate> QaQcTemplates => Set<QaQcTemplate>();
@@ -2409,6 +2411,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(x => new { x.OperationalProjectId, x.Version }).IsUnique();
         });
 
+        modelBuilder.Entity<ConstructionPreparationChange>(b =>
+        {
+            b.ToTable("construction_preparation_changes");
+            b.Property(x => x.Status).HasMaxLength(30);
+            b.Property(x => x.Reason).HasMaxLength(500);
+            b.Property(x => x.DecisionNote).HasMaxLength(2000);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.BasePreparation).WithMany().HasForeignKey(x => x.BasePreparationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<VariationOrder>().WithMany().HasForeignKey(x => x.VariationOrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.OperationalProjectId).IsUnique()
+                .HasFilter("[Status] = 'PendingApproval'");
+        });
+
         modelBuilder.Entity<ConstructionResourceRequest>(b =>
         {
             b.ToTable("construction_resource_requests"); b.HasKey(x => x.Id);
@@ -3914,6 +3933,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.Status).HasMaxLength(30); b.Property(x => x.ChangeReason).HasMaxLength(2000);
             b.Property(x => x.WeightBasisNote).HasMaxLength(1000);
             b.Property(x => x.ReviewNote).HasMaxLength(2000); b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne<VariationOrder>().WithMany().HasForeignKey(x => x.VariationOrderId).OnDelete(DeleteBehavior.NoAction);
         });
         modelBuilder.Entity<CmProgressSnapshot>(b =>
         {

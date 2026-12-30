@@ -495,7 +495,7 @@ public class OperationalProjectsController(
         }
         catch (ProjectDocumentValidationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new { code = exception.Code, message = exception.Message });
         }
         catch (ProjectDocumentConflictException exception)
         {
@@ -556,7 +556,7 @@ public class OperationalProjectsController(
         }
         catch (ProjectDocumentValidationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new { code = exception.Code, message = exception.Message });
         }
         catch (ProjectDocumentConflictException exception)
         {

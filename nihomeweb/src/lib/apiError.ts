@@ -293,6 +293,7 @@ const CODED_ERRORS: Record<string, string> = {
   MATERIAL_REQUEST_NEED_DATE_PAST: "procurement.error.requestDatePast",
   RESOURCE_REQUEST_LATE_REASON_REQUIRED: "procurement.error.lateReasonRequired",
   RESOURCE_REQUEST_LEAD_DAYS_INVALID: "procurement.error.leadDaysInvalid",
+  CONSTRUCTION_EVIDENCE_LINKED: "error.CONSTRUCTION_EVIDENCE_LINKED",
   CONSTRUCTION_START_BLOCKED: "construction.cm.error.startBlocked",
   CONSTRUCTION_READINESS_NOT_EVALUATED: "construction.cm.error.notEvaluated",
   PROCUREMENT_LIMIT_INVALID: "procurement.limit.invalid",
@@ -693,6 +694,8 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
             .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
         );
       }
+      if (typeof data.code === "string" && data.code.startsWith("CM_PREPARATION_CHANGE_"))
+        return translate(`error.${data.code}`);
       const errorCode = typeof data.code === "string" ? data.code : "";
       const optionalNamespace = OPTIONAL_ERROR_NAMESPACES.find(([prefix]) =>
         errorCode.startsWith(prefix),

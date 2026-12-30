@@ -335,11 +335,12 @@ public class PermitChecklistService(
                 exemption.RevokedAt = entity.UpdatedAt;
                 exemption.RevokedByUserId = callerUserId;
                 PermitExemptionService.AddHistory(db, entity, exemption, "ExemptionSuperseded", callerUserId);
-                // A concurrent start must recheck the gate, as after a revoke.
+                // A concurrent start must recheck the gate, as after a revoke. After the start, touching the version
+                // would only turn a pending preparation change stale (FR-004a).
                 var preparation = await db.ConstructionPreparations
                     .Where(x => x.OperationalProjectId == entity.OperationalProjectId)
                     .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
-                if (preparation is not null)
+                if (preparation is not null && preparation.Status != ConstructionPreparationStatus.InConstruction)
                 {
                     preparation.UpdatedAt = entity.UpdatedAt;
                     preparation.UpdatedByUserId = callerUserId;
