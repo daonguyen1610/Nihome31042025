@@ -118,6 +118,7 @@ import WarehouseWorkspace from "./WarehouseWorkspace";
 import ConstructionResourcesWorkspace from "./ConstructionResourcesWorkspace";
 import {
   dateTimeLocalToIso,
+  todayIsoDate,
   formatDate as formatDateInZone,
   numberFormatter,
   DATE_2DIGIT,
@@ -817,7 +818,7 @@ function ProcurementWorkspace({
       requestForm.responsibleSiteUserId > 0 &&
       requestForm.assignedProcurementUserId > 0 &&
       requiredAt &&
-      Date.parse(requiredAt) > Date.now() &&
+      requestForm.requiredAt.slice(0, 10) >= todayIsoDate() &&
       requestLines.length > 0 &&
       requestLines.every((line) => line.projectBoqLineId > 0 && line.requestedQuantity > 0);
     if (!valid) {

@@ -243,7 +243,7 @@ const ActivityLog = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<AuditLogItem | null>(null);
 
-  const [retentionMinutes, setRetentionMinutes] = useState<number>(43200);
+  const [retentionMinutes, setRetentionMinutes] = useState<number>(0);
   const [retentionValue, setRetentionValue] = useState<number>(30);
   const [retentionUnit, setRetentionUnit] = useState<RetentionUnit>("days");
   const [savingConfig, setSavingConfig] = useState(false);

@@ -26,7 +26,7 @@ Báo cáo dự án (xem và xuất XLSX hoặc PDF), tỷ lệ trúng thầu (m�
 | Loại trừ có duyệt, khiếu nại, khóa kỳ | Implemented | |
 | Cấu hình KPI trong giao diện, dịch nội dung | Implemented | |
 | Nguồn cho 4 chỉ số KPI còn thiếu | Open decision | Q-17 |
-| Tỷ lệ 70/30, mục tiêu từng chỉ số | Partial | Tỷ lệ 70/30 đã chốt làm giá trị ban đầu, cấu hình được (Quyết định ủy quyền 28/12/2026); mục tiêu và nguồn số liệu theo #867 |
+| Tỷ lệ 70/30, mục tiêu từng chỉ số | Partial | Tỷ lệ 70/30 đã chốt làm giá trị ban đầu, cấu hình được (Quyết định ủy quyền 28/12/2026); 14 chỉ số có mục tiêu khởi đầu; mục tiêu còn lại và nguồn số liệu theo #867 |
 
 ## Sơ đồ luồng
 
@@ -250,7 +250,7 @@ Người đăng nhập mở trang chủ và thấy ngay số việc đang chờ,
 - **FR-017** (Implemented): Phần định lượng của KPI MUST NOT đếm công việc nội bộ; việc nội bộ chỉ vào phần 30% do quản lý chấm (câu 4). Không chỉ số mặc định nào dùng số công việc (`Data/Seeds/kpi/defaults.json`); số liệu `VerifiedWorkTaskCount` chỉ dùng khi quản trị viên tự thêm chỉ số.
 - **FR-019** (Implemented): Hệ thống MUST có chỉ số `ProjectScheduleDelay` (đơn vị phần trăm, trung bình) cho PM: độ chậm của tiến độ tổng liên phòng ở bản chụp cuối tháng của từng dự án, PM là người ghi trên bản chụp, tiến độ vượt kế hoạch tính 0, tháng không có bản chụp thì không có bản ghi nguồn. Chỉ số này MUST NOT tự thêm vào cấu hình KPI mặc định; ADMIN hoặc BGĐ gắn vào vị trí khi muốn dùng. Chỉ số này đo khác `SiteProgressVariance` (tiến độ S-curve của CM), nên không gắn cả hai vào cùng vị trí. Chi tiết tính: `specs/001-projects/spec.md` FR-070 (#644).
 - **FR-020** (Implemented): Bằng chứng của `ProjectScheduleDelay` MUST lưu mã bản chụp dùng để loại trừ, dự án, phiên bản, ngày chụp, % kế hoạch, % thực tế và độ trễ của kỳ tính. Kỳ cũ thiếu chi tiết vẫn hiện bằng chứng đã lưu. Hệ thống chỉ cấp link “Xem tiến độ hiện tại” cho người có quyền xem mọi Dự án hoặc là PM, người tạo hay thành viên hiện tại của Dự án, và có quyền `operations.projects.view`. Link mở bản đang phát hành.
-- **FR-018** (Partial): Tỷ lệ 70% định lượng, 30% quản lý đánh giá là giá trị ban đầu, người có quyền cấu hình KPI đổi được theo vị trí (đã giao; Quyết định ủy quyền 28/12/2026; Góp ý v2 dòng 178 và 190 đến 192). Còn lại theo #867: mục tiêu từng chỉ số và nguồn số liệu cho 4 chỉ số còn thiếu (Q-17); KPI cho trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho là đề xuất ở câu 5.
+- **FR-018** (Partial): Tỷ lệ 70% định lượng, 30% quản lý đánh giá là giá trị ban đầu, người có quyền cấu hình KPI đổi được theo vị trí (đã giao; Quyết định ủy quyền 28/12/2026; Góp ý v2 dòng 178 và 190 đến 192). Đã giao mục tiêu khởi đầu cho 14 chỉ số (100% cho `PM_COST_VS_BUDGET` và 12 chỉ số đúng hạn hoặc đầy đủ, gồm `CHT_HSE_COMPLIANCE`; 5% cho `SITE_PROGRESS`; mức do chúng ta chọn, sửa được, không ghi đè chỉ số đã sửa). Còn lại theo #867: nguồn số liệu cho 4 chỉ số còn thiếu (Q-17); KPI cho trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho là đề xuất ở câu 5.
 
 #### Trang chủ (issue #848)
 

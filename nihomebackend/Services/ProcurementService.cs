@@ -624,12 +624,21 @@ public sealed partial class ProcurementService(
         }
     }
 
-    public async Task<MaterialRequestResponse> CreateMaterialRequestAsync(
-        int projectId, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default)
+    public Task<MaterialRequestResponse> CreateMaterialRequestAsync(
+        int projectId, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default) =>
+        AddMaterialRequestAsync(projectId, request, userId, refusePastNeedDate: true, ct);
+
+    // The need date may pass while a proposal waits for its site check; that does not refuse the approval (006 FR-052).
+    public Task<MaterialRequestResponse> CreateHandoffMaterialRequestAsync(
+        int projectId, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default) =>
+        AddMaterialRequestAsync(projectId, request, userId, refusePastNeedDate: false, ct);
+
+    private async Task<MaterialRequestResponse> AddMaterialRequestAsync(
+        int projectId, MaterialRequestUpsertRequest request, int userId, bool refusePastNeedDate, CancellationToken ct)
     {
         await using var transaction = await BeginSerializableAsync(ct);
         await LockProjectForRequestAsync(projectId, closesRequest: false, ct);
-        await ValidateMaterialRequestAsync(projectId, request, ct);
+        await ValidateMaterialRequestAsync(projectId, request, refusePastNeedDate, ct);
         var entity = new MaterialRequest
         {
             OperationalProjectId = projectId,
@@ -657,7 +666,7 @@ public sealed partial class ProcurementService(
             throw new ProcurementOperationException("Chỉ được sửa yêu cầu vật tư ở trạng thái Nháp hoặc Trả về.");
         if (entity.SiteRequesterUserId != userId)
             throw new ProcurementOperationException("Chỉ người yêu cầu tại công trường được sửa bản nháp này.");
-        await ValidateMaterialRequestAsync(projectId, request, ct);
+        await ValidateMaterialRequestAsync(projectId, request, refusePastNeedDate: true, ct);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         db.MaterialRequestLines.RemoveRange(entity.Lines);
         entity.Lines.Clear();
@@ -772,7 +781,7 @@ public sealed partial class ProcurementService(
         if (!legacyConstructionSubmission)
         {
             foreach (var line in entity.Lines) EnsureBoqUnit(line.ProjectBoqLine);
-            if (!IsNeedDateAhead(entity.RequiredAt, now))
+            if (!IsNeedDateAhead(entity.RequiredAt, now, await DisplaySettings.ZoneAsync(db, ct)))
                 throw NeedDateBehind();
             await EnsureCurrentBoqRevisionAsync(entity, ct);
             var excess = await ExcessRowsAsync(entity, ct);
@@ -1796,15 +1805,22 @@ public sealed partial class ProcurementService(
         entity.CostTotal = entity.Lines.Sum(item => item.Amount);
     }
 
-    /// <summary>A need date counts until the instant stored for it; site screens send company midnight.</summary>
-    public static bool IsNeedDateAhead(DateTime needBy, DateTime nowUtc) => needBy > nowUtc;
+    /// <summary>A need date counts to the end of its day in the company time zone (006 FR-052).</summary>
+    public static bool IsNeedDateAhead(DateTime needBy, DateTime nowUtc, TimeZoneInfo zone) =>
+        LocalDay(needBy, zone) >= LocalDay(nowUtc, zone);
+
+    private static DateTime LocalDay(DateTime instant, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(
+        instant.Kind == DateTimeKind.Local ? instant.ToUniversalTime() : DateTime.SpecifyKind(instant, DateTimeKind.Utc),
+        zone).Date;
 
     public static ProcurementOperationException NeedDateBehind() =>
-        new("Ngày cần đã qua. Chọn ngày cần sau hôm nay rồi gửi lại.", "MATERIAL_REQUEST_NEED_DATE_PAST");
+        new("Ngày cần đã qua. Chọn ngày cần từ hôm nay trở đi rồi gửi lại.", "MATERIAL_REQUEST_NEED_DATE_PAST");
 
-    private async Task ValidateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, CancellationToken ct)
+    private async Task ValidateMaterialRequestAsync(
+        int projectId, MaterialRequestUpsertRequest request, bool refusePastNeedDate, CancellationToken ct)
     {
-        if (request.RequiredAt is { } needBy && !IsNeedDateAhead(needBy, DateTime.UtcNow))
+        if (refusePastNeedDate && request.RequiredAt is { } needBy &&
+            !IsNeedDateAhead(needBy, DateTime.UtcNow, await DisplaySettings.ZoneAsync(db, ct)))
             throw NeedDateBehind();
         await ValidateProjectUserAsync(projectId, request.ResponsibleSiteUserId, null, "Người chịu trách nhiệm tại công trường", ct);
         await ValidateProjectUserAsync(projectId, request.AssignedProcurementUserId, BuyerPermission, "Nhân viên mua hàng", ct);

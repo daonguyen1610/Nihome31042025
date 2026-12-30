@@ -24,7 +24,9 @@ public class KpiSeederTests : IDisposable
             Assert.Equal(1m, position.Definitions.Sum(item => item.Weight));
             Assert.Null(position.QuantitativeSharePercent);
         });
-        Assert.All(_db.KpiDefinitions, item => Assert.Null(item.TargetValue));
+        var targets = _db.KpiDefinitions.Where(item => item.TargetValue != null).ToList();
+        Assert.Equal(14, targets.Count);
+        Assert.All(targets, item => Assert.Equal(item.Code == "SITE_PROGRESS" ? 5m : 100m, item.TargetValue));
         Assert.Equal([0.4m, 0.4m, 0.2m],
             positions.Single(item => item.Code == "SALES").Definitions.OrderBy(item => item.SortOrder).Select(item => item.Weight));
         Assert.Equal(["ARCHITECT", "MEP_ENGINEER", "STRUCT_ENGINEER"],

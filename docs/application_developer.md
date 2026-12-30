@@ -2756,7 +2756,7 @@ công, máy); `measurementRows` và `measurementColumn` (dòng diễn giải kí
 hạng mục không phải hạng mục, khối lượng không đọc, có giá thì báo `sttRequired`);
 `specColumn` (nối cột quy cách vào tên). Nhãn tổng cũng được tìm ở cột STT.
 
-`ProjectBoqWorkbookParser` đọc từ dòng đầu tới dòng tổng: STT số nguyên là hạng mục,
+`ProjectBoqWorkbookParser` đọc từ dòng đầu tới dòng tổng: STT số nguyên là hạng mục (mẫu đánh số nhận thêm STT dạng 1.1 kèm đơn vị tính),
 dòng bắt đầu bằng tiền tố cộng phụ là subtotal, dòng chữ khác là nhóm. Hạng mục không
 có khối lượng bị bỏ qua (đếm riêng). Dòng giữ thành tiền workbook đã lưu khi khớp
 khối lượng × đơn giá. Mã hạng mục `S{sheet:00}-R{row:0000}`, đổi khi chèn dòng nên
@@ -4823,7 +4823,7 @@ và từ khóa. Mỗi trang có tối đa 200 dòng. `actions` và `resourceType
 trong toàn bộ nhật ký để lọc theo mã. Mỗi dòng giữ mã vai trò lúc thao tác trong `actorRole`.
 Nếu vai trò còn tồn tại, `actorRoleName` và `actorRoleLabelKey` lấy theo cấu hình hiện tại.
 `GET/PUT /config` đọc và đặt thời gian lưu
-(`SiteSettings.AuditLogRetentionMinutes`, mặc định 43.200 phút tương đương 30 ngày).
+(`SiteSettings.AuditLogRetentionMinutes`, mặc định 0, không tự xóa).
 Giá trị 0 tắt tự động xóa. Tác vụ nền quét mỗi 30 phút và xóa dòng quá hạn.
 `system.audit:manage` cho phép đặt thời hạn. Cả `DELETE /{id}` và `DELETE` theo bộ lọc
 trả 403 cho mọi tài khoản đã đăng nhập, kể cả quản trị viên. Quy tắc này cũng áp dụng cho API v1.

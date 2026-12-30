@@ -37,16 +37,17 @@ public sealed class BoqExcessTests
         Assert.True(BoqExcess.NeedsConfirmation([new(1, "VT-1", "m3", 2, 0, 2)], [new() { BoqLineId = 1 }]));
     }
 
-    // The date is stored as midnight UTC. In Vietnam (UTC+7) that is 07:00 local of the chosen day.
+    // A need date counts to the end of its day in Vietnam (UTC+7), whatever time it carries.
     [Theory]
-    [InlineData("2026-12-22", "2026-12-21T17:00:00", true)] // 00:00 in Vietnam on the chosen day
-    [InlineData("2026-12-22", "2026-12-21T23:59:59", true)]
-    [InlineData("2026-12-22", "2026-12-22T00:00:00", false)] // 07:00 in Vietnam on the chosen day
-    [InlineData("2026-12-21", "2026-12-21T17:00:00", false)]
-    [InlineData("2026-12-23", "2026-12-22T00:00:00", true)]
-    public void A_need_date_counts_only_while_it_is_still_ahead(string needBy, string nowUtc, bool ahead) =>
+    [InlineData("2026-12-22T00:00:00", "2026-12-22T00:00:01", true)] // 07:00 on the chosen day, sent after it
+    [InlineData("2026-12-22T00:00:00", "2026-12-22T16:59:59", true)] // 23:59 on the chosen day
+    [InlineData("2026-12-22T00:00:00", "2026-12-22T17:00:00", false)] // 00:00 the next day
+    [InlineData("2026-12-21T17:00:00", "2026-12-22T10:00:00", true)] // company midnight sent by site screens
+    [InlineData("2026-12-23T00:00:00", "2026-12-22T00:00:00", true)]
+    public void A_need_date_counts_until_its_day_ends(string needBy, string nowUtc, bool ahead) =>
         Assert.Equal(ahead, ProcurementService.IsNeedDateAhead(
-            DateTime.Parse(needBy, CultureInfo.InvariantCulture), DateTime.Parse(nowUtc, CultureInfo.InvariantCulture)));
+            DateTime.Parse(needBy, CultureInfo.InvariantCulture), DateTime.Parse(nowUtc, CultureInfo.InvariantCulture),
+            TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh")));
 
     [Fact]
     public void A_request_stops_waiting_once_it_is_sent()

@@ -259,9 +259,8 @@ public class DbSeederTests : IDisposable
         Assert.Empty(_db.Surveys);
         Assert.Empty(_db.DesignProjects);
         Assert.Empty(_db.PermitChecklistItems);
-        // The KPI catalogue is a default in every environment, but targets, periods and reviews are not.
+        // The KPI catalogue and its starting targets are defaults everywhere; periods and reviews are not.
         Assert.NotEmpty(_db.KpiDefinitions);
-        Assert.All(_db.KpiDefinitions, definition => Assert.Null(definition.TargetValue));
         Assert.Empty(_db.KpiPeriods);
         Assert.Empty(_db.KpiManagerReviews);
         Assert.Empty(_db.Rfqs);

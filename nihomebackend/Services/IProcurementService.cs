@@ -37,6 +37,7 @@ public interface IProcurementService
     /// <summary>Whether a sent request with a stored chain waits for this person, who still qualifies for its step.</summary>
     Task<bool> MayDecideStoredMaterialRequestAsync(int projectId, int id, int userId, CancellationToken ct);
     Task<MaterialRequestResponse> CreateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
+    Task<MaterialRequestResponse> CreateHandoffMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse?> UpdateMaterialRequestAsync(int projectId, int id, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
     /// <summary>The lines of the submitter's own draft that exceed the remaining BOQ quantity (#740).</summary>
     Task<IReadOnlyList<BoqExcessRow>?> GetMaterialRequestBoqExcessAsync(int projectId, int id, int userId, CancellationToken ct = default);

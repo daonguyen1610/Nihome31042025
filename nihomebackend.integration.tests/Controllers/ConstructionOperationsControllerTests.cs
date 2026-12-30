@@ -113,12 +113,12 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
-    /// <summary>Puts the need date behind now, whatever hour the test runs at.</summary>
+    /// <summary>Puts the need date on the previous company day, whatever hour the test runs at.</summary>
     private Task<int> AgeNeedDateAsync(System.Text.Json.JsonElement row) => WithDbAsync(async db =>
     {
         var id = row.GetProperty("id").GetInt32();
         var request = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == id);
-        request.NeedByDate = DateTime.UtcNow.Date;
+        request.NeedByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(-1);
         return await db.SaveChangesAsync();
     });
 
@@ -152,7 +152,10 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var approvers = new[] { commander, fixture.PmUserId };
         if (days == 0)
         {
-            // Dated today, a need date counts until midnight UTC: age the draft past it.
+            // Dated today, the request can still be sent whatever the hour.
+            using (var preview = await Client.GetAsync($"{item}/boq-excess"))
+                preview.StatusCode.Should().Be(HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
+            // A need date counts until the company day ends: age the draft past it.
             await AgeNeedDateAsync(row);
             // Every step of sending says so, and the draft stays as it was.
             foreach (var step in new[] { "boq-excess", "approval-candidates" })
@@ -190,10 +193,20 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             new { rowVersion = row.GetProperty("rowVersion").GetString(), approverUserIds = approvers, reason = "Urgent pour" });
         submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
         var submitted = await ReadJsonAsync(submission);
+        // The check can come a day later: the date passing by then does not refuse the approval.
+        var checkVersion = await WithDbAsync(async db =>
+        {
+            var held = await db.ConstructionResourceRequests.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId);
+            held.NeedByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(-1);
+            await db.SaveChangesAsync();
+            return Convert.ToBase64String(held.RowVersion);
+        });
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
         using var checkedRequest = await SendAsync(HttpMethod.Post, $"{item}/site-check",
-            new { approved = true, rowVersion = submitted.GetProperty("rowVersion").GetString() });
+            new { approved = true, rowVersion = checkVersion });
         checkedRequest.StatusCode.Should().Be(HttpStatusCode.OK, $"days={days}: {await checkedRequest.Content.ReadAsStringAsync()}");
+        (await WithDbAsync(db => db.MaterialRequests.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)))
+            .Should().Be(1);
     }
 
     [Theory]
@@ -942,7 +955,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             (await refused.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_BOQ_EXCEEDED");
         }
 
-        // Dated today: the site check could not create the MR, so nothing is split or reserved.
+        // Its day has passed: the site check could not create the MR, so nothing is split or reserved.
         var today = await CreateAsync("Material", DateTime.UtcNow.AddHours(7).Date);
         await AgeNeedDateAsync(today);
         using (var sameDay = await SendAsync(HttpMethod.Post, $"{path}/{today.GetProperty("id").GetInt32()}/submit",
@@ -1004,7 +1017,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var lateVersion = await WithDbAsync(async db =>
         {
             var held = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == waiting.Id);
-            held.NeedByDate = DateTime.UtcNow.Date;
+            held.NeedByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(-1);
             await db.SaveChangesAsync();
             return Convert.ToBase64String(held.RowVersion);
         });
