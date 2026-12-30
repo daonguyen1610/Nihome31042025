@@ -734,6 +734,37 @@ public sealed class OperationalProjectDocumentsControllerTests(
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Theory]
+    [InlineData("FinanceContracts")]
+    [InlineData("Finance")]
+    public async Task ProjectCreatorWithoutPaymentView_CannotUploadIntoTheFinanceFolders(string category)
+    {
+        var saleId = await WithDbAsync(db => db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])
+            .Select(user => user.Id).SingleAsync());
+        var projectId = await CreateProjectAsync();
+        await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(item => item.Id == projectId);
+            project.CreatedByUserId = saleId;
+            await db.SaveChangesAsync();
+            return saleId;
+        });
+        await AuthenticateAsAsync("SALE");
+
+        using var content = CreateUploadContent(category, "money.pdf", PdfBytes);
+        var upload = await SendUploadAsync(projectId, content);
+
+        upload.StatusCode.Should().Be(HttpStatusCode.BadRequest, await upload.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(upload)).GetProperty("code").GetString().Should().Be("PROJECT_DOCUMENT_FINANCE_FOLDER");
+        (await CountDocumentsAsync(projectId)).Should().Be(0);
+        using var folders = await Client.GetAsync($"/api/operational-projects/document-categories?projectId={projectId}");
+        (await ReadJsonAsync(folders)).EnumerateArray()
+            .Where(item => !item.GetProperty("canUpload").GetBoolean())
+            .Select(item => item.GetProperty("value").GetString())
+            .Should().BeEquivalentTo("FinanceContracts", "Finance");
+    }
+
     [Fact]
     public async Task DocumentFromDifferentProject_ReturnsNotFoundAndLeavesBothRowsUnchanged()
     {

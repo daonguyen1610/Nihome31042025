@@ -1803,6 +1803,8 @@ export interface ProjectDocumentCategoryResponse {
   value: string;
   folderPath: string;
   translationKey: string;
+  /** False when this person may not file into the folder of this project. */
+  canUpload?: boolean;
 }
 
 export type ProjectDocumentSyncStatus =

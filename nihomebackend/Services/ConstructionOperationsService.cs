@@ -69,7 +69,7 @@ public interface IConstructionOperationsService
 
 public sealed partial class ConstructionOperationsService(AppDbContext db, IProcurementService procurement, IPermissionService permissions,
     INotificationService? notifications = null, ILogger<ConstructionOperationsService>? logger = null,
-    ILockedRecordPdfService? lockedPdfs = null)
+    ILockedRecordPdfService? lockedPdfs = null, IProjectDocumentService? projectDocuments = null)
     : IConstructionOperationsService
 {
     private const string PermitCondition = "valid required permits";
@@ -809,7 +809,8 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             item.ProjectScheduleNodeId, item.WbsCode, true, ct);
         var template = await ValidateDossier(projectId, request, item.QaQcTemplateId, ct);
         await PinEvidenceAsync(projectId, request.Evidence.Count > 0
-            ? request.Evidence.Select(x => x.ProjectDocumentId).ToList() : request.EvidenceDocumentIds, userId, ct);
+            ? request.Evidence.Select(x => x.ProjectDocumentId).ToList() : request.EvidenceDocumentIds, userId, ct,
+            item.Evidence.Select(x => x.ProjectDocumentId).ToList());
         CrmConcurrency.Apply(db, item, rowVersion); Apply(item, request, template); item.LastEditedByUserId = userId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
@@ -886,7 +887,8 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId,
             item.ProjectScheduleNodeId, item.WbsCode, true, ct);
         await ValidateQs(projectId, request, ct);
-        await PinEvidenceAsync(projectId, request.EvidenceDocumentIds, userId, ct);
+        await PinEvidenceAsync(projectId, request.EvidenceDocumentIds, userId, ct,
+            item.Evidence.Select(x => x.ProjectDocumentId).ToList());
         CrmConcurrency.Apply(db, item, rowVersion); Apply(item, request); item.LastEditedByUserId = userId;
         await SplitQsAsync(item, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -1031,7 +1033,8 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
              db.OperationalProjectMembers.Any(member => member.OperationalProjectId == projectId &&
                  member.UserId == userId && member.EndedAt == null)), ct);
 
-    private async Task PinEvidenceAsync(int projectId, IReadOnlyCollection<long> documentIds, int actor, CancellationToken ct)
+    private async Task PinEvidenceAsync(int projectId, IReadOnlyCollection<long> documentIds, int actor, CancellationToken ct,
+        IEnumerable<long>? alreadyAttached = null)
     {
         var documents = await db.ProjectDocuments.Where(item => documentIds.Contains(item.Id) &&
             item.OperationalProjectId == projectId && item.DeletedAt == null &&
@@ -1039,6 +1042,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             item.SyncStatus != ProjectDocumentSyncStatus.Deleted).ToListAsync(ct);
         if (documents.Count != documentIds.Count)
             throw new ConstructionOperationException("Mọi tài liệu minh chứng phải còn hiệu lực trong dự án này.");
+        await EnsureReadableAsync(projectId, actor, documentIds.Except(alreadyAttached ?? []).ToList(), ct);
         foreach (var document in documents)
         {
             // Fence deletes that passed their reference check before this link
@@ -1047,6 +1051,17 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             document.UpdatedByUserId = actor;
             db.Entry(document).Property(item => item.UpdatedAt).IsModified = true;
         }
+    }
+
+    // Readers of the record open its evidence, so a person attaches only what they can read. A file
+    // already attached stays: its author may no longer see its folder and cannot untick it.
+    private async Task EnsureReadableAsync(int projectId, int userId, IReadOnlyCollection<long> added, CancellationToken ct)
+    {
+        if (added.Count == 0 || projectDocuments is null) return;
+        var canSeeAll = await permissions.HasAsync(userId, "operations.projects.view.all", ct);
+        var readable = await projectDocuments.ListAsync(projectId, userId, canSeeAll, ct) ?? [];
+        if (!added.All(readable.Select(x => x.Id).ToHashSet().Contains))
+            throw new ConstructionOperationException("Chỉ đính kèm được tài liệu dự án mà bạn được quyền xem.");
     }
 
     private async Task<QaQcTemplate> ValidateDossier(

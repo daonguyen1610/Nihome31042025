@@ -275,8 +275,7 @@ public sealed class ProjectDocumentService(
         if (!await CanAccessProjectAsync(projectId, callerUserId, canSeeAll, ct)) return null;
         ValidateCategory(request.Category, allowUnclassified: false);
         if (IsFinanceFolder(request.Category) && !await CanOpenFinanceFoldersAsync(projectId, callerUserId, ct))
-            throw new ProjectDocumentValidationException(
-                "Cần quyền xem thanh toán để đưa tệp vào thư mục hợp đồng hoặc tài chính.");
+            throw new ProjectDocumentValidationException(FinanceFolderMessage, FinanceFolderCode);
         var document = await FindAsync(projectId, documentId, ct);
         if (document is null) return null;
         if (document.Category != ProjectDocumentCategory.Unclassified)
@@ -516,11 +515,15 @@ public sealed class ProjectDocumentService(
     internal static readonly ProjectDocumentCategory[] FinanceFolders =
         [ProjectDocumentCategory.FinanceContracts, ProjectDocumentCategory.Finance];
 
+    internal const string FinanceFolderCode = "PROJECT_DOCUMENT_FINANCE_FOLDER";
+    internal const string FinanceFolderMessage =
+        "Cần quyền xem thanh toán để đưa tệp vào thư mục hợp đồng hoặc tài chính. Đính tệp ở màn hình Hợp đồng hoặc hồ sơ nguồn.";
+
     private static bool IsFinanceFolder(ProjectDocumentCategory category) => FinanceFolders.Contains(category);
 
     // 02_HopDong and 07_TaiChinh need the payment permission or being the Project's PM (FR-010).
     // Creating the Project or seeing every Project does not open them.
-    private async Task<bool> CanOpenFinanceFoldersAsync(int projectId, int userId, CancellationToken ct) =>
+    public async Task<bool> CanOpenFinanceFoldersAsync(int projectId, int userId, CancellationToken ct = default) =>
         (await permissionService.GetForUserAsync(userId, ct)).Contains("finance.payments.view") ||
         await db.OperationalProjects.AsNoTracking().AnyAsync(
             project => project.Id == projectId && project.ProjectManagerUserId == userId, ct);

@@ -26,6 +26,8 @@ public interface IProjectDocumentService
 {
     Task<IReadOnlyList<ProjectDocumentResponse>?> ListAsync(int projectId, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<IReadOnlyList<ProjectDocumentResponse>?> ListForDesignAsync(int projectId, int designProjectId, int callerUserId, bool canSeeAll, CancellationToken ct = default);
+    /// <summary>Whether this person may open and file into 02_HopDong and 07_TaiChinh (FR-010).</summary>
+    Task<bool> CanOpenFinanceFoldersAsync(int projectId, int userId, CancellationToken ct = default);
     Task<ProjectDocumentResponse?> UploadAsync(int projectId, ProjectDocumentUploadRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<ProjectDocumentDownload?> DownloadAsync(int projectId, long documentId, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     /// <summary>For a file attached to a record whose own permission the caller has already checked.</summary>

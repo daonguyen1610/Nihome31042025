@@ -134,7 +134,7 @@ export default function ProjectDocumentsPanel({
     try {
       const [documentResponse, categoryResponse] = await Promise.all([
         adminApi.listProjectDocuments(projectId, designProjectId),
-        adminApi.listProjectDocumentCategories(),
+        adminApi.listProjectDocumentCategories(projectId),
       ]);
       const nextDocuments = documentResponse.data ?? [];
       setDocuments(nextDocuments);
@@ -282,6 +282,12 @@ export default function ProjectDocumentsPanel({
     setDocuments(nextDocuments);
     onCountChange?.(nextDocuments.length);
   });
+
+  // Files already in a closed folder keep their name and filter; only the pickers leave it out.
+  const uploadCategories = useMemo(
+    () => categories.filter((item) => item.canUpload !== false),
+    [categories],
+  );
 
   const categoryLabel = useCallback(
     (value: string) => {
@@ -578,7 +584,7 @@ export default function ProjectDocumentsPanel({
                 <SelectValue placeholder={t("operationalProjects.documents.selectCategory")} />
               </SelectTrigger>
               <SelectContent>
-                {categories.map((item) => (
+                {uploadCategories.map((item) => (
                   <SelectItem key={item.value} value={item.value}>
                     {t(item.translationKey)} · {item.folderPath}
                   </SelectItem>
@@ -794,7 +800,7 @@ export default function ProjectDocumentsPanel({
                                 />
                               </SelectTrigger>
                               <SelectContent>
-                                {categories.map((item) => (
+                                {uploadCategories.map((item) => (
                                   <SelectItem key={item.value} value={item.value}>
                                     {t(item.translationKey)}
                                   </SelectItem>

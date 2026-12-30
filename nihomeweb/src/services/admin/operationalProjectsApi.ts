@@ -1205,8 +1205,10 @@ export const operationalProjectsApi = {
     api.post<KpiDashboardResponse>(`/kpi/complaints/${id}/resolve`, body),
   exportKpi: (params: { year: number; month: number; userId?: number }) =>
     api.get<Blob>("/kpi/export", { params, responseType: "blob" }),
-  listProjectDocumentCategories: () =>
-    api.get<ProjectDocumentCategoryResponse[]>("/operational-projects/document-categories"),
+  listProjectDocumentCategories: (projectId: number) =>
+    api.get<ProjectDocumentCategoryResponse[]>("/operational-projects/document-categories", {
+      params: { projectId },
+    }),
   listProjectDocuments: (projectId: number, designProjectId?: number) =>
     api.get<ProjectDocumentResponse[]>(`/operational-projects/${projectId}/documents`, {
       params: designProjectId ? { designProjectId } : undefined,

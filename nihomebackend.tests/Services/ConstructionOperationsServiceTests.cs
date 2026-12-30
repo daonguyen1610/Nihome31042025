@@ -381,6 +381,29 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Evidence_the_author_cannot_read_is_refused_but_attached_files_stay_on_update()
+    {
+        var templateId = await SeedQaQcReferencesAsync();
+        var documents = new Mock<IProjectDocumentService>();
+        var readable = new List<ProjectDocumentResponse> { new() { Id = 901 } };
+        documents.Setup(x => x.ListAsync(ProjectId, BchUserId, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => readable);
+        var sut = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db),
+            projectDocuments: documents.Object);
+        var request = QaQcRequest(templateId);
+        request.EvidenceDocumentIds = [902];
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            sut.CreateDossierAsync(ProjectId, request, BchUserId, default));
+
+        request.EvidenceDocumentIds = [901];
+        var created = await sut.CreateDossierAsync(ProjectId, request, BchUserId, default);
+        readable.Clear();
+
+        var updated = await sut.UpdateDossierAsync(ProjectId, created.Id, request, created.RowVersion, BchUserId, default);
+        Assert.Equal(901, Assert.Single(updated!.EvidenceDocumentIds));
+    }
+
+    [Fact]
     public async Task Qa_qc_dossier_rejects_mixed_duplicate_and_unknown_evidence()
     {
         var templateId = await SeedQaQcReferencesAsync();

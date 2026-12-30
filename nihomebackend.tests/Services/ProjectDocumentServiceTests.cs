@@ -92,6 +92,27 @@ public sealed class ProjectDocumentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FinanceFolders_RefuseClassifyAndConflictAnswers_ButAttachedFilesStayDownloadable()
+    {
+        var unsorted = AddDocument(ProjectDocumentCategory.Unclassified);
+        var money = AddDocument(ProjectDocumentCategory.Finance);
+        money.ConflictState = ProjectDocumentConflictState.PendingConfirmation;
+        project.CreatedByUserId = 50;
+        await db.SaveChangesAsync();
+        var creator = await MemberServiceAsync("operations.projects.view");
+
+        var refused = await Assert.ThrowsAsync<ProjectDocumentValidationException>(() => creator.ClassifyAsync(
+            project.Id, unsorted.Id, new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.Finance },
+            50, canSeeAll: true, (_, _, _) => Task.FromResult(true)));
+        Assert.Equal("PROJECT_DOCUMENT_FINANCE_FOLDER", refused.Code);
+        Assert.Null(await creator.ResolveConflictAsync(project.Id, money.Id,
+            new ResolveProjectDocumentConflictRequest { ConfirmKeepBoth = true }, 50, canSeeAll: true));
+
+        // The caller of DownloadLinkedAsync has already opened the record the file is attached to (FR-010).
+        Assert.NotNull(await creator.DownloadLinkedAsync(project.Id, money.Id, 50));
+    }
+
+    [Fact]
     public async Task ListAsync_UserOutsideProjectScope_ReturnsNull()
     {
         Assert.Null(await service.ListAsync(project.Id, 99, false));

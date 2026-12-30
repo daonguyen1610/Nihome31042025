@@ -460,6 +460,9 @@ public sealed class PunchEvidenceConcurrencyTests
     private sealed class RowAndFileDocuments(AppDbContext db, MemoryStorage storage, Action? afterSave = null)
         : IProjectDocumentService
     {
+        public Task<bool> CanOpenFinanceFoldersAsync(int projectId, int userId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
         public async Task<ProjectDocumentResponse?> UploadAsync(int projectId, ProjectDocumentUploadRequest request,
             int callerUserId, bool canSeeAll, CancellationToken ct = default)
         {
