@@ -1,0 +1,20 @@
+{
+  "name": "Nicon",
+  "short_name": "Nicon",
+  "id": "/admin/construction/bch/qa-qc",
+  "start_url": "/admin/construction/bch/qa-qc?tab=punchlist",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F1F5FB",
+  "theme_color": "#D91E36",
+  "icons": [
+    { "src": "/icons/nicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/nicon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icons/nicon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

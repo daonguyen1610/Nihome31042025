@@ -2,10 +2,9 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Menu, X, Search, User, LogOut, LayoutDashboard } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isAdminRole } from "@/lib/auth";
+import { isAdminRole, logout } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import { useAppSelector, useAppDispatch } from "@/store";
-import { logoutThunk } from "@/store/authSlice";
+import { useAppSelector } from "@/store";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,7 +18,6 @@ import logoNicon from "@/assets/logo-nicon.png";
 
 const Header = () => {
   const { t } = useI18n();
-  const dispatch = useAppDispatch();
   const authUser = useAppSelector((s) => s.auth.user);
   const isAdmin = authUser ? isAdminRole(authUser.role) : false;
   const nav = useMemo(
@@ -161,9 +159,7 @@ const Header = () => {
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onSelect={() => {
-                      void dispatch(logoutThunk());
-                    }}
+                    onSelect={logout}
                     className="cursor-pointer text-destructive focus:text-destructive"
                   >
                     <LogOut className="w-4 h-4 mr-2" />
@@ -254,7 +250,7 @@ const Header = () => {
                   type="button"
                   onClick={() => {
                     setOpen(false);
-                    void dispatch(logoutThunk());
+                    logout();
                   }}
                   aria-label={t("profile.logout") || "Đăng xuất"}
                   className="w-10 h-10 rounded-full flex items-center justify-center bg-secondary text-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"

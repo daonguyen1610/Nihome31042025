@@ -321,3 +321,27 @@ test("a swapped attachment opens new sessions, a fresh row version does not", as
   assert.equal(await send("a.pdf", "v2"), first);
   assert.notEqual(await send("b.pdf", "v2"), first);
 });
+
+test("a queued photo resumes only for the same account and operation", async () => {
+  const server = fakeServer({ chunkSize: CHUNKED_UPLOAD_THRESHOLD_BYTES });
+  const store = memoryStore();
+  const send = async (userId, operationId) => {
+    const form = new FormData();
+    const bytes = new Uint8Array(CHUNKED_UPLOAD_THRESHOLD_BYTES + 1);
+    form.append("file", new File([bytes], "private.png", { lastModified: 100 }));
+    const staged = await stageLargeFormFiles(form, {
+      target: "/api/punch-items/1/evidence",
+      owner: { userId, operationId },
+      transportFor: () => server.transport,
+      store,
+      resumeKeys: [],
+    });
+    return staged.header;
+  };
+
+  const first = await send(1, "a");
+  assert.equal(await send(1, "a"), first);
+  assert.notEqual(await send(2, "a"), first);
+  assert.notEqual(await send(1, "b"), first);
+  for (const key of store.values.keys()) assert.doesNotMatch(key, /private/);
+});

@@ -121,7 +121,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Hợp đồng, phụ lục, tệp đính kèm, VO | Đã triển khai |
 | Thiết kế | Một phần. Chưa có: xem 3D trực tiếp, ghi chú trên bản vẽ. Tiến độ tổng thể nhập từ MS Project XML hoặc mẫu Excel ở trang Dự án ([3.1.8](#318-tiến-độ-tổng-dự-án)) |
 | Pháp lý | Một phần. Chưa có: nội dung danh mục và mẫu checklist do bộ phận Pháp lý lập |
-| Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
+| Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chụp được ảnh Punch ngoại tuyến. Nhật ký và hồ sơ QA/QC cần mạng. Chưa rà soát được toàn danh mục dự án. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
 | Vi phạm HSE | Phòng CM xác nhận và đóng vi phạm. Hệ thống cảnh báo sự cố nghiêm trọng và theo dõi tiền phạt thầu phụ (#895). |
@@ -1992,7 +1992,7 @@ Quản trị viên chọn vai trò cho hai bước ở **Cấu hình → Luồng
 
 - Cảnh báo đỏ khi chậm quá 5% so với S-Curve, có thể tái lập.
 - Điều kiện thanh toán đầu vào: hợp đồng đầu vào đã ký + phiếu nhập kho hợp lệ (khi có vật tư) + QS đầu vào đã duyệt = đủ điều kiện để Kế toán xem xét. Đủ điều kiện không có nghĩa tự thanh toán; bằng chứng thiếu, lệch, bị đảo hoặc thay thế sẽ chặn. Ma trận chứng từ cho 4 loại gói và các khoản tạm ứng/đề nghị trước nhận hàng chờ FA/CM chốt.
-- Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
+- Ba cổng mobile cho BCH, nhật ký và hồ sơ QA/QC ngoại tuyến, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
 - Theo làm rõ của NICON ngày 18/10/2026: danh mục CM gồm tiến độ, khối lượng (đầu ra/đầu vào tách riêng), giá trị thực hiện so dự toán, hồ sơ QA/QC và an toàn; sau khi CM duyệt máy/nhân công, Cung ứng ký và cấp cho công trường, FA thanh toán. Mẫu lấy từ bộ ISO NICON đã gửi (`docs/Nicon/ISO/`); chứng từ thanh toán còn thiếu chuyển FA. Các yêu cầu này đã xác nhận nhưng chưa có đầy đủ trên hệ thống.
 
 Công việc thi công, nhật ký công trường, punchlist, nghiệm thu từng phần, hồ sơ hoàn công và bàn giao thuộc Dự án. Danh sách Thi công, BCH và CM mở sẵn trên mọi Dự án bạn có quyền xem. Nhập mã hoặc nội dung hồ sơ vào ô tìm kiếm. Chọn **Dự án** cạnh ô tìm kiếm để thu hẹp danh sách. Trên điện thoại, ô **Dự án** có thể nằm bên dưới. Trong các sổ có nút **Bộ lọc**, mở nút đó để chọn trạng thái. Đề xuất nguồn lực lọc thêm theo loại. Bấm mã đề xuất để mở trang chi tiết, xem khối lượng, bàn giao và lịch sử duyệt. Nút quay lại đưa bạn về danh sách đã mở. Dùng nút trang kế tiếp để xem thêm. Bấm vào hồ sơ để mở đúng Dự án. Khi lập hồ sơ mới hoặc làm việc với tiến độ chi tiết, chọn Dự án trước. Khi tạo các hồ sơ này, ô **Hồ sơ thiết kế nguồn** không bắt buộc và chỉ liệt kê Hồ sơ thiết kế của Dự án đó; Hồ sơ thiết kế nguồn không đổi được sau khi tạo; riêng lỗi punchlist chưa có thì người xác nhận gắn được một lần. Chỉ gắn được Hồ sơ thiết kế mà bạn xem được. Ô **Người phụ trách** của công việc và bàn giao, và **Người xử lý** của lỗi, chỉ liệt kê người thấy được Dự án; muốn giao cho người khác thì thêm họ vào đội Dự án trước. Người đã được giao rồi rời đội vẫn còn tên trên hồ sơ. Lỗi đã xác nhận muốn đổi nguyên nhân thì mở lại lỗi. Chỉ đội Dự án (PM, người tạo, thành viên đang hoạt động) và vai trò xem mọi Dự án thấy các hồ sơ này; người ngoài đội không còn thấy chúng. Xóa một Hồ sơ thiết kế chỉ gỡ liên kết: các hồ sơ thi công, kể cả tệp hoàn công, vẫn ở lại Dự án; xóa Dự án thì xóa chúng.
@@ -2014,7 +2014,7 @@ Mở **Phòng CM → Tiến độ**. Chọn Dự án (tìm theo mã hoặc tên;
 - **Duyệt thay đổi.** PM hoặc người được ủy quyền mở **Chờ tôi duyệt**, so sánh bản gốc với đề nghị và kiểm tra VO. Người gửi không tự duyệt được. Khi từ chối, hãy ghi lý do. Nếu dự án đổi PM khi đề nghị đang chờ, rút đề nghị rồi gửi lại. Bản mới có hiệu lực sau khi duyệt, giữ nguyên ngày khởi công và kết quả kiểm tra ban đầu. Xem lại các quyết định trong **Lịch sử thay đổi hồ sơ chuẩn bị**.
 - Danh sách công việc thi công gồm WBS, giai đoạn, người phụ trách, ngày, % thực tế, phụ thuộc, cảnh báo quá hạn.
 
-Màn hình không lưu thao tác offline để đồng bộ sau. Gantt kéo thả, đổi độ dài và phóng to/thu nhỏ là mục tiêu.
+Thay đổi tiến độ cần có mạng. Gantt kéo thả, đổi độ dài và phóng to/thu nhỏ là mục tiêu.
 
 **Bản vẽ thi công.** Mở một công việc ở **Phòng CM → Tiến độ → Công việc**, tìm mục **Bản vẽ thi công**. Người có quyền quản lý công việc chọn tối đa 200 bản vẽ IFC đã phát hành của cùng dự án rồi **Lưu liên kết bản vẽ** (lưu riêng, không đụng ngày/tiến độ). Bỏ chọn chỉ gỡ liên kết. Danh sách hiện mã, tên bản vẽ, đợt IFC và revision lúc phát hành; xem trước được nếu có tệp. Không có bản vẽ để chọn nghĩa là Thiết kế chưa phát hành IFC. Khi xung đột, làm mới mục bản vẽ và chọn lại. Chưa có tự thay revision.
 
@@ -2101,6 +2101,18 @@ Ghi lỗi tại công trường: mã, mô tả, vị trí (gõ chữ), mức đ�
 Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**. Có thể mở lại lỗi Đang xử lý, Đã sửa hoặc Đã xác nhận. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM hoặc PM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận với nguyên nhân Thiết kế; chọn được một lần và không đổi sau đó. Lọc được theo khoảng hạn; Đã sửa và Đã xác nhận đếm riêng.
 
 Người thấy được lỗi, có quyền quản lý (`construction.punch.manage`) và quyền **Xác nhận lỗi đã khắc phục** (`construction.punch.verify`), có thể bấm **Huỷ lỗi** khi lỗi đang Mở, Đang xử lý hoặc Đã sửa và chưa lưu trữ. Lỗi đã huỷ không chặn bàn giao. Quyết định theo ủy quyền ngày 28/12/2026.
+
+**Chụp ảnh Punch khi mất mạng**
+
+1. Khi có mạng, mở Nicon qua HTTPS. Cài ứng dụng từ trình đơn trình duyệt. Trên iPhone, chọn **Chia sẻ → Thêm vào MH chính**, rồi mở Nicon từ màn hình chính.
+2. Đăng nhập bằng tài khoản có quyền xem và quản lý lỗi. Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Punchlist**, chọn Dự án rồi bấm **Chuẩn bị Dự án để chụp ảnh**. Kiểm tra tên Dự án, giờ cập nhật và dòng **Sẵn sàng ngoại tuyến** trước khi đi đến nơi mất sóng.
+3. Mở lại ứng dụng khi mất mạng. Chọn đúng Dự án, lỗi và lần mở. Nếu chưa có lỗi, để **Chưa gắn lỗi**. Bấm **Chụp ảnh** hoặc **Chọn ảnh**, rồi **Lưu ảnh và gửi khi có mạng**. Dùng JPG hoặc PNG tối đa 100 MB. Video, ghim bản vẽ và đổi trạng thái lỗi cần mạng.
+4. Đợi ảnh hiện **Chờ gửi** trước khi đóng ứng dụng. Kiểm tra thời gian chờ lâu nhất ở đầu trang. **Rút ảnh khỏi hàng gửi** giữ ảnh trên máy để chọn lỗi sau. Nếu không lưu được, giữ nguyên màn hình, kiểm tra bộ nhớ và thử lại.
+5. Khi có mạng, mở Nicon và để ứng dụng chạy đến khi máy chủ nhận ảnh. Giờ chụp trên máy chỉ để tham khảo. Hệ thống ghi nhận theo giờ máy chủ. Tệp có thể vẫn đang đồng bộ lên Drive.
+
+**Ảnh chưa gắn hoặc lỗi đã mở lại.** Kiểm tra ảnh đã nhận để tránh gắn nhầm lần mở. Tạo lỗi khi có mạng nếu cần. Bấm **Cập nhật danh sách lỗi**, chọn lỗi dưới ảnh chờ rồi **Gắn vào lỗi đã chọn**. Bạn cũng có thể **Lưu ra máy** hoặc xác nhận **Bỏ ảnh**. Nếu mất quyền, xin lại quyền và kiểm tra ảnh đã nhận trước khi thử lại.
+
+**Máy dùng chung.** Khi đăng xuất, ứng dụng thử gửi trước. Nếu còn ảnh, chọn **Thử gửi lại**, **Ở lại** hoặc **Đăng xuất và giữ ảnh**. Tài khoản khác chỉ thấy thông báo chung. Đăng nhập lại bằng tài khoản cũ khi có mạng để gửi tiếp. Chuẩn bị lại Dự án trước lần mất mạng sau. Ứng dụng không đặt hạn xóa ảnh chờ. Xóa dữ liệu trình duyệt hoặc hết dung lượng có thể làm mất ảnh. Nên lưu bản sao ảnh quan trọng.
 
 #### 3.4.7 Xóa vĩnh viễn
 

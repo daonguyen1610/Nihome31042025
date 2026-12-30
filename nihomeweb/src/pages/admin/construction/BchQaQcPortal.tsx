@@ -9,6 +9,7 @@ import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 import { HseViolationsPanel } from "./HseViolationsPage";
 import { PunchListPanel } from "./PunchListPage";
+import { ProjectPhotos } from "./OfflinePunch";
 import { QaQcDossiersPanel } from "./QaQcWorkspacePage";
 
 type Tab = "dossiers" | "punchlist" | "acceptance" | "hse";
@@ -52,7 +53,7 @@ export function BchQaQcPortal() {
       testId="qa-qc-page"
       touchFriendly
     >
-      {({ projectId: operationalProjectId, designProjectId, designProjects, browse }) => {
+      {({ projectId: operationalProjectId, label, designProjectId, designProjects, browse }) => {
         const effectiveDesignProjectId = designProjectId ?? designProjects[0]?.id ?? null;
         return (
           <Tabs value={active} onValueChange={changeTab} className="space-y-4">
@@ -74,6 +75,13 @@ export function BchQaQcPortal() {
             )}
             {has(ADMIN_PERMS.constructionPunch) && (
               <TabsContent value="punchlist">
+                {label && has(ADMIN_PERMS.constructionPunchManage) && (
+                  <ProjectPhotos
+                    key={operationalProjectId}
+                    projectId={operationalProjectId}
+                    name={label}
+                  />
+                )}
                 <PunchListPanel
                   designProjectId={effectiveDesignProjectId}
                   designProjects={designProjects}

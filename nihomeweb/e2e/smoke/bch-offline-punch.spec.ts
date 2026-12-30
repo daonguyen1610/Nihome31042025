@@ -1,0 +1,178 @@
+import { crc32, deflateSync } from "node:zlib";
+import { test, expect, TEST_USERS } from "../fixtures/auth";
+import {
+  createDesignProject,
+  createOwnCustomer,
+  getOperationalProjectId,
+} from "../fixtures/designProjects";
+import { addProjectMember, seededUserId, endAddedProjectMembers } from "../fixtures/seededUsers";
+
+// An uncompressed RGB image crosses the chunk boundary without trailing junk.
+function png(side: number) {
+  const chunk = (type: string, bytes: Buffer) => {
+    const block = Buffer.alloc(bytes.length + 12);
+    block.writeUInt32BE(bytes.length);
+    block.write(type, 4);
+    bytes.copy(block, 8);
+    block.writeUInt32BE(crc32(block.subarray(4, -4)), block.length - 4);
+    return block;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(side);
+  header.writeUInt32BE(side, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const pixels = Buffer.alloc(side * (side * 3 + 1));
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(pixels, { level: 0 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+test.afterEach(endAddedProjectMembers);
+
+const scenarios = ["multipart", "second chunk", "lost receipt", "reopen", "account switch"];
+for (const interruption of scenarios) {
+  test(`Punch photo survives offline reload after ${interruption}`, async ({
+    api,
+    loginAs,
+    loginInBrowserAs,
+    page,
+    context,
+  }) => {
+    test.slow();
+    const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+    const customerId = await createOwnCustomer(api, headers, "Punch");
+    const design = await createDesignProject(api, {
+      headers,
+      customerId,
+      projectManagerUserId: await seededUserId(api, headers, TEST_USERS.pm),
+      name: `Punch offline ${Date.now()}`,
+    });
+    const projectId = await getOperationalProjectId(api, headers, design);
+    await addProjectMember(
+      api,
+      headers,
+      projectId,
+      TEST_USERS.siteQaQc,
+      "SiteEngineer",
+      "KS QA/QC",
+    );
+    const actor = { Authorization: `Bearer ${await loginAs(TEST_USERS.siteQaQc)}` };
+    const title = `Wall crack ${Date.now()}`;
+    const created = await api.post("/api/punch-items", {
+      headers: actor,
+      data: { operationalProjectId: projectId, title },
+    });
+    expect(created.status()).toBe(201);
+    const { id } = await created.json();
+    const evidence = `/api/punch-items/${id}/evidence`;
+    await loginInBrowserAs(page, TEST_USERS.siteQaQc);
+    const url = `/admin/construction/bch/qa-qc?tab=punchlist&projectId=${projectId}`;
+    await page.goto(url);
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await page.getByTestId("prepare-punch").click();
+    await expect(page.getByTestId("punch-prepared")).toBeVisible();
+
+    if (interruption === "account switch" || interruption === "reopen") {
+      await context.setOffline(true);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      if (interruption === "reopen") {
+        await page.locator("#capture-punch").click();
+        await page.getByRole("option").filter({ hasText: title }).click();
+      }
+      await page.locator('input[capture="environment"]').setInputFiles({
+        name: "private.png",
+        mimeType: "image/png",
+        buffer: png(8),
+      });
+      if (interruption === "account switch") {
+        await page.evaluate(() => {
+          navigator.storage.estimate = async () => ({ quota: 100, usage: 100 });
+        });
+        await page.getByTestId("save-photo").click();
+        await expect(page.getByRole("alert")).toContainText(/dung lượng|available space/i);
+        await expect(page.getByTestId("pending-photo")).toHaveCount(0);
+        await page.evaluate(() => Reflect.deleteProperty(navigator.storage, "estimate"));
+      }
+      await page.getByTestId("save-photo").click();
+      const pending = page.getByTestId("pending-photo");
+      await expect(pending).toContainText("private.png");
+      if (interruption === "reopen") {
+        for (const status of ["InProgress", "Open"]) {
+          const response = await api.post(`/api/punch-items/${id}/status`, {
+            headers: actor,
+            data: { status },
+          });
+          expect(response.ok()).toBe(true);
+        }
+        await context.setOffline(false);
+        await expect(pending).toContainText(/đã mở lại|reopened/i);
+        expect((await (await api.get(evidence, { headers: actor })).json()).files).toHaveLength(0);
+      } else {
+        await page.getByTestId("offline-logout").click();
+        await page.getByTestId("keep-photos").click();
+        await expect(pending).toHaveCount(0);
+        await context.setOffline(false);
+        await page.waitForURL(/\/login/);
+        await loginInBrowserAs(page, TEST_USERS.pm);
+        await page.goto("/admin/construction/bch/qa-qc?tab=punchlist");
+        await expect(page.getByTestId("other-work")).toBeVisible();
+        await expect(page.getByText("private.png", { exact: false })).toHaveCount(0);
+        await loginInBrowserAs(page, TEST_USERS.siteQaQc);
+        await page.goto(url);
+        await expect(pending).toContainText("private.png");
+        await expect(page.getByTestId("punch-prepared")).toHaveCount(0);
+      }
+      return;
+    }
+
+    const large = interruption === "second chunk";
+    const offsets: string[] = [];
+    let interrupted = false;
+    await page.route(large ? "**/upload-sessions/*/chunks?*" : `**${evidence}`, async (route) => {
+      const request = route.request();
+      const offset = new URL(request.url()).searchParams.get("offset");
+      if (offset !== null) offsets.push(offset);
+      if (interrupted || (large ? offset === "0" : request.method() !== "POST"))
+        return route.continue();
+      if (interruption === "lost receipt") expect((await route.fetch()).status()).toBe(204);
+      await context.setOffline(true);
+      await route.abort("connectionfailed");
+      interrupted = true;
+    });
+
+    await page.locator("#capture-punch").click();
+    await page.getByRole("option").filter({ hasText: title }).click();
+    await page.locator('input[capture="environment"]').setInputFiles({
+      name: "wall.png",
+      mimeType: "image/png",
+      buffer: png(large ? 1800 : 8),
+    });
+    await page.getByTestId("save-photo").click();
+    await expect.poll(() => interrupted, { timeout: 20000 }).toBe(true);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("pending-photo")).toContainText("wall.png");
+    const received = page.waitForResponse(
+      (r) => r.url().endsWith(evidence) && r.request().method() === "POST" && r.status() === 204,
+    );
+    await context.setOffline(false);
+    await received;
+    await expect(page.getByTestId("punch-prepared")).toBeVisible();
+    await expect(page.getByTestId("pending-photo")).toHaveCount(0);
+    if (large) expect(offsets).toEqual(["0", "8388608", "8388608"]);
+    const result = await api.get(evidence, { headers: actor });
+    expect((await result.json()).files).toMatchObject([{ fileName: "wall.png", reopenCycle: 0 }]);
+    await expect
+      .poll(async () => {
+        const audit = await api.get("/api/audit-logs", {
+          headers,
+          params: { action: "punch-item.evidence.add", resourceId: id },
+        });
+        return (await audit.json()).total;
+      })
+      .toBe(1);
+  });
+}

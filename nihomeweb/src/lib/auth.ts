@@ -2,7 +2,7 @@
 // The Login page uses Redux directly.
 
 import { store } from "@/store";
-import { logoutThunk, type AuthUser } from "@/store/authSlice";
+import type { AuthUser } from "@/store/authSlice";
 
 export type { AuthUser } from "@/store/authSlice";
 
@@ -45,5 +45,5 @@ export const getCurrentUser = (): {
 };
 
 export const logout = () => {
-  store.dispatch(logoutThunk());
+  window.dispatchEvent(new Event("nicon:logout"));
 };

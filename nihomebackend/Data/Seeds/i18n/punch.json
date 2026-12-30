@@ -1,4 +1,6 @@
 [
+  { "key": "punch.evidence.takePhoto", "category": "punch", "vi": "Chụp ảnh", "en": "Take photo", "zh": "拍照", "ja": "写真を撮る" },
+  { "key": "punch.evidence.cycleChanged", "category": "punch", "vi": "Lỗi đã mở lại. Kiểm tra ảnh đã nhận, cập nhật danh sách và chọn đúng lần mở trước khi gắn.", "en": "The item reopened. Check uploaded photos, refresh the list and choose the right cycle before attaching.", "zh": "缺陷已重新打开。请检查已收到的照片，刷新列表并选择正确的轮次后再关联。", "ja": "指摘が再開されました。受信済み写真を確認して一覧を更新し、正しい再開回を選んでください。" },
   { "key": "punch.evidence.title", "category": "punch", "vi": "Ảnh, video và vị trí lỗi", "en": "Photos, videos and defect location", "zh": "照片、视频和缺陷位置", "ja": "写真・動画と不具合の位置" },
   { "key": "punch.evidence.media", "category": "punch", "vi": "Ảnh và video", "en": "Photos and videos", "zh": "照片和视频", "ja": "写真と動画" },
   { "key": "punch.evidence.noMedia", "category": "punch", "vi": "Chưa có ảnh hoặc video.", "en": "No photos or videos yet.", "zh": "暂无照片或视频。", "ja": "写真や動画はまだありません。" },

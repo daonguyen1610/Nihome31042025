@@ -1,0 +1,198 @@
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { isAxiosError } from "axios";
+import { PhotoSummary } from "@/components/PhotoSession";
+import { Button } from "@/components/ui/button";
+import { useUiError } from "@/hooks/useUiError";
+import { logout } from "@/lib/auth";
+import { formatDateTime, getDisplaySettings } from "@/lib/displaySettings";
+import { hasOfflineText, useI18n } from "@/lib/i18n";
+import { denyAccess, prepare } from "@/lib/offline/store";
+import { openItems, permitted } from "@/lib/offline/sync";
+import { usePhotos } from "@/lib/offline/usePhotos";
+import { useAppDispatch } from "@/store";
+import { refreshThunk } from "@/store/authSlice";
+import { PhotoInput, PhotoQueue } from "./PunchPhotos";
+
+function needsHomeScreen() {
+  return (
+    /iPhone|iPod|iPad/.test(navigator.userAgent) &&
+    !(navigator as Navigator & { standalone?: boolean }).standalone &&
+    !window.matchMedia("(display-mode: standalone)").matches
+  );
+}
+
+export function ProjectPhotos({
+  projectId,
+  name,
+  offline = false,
+}: {
+  projectId: number;
+  name: string;
+  offline?: boolean;
+}) {
+  const { t, lang } = useI18n();
+  const uiError = useUiError();
+  const { projects, userId, isError } = usePhotos();
+  const project = projects.find((entry) => entry.projectId === projectId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [active, setActive] = useState(false);
+  const textReady = useMemo(
+    () => t("offline.ready") !== "offline.ready" && hasOfflineText(lang),
+    [lang, t],
+  );
+  const [update, setUpdate] = useState(false);
+
+  useEffect(() => {
+    if (!navigator.serviceWorker) return;
+    const ready = async () => {
+      const shell = await window.caches?.match("/index.html").catch(() => undefined);
+      setActive(Boolean(shell && navigator.serviceWorker.controller));
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", ready);
+    void navigator.serviceWorker.ready.then((registration) => {
+      setUpdate(Boolean(registration.waiting));
+      void ready();
+    });
+    return () => navigator.serviceWorker.removeEventListener("controllerchange", ready);
+  }, []);
+
+  async function refresh() {
+    if (busy || !userId) return;
+    setBusy(true);
+    setError("");
+    try {
+      void navigator.storage?.persist?.().catch(() => false);
+      if (!(await permitted(userId))) {
+        setError(t("offline.accessLost"));
+        return;
+      }
+      const items = await openItems(projectId);
+      const timeZone = getDisplaySettings().timeZoneId;
+      await prepare({ projectId, userId, name, items, timeZone, refreshed: Date.now() });
+    } catch (cause) {
+      if (isAxiosError(cause) && [403, 404].includes(cause.response?.status))
+        await denyAccess(userId, projectId).catch(() => undefined);
+      setError(isAxiosError(cause) ? uiError(cause) : t("offline.storageFull"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const install = needsHomeScreen();
+  return (
+    <section className="mb-4 min-w-0 space-y-3 border-b pb-4 text-sm">
+      {!offline && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{t("offline.photos")}</h2>
+          <Button
+            variant="outline"
+            data-testid="prepare-punch"
+            disabled={busy}
+            onClick={() => void refresh()}
+          >
+            {t(busy ? "common.loading" : project ? "offline.refresh" : "offline.prepare")}
+          </Button>
+        </div>
+      )}
+      {!offline && !install && !project && <p>{t("offline.install")}</p>}
+      {install && <p>{t("offline.iphone")}</p>}
+      {update && <p>{t("offline.updateReady")}</p>}
+      {project && (
+        <>
+          <p role="status" data-testid="punch-prepared">
+            {active && textReady && !install && !isError && t("offline.ready")}{" "}
+            {t("offline.refreshed", {
+              name,
+              time: formatDateTime(project.refreshed, lang, { timeZone: project.timeZone }),
+            })}
+          </p>
+          {!active && <p>{t("offline.noShell")}</p>}
+          {!textReady && <p>{t("offline.storageFull")}</p>}
+          <PhotoInput projectId={projectId} items={project.items} timeZone={project.timeZone} />
+        </>
+      )}
+      {(isError || error) && (
+        <p className="text-destructive" role="alert">
+          {error || t("offline.storageFull")}
+        </p>
+      )}
+      <PhotoQueue projectId={projectId} items={project?.items} />
+    </section>
+  );
+}
+
+export function OfflinePunch() {
+  const { t } = useI18n();
+  const dispatch = useAppDispatch();
+  const { projects, userId, isPending, isError } = usePhotos();
+  const [params, setParams] = useSearchParams();
+  const id = Number(params.get("projectId"));
+  const project = projects.find((entry) => entry.projectId === id) ?? projects[0];
+
+  useEffect(() => {
+    const reconnect = () => {
+      if (userId) void dispatch(refreshThunk());
+      else location.reload();
+    };
+    window.addEventListener("online", reconnect);
+    return () => window.removeEventListener("online", reconnect);
+  }, [dispatch, userId]);
+
+  return (
+    <main className="admin-scope construction-touch min-h-screen space-y-4 bg-card p-4 text-sm">
+      <h1 className="text-2xl font-semibold">{t("offline.photos")}</h1>
+      {userId && <PhotoSummary />}
+      {userId && project && !isError ? (
+        <>
+          {projects.length > 1 && (
+            <div className="flex flex-wrap gap-2">
+              {projects.map((entry) => (
+                <Button
+                  key={entry.projectId}
+                  variant="outline"
+                  className="h-auto whitespace-normal text-left"
+                  aria-pressed={entry === project}
+                  onClick={() =>
+                    setParams({ tab: "punchlist", projectId: String(entry.projectId) })
+                  }
+                >
+                  {entry.name}
+                </Button>
+              ))}
+            </div>
+          )}
+          <ProjectPhotos
+            key={project.projectId}
+            projectId={project.projectId}
+            name={project.name}
+            offline
+          />
+        </>
+      ) : (
+        <p role="status">
+          {t(
+            !userId
+              ? "offline.signIn"
+              : isPending
+                ? "common.loading"
+                : isError
+                  ? "offline.storageFull"
+                  : "offline.notPrepared",
+          )}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => location.reload()}>
+          {t("common.retry")}
+        </Button>
+        {userId && (
+          <Button variant="ghost" data-testid="offline-logout" onClick={logout}>
+            {t("nav.logout")}
+          </Button>
+        )}
+      </div>
+    </main>
+  );
+}

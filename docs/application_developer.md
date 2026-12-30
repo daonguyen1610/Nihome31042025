@@ -4532,6 +4532,17 @@ trong API.
 8. Hoàn thành/bàn giao dùng trạng thái nghiệm thu, QA/QC, hoàn công, chạy thử và Punchlist
    chặn đã duyệt; không tin cờ sẵn sàng từ client.
 
+**Ảnh Punch ngoại tuyến (FR-022a, #867)**
+
+Bản phát hành Vite tạo `/sw.js` và danh sách tệp tĩnh cho ứng dụng. Phục vụ qua HTTPS ở gốc miền. Manifest mở `/admin/construction/bch/qa-qc?tab=punchlist`. Chỉ đường dẫn này được dùng trang dự phòng khi mất mạng. Worker không lưu phản hồi API, phiên đăng nhập, tệp Dự án hay trang quản trị khác. Đóng các thẻ cũ để kích hoạt phiên bản mới. Phiên bản bộ nhớ đệm tách khỏi phiên bản IndexedDB. Khi nâng cấp, giữ ảnh và thao tác chưa gửi.
+
+- `GET /api/punch-items?operationalProjectId=…&openOnly=true` kiểm tra phạm vi và trả danh sách theo trang. Khi có quyền `construction.punch.view` và `construction.punch.manage`, người dùng có thể lưu tên Dự án, giờ cập nhật, mã, tên, ID và lần mở của lỗi. Bản lưu chỉ dùng cho màn hình ảnh. Đăng xuất xóa danh sách đã chuẩn bị.
+- IndexedDB `nicon-punch` phiên bản 1 có `projects` theo tài khoản và Dự án. `photos` và `bytes` dùng chung khóa tài khoản và mã thao tác, ghi trong một giao dịch. Không lưu token trong hàng đợi. Ảnh JPG chỉ qua `compressJpeg` một lần. Lần gửi lại dùng nguyên dữ liệu, tên, loại và thời gian sửa tệp. Giờ trên máy không thay đổi thời điểm ghi nhật ký hoặc hạn xử lý.
+- Ứng dụng gửi khi đăng nhập, mở lại, trở về màn hình, có mạng hoặc người dùng thử lại. Web Locks giới hạn một bên gửi cho mỗi tài khoản. Khi thiếu Web Locks, IndexedDB cấp quyền gửi tạm thời và thu hồi sau khi bên gửi ngừng gia hạn. Kiểm tra lại quyền và lỗi trước khi gửi. Kiểm tra tài khoản cho từng yêu cầu tải lên, kể cả từng phần qua `/api/upload-sessions`. Khóa tiếp tục gồm tài khoản và mã thao tác.
+- `POST /api/punch-items/{id}/evidence` nhận `file` và `reopenCycle` qua multipart. Chỉ bỏ bản chờ sau HTTP 204 hoặc khi chủ ảnh xác nhận bỏ. Khóa duy nhất theo lỗi, lần mở và SHA-256 ngăn tạo thêm tài liệu và ghi thêm nhật ký khi mất phản hồi. Đồng bộ Drive theo luồng tài liệu hiện có.
+- Mất mạng, 408, 429 và 5xx giữ ảnh để thử lại với thời gian chờ tăng dần và tôn trọng `Retry-After`. Phiên tải hết hạn bắt đầu lại từ ảnh đã lưu. Phiên đăng nhập hết hạn dùng luồng gia hạn hiện có. Nếu bị từ chối, đăng nhập lại bằng cùng tài khoản. Khi lỗi trả 404, kiểm tra danh sách theo Dự án để phân biệt mất quyền với lỗi đã xóa. Lỗi khóa hoặc đổi vòng cần người dùng xem lại. Không tự chọn vòng mới, tạo lại lỗi hoặc tự xóa theo tuổi ảnh.
+- Trình duyệt có thể thu hồi bộ nhớ. Không bảo đảm gửi khi ứng dụng đóng. Trên iPhone, chuẩn bị trong ứng dụng đã thêm vào màn hình chính. Kịch bản `e2e/smoke/bch-offline-punch.spec.ts` mô phỏng mất mạng giữa lần gửi và mất phản hồi sau khi máy chủ ghi thành công.
+
 Phạm vi báo cáo CM đã xác nhận: tiến độ, khối lượng hoàn thành với nghiệm thu Upstream/
 Downstream riêng, giá trị thực hiện so dự toán, hồ sơ nghiệm thu QA/QC và an toàn. Kỳ báo
 cáo, định nghĩa giá trị thực hiện và nguồn tính còn phải thống nhất; không gộp giá trị

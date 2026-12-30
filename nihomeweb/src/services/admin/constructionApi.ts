@@ -7,6 +7,7 @@ import type { PersonIdentity } from "@/lib/people";
 import type { BoqCeilingMode } from "./types/contracts";
 import type { WorkPackageApprovalPreview, WorkPackageApprovalRecipients } from "./types/content";
 import api from "@/lib/api";
+import type { UploadOwner } from "@/lib/chunkedUpload";
 import { recordArchiveApi } from "./recordArchiveApi";
 import { withIdempotencyKey } from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
@@ -353,7 +354,7 @@ export const constructionApi = {
     api.get<DeletionImpactResponse>(`/site-diaries/${id}/deletion-impact`),
   purgeSiteDiary: (id: number, { planToken, confirmation }: ConfirmDeletionRequest) =>
     api.delete(`/site-diaries/${id}`, { data: { planToken, confirmation } }),
-  listPunchItems: (params: PunchItemListParams = {}) => {
+  listPunchItems: (params: PunchItemListParams = {}, signal?: AbortSignal) => {
     const q = new URLSearchParams();
     if (params.archived) q.append("archived", "true");
     if (params.operationalProjectId != null)
@@ -368,16 +369,26 @@ export const constructionApi = {
     if (params.page) q.append("page", String(params.page));
     if (params.pageSize) q.append("pageSize", String(params.pageSize));
     const qs = q.toString();
-    return api.get<PunchItemListResponse>(`/punch-items${qs ? `?${qs}` : ""}`);
+    return api.get<PunchItemListResponse>(`/punch-items${qs ? `?${qs}` : ""}`, {
+      signal,
+      timeout: 20_000,
+    });
   },
-  getPunchItem: (id: number) => api.get<PunchItemResponse>(`/punch-items/${id}`),
+  getPunchItem: (id: number, signal?: AbortSignal) =>
+    api.get<PunchItemResponse>(`/punch-items/${id}`, { signal, timeout: 20_000 }),
   getPunchEvidence: (id: number, signal: AbortSignal) =>
     api.get<PunchEvidenceResponse>(`/punch-items/${id}/evidence`, { signal }),
-  addPunchEvidence: (id: number, file: File, reopenCycle: number) => {
+  addPunchEvidence: (
+    id: number,
+    file: File,
+    reopenCycle: number,
+    photoOwner?: UploadOwner,
+    signal?: AbortSignal,
+  ) => {
     const body = new FormData();
     body.append("file", file);
     body.append("reopenCycle", String(reopenCycle));
-    return api.post<void>(`/punch-items/${id}/evidence`, body);
+    return api.post<void>(`/punch-items/${id}/evidence`, body, { photoOwner, signal });
   },
   getPunchEvidenceContent: (id: number, evidenceId: number) =>
     api.get<Blob>(`/punch-items/${id}/evidence/${evidenceId}/content`, { responseType: "blob" }),

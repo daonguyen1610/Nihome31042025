@@ -19,6 +19,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { I18nProvider } from "@/lib/i18n";
 import { ConfirmationProvider } from "@/components/ui/confirmation";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
+import { PhotoSession } from "@/components/PhotoSession";
 import RequirePermission from "@/components/auth/RequirePermission";
 import { PageLoading } from "@/components/PageState";
 import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
@@ -239,6 +240,7 @@ const App = () => (
           <Toaster />
           <BrowserRouter>
             <ConfirmationProvider>
+              <PhotoSession />
               <PageLoadBoundary>
                 <Suspense fallback={<PageLoading />}>
                   <Routes>

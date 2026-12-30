@@ -93,7 +93,8 @@ export interface UpdateRolePermissionsRequest {
 }
 
 export const rbacApi = {
-  getMyPermissions: () => api.get<MePermissionsResponse>("/users/me/permissions"),
+  getMyPermissions: (signal?: AbortSignal) =>
+    api.get<MePermissionsResponse>("/users/me/permissions", { signal, timeout: 20_000 }),
 
   listRoles: () => api.get<RoleResponse[]>("/admin/rbac/roles"),
 

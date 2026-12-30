@@ -78,10 +78,18 @@ const writeCache = (lang: Lang, map: TranslationMap) => {
   }
 };
 
+export function hasOfflineText(lang: Lang) {
+  return Boolean(readCache(lang)["offline.ready"] ?? readCache("vi")["offline.ready"]);
+}
+
 export const I18nProvider = ({ children }: { children: ReactNode }) => {
   const [lang, setLangState] = useState<Lang>(() => {
-    const saved =
-      typeof window !== "undefined" ? (localStorage.getItem("nicon_lang") as Lang) : null;
+    let saved: Lang | null = null;
+    try {
+      saved = localStorage.getItem("nicon_lang") as Lang | null;
+    } catch {
+      // Storage may be disabled on a shared phone.
+    }
     const initial = saved && LANGS.includes(saved) ? saved : "vi";
     // Requests read the language from display settings: set it before any child fetches.
     setDisplayLanguage(initial);
@@ -98,7 +106,11 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("nicon_lang", lang);
+    try {
+      localStorage.setItem("nicon_lang", lang);
+    } catch {
+      // Keep the current language in memory when the device is full.
+    }
     document.documentElement.lang = lang;
     setDisplayLanguage(lang);
   }, [lang]);

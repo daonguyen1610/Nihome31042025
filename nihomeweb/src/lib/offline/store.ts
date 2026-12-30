@@ -1,0 +1,212 @@
+import { loadTokens, tokenUserId } from "@/lib/session";
+import { randomId } from "@/lib/randomId";
+import { nextPhoto, type Photo, type Project } from "./queue";
+
+export const currentOwner = () => tokenUserId(loadTokens()?.accessToken ?? "");
+export const changes = new EventTarget();
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("punch") : null;
+if (channel) channel.onmessage = () => changes.dispatchEvent(new Event("change"));
+
+export function notifyTabs() {
+  channel?.postMessage(null);
+}
+
+function changed() {
+  changes.dispatchEvent(new Event("change"));
+  notifyTabs();
+}
+
+function open() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("nicon-punch", 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      db.createObjectStore("projects", { keyPath: ["userId", "projectId"] });
+      db.createObjectStore("photos", { keyPath: ["userId", "operationId"] });
+      db.createObjectStore("bytes");
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error());
+  });
+}
+
+// Only a completed transaction means the device has both the work and the bytes.
+async function transaction<T>(
+  stores: string[],
+  mode: IDBTransactionMode,
+  run: (tx: IDBTransaction, finish: (result: T) => void) => void,
+): Promise<T> {
+  const db = await open();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(stores, mode);
+      let result: T;
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(tx.error);
+      try {
+        run(tx, (value) => (result = value));
+      } catch (error) {
+        tx.abort();
+        reject(error);
+      }
+    });
+  } finally {
+    db.close();
+  }
+}
+
+const range = (userId: number) => IDBKeyRange.bound([userId], [userId, []]);
+const key = (photo: Photo) => [photo.userId, photo.operationId];
+
+export function projects(userId: number) {
+  return transaction<Project[]>(["projects"], "readonly", (tx, finish) => {
+    const request = tx.objectStore("projects").getAll(range(userId));
+    request.onsuccess = () => finish(request.result);
+  });
+}
+
+export async function prepare(project: Project) {
+  await transaction(["projects"], "readwrite", (tx) => {
+    if (currentOwner() !== project.userId) throw new Error();
+    tx.objectStore("projects").put(project);
+  });
+  changed();
+}
+
+export async function forgetProjects(userId: number) {
+  await transaction(["projects"], "readwrite", (tx) => {
+    tx.objectStore("projects").delete(range(userId));
+  });
+  changed();
+}
+
+export async function denyAccess(userId: number, projectId?: number) {
+  await transaction(["projects", "photos"], "readwrite", (tx) => {
+    tx.objectStore("projects").delete(projectId ? [userId, projectId] : range(userId));
+    const store = tx.objectStore("photos");
+    const request = store.getAll(range(userId));
+    request.onsuccess = () => {
+      for (const row of request.result as Photo[]) {
+        if (row.claim || (projectId && row.projectId !== projectId)) continue;
+        store.put({ ...row, issue: "offline.accessLost" });
+      }
+    };
+  });
+  changed();
+}
+
+export function pending(userId: number) {
+  return transaction<{ rows: Photo[]; other: boolean }>(["photos"], "readonly", (tx, finish) => {
+    const store = tx.objectStore("photos");
+    const total = store.count();
+    const own = store.getAll(range(userId));
+    own.onsuccess = () => {
+      const rows: Photo[] = own.result;
+      finish({
+        rows: rows.sort((a, b) => a.created - b.created),
+        other: total.result > rows.length,
+      });
+    };
+  });
+}
+
+export async function save(photo: Photo, file: File) {
+  const estimate = await navigator.storage?.estimate?.().catch(() => undefined);
+  if (estimate?.quota && estimate.quota - (estimate.usage ?? 0) < file.size) throw new Error();
+  await transaction(["photos", "bytes"], "readwrite", (tx) => {
+    if (currentOwner() !== photo.userId) throw new Error();
+    tx.objectStore("photos").add(photo);
+    tx.objectStore("bytes").add(file.slice(), key(photo));
+  });
+  changed();
+}
+
+export function readFile(photo: Photo) {
+  return transaction<File>(["bytes"], "readonly", (tx, finish) => {
+    const request = tx.objectStore("bytes").get(key(photo));
+    request.onsuccess = () => {
+      if (!request.result || currentOwner() !== photo.userId) return tx.abort();
+      finish(
+        new File([request.result], photo.name, { type: photo.type, lastModified: photo.modified }),
+      );
+    };
+  });
+}
+
+// A stale tab cannot remove or redirect a photo another tab has already claimed.
+export async function replace(photo: Photo, next?: Photo) {
+  await transaction(["photos", "bytes"], "readwrite", (tx) => {
+    const store = tx.objectStore("photos");
+    const request = store.get(key(photo));
+    request.onsuccess = () => {
+      const current: Photo = request.result;
+      if (
+        !current ||
+        current.claim !== photo.claim ||
+        current.issue !== photo.issue ||
+        current.attempts !== photo.attempts ||
+        currentOwner() !== photo.userId
+      )
+        return tx.abort();
+      if (!next || next.operationId !== photo.operationId) {
+        store.delete(key(photo));
+        const bytes = tx.objectStore("bytes");
+        if (next) {
+          const blob = bytes.get(key(photo));
+          blob.onsuccess = () => {
+            if (!blob.result) return tx.abort();
+            bytes.add(blob.result, key(next));
+          };
+        }
+        bytes.delete(key(photo));
+      }
+      if (next) store.put(next);
+    };
+  });
+  changed();
+}
+
+export const leaseMs = 120_000;
+
+export function renewClaim(photo: Photo) {
+  return transaction(["photos"], "readwrite", (tx) => {
+    const store = tx.objectStore("photos");
+    const request = store.get(key(photo));
+    request.onsuccess = () => {
+      if (request.result?.claim !== photo.claim || currentOwner() !== photo.userId)
+        return tx.abort();
+      store.put({ ...request.result, retryAt: Date.now() + leaseMs });
+    };
+  });
+}
+
+export async function claim(userId: number, locked: boolean) {
+  const photo = await transaction<Photo | undefined>(["photos"], "readwrite", (tx, finish) => {
+    const store = tx.objectStore("photos");
+    const request = store.getAll(range(userId));
+    request.onsuccess = () => {
+      const rows: Photo[] = request.result;
+      const now = Date.now();
+      for (const row of rows) {
+        if (!row.claim) continue;
+        if (!locked && row.retryAt > now) return;
+        row.claim = undefined;
+        row.retryAt = 0;
+        store.put(row);
+      }
+      const row = nextPhoto(
+        rows.sort((a, b) => a.created - b.created),
+        userId,
+        now,
+      );
+      if (!row || currentOwner() !== userId) return;
+      row.claim = randomId();
+      row.retryAt = now + leaseMs;
+      store.put(row);
+      finish(row);
+    };
+  });
+  if (photo) changed();
+  return photo;
+}
