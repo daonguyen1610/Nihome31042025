@@ -1380,11 +1380,7 @@ export const PunchListPanel = ({
                     </div>
                   )}
 
-                  <PunchEvidence
-                    key={`${detail.id}-${detail.reopenCount}`}
-                    item={detail}
-                    canManage={canManageDetail}
-                  />
+                  <PunchEvidence key={detail.id} item={detail} canManage={canManageDetail} />
                   {detailError && <div className="text-sm text-destructive">{detailError}</div>}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2">

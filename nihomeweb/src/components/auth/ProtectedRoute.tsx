@@ -8,6 +8,7 @@ import { refreshThunk, tokensUpdated } from "@/store/authSlice";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { translateError, useI18n } from "@/lib/i18n";
 import { useDisplaySettingsLoading } from "@/lib/displaySettings";
+import { OfflinePunch } from "@/pages/admin/construction/OfflinePunch";
 
 // Restoring the session is retried this many times before an error is shown.
 const MAX_SESSION_CHECKS = 3;
@@ -62,10 +63,20 @@ export function SessionRestore({ children }: { children: ReactNode }) {
 
 export default function ProtectedRoute({ roles }: ProtectedRouteProps) {
   const location = useLocation();
-  const { user, accessToken } = useAppSelector((state) => state.auth);
+  const { user, accessToken, error, loading } = useAppSelector((state) => state.auth);
   const allowedRoles = roles?.map(normalizeRole);
   // Forms read the company time zone when they open, so wait for it.
   const loadingSettings = useDisplaySettingsLoading();
+  // An unrelated render after reconnect must not close the camera or drop a selection.
+  const [offlinePunch, setOfflinePunch] = useState(false);
+  const showOffline =
+    location.pathname === "/admin/construction/bch/qa-qc" &&
+    new URLSearchParams(location.search).get("tab") === "punchlist" &&
+    !user &&
+    !loading &&
+    (!navigator.onLine || (!!accessToken && (offlinePunch || error === "Network Error")));
+  if (offlinePunch !== showOffline) setOfflinePunch(showOffline);
+  if (showOffline) return <OfflinePunch />;
   if (user && allowedRoles && !allowedRoles.includes(normalizeRole(user.role))) {
     return <Navigate to={isAdminRole(user.role) ? "/admin" : "/profile"} replace />;
   }

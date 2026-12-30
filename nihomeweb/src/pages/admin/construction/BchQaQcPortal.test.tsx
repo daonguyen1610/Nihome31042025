@@ -25,6 +25,12 @@ vi.mock("./ConstructionRegisterList", () => ({ ConstructionRegisterList: () => n
 vi.mock("@/components/ui/scrollable-tabs-list", async () => ({
   ScrollableTabsList: (await import("@/components/ui/tabs")).TabsList,
 }));
+// jsdom has no matchMedia; the portal reads it to order the Punch tab.
+vi.stubGlobal("matchMedia", () => ({
+  matches: false,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+}));
 
 afterEach(cleanup);
 

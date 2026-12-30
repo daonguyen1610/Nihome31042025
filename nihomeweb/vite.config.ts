@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import fs from "node:fs";
 import path from "path";
+import { createHash } from "node:crypto";
 
 type AppSettings = {
   Logging?: {
@@ -63,7 +64,46 @@ export default defineConfig(({ mode }) => ({
       overlay: false,
     },
   },
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "punch-offline-shell",
+      apply: "build",
+      enforce: "post",
+      generateBundle(_, bundle) {
+        const files = new Set([
+          "/index.html",
+          "/manifest.webmanifest",
+          "/favicon.svg",
+          "/icons/nicon-180.png",
+          "/icons/nicon-192.png",
+          "/icons/nicon-512.png",
+        ]);
+        function include(name: string) {
+          if (files.has("/" + name)) return;
+          files.add("/" + name);
+          const chunk = bundle[name];
+          if (chunk?.type === "chunk") chunk.imports.forEach(include);
+        }
+        for (const file of Object.values(bundle)) {
+          if (
+            file.type === "chunk"
+              ? file.isEntry || file.facadeModuleId?.endsWith("/BchQaQcPortal.tsx")
+              : /\.(css|woff2?|ttf)$/.test(file.fileName)
+          )
+            include(file.fileName);
+        }
+        const worker = fs.readFileSync(path.join(import.meta.dirname, "src/sw.js"), "utf8");
+        const assets = JSON.stringify([...files]);
+        const version = createHash("sha256").update(worker).update(assets).digest("hex");
+        this.emitFile({
+          type: "asset",
+          fileName: "sw.js",
+          source: worker.replace("__ASSETS__", assets).replace("__VERSION__", version),
+        });
+      },
+    },
+  ],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

@@ -5,6 +5,7 @@ import {
   type ChunkTransport,
   type ResumeStore,
   type StagedForm,
+  type UploadOwner,
 } from "@/lib/chunkedUpload";
 
 // The session id survives a reload so choosing the same file resumes it. Storage may be
@@ -46,13 +47,18 @@ const putResult = (error: unknown): ChunkPutResult => {
   throw error;
 };
 
-const transport = (client: AxiosInstance, target: string, file: File): ChunkTransport => ({
+const transport = (
+  client: AxiosInstance,
+  target: string,
+  file: File,
+  photoOwner?: UploadOwner,
+): ChunkTransport => ({
   start: async (signal) =>
     (
       await client.post<{ id: string; receivedBytes: number; chunkSize: number }>(
         "/upload-sessions",
         { targetPath: target, fileName: file.name, fileSize: file.size },
-        { signal },
+        { signal, photoOwner },
       )
     ).data,
   status: async (id, signal) => {
@@ -60,6 +66,7 @@ const transport = (client: AxiosInstance, target: string, file: File): ChunkTran
       return (
         await client.get<{ receivedBytes: number; chunkSize: number }>(`/upload-sessions/${id}`, {
           signal,
+          photoOwner,
         })
       ).data;
     } catch (error) {
@@ -72,7 +79,12 @@ const transport = (client: AxiosInstance, target: string, file: File): ChunkTran
       const { data } = await client.put<{ receivedBytes: number }>(
         `/upload-sessions/${id}/chunks`,
         chunk,
-        { params: { offset }, headers: { "Content-Type": "application/octet-stream" }, signal },
+        {
+          params: { offset },
+          headers: { "Content-Type": "application/octet-stream" },
+          signal,
+          photoOwner,
+        },
       );
       return { kind: "stored", receivedBytes: data.receivedBytes };
     } catch (error) {
@@ -92,11 +104,13 @@ export const stageUploadForm = (
   signal: AbortSignal,
   onProgress: (sentBytes: number) => void,
   resumeKeys: string[],
+  owner?: UploadOwner,
 ): Promise<StagedForm | null> =>
   stageLargeFormFiles(form, {
     target,
     resumeKeys,
-    transportFor: (file) => transport(client, target, file),
+    owner,
+    transportFor: (file) => transport(client, target, file, owner),
     store: resumeStore,
     signal,
     onProgress,

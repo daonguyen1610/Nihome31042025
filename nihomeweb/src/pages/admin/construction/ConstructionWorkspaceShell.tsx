@@ -16,6 +16,7 @@ import { delegatedProjectFrom } from "./constructionProjectSelection";
 
 export interface ConstructionProjectScope {
   projectId: number | null;
+  label?: string;
   browse: boolean;
   designProjectId: number | null;
   designProjects: { id: number; projectCode: string; name: string }[];
@@ -107,6 +108,7 @@ export function ConstructionWorkspaceShell({
           project: data,
           scope: {
             projectId,
+            label: [data.code, data.name].filter(Boolean).join(" · "),
             browse: false,
             designProjectId: data.designProjectId ?? null,
             closed: data.status === "Completed" || data.status === "Cancelled",

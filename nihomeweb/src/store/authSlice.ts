@@ -192,6 +192,8 @@ export const refreshThunk = createAsyncThunk(
           clearTokens();
         return rejectWithValue(null);
       }
+      if (isAxiosError(err) && (err.code === "ECONNABORTED" || err.code === "ETIMEDOUT"))
+        return rejectWithValue("Network Error");
       return rejectWithValue(extractError(err));
     }
   },

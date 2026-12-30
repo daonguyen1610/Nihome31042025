@@ -71,6 +71,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/lib/auth";
+import { PhotoSummary } from "@/components/PhotoSession";
 import { useI18n } from "@/lib/i18n";
 import { useAppSelector } from "@/store";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -918,11 +919,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
 
   const toggleGroup = (id: string) => setOpenGroups((s) => ({ ...s, [id]: !s[id] }));
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
-
   // Breadcrumb: derive from current path against the flat item list.
   const flatItems = useMemo(() => {
     const all: JumpNavEntry[] = [
@@ -1234,7 +1230,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           </Link>
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={logout}
             title={effectiveCollapsed ? t("nav.logout") : undefined}
             className={cn(
               "w-full flex items-center gap-2.5 rounded-lg text-[13px] font-medium hover:bg-rose-500/15 transition-colors duration-150 text-rose-400 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 pointer-coarse:min-h-11",
@@ -1373,7 +1369,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onClick={handleLogout}
+                  onClick={logout}
                   className="text-destructive focus:text-destructive"
                 >
                   <LogOut className="mr-2 h-4 w-4" />
@@ -1389,7 +1385,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           tabIndex={-1}
           className="flex-1 overflow-x-clip bg-workspace p-4 sm:p-5 lg:px-7 lg:py-6"
         >
-          <div className="mx-auto w-full max-w-[1560px]">{children}</div>
+          <div className="mx-auto w-full max-w-[1560px]">
+            <PhotoSummary />
+            {children}
+          </div>
         </main>
       </div>
       <CommandJumpDialog
