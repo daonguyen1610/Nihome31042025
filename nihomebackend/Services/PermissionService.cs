@@ -170,8 +170,14 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
             .Select(user => new { user.Id, user.RoleEntityId, user.Role, user.DepartmentRoleGroupId }).ToListAsync(ct);
         var roles = await db.Roles.AsNoTracking()
             .Select(role => new RoleState(role.Id, role.Code, role.IsActive, role.IsSystem)).ToListAsync(ct);
+        // A module-wide read right answers for its module's view codes, as in GetForUserAsync.
+        var accepted = permissionCodes.ToDictionary(code => code, code => ModuleViewCodes
+            .Where(module => code.EndsWith(".view", StringComparison.Ordinal) &&
+                code.StartsWith(module[..^"view".Length], StringComparison.Ordinal))
+            .Append(code).ToList());
+        var wanted = accepted.Values.SelectMany(codes => codes).Distinct().ToList();
         var grants = await db.RolePermissions.AsNoTracking()
-            .Where(grant => grant.Permission.IsActive && permissionCodes.Contains(
+            .Where(grant => grant.Permission.IsActive && wanted.Contains(
                 grant.Permission.Module + RbacConventions.CodeSeparator + grant.Permission.Action))
             .Select(grant => new
             {
@@ -181,7 +187,7 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
             }).ToListAsync(ct);
         // A department-scoped grant counts only for users of that department.
         return users.Where(user => ResolveActiveRoleId(user.RoleEntityId, UserRoleCodeMapper.ToCode(user.Role), roles) is int roleId &&
-                permissionCodes.All(code => grants.Any(grant => grant.RoleId == roleId && grant.Code == code &&
+                accepted.Values.All(codes => grants.Any(grant => grant.RoleId == roleId && codes.Contains(grant.Code) &&
                     (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId))))
             .Select(user => user.Id).ToHashSet();
     }

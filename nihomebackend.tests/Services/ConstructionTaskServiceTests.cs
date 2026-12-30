@@ -87,6 +87,9 @@ public class ConstructionTaskServiceTests : IDisposable
     [Fact]
     public async Task Owner_must_be_able_to_see_the_project()
     {
+        RbacSeeder.Seed(_db);
+        _db.Users.Single(x => x.Id == _userId).RoleEntity = _db.Roles.Single(x => x.Code == "PM");
+        await _db.SaveChangesAsync();
         var request = Req("Đổ bê tông sàn");
         request.OwnerUserId = _userId;
 
@@ -97,6 +100,62 @@ public class ConstructionTaskServiceTests : IDisposable
         Assert.Equal(ConstructionProjectKey.AssigneeOutsideProjectCode, refused.Code);
         Assert.Equal("ownerUserId", refused.Field);
         Assert.Equal(_userId, (await _sut.CreateAsync(request, _userId)).OwnerUserId);
+    }
+
+    [Fact]
+    public async Task PublishedBaseline_only_the_site_manager_can_mark_a_task_completed_without_changing_progress()
+    {
+        RbacSeeder.Seed(_db);
+        _db.Users.Single(x => x.Id == _userId).RoleEntity = _db.Roles.Single(x => x.Code == "SITE_COMMANDER");
+        var head = new ApplicationUser
+        {
+            PhoneNumber = "0900000142",
+            Email = "head@example.com",
+            FullName = "Trưởng bộ phận Thi công",
+            PasswordHash = "x",
+            Role = UserRole.USER,
+            RoleEntity = _db.Roles.Single(x => x.Code == "DEPT_HEAD"),
+            DepartmentRoleGroupId = _db.RoleGroups.Single(x => x.Code == "CONSTRUCTION").Id,
+            IsActive = true,
+        };
+        _db.Users.Add(head);
+        await _db.SaveChangesAsync();
+        var task = await _sut.CreateAsync(Req("Lắp cốt thép"), head.Id);
+        await PublishBaselineAsync(task.OperationalProjectId, "active");
+        var complete = new UpdateConstructionTaskRequest
+        {
+            Name = task.Name,
+            PlannedStart = task.PlannedStart,
+            PlannedEnd = task.PlannedEnd,
+            ProgressPercent = task.ProgressPercent,
+            Status = nameof(ConstructionTaskStatus.Completed),
+        };
+
+        await Assert.ThrowsAsync<ConstructionTaskOperationException>(() => _sut.UpdateAsync(task.Id, complete, head.Id));
+        Assert.Equal(ConstructionTaskStatus.Planned, (await _db.ConstructionTasks.AsNoTracking().SingleAsync()).Status);
+        var updated = await _sut.UpdateAsync(task.Id, complete, _userId);
+        Assert.Equal("Completed", updated!.Status);
+    }
+
+    private async Task PublishBaselineAsync(int projectId, string membership)
+    {
+        _db.CmScheduleBaselines.Add(new CmScheduleBaseline
+        {
+            OperationalProjectId = projectId,
+            Version = 1,
+            Status = "Published",
+            SiteManagerUserId = _userId,
+        });
+        _db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = projectId,
+            UserId = _userId,
+            Position = "Chỉ huy trưởng",
+            StartedAt = DateTime.UtcNow.AddDays(membership == "future" ? 1 : -1),
+            EndedAt = membership == "ended" ? DateTime.UtcNow : null,
+        });
+        (await _db.Users.SingleAsync(x => x.Id == _userId)).IsActive = membership != "inactive";
+        await _db.SaveChangesAsync();
     }
 
     [Theory]
@@ -111,25 +170,7 @@ public class ConstructionTaskServiceTests : IDisposable
     public async Task PublishedBaseline_progress_requires_current_active_site_member(string membership, bool fullUpdate)
     {
         var task = await _sut.CreateAsync(Req("Thi công móng nhà máy Long An"), _userId);
-        // The task belongs to its dossier's Project for good (Q-16), so the baseline sits on that Project.
-        var project = await _db.OperationalProjects.SingleAsync(x => x.Id == task.OperationalProjectId);
-        _db.CmScheduleBaselines.Add(new CmScheduleBaseline
-        {
-            OperationalProject = project,
-            Version = 1,
-            Status = "Published",
-            SiteManagerUserId = _userId,
-        });
-        _db.OperationalProjectMembers.Add(new OperationalProjectMember
-        {
-            OperationalProject = project,
-            UserId = _userId,
-            Position = "Chỉ huy trưởng",
-            StartedAt = DateTime.UtcNow.AddDays(membership == "future" ? 1 : -1),
-            EndedAt = membership == "ended" ? DateTime.UtcNow : null,
-        });
-        (await _db.Users.SingleAsync(x => x.Id == _userId)).IsActive = membership != "inactive";
-        await _db.SaveChangesAsync();
+        await PublishBaselineAsync(task.OperationalProjectId, membership);
         var request = new UpdateConstructionTaskProgressRequest { ProgressPercent = 20 };
         async Task ReportAsync()
         {
