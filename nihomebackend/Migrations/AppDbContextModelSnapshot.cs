@@ -6569,6 +6569,9 @@ namespace nihomebackend.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateOnly?>("BookedOn")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -6577,6 +6580,10 @@ namespace nihomebackend.Migrations
 
                     b.Property<long?>("DocumentId")
                         .HasColumnType("bigint");
+
+                    b.Property<decimal?>("ExchangeRateToVnd")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
 
                     b.Property<int>("HseFineId")
                         .HasColumnType("int");
@@ -6591,6 +6598,10 @@ namespace nihomebackend.Migrations
                     b.Property<string>("Reason")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<int?>("RevisionNumber")
                         .HasColumnType("int");

@@ -65,4 +65,8 @@ public sealed class HseFineEvent
     public int? RevisionNumber { get; set; }
     public int DisputeRound { get; set; }
     public decimal? PaymentAmount { get; set; }
+    /// <summary>Money date of a separate collection or its reversal (007 FR-050a); null before that rule.</summary>
+    public DateOnly? BookedOn { get; set; }
+    public string? Reference { get; set; }
+    public decimal? ExchangeRateToVnd { get; set; }
 }

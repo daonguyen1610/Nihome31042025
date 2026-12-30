@@ -23,4 +23,7 @@ public sealed class HseFineActionRequest : IConcurrencyRequest
     public DateOnly? ReplyDueOn { get; set; }
     public long? DocumentId { get; set; }
     public decimal? Amount { get; set; }
+    public DateOnly? BookedOn { get; set; }
+    [MaxLength(100)] public string? Reference { get; set; }
+    public decimal? ExchangeRateToVnd { get; set; }
 }

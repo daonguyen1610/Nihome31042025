@@ -1641,6 +1641,9 @@ export interface HseFineProposal {
   evidenceDocumentId: number;
 }
 export interface HseFineActionBody {
+  bookedOn?: string;
+  reference?: string;
+  exchangeRateToVnd?: number;
   collectionId?: number;
   rowVersion: string;
   approverUserId?: number;
@@ -1678,6 +1681,9 @@ export interface HseFine extends HseFineProposal {
     reason?: string | null;
     documentId?: number | null;
     amount?: number | null;
+    bookedOn?: string | null;
+    reference?: string | null;
+    exchangeRateToVnd?: number | null;
   }[];
 }
 

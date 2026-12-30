@@ -26,4 +26,7 @@ public sealed record HseFineEventResponse(
     decimal? Amount,
     int? PaymentRequestId,
     int? RevisionNumber,
-    string? PaymentStatus);
+    string? PaymentStatus,
+    DateOnly? BookedOn,
+    string? Reference,
+    decimal? ExchangeRateToVnd);

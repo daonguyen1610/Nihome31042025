@@ -1823,6 +1823,17 @@ Bảng mới `contract_receipts` (theo đợt thu) và `project_cash_openings` (
 `ReversalReason` và trạng thái `Reversed`; index duy nhất của số hóa đơn bỏ qua dòng `Reversed`.
 `SiteSettings.CashReceiptsBackfilledAt` đánh dấu `CashReceiptBackfill.RunOnce` đã chạy.
 
+Khoản thu riêng tiền phạt thầu phụ vào cột Thu của dự án trên hợp đồng theo `bookedOn`.
+`ReceiptFineReversal` ghi số âm theo ngày đảo và tỷ giá gốc của `ReceiptFine`. Cả hai dùng
+`sourceId` là ID vi phạm HSE và `sourceCode` là số chứng từ. Chỉ hiện liên kết đến vi phạm
+khi có `construction.hse.view`. Khoản khấu trừ chỉ giảm số thực chi. Cả hai cách thu đều
+không đổi lãi gộp.
+
+File kế toán ghi khoản thu và khoản đảo vào sheet Phiếu thu với tên và mã số thuế của thầu phụ.
+Số chứng từ đảo thêm `-DAO`. Khoản thu cũ có `bookedOn = null` dùng ngày nhập theo múi giờ
+công ty và mã vi phạm thay số chứng từ. Báo cáo vẫn tính khoản này với `unverified = true`.
+File kế toán bỏ qua cả khoản thu chưa xác minh và dòng đảo tương ứng.
+
 Đợt thu của hợp đồng đầu ra chỉ chuyển `Paid` qua khoản thu hoặc quyết toán
 (`ContractReceiptService.RecomputeAsync`). API đặt tay trả `MILESTONE_PAID_NEEDS_RECEIPT`.
 Phần của đợt tính bằng `CashRules.Share`.
@@ -4369,23 +4380,23 @@ gửi thêm `rowVersion` hoặc `If-Match`. Nếu nhận lỗi đồng thời, �
 | `POST /{id}/consent` | `confirm` | Gửi `documentId` của văn bản đồng ý, khác tệp thông báo. Nếu chưa có đồng ý, phải qua ngày hết hạn mới được trừ |
 | `POST /{id}/dispute` | `confirm` | Gửi `reason`. Dừng khấu trừ, chặn duyệt và chi các đề nghị còn giữ khoản này |
 | `POST /{id}/resolve` | `fine.approve` | Người duyệt hoặc người được ủy quyền gửi `documentId, amount`. Kết quả từ 0 đến số đã duyệt. Hoàn phần thu thừa vào đề nghị kế tiếp |
-| `POST /{id}/collect` | `finance.payments.manage` | Gửi `documentId, amount` sau khi duyệt nếu không tranh chấp. Không cần thông báo. Số thu dương và không vượt phần chưa giữ cho đề nghị khác. Mỗi chứng từ chỉ có một lần thu chưa đảo trên khoản phạt |
-| `POST /{id}/reverse` | `finance.corrections.reverse` | Gửi `collectionId` là `id` của dòng `Collect` và `reason`. Chỉ đảo một lần, giữ dòng gốc và thêm dòng `Reverse` cùng chứng từ với số âm. Chặn khi vi phạm đã lưu trữ, đã hủy hoặc khoản phạt đang tranh chấp |
+| `POST /{id}/collect` | `finance.payments.manage` | Gửi `documentId, amount, bookedOn, reference` sau khi duyệt nếu không tranh chấp. Ngày thu (`yyyy-MM-dd`) thuộc kỳ chưa đóng và không sau hôm nay. Số chứng từ dài 1 đến 100 ký tự sau khi bỏ khoảng trắng hai đầu. Có thể gửi `exchangeRateToVnd` cho ngoại tệ. Không cần thông báo. Số thu dương và không vượt phần chưa giữ cho đề nghị khác. Mỗi chứng từ chỉ có một lần thu chưa đảo trên khoản phạt |
+| `POST /{id}/reverse` | `finance.corrections.reverse` | Gửi `collectionId` là `id` của dòng `Collect`, `bookedOn` là ngày đảo (`yyyy-MM-dd`) và `reason` dài 3 đến 500 ký tự. Ngày đảo thuộc kỳ chưa đóng, từ ngày thu đến hôm nay. Chỉ đảo một lần, giữ dòng gốc và thêm dòng `Reverse` cùng chứng từ với số âm. Chặn khi vi phạm đã lưu trữ, đã hủy hoặc khoản phạt đang tranh chấp |
 
 Khi phát hiện `construction.hse.fine.approve` lần đầu, `RbacSeeder` cấp `construction.hse.view` cho
-`ACCOUNTANT`. Sau đó ADMIN có thể thu hồi quyền này. Khoản thu riêng chưa vào báo cáo dòng tiền và chưa có phiếu thu.
+`ACCOUNTANT`. Sau đó ADMIN có thể thu hồi quyền này. Nihome không lập hay in phiếu thu.
 
 Tải chứng từ qua `POST /{violationId}/evidence` dưới gốc vi phạm, cần `manage` và quyền xem tiền phạt.
 Gửi multipart `file, round, kind=FineDocument` với `round` bằng `remediationRound`. Dùng `evidence[].documentId`
 để tham chiếu và mở tệp theo đường dẫn bằng chứng HSE. Khi đề xuất có thể dùng cả tệp loại
 `Violation`. Các tệp phải thuộc cùng vi phạm. Thử lại đồng bộ tệp `FineDocument` cũng cần
-quyền xem tiền phạt. Lý do bắt buộc dài 3 đến 2000 ký tự.
+quyền xem tiền phạt. Ngoài thao tác đảo, lý do bắt buộc dài 3 đến 2000 ký tự.
 
 Mỗi POST trả về khoản phạt gồm `id, hseViolationId, contractId, contractNumber, vendorId, currency,
 penaltyClause, deductionClause, maximumAmount, amount, evidenceDocumentId, proposedByUserId, status,
 approverUserId, approvedAt, notifiedOn, replyDueOn, consentDocumentId, resolvedAmount, received,
 outstanding, available, eligible, hasLiveAllocation, rowVersion, events`. Mỗi dòng lịch sử có `id, action, reversed, userId, userName, createdAt,
-reason, documentId, amount, paymentRequestId, revisionNumber, paymentStatus`.
+reason, documentId, amount, paymentRequestId, revisionNumber, paymentStatus, bookedOn, reference, exchangeRateToVnd`.
 Trạng thái gồm `Proposed, PendingApproval, Approved, Disputed, Collected, Cancelled, Rejected`.
 `received` gồm số đã trừ trên đề nghị đã chi và các khoản thu riêng sau khi trừ số đã đảo. `outstanding` là số còn thiếu.
 `available` đã loại phần giữ cho đề nghị khác. Số âm là khoản cần hoàn. `eligible` cho biết đã đủ
@@ -4405,9 +4416,12 @@ Khi `fineRecheckRequired` là đúng, kế toán gọi `POST /api/finance/paymen
 Muốn hủy vi phạm, phải giải quyết tranh chấp về 0 cho cả khoản đã thu đủ (`Collected`).
 Đề nghị có lịch sử khấu trừ chặn xóa hợp đồng hiện tại, kể cả khi khoản phạt thuộc hợp đồng cũ.
 
+Ghi thu và đảo có thể trả `CASH_PERIOD_CLOSED` (`params.period`), `CASH_RATE_INVALID`,
+`CASH_REVERSAL_REASON_INVALID` hoặc `CASH_REVERSAL_DATE_INVALID` (`params.from`).
 Lỗi nghiệp vụ trả `code` và `message`. Với tiền tố `HSE_FINE_`, các mã gồm
 `VIOLATION, CONTRACT, CLAUSES, AMOUNT, DOCUMENT, STATE, REASON, WORKFLOW, NO_APPROVER, APPROVER,
-DECISION, NOTICE, NOTICE_LOCKED, CONSENT, RECEIPT_USED, COLLECTION_INVALID, OPEN, LINKED, LIMIT_INVALID, RECHECK_REQUIRED,
+DECISION, NOTICE, NOTICE_LOCKED, CONSENT, RECEIPT_USED, RECEIPT_DATE, RECEIPT_REFERENCE, REVERSAL_DATE,
+COLLECTION_INVALID, OPEN, LINKED, LIMIT_INVALID, RECHECK_REQUIRED,
 RESTORE_REQUIRED, OVERFLOW`. `HSE_FINE_CONTRACT_LOCKED` xảy ra khi xóa hợp đồng có hồ sơ phạt, đổi dự
 án, chiều hoặc bên ký của hợp đồng đó. Đổi vi phạm có hồ sơ phạt thành sự cố trả về
 `HSE_FINE_LINKED`. Thiếu quyền trả 403, gồm `FORBIDDEN` và `NOT_APPROVER`.

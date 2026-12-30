@@ -506,7 +506,13 @@ export interface CashOpeningResponse {
   rowVersion: string;
 }
 
-export type CashFlowKind = "Receipt" | "ReceiptReversal" | "Payment" | "PaymentReversal";
+export type CashFlowKind =
+  | "Receipt"
+  | "ReceiptReversal"
+  | "ReceiptFine"
+  | "ReceiptFineReversal"
+  | "Payment"
+  | "PaymentReversal";
 
 export interface AccountingColumn {
   name: string;
