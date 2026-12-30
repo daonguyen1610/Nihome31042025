@@ -437,6 +437,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - **FR-052** (Implemented): Thẻ đợt trình nội bộ ở tab Duyệt MUST liệt kê Người nhận nội bộ mỗi người một dòng, kèm vai trò. Dòng của Chủ nhiệm hồ sơ MUST nổi bật và mang nhãn Người duyệt, kể cả khi Chủ nhiệm không nằm trong danh sách nhận. Người nhận khác chỉ góp ý, không duyệt (issue #658).
 - **FR-040** (Implemented): Khi hồ sơ được tạo từ Cơ hội, hệ thống MUST gắn sẵn hợp đồng bán ra đã ký của Cơ hội, cùng Dự án, chưa gắn hồ sơ nào (mới ký nhất nếu có nhiều). Chưa có hợp đồng đã ký thì để trống. Người dùng đổi hoặc gỡ ở hồ sơ; mỗi hợp đồng vẫn chỉ gắn một hồ sơ. Chủ sản phẩm chốt 15/12/2026, issue #658 B11.
 - **FR-053** (Implemented; tên và vị trí tab là Target, #950): Tab tiến độ thiết kế MUST mang tên "Lập kế hoạch công việc", đứng ngay sau Tổng quan, và đường dẫn `?tab=schedule` MUST vẫn mở đúng tab. Tab MUST hiện Gantt nhóm theo giai đoạn, có cây công việc cha con, khung của mốc và kéo thả theo FR-081 của `001-projects`. Gantt này thay dòng thời gian phẳng trước đây.
+  - Góp ý: phản hồi NICON 30/12/2026 dòng 59. Kết luận: theo góp ý. Đây là nhãn và thứ tự tab, không đổi quyền, trạng thái, bước duyệt hay dữ liệu.
 
 ### Key Entities
 
