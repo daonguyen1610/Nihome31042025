@@ -46,6 +46,14 @@
     "ja": "CM版"
   },
   {
+    "key": "cmSchedule.noPublished",
+    "category": "construction",
+    "vi": "Chưa có kế hoạch thi công nào được phát hành.",
+    "en": "No construction baseline has been published yet.",
+    "zh": "尚未发布施工基准计划。",
+    "ja": "施工の基準計画はまだ公開されていません。"
+  },
+  {
     "key": "cmSchedule.noBaseline",
     "category": "construction",
     "vi": "Chưa có kế hoạch CM. Liên kết WBS và lập bản nháp trước.",
@@ -370,6 +378,14 @@
     "en": "Assign an active project PM before creating a baseline.",
     "zh": "请先指定有效的项目PM，再建立基准。",
     "ja": "基準作成前に有効なプロジェクトPMを指定してください。"
+  },
+  {
+    "key": "cmSchedule.error.actualDateInvalid",
+    "category": "construction",
+    "vi": "Ngày thực tế không được ở tương lai, và ngày hoàn thành không được trước ngày bắt đầu.",
+    "en": "Actual dates cannot be in the future, and the finish date cannot be before the start date.",
+    "zh": "实际日期不能晚于今天，完成日期不能早于开始日期。",
+    "ja": "実績日は未来日にできません。完了日は開始日より前にできません。"
   },
   {
     "key": "cmSchedule.error.siteManagerRequired",

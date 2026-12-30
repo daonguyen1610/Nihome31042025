@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState, type ReactNode } from 
 import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronDown, ChevronRight, Diamond } from "lucide-react";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
+import { RegisterTable } from "@/components/admin/RegisterTable";
 import { Button } from "@/components/ui/button";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -186,6 +187,78 @@ export function ScheduleProgressSummary({
         )}
       </ul>
     </div>
+  );
+}
+
+export function ScheduleSubPlans({
+  plans,
+  selected,
+  onSelect,
+}: {
+  plans: ProjectScheduleProgressResponse["subPlans"];
+  selected?: string;
+  onSelect: (key: string | null) => void;
+}) {
+  const { t } = useI18n();
+  const { key, count, percent } = useProgressText();
+  const title = key("subPlans.title");
+  const numeric = { className: "md:text-right", cellClassName: "tabular-nums md:text-right" };
+  return (
+    <section className="min-w-0 space-y-2 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {selected && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => onSelect(null)}>
+            {key("subPlans.showAll")}
+          </Button>
+        )}
+      </div>
+      <RegisterTable
+        label={title}
+        rows={plans.map((plan, id) => ({ ...plan, id }))}
+        emptyMessage={t("common.noResults")}
+        // Five short numbers: three per row keeps a phone block short.
+        rowClassName="grid-cols-3"
+        columns={[
+          {
+            header: key("subPlans.filter"),
+            cellClassName: "col-span-3",
+            cell: (plan) => (
+              <Button
+                type="button"
+                size="sm"
+                variant={selected === plan.key ? "secondary" : "outline"}
+                className="h-auto max-w-full whitespace-normal border py-2 text-start [overflow-wrap:anywhere] aria-pressed:border-foreground"
+                aria-pressed={selected === plan.key}
+                onClick={() => onSelect(selected === plan.key ? null : plan.key)}
+              >
+                {plan.departmentLabelKey
+                  ? t(plan.departmentLabelKey)
+                  : key(`work.source.${plan.kind === "Department" ? "WorkPackage" : plan.kind}`)}
+              </Button>
+            ),
+          },
+          { ...numeric, header: key("subPlans.linked"), cell: (plan) => count(plan.linkedCount) },
+          {
+            ...numeric,
+            header: key("actual"),
+            cell: (plan) =>
+              plan.actualPercent == null ? key("row.Unlinked") : percent(plan.actualPercent),
+          },
+          {
+            ...numeric,
+            header: key("subPlans.uncounted"),
+            cell: (plan) => count(plan.uncountedCount),
+          },
+          { ...numeric, header: key("subPlans.overdue"), cell: (plan) => count(plan.overdueCount) },
+          {
+            ...numeric,
+            header: key("subPlans.unlinkedOpen"),
+            cell: (plan) => count(plan.unlinkedOpenCount),
+          },
+        ]}
+      />
+    </section>
   );
 }
 

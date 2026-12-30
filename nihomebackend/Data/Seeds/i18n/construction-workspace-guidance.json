@@ -162,10 +162,10 @@
   {
     "key": "scheduleUx.state.Published",
     "category": "construction",
-    "vi": "Kế hoạch đã được phát hành. Chỉ huy trưởng được phân công cập nhật thực tế ở từng công việc bên dưới.",
-    "en": "This plan is published. The assigned site manager can report actual progress on the tasks below.",
-    "zh": "计划已发布，指定现场负责人可在下方任务中更新实际进度。",
-    "ja": "公開済みの計画です。担当現場責任者は下の作業から実績を報告できます。"
+    "vi": "Kế hoạch đã được phát hành. Chỉ huy trưởng được phân công báo cáo tiến độ thực tế ở tab Kiểm soát tiến độ.",
+    "en": "This plan is published. The assigned site manager reports actual progress on the Progress control tab.",
+    "zh": "计划已发布。指定的现场负责人可在进度控制选项卡中填报实际进度。",
+    "ja": "計画が公開されました。担当の現場責任者は進捗管理タブで実績を報告します。"
   },
   {
     "key": "scheduleUx.state.Rejected",

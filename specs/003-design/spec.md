@@ -436,7 +436,8 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - **FR-042** (Implemented): Người giữ quyền `design.records.hard-delete` (và quản lý được hồ sơ) MUST xóa vĩnh viễn được một hồ sơ thiết kế từ danh sách. `GET /api/design-projects/{id}/deletion-impact` cho bảng ảnh hưởng; `DELETE /api/design-projects/{id}` nhận `planToken` và mã xác nhận, tính lại kế hoạch trong lúc xóa; sai mã trả 400, kế hoạch đã đổi trả 409. Quyền mặc định chỉ có Super Admin; cấp thêm ở ma trận vai trò. Hồ sơ đã Hủy MUST vẫn xóa vĩnh viễn được: nút Xóa hiện ở mọi trạng thái của hồ sơ (issue #658, B13). Tệp được quản lý của hồ sơ (tài liệu thiết kế cơ sở, bản vẽ thi công) MUST được dọn ngay trong luồng xóa, không bắt người dùng xóa tay từng tệp: bảng ảnh hưởng ghi nhóm Sẽ xóa, và tệp bị xóa cùng hồ sơ. Chỉ chặn khi đường dẫn tệp không an toàn hoặc tệp còn được bản ghi ngoài hồ sơ dùng chung. Hồ sơ QA/QC của Dự án gắn với đợt phát hành IFC của hồ sơ chỉ bị gỡ liên kết, vẫn giữ nguyên.
 - **FR-052** (Implemented): Thẻ đợt trình nội bộ ở tab Duyệt MUST liệt kê Người nhận nội bộ mỗi người một dòng, kèm vai trò. Dòng của Chủ nhiệm hồ sơ MUST nổi bật và mang nhãn Người duyệt, kể cả khi Chủ nhiệm không nằm trong danh sách nhận. Người nhận khác chỉ góp ý, không duyệt (issue #658).
 - **FR-040** (Implemented): Khi hồ sơ được tạo từ Cơ hội, hệ thống MUST gắn sẵn hợp đồng bán ra đã ký của Cơ hội, cùng Dự án, chưa gắn hồ sơ nào (mới ký nhất nếu có nhiều). Chưa có hợp đồng đã ký thì để trống. Người dùng đổi hoặc gỡ ở hồ sơ; mỗi hợp đồng vẫn chỉ gắn một hồ sơ. Chủ sản phẩm chốt 15/12/2026, issue #658 B11.
-- **FR-053** (Implemented): Tab Tiến độ thiết kế MUST hiện Gantt nhóm theo giai đoạn, có cây công việc cha con, khung của mốc và kéo thả theo FR-081 của `001-projects`. Gantt này thay dòng thời gian phẳng trước đây.
+- **FR-053** (Implemented; tên và vị trí tab theo #950): Tab tiến độ thiết kế MUST mang tên "Lập kế hoạch công việc", đứng ngay sau Tổng quan, và đường dẫn `?tab=schedule` MUST vẫn mở đúng tab. Tab MUST hiện Gantt nhóm theo giai đoạn, có cây công việc cha con, khung của mốc và kéo thả theo FR-081 của `001-projects`. Gantt này thay dòng thời gian phẳng trước đây.
+  - Góp ý: phản hồi NICON 30/12/2026 dòng 59. Kết luận: theo góp ý. Đây là nhãn và thứ tự tab, không đổi quyền, trạng thái, bước duyệt hay dữ liệu.
 
 ### Key Entities
 
@@ -487,7 +488,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - Thông báo Hết hiệu lực chỉ gửi trong ứng dụng qua cơ chế thông báo hiện có. Email theo issue #571.
 
 - Khách không đăng nhập hay ký qua cổng. Biên bản ký được tải lên và đồng bộ lên Drive (`008-documents-drive`).
-- Tiến độ tổng thể nhập từ MS Project hoặc Excel ở Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Tiến độ của hồ sơ thiết kế.
+- Tiến độ tổng thể nhập từ MS Project hoặc Excel ở Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Lập kế hoạch công việc của hồ sơ thiết kế.
 - Menu gọi là **Hồ Sơ Thiết Kế** theo quyết định 31/10/2026.
 - Phát hành IFC qua duyệt (issue #511, #634, `Implemented`): trên bản ghi hồ sơ thiết kế, trường cũ tên "PM" thực chất là Chủ nhiệm (FR-002). Luồng duyệt IFC không dùng trường đó để chọn người duyệt.
 - Người lập là người tạo gói và người bấm Gửi duyệt phát hành gần nhất (xem Clarifications). Cả hai đều không duyệt. Người gửi cần quyền sửa gói như hôm nay, không cần quyền phát hành.

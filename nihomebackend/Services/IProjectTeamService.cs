@@ -66,6 +66,8 @@ public interface IProjectAccessService
     Task<bool> CanAccessConstructionRecordsAsync(int userId, ConstructionRecordType recordType, IEnumerable<int> recordIds, CancellationToken ct = default);
     /// <summary>Active people who can see the Project, so the only ones a construction record can be given to.</summary>
     Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId, CancellationToken ct = default, string? viewAllPermission = null);
+    /// <summary>The assignees above who can also open a site task.</summary>
+    Task<IReadOnlySet<int>> GetConstructionTaskAssigneeIdsAsync(int operationalProjectId, CancellationToken ct = default);
     /// <summary>
     /// The Project a new construction record asks for, used only for the access check before create: the given one,
     /// else its source dossier's. <see cref="ConstructionProjectKey.ResolveAsync"/> decides the Project and refuses a

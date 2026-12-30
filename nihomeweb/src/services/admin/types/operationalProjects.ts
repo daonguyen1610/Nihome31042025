@@ -656,6 +656,7 @@ export interface ProjectScheduleProgressRowResponse {
   actualPercent?: number | null;
   delayPercent?: number | null;
   status: ProjectScheduleProgressRowStatus;
+  subPlanKeys: string[];
   linkedCount: number;
   overrunCount: number;
 }
@@ -682,6 +683,16 @@ export interface ProjectScheduleProgressResponse {
     daysDifference?: number | null;
   };
   rows: ProjectScheduleProgressRowResponse[];
+  subPlans: {
+    key: string;
+    kind: "Design" | "Construction" | "Department";
+    departmentLabelKey: string | null;
+    linkedCount: number;
+    actualPercent: number | null;
+    uncountedCount: number;
+    overdueCount: number;
+    unlinkedOpenCount: number;
+  }[];
   overrunTaskCount: number;
   needsActionCount: number;
 }

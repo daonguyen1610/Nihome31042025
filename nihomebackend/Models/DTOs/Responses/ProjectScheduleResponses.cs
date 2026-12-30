@@ -98,6 +98,8 @@ public sealed class ProjectScheduleProgressResponse
     public ProjectScheduleQuantityResponse Quantity { get; set; } = new();
     public ProjectScheduleContractComparisonResponse Contract { get; set; } = new();
     public List<ProjectScheduleProgressRowResponse> Rows { get; set; } = new();
+    /// <summary>Design, site and department plans under the master schedule (spec 001 FR-104).</summary>
+    public List<ProjectScheduleSubPlanResponse> SubPlans { get; set; } = new();
     /// <summary>Open tasks that end after their item.</summary>
     public int OverrunTaskCount { get; set; }
     /// <summary>Open tasks that still need a date change or an explanation.</summary>
@@ -120,8 +122,27 @@ public sealed class ProjectScheduleContractComparisonResponse
     public int? DaysDifference { get; set; }
 }
 
+public sealed class ProjectScheduleSubPlanResponse
+{
+    /// <summary>"design", "construction" or "department:{id}".</summary>
+    public string Key { get; set; } = string.Empty;
+    /// <summary>Design, Construction or Department.</summary>
+    public string Kind { get; set; } = string.Empty;
+    public string? DepartmentLabelKey { get; set; }
+    /// <summary>Work on a counted item.</summary>
+    public int LinkedCount { get; set; }
+    /// <summary>Null when the sub-plan has no work on a counted item.</summary>
+    public decimal? ActualPercent { get; set; }
+    /// <summary>Work on a milestone, a parent item or an item outside the published version.</summary>
+    public int UncountedCount { get; set; }
+    /// <summary>Open work past its planned end, linked or not.</summary>
+    public int OverdueCount { get; set; }
+    public int UnlinkedOpenCount { get; set; }
+}
+
 public sealed class ProjectScheduleProgressRowResponse
 {
+    public List<string> SubPlanKeys { get; set; } = new();
     public Guid NodeId { get; set; }
     public string WbsCode { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;

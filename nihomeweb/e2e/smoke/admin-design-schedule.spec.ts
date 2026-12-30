@@ -154,11 +154,18 @@ test.describe("Detail Design Schedule — assigned Design Lead flow", () => {
     ).toBeTruthy();
 
     await loginInBrowserAs(page, TEST_USERS.designLead);
-    await page.goto(`${baseURL}/admin/design-projects/${designProject.id}?tab=schedule`, {
+    await page.goto(`${baseURL}/admin/design-projects/${designProject.id}`, {
       waitUntil: "networkidle",
     });
     await page.evaluate(() => document.querySelector('[aria-label*="Notifications ("]')?.remove());
 
+    const tabs = page
+      .getByRole("tablist")
+      .filter({ has: page.getByRole("tab", { name: /^(Tổng quan|Overview)$/ }) })
+      .getByRole("tab");
+    await expect(tabs.nth(1)).toHaveText(/^(Lập kế hoạch công việc|Plan work)$/);
+    await tabs.nth(1).click();
+    await expect(page).toHaveURL(/\?tab=schedule$/);
     const schedule = page.getByTestId("design-schedule-tab");
     await expect(schedule).toBeVisible();
     const createTaskButton = page

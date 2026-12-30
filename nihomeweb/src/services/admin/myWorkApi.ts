@@ -2,7 +2,7 @@ import type { TaskPriority } from "@/lib/taskPriority";
 import api from "@/lib/api";
 
 export interface MyWorkItem {
-  source: "WorkTask" | "DesignTask";
+  source: "WorkTask" | "DesignTask" | "ConstructionTask";
   id: number;
   code: string;
   title: string;

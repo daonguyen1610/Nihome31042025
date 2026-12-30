@@ -111,7 +111,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             extensionRequests = extensionRequests.Select(x => new { x.Id, code = ScheduleExtensionService.Code(x.Number), x.taskName, x.ExtraDays }),
             emailDeliveries,
             unlinked = tasks.Where(x => !eligible.Any(e => e.Id == x.Id)).Select(x => new { x.Id, x.TaskCode, x.Name, x.DesignProjectId }),
-            actualInputs = tasks.Select(x => new { taskId = x.Id, x.ProgressPercent, updatedAt = Utc(x.UpdatedAt), progressReportedAt = Utc(x.ProgressReportedAt), x.ProgressReportedByUserId }),
+            actualInputs = tasks.Select(x => new { taskId = x.Id, x.ProgressPercent, x.ActualStart, x.ActualEnd, updatedAt = Utc(x.UpdatedAt), progressReportedAt = Utc(x.ProgressReportedAt), x.ProgressReportedByUserId }),
             inConstruction = await BaselineVariationOrder.InConstructionAsync(db, projectId, ct),
             variationOrders = canSeeDrafts ? await BaselineVariationOrder.OptionsAsync(db, projectId, ct) : [],
             baselines = baselines.Select(x => MapBaseline(x, PreviousPublished(baselines, x.Version))),
@@ -424,11 +424,16 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         Require(request.ProgressPercent.HasValue && request.ProgressPercent >= 0 && request.ProgressPercent <= 100, "actualIncomplete");
         Require(request.ExpectedUpdatedAt.HasValue, "actualIncomplete");
         if (request.ExpectedUpdatedAt != task!.UpdatedAt) throw new CrmConcurrencyException("Dữ liệu đã đổi. Tải lại tiến độ BCH trước khi gửi lại.");
+        var actualStart = request.ActualStart ?? task.ActualStart ?? today;
+        var actualEnd = request.ProgressPercent == 100 ? request.ActualEnd : null;
+        Require((request.ActualStart ?? today) <= today && (actualEnd ?? today) <= today &&
+            !(request.ProgressPercent == 100 && (actualEnd ?? task.ActualEnd) < actualStart), "actualDateInvalid");
         if (request.ProgressPercent < 100 && task.Status == ConstructionTaskStatus.Completed) task.ActualEnd = null;
         await constructionTasks.UpdateProgressAsync(taskId, new UpdateConstructionTaskProgressRequest
         {
             ProgressPercent = request.ProgressPercent!.Value,
-            ActualStart = request.ProgressPercent > 0 ? task.ActualStart ?? today : null,
+            ActualStart = request.ProgressPercent > 0 ? actualStart : null,
+            ActualEnd = actualEnd,
             Status = request.ProgressPercent < 100 && task.Status == ConstructionTaskStatus.Completed ? nameof(ConstructionTaskStatus.InProgress) : null
         }, actor, ct);
         await CaptureAsync(projectId, actor, ct);
@@ -482,7 +487,8 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             Module = "construction.cm-preparation",
             Title = key,
             Body = projectCode + " · v" + version,
-            LinkUrl = $"/admin/construction/progress?projectId={projectId}",
+            // The recovery plan for a delay is entered on the control tab.
+            LinkUrl = $"/admin/construction/progress?projectId={projectId}" + (key == "cmSchedule.notice.delay" ? "&tab=tasks" : ""),
             RefEntityType = nameof(OperationalProject),
             RefEntityId = projectId
         });

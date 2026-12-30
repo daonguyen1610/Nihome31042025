@@ -64,8 +64,8 @@ const formatDateTime = (iso?: string | null, lang: string = "vi"): string => {
 
 // One page holds at most six tabs, so stages and the design deliverables sit apart from coordination and records.
 const TAB_GROUPS = {
-  design: ["overview", "concept", "basic", "shop", "ifc"],
-  coordination: ["team", "schedule", "reviews", "docs"],
+  design: ["overview", "schedule", "concept", "basic", "shop", "ifc"],
+  coordination: ["team", "reviews", "docs"],
 } as const;
 type TabGroup = keyof typeof TAB_GROUPS;
 const groupOfTab = (tab: string | null): TabGroup | null =>
@@ -393,6 +393,9 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
             {groupTabs.includes("overview") && (
               <TabsTrigger value="overview">{t("designProjects.detail.tab.overview")}</TabsTrigger>
             )}
+            {groupTabs.includes("schedule") && (
+              <TabsTrigger value="schedule">{t("designProjects.detail.tab.schedule")}</TabsTrigger>
+            )}
             {groupTabs.includes("concept") && (
               <TabsTrigger value="concept">{t("designProjects.detail.tab.concept")}</TabsTrigger>
             )}
@@ -407,9 +410,6 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
             )}
             {groupTabs.includes("team") && (
               <TabsTrigger value="team">{t("designProjects.detail.tab.team")}</TabsTrigger>
-            )}
-            {groupTabs.includes("schedule") && (
-              <TabsTrigger value="schedule">{t("designProjects.detail.tab.schedule")}</TabsTrigger>
             )}
             {groupTabs.includes("reviews") && (
               <TabsTrigger value="reviews">{t("designProjects.detail.tab.reviews")}</TabsTrigger>

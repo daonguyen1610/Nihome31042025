@@ -1,6 +1,12 @@
 import type { MyWorkItem } from "@/services/admin/myWorkApi";
+import { taskStatusKey } from "./work-packages/workPackageFormatting";
 
-/** Where a task sits, by the name people know: its work package or design schedule. */
+export function myWorkStatusKey(item: MyWorkItem) {
+  if (item.source === "WorkTask") return taskStatusKey(item.status);
+  const prefix = item.source === "DesignTask" ? "designProjects.schedule" : "constructionTasks";
+  return `${prefix}.status.${item.status}`;
+}
+
 export function workPlace(item: MyWorkItem, t: (key: string) => string) {
   return item.isInternal
     ? [t("workPackages.kind.Internal"), item.containerName].filter(Boolean).join(" · ")

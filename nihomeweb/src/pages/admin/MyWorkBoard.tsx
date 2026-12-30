@@ -37,7 +37,7 @@ import { newIdempotencyKey } from "@/lib/api";
 import { operationalProjectsApi } from "@/services/admin/operationalProjectsApi";
 import type { MyWorkItem } from "@/services/admin/myWorkApi";
 import { groupNumber } from "@/lib/numberFormat";
-import { workPlace } from "./myWorkPlace";
+import { myWorkStatusKey, workPlace } from "./myWorkPlace";
 import { TaskPriorityBadge } from "@/components/admin/TaskPriority";
 
 const COLUMNS = ["todo", "doing", "review", "done"] as const;
@@ -59,7 +59,7 @@ function columnOf(item: MyWorkItem): Column {
 
 /**
  * Where a card can be sent. The server still decides who may do it. Nothing goes back to Mới,
- * design tasks are updated in their dossier, and a confirmed task is closed. Work that needs
+ * design and construction tasks are read-only here, and a confirmed task is closed. Work that needs
  * confirmation reaches Xong only from Chờ xác nhận: confirming anything else is always refused.
  */
 function targetsOf(item: MyWorkItem): Column[] {
@@ -331,10 +331,14 @@ export default function MyWorkBoard({
                           )}
                         </div>
                       )}
-                      {item.source === "DesignTask" && (
+                      {item.source !== "WorkTask" && (
                         <p className="text-muted-foreground">
-                          {t(`designProjects.schedule.status.${item.status}`)}.{" "}
-                          {t("myWork.board.readOnly")}
+                          {t(myWorkStatusKey(item))}.{" "}
+                          {t(
+                            item.source === "ConstructionTask"
+                              ? "myWork.board.constructionReadOnly"
+                              : "myWork.board.readOnly",
+                          )}
                         </p>
                       )}
                     </li>
