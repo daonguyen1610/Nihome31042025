@@ -112,6 +112,18 @@ public partial class CmScheduleTabWording : Migration
         ("designProjects.detail.tab.schedule", "ja",
             "スケジュール",
             "作業計画の作成"),
+        ("notification.design-task.assigned.body", "vi",
+            "“{{taskTitle}}”, hạn kế hoạch {{plannedEnd}}. Mở tab Tiến độ, bấm Bắt đầu làm khi bắt tay vào việc.",
+            "“{{taskTitle}}”, hạn kế hoạch {{plannedEnd}}. Mở tab Lập kế hoạch công việc, bấm Bắt đầu làm khi bắt tay vào việc."),
+        ("notification.design-task.assigned.body", "en",
+            "“{{taskTitle}}”, planned finish {{plannedEnd}}. Open the Schedule tab and press Start when you begin.",
+            "“{{taskTitle}}”, planned finish {{plannedEnd}}. Open the Plan work tab and press Start when you begin."),
+        ("notification.design-task.assigned.body", "zh",
+            "“{{taskTitle}}”，计划完成 {{plannedEnd}}。开始工作时请打开进度标签并点击开始。",
+            "“{{taskTitle}}”，计划完成 {{plannedEnd}}。开始工作时请打开制定工作计划标签并点击开始。"),
+        ("notification.design-task.assigned.body", "ja",
+            "「{{taskTitle}}」、予定終了 {{plannedEnd}}。着手時は進捗タブを開いて開始を押してください。",
+            "「{{taskTitle}}」、予定終了 {{plannedEnd}}。着手時は作業計画の作成タブを開いて開始を押してください。"),
     ];
 
     protected override void Up(MigrationBuilder migrationBuilder) => Rewrite(migrationBuilder, forward: true);

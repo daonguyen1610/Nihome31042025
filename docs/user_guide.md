@@ -1426,7 +1426,7 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 - Đã trình khách hoặc đã phát hành thì không hủy được (kể cả bản đã duyệt nội bộ nhưng nằm trong đợt đã gửi khách): lập Rev mới để thay. Hồ sơ sang giai đoạn khác thì bản ghi của giai đoạn trước chỉ xem. Bản vẽ đã nằm trong gói IFC chưa hủy cũng không hủy được; hủy hoặc gỡ khỏi gói IFC trước.
 - Không hủy hàng loạt bản vẽ Thiết kế chi tiết; mỗi bản vẽ hủy riêng kèm lý do.
 
-**Chưa có:** xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp (xem trước tùy loại tệp hỗ trợ). Tiến độ nhập từ MS Project hoặc Excel ở tiến độ tổng thể của Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Tiến độ của hồ sơ thiết kế.
+**Chưa có:** xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp (xem trước tùy loại tệp hỗ trợ). Tiến độ nhập từ MS Project hoặc Excel ở tiến độ tổng thể của Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Lập kế hoạch công việc của hồ sơ thiết kế.
 
 ### 3.3 Pháp lý
 

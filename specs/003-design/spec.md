@@ -488,7 +488,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - Thông báo Hết hiệu lực chỉ gửi trong ứng dụng qua cơ chế thông báo hiện có. Email theo issue #571.
 
 - Khách không đăng nhập hay ký qua cổng. Biên bản ký được tải lên và đồng bộ lên Drive (`008-documents-drive`).
-- Tiến độ tổng thể nhập từ MS Project hoặc Excel ở Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Tiến độ của hồ sơ thiết kế.
+- Tiến độ tổng thể nhập từ MS Project hoặc Excel ở Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Lập kế hoạch công việc của hồ sơ thiết kế.
 - Menu gọi là **Hồ Sơ Thiết Kế** theo quyết định 31/10/2026.
 - Phát hành IFC qua duyệt (issue #511, #634, `Implemented`): trên bản ghi hồ sơ thiết kế, trường cũ tên "PM" thực chất là Chủ nhiệm (FR-002). Luồng duyệt IFC không dùng trường đó để chọn người duyệt.
 - Người lập là người tạo gói và người bấm Gửi duyệt phát hành gần nhất (xem Clarifications). Cả hai đều không duyệt. Người gửi cần quyền sửa gói như hôm nay, không cần quyền phát hành.
