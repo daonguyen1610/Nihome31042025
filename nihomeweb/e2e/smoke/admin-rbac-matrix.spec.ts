@@ -598,6 +598,31 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
       const allowed = [...new Set<Path>([...c.allowed, "/admin/translations"])];
       const denials = denied(allowed);
 
+      await loginInBrowserAs(page, c.user);
+      await page.goto("/admin");
+      const crmGroup = page.locator("#admin-nav-group-crm");
+      const contractLink = crmGroup.locator('a[href="/admin/contracts"]');
+      const crmToggle = page.locator('button[aria-controls="admin-nav-group-crm"]');
+      // A finance reader with scoped access opens contracts from the Finance menu only.
+      const canSeeContracts =
+        allowed.includes("/admin/contracts") && c.user !== TEST_USERS.accountant;
+      if (canSeeContracts) {
+        await expect(crmToggle).toBeVisible();
+      } else {
+        await expect(page.locator('aside nav a[href="/admin"]')).toBeVisible();
+      }
+      if (
+        (await crmToggle.count()) &&
+        (await crmToggle.getAttribute("aria-expanded")) === "false"
+      ) {
+        await crmToggle.click();
+      }
+      if (canSeeContracts) {
+        await expect(contractLink).toHaveAccessibleName(/^(Hợp đồng|Contracts|合同|契約)$/i);
+      } else {
+        await expect(contractLink).toHaveCount(0);
+      }
+
       for (const path of allowed) {
         await loginInBrowserAs(page, c.user);
         await page.goto(path);
@@ -620,6 +645,89 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
     });
   }
 });
+
+test("the Quotes menu opens Rates for an account with only the rates permission", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.route(/\/api\/(?:v1\/)?users\/me\/permissions$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        permissions: ["dashboard.view", "crm.material-rates.view"],
+      },
+    });
+  });
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await loginInBrowserAs(page, TEST_USERS.procurement);
+  await page.goto("/admin/material-rates/boq");
+  const quotes = page
+    .locator("#admin-nav-group-crm")
+    .getByRole("link", { name: "Quotes", exact: true });
+  await expect(quotes).toHaveAttribute("aria-current", "page");
+  await quotes.click();
+  await expect(page).toHaveURL(/\/admin\/quotes$/);
+  await expect(page.getByTestId("material-rates-page")).toBeVisible();
+  const tabs = page.getByRole("tablist", { name: "Quotes", exact: true });
+  await expect(tabs.getByRole("tab")).toHaveText(["Rates"]);
+
+  await page.goto("/admin/quotes/1");
+  await expect(page.getByText(FORBIDDEN_BADGE)).toBeVisible();
+});
+
+for (const [routeName, tabName] of [
+  ["leads", "Leads"],
+  ["opportunities", "Opportunities"],
+]) {
+  test(`only ${routeName} access opens the permitted tab from Customers`, async ({
+    page,
+    loginInBrowserAs,
+  }) => {
+    await page.route(/\/api\/(?:v1\/)?users\/me\/permissions$/, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: {
+          ...(await response.json()),
+          permissions: ["dashboard.view", `crm.${routeName}.view`],
+        },
+      });
+    });
+    const otherCalls: string[] = [];
+    page.on("request", (request) => {
+      const pathname = new URL(request.url()).pathname;
+      const resource = pathname.match(
+        /^\/api\/(?:v1\/)?(customers|leads|opportunities)(?:\/|$)/,
+      )?.[1];
+      if (resource && resource !== routeName) otherCalls.push(pathname);
+    });
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+    await loginInBrowserAs(page, TEST_USERS.sale);
+    // Wait from here: the list stays mounted when the menu is used afterwards.
+    const loaded = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.replace("/api/v1/", "/api/") === `/api/${routeName}`,
+    );
+    await page.goto(`/admin/${routeName}`);
+    const menu = page.locator("#admin-nav-group-crm");
+    const customers = menu.locator('a[href="/admin/customers"]');
+    await expect(customers).toHaveAttribute("aria-current", "page");
+    await expect(menu.locator('a[href="/admin/opportunities"]')).toHaveCount(0);
+    await expect(menu.locator('a[href="/admin/leads"]')).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(
+      "Customer management",
+    );
+
+    await customers.click();
+    await expect(page).toHaveURL(/\/admin\/customers$/);
+    const tabs = page.getByRole("tablist", { name: "Customer management" });
+    await expect(tabs.getByRole("tab")).toHaveText([tabName]);
+    expect((await loaded).ok()).toBeTruthy();
+    expect(otherCalls).toEqual([]);
+  });
+}
 
 test.describe("Finance menu permissions", () => {
   for (const { user, companyFinance } of [

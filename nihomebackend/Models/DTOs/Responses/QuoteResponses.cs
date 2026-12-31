@@ -3,6 +3,18 @@ using NihomeBackend.Infrastructure.Serialization;
 
 namespace NihomeBackend.Models.DTOs.Responses;
 
+public sealed record QuotePickerOption(int Id, string Name, string? Code = null);
+public sealed record QuotePickerOpportunity(int Id, string Name, int ProjectId, string ProjectName, string ProjectCode);
+public sealed record QuotePickerBlocker(int Id, string Name);
+public sealed record QuoteCreationOptions(
+    IReadOnlyList<QuotePickerOption> Customers,
+    IReadOnlyList<QuotePickerOption> Projects,
+    IReadOnlyList<QuotePickerOpportunity> Opportunities,
+    QuotePickerOption? Customer = null,
+    string? EmptyReason = null,
+    IReadOnlyList<QuotePickerBlocker>? Blockers = null,
+    bool CanCreateOpportunity = false);
+
 public class QuoteDocumentResponse
 {
     public int Id { get; set; }

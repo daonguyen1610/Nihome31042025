@@ -5,11 +5,10 @@ import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  BriefcaseBusiness,
   Building2,
   ExternalLink,
   FileSignature,
@@ -24,8 +23,8 @@ import {
   X,
   Pencil,
 } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
-import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
+import { lazyWithReload } from "@/lib/lazyWithReload";
+import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { ListPagination } from "@/components/admin/ListPagination";
@@ -82,13 +81,13 @@ import {
   type CustomerContactResponse,
   type CustomerDocumentResponse,
   type CustomerDuplicateDetail,
+  type CustomerGroup,
   type CustomerListParams,
   type CustomerRelationshipStatus,
   type CustomerResponse,
   type CustomerType,
   type ContractResponse,
   type MasterDataOption,
-  type OpportunityResponse,
   type OperationalProjectListItemResponse,
   type QuoteListItemResponse,
   type UpdateCustomerRequest,
@@ -195,6 +194,8 @@ const duplicateFromError = (err: unknown) => {
   return match?.field === "Phone" || match?.field === "TaxId" ? match : null;
 };
 
+const Opportunities = lazyWithReload(() => import("./Opportunities"));
+
 const AdminCustomers = () => {
   const uiError = useUiError();
   // The per-file limit from Settings, so the picker refuses what the server would.
@@ -223,14 +224,14 @@ const AdminCustomers = () => {
   const [sectors, setSectors] = useState<MasterDataOption[]>([]);
 
   const [typeFilter, setTypeFilter] = useState<CustomerType | "">("");
-  const [statusFilter, setStatusFilter] = useState<CustomerRelationshipStatus | "">("");
+  const [groupFilter, setGroupFilter] = useState<CustomerGroup | "">("");
   const [sourceFilter, setSourceFilter] = useState("");
   const [sectorFilter, setSectorFilter] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   // null until the first response: a count that is not known yet must not read as zero.
-  const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null);
+  const [tabCounts, setTabCounts] = useState<Record<CustomerGroup, number> | null>(null);
   const tabCount = tabCounts
     ? Object.values(tabCounts).reduce((sum, value) => sum + value, 0)
     : undefined;
@@ -274,7 +275,6 @@ const AdminCustomers = () => {
   const [uploadingDocument, setUploadingDocument] = useState(false);
   const [deletingDocumentId, setDeletingDocumentId] = useState<number | null>(null);
 
-  const [opportunities, setOpportunities] = useState<OpportunityResponse[]>([]);
   const [quotes, setQuotes] = useState<QuoteListItemResponse[]>([]);
   const [contracts, setContracts] = useState<ContractResponse[]>([]);
   const [operationalProjects, setOperationalProjects] = useState<
@@ -282,13 +282,12 @@ const AdminCustomers = () => {
   >([]);
   const [relatedTotals, setRelatedTotals] = useState({
     projects: 0,
-    opportunities: 0,
     quotes: 0,
     contracts: 0,
   });
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [relatedErrors, setRelatedErrors] = useState<
-    Partial<Record<"projects" | "opportunities" | "quotes" | "contracts", string>>
+    Partial<Record<"projects" | "quotes" | "contracts", string>>
   >({});
 
   useEffect(() => {
@@ -303,12 +302,12 @@ const AdminCustomers = () => {
   const listFilters = useMemo(() => {
     const params: CustomerListParams = {};
     if (typeFilter) params.type = typeFilter;
-    if (statusFilter) params.status = statusFilter;
+    if (groupFilter) params.group = groupFilter;
     if (sourceFilter) params.sourceCode = sourceFilter;
     if (sectorFilter) params.businessSectorCode = sectorFilter;
     if (search.trim()) params.search = search.trim();
     return params;
-  }, [typeFilter, statusFilter, sourceFilter, sectorFilter, search]);
+  }, [typeFilter, groupFilter, sourceFilter, sectorFilter, search]);
 
   const fetchList = useCallback(async () => {
     setLoading(true);
@@ -317,7 +316,7 @@ const AdminCustomers = () => {
       const { data } = await adminApi.listCustomers({ ...listFilters, archived, page, pageSize });
       setRows(data.items);
       setTotal(data.total);
-      setTabCounts(data.statusCounts ?? {});
+      setTabCounts(data.groupCounts ?? null);
     } catch (err) {
       setError(uiError(err));
     } finally {
@@ -394,20 +393,6 @@ const AdminCustomers = () => {
               setRelatedErrors((current) => ({ ...current, projects: uiError(error) })),
             )
         : Promise.resolve(),
-      canViewOpportunities
-        ? adminApi
-            .listOpportunities({ customerId, pageSize: 100 })
-            .then(({ data }) => {
-              setOpportunities(data.items);
-              setRelatedTotals((current) => ({ ...current, opportunities: data.total }));
-            })
-            .catch((error) =>
-              setRelatedErrors((current) => ({
-                ...current,
-                opportunities: uiError(error),
-              })),
-            )
-        : Promise.resolve(),
       canViewQuotes
         ? adminApi
             .listQuotes({ customerId, pageSize: 100 })
@@ -447,11 +432,10 @@ const AdminCustomers = () => {
     setEditing(false);
     setEditForm(null);
     setDocuments([]);
-    setOpportunities([]);
     setQuotes([]);
     setContracts([]);
     setOperationalProjects([]);
-    setRelatedTotals({ projects: 0, opportunities: 0, quotes: 0, contracts: 0 });
+    setRelatedTotals({ projects: 0, quotes: 0, contracts: 0 });
     setRelatedErrors({});
     setDocumentFiles([]);
     setDocumentLabel("");
@@ -514,11 +498,10 @@ const AdminCustomers = () => {
     setActivityDate("");
     setDocuments([]);
     setDocumentsError(null);
-    setOpportunities([]);
     setQuotes([]);
     setContracts([]);
     setOperationalProjects([]);
-    setRelatedTotals({ projects: 0, opportunities: 0, quotes: 0, contracts: 0 });
+    setRelatedTotals({ projects: 0, quotes: 0, contracts: 0 });
     setRelatedErrors({});
     setDocumentFiles([]);
     setDocumentLabel("");
@@ -864,6 +847,15 @@ const AdminCustomers = () => {
     c.contacts.find((x) => x.isPrimary) ?? c.contacts[0];
 
   const { exporting, exportList } = useListExport();
+  const groupLabels = {
+    NoOpportunity: t("customers.group.noOpportunity"),
+    Opportunity: t("customers.group.opportunity"),
+    Quoted: t("customers.group.quoted"),
+    Signed: t("customers.group.signed"),
+    ProjectCompleted: t("customers.group.projectCompleted"),
+  } satisfies Record<CustomerGroup, string>;
+  const groupLabel = (customer: CustomerResponse) =>
+    customer.group ? groupLabels[customer.group] : "";
   const exportCustomers = () =>
     exportList<CustomerResponse>({
       filename: "customers",
@@ -894,6 +886,10 @@ const AdminCustomers = () => {
           value: (c) => sourceLabelByCode.get(c.sourceCode) ?? c.sourceCode,
         },
         {
+          header: t("customers.group.label"),
+          value: groupLabel,
+        },
+        {
           header: t("customers.field.status"),
           value: (c) => t(`customers.status.${c.relationshipStatus}`),
         },
@@ -903,7 +899,7 @@ const AdminCustomers = () => {
     });
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-4">
         <PageHeader
           title={t("customers.title")}
@@ -945,13 +941,18 @@ const AdminCustomers = () => {
         <ListPanel
           views={
             <ListTabs
-              label={t("customers.filter.status")}
-              tabs={statusTabs(t("common.all"), STATUSES, tabCounts, statusFilter, (value) =>
-                t(`customers.status.${value}`),
-              )}
-              value={statusFilter}
+              label={t("customers.group.label")}
+              tabs={[
+                { value: "", label: t("common.all"), count: tabCount },
+                ...(Object.keys(groupLabels) as CustomerGroup[]).map((group) => ({
+                  value: group,
+                  label: groupLabels[group],
+                  count: tabCounts?.[group],
+                })),
+              ]}
+              value={groupFilter}
               onChange={(next) => {
-                setStatusFilter(next);
+                setGroupFilter(next);
                 setPage(1);
               }}
             />
@@ -993,12 +994,12 @@ const AdminCustomers = () => {
           onFiltersOpenChange={setFiltersOpen}
           onClear={
             searchInput !== "" ||
-            statusFilter !== "" ||
+            groupFilter !== "" ||
             [typeFilter !== "", sourceFilter !== "", sectorFilter !== ""].some(Boolean)
               ? () => {
                   setSearchInput("");
                   setSearch("");
-                  setStatusFilter("");
+                  setGroupFilter("");
                   setTypeFilter("");
                   setSourceFilter("");
                   setSectorFilter("");
@@ -1088,7 +1089,7 @@ const AdminCustomers = () => {
                   setSearchInput("");
                   setSearch("");
                   setTypeFilter("");
-                  setStatusFilter("");
+                  setGroupFilter("");
                   setSourceFilter("");
                   setSectorFilter("");
                   setPage(1);
@@ -1159,19 +1160,16 @@ const AdminCustomers = () => {
                 },
                 {
                   header: canSeeAll
-                    ? `${t("customers.field.status")} / ${t("customers.field.owner")}`
-                    : t("customers.field.status"),
+                    ? `${t("customers.group.label")} / ${t("customers.field.owner")}`
+                    : t("customers.group.label"),
                   cell: (c) => (
                     <span className="flex flex-col items-start gap-1">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "gap-1.5 whitespace-nowrap font-medium",
-                          CUSTOMER_STATUS_STYLES[c.relationshipStatus],
-                        )}
-                      >
-                        {t(`customers.status.${c.relationshipStatus}`)}
-                      </Badge>
+                      <span>{groupLabel(c)}</span>
+                      {c.relationshipStatus === "Suspended" && (
+                        <Badge variant="outline" className={CUSTOMER_STATUS_STYLES.Suspended}>
+                          {t("customers.status.Suspended")}
+                        </Badge>
+                      )}
                       {canSeeAll && <PersonChip name={c.ownerName} size="xs" />}
                     </span>
                   ),
@@ -1541,8 +1539,13 @@ const AdminCustomers = () => {
                     {t("customers.tab.contacts")} ({groupNumber(detail.contacts.length)})
                   </TabsTrigger>
                   <TabsTrigger className="h-12 shrink-0" value="related">
-                    {t("customers.tab.related")}
+                    {t("customers.tab.projectsQuotesContracts")}
                   </TabsTrigger>
+                  {canViewOpportunities && (
+                    <TabsTrigger className="h-12 shrink-0" value="opportunities">
+                      {t("nav.opportunities")}
+                    </TabsTrigger>
+                  )}
                   <TabsTrigger className="h-12 shrink-0" value="documents">
                     {t("customers.tab.documents")} ({groupNumber(documents.length)})
                   </TabsTrigger>
@@ -2100,12 +2103,9 @@ const AdminCustomers = () => {
                       <RefreshCw className="h-4 w-4 animate-spin" aria-hidden />
                       {t("customers.tab.related.loading")}
                     </div>
-                  ) : !canViewOperationalProjects &&
-                    !canViewOpportunities &&
-                    !canViewQuotes &&
-                    !canViewContracts ? (
+                  ) : !canViewOperationalProjects && !canViewQuotes && !canViewContracts ? (
                     <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">
-                      {t("customers.tab.related.noAccess")}
+                      {t("customers.tab.related.noProjectQuoteContractAccess")}
                     </p>
                   ) : (
                     <div className="space-y-4">
@@ -2141,28 +2141,6 @@ const AdminCustomers = () => {
                                 count: project.contractCount,
                               })}
                               href={`/admin/operational-projects/${project.id}`}
-                            />
-                          ))}
-                        </RelatedSection>
-                      )}
-
-                      {canViewOpportunities && (
-                        <RelatedSection
-                          title={t("customers.tab.related.opportunities")}
-                          icon={<BriefcaseBusiness className="h-4 w-4 text-info-strong" />}
-                          count={relatedTotals.opportunities}
-                          emptyText={t("customers.tab.related.opportunities.empty")}
-                          error={relatedErrors.opportunities}
-                          viewAllHref={`/admin/opportunities?customerId=${detail.id}`}
-                          viewAllLabel={t("customers.tab.related.viewAll")}
-                        >
-                          {opportunities.map((opportunity) => (
-                            <RelatedRow
-                              key={opportunity.id}
-                              title={opportunity.name}
-                              subtitle={`${t(`opportunities.stage.${opportunity.stage}`)} · ${opportunity.winProbability}%`}
-                              value={formatMoney(opportunity.estimatedValue, opportunity.currency)}
-                              href={`/admin/opportunities?open=${opportunity.id}`}
                             />
                           ))}
                         </RelatedSection>
@@ -2215,6 +2193,13 @@ const AdminCustomers = () => {
                   )}
                 </TabsContent>
 
+                {canViewOpportunities && (
+                  <TabsContent value="opportunities" className="mt-4 min-w-0">
+                    <Suspense fallback={<PageLoading />}>
+                      <Opportunities key={detail.id} embedded customer={detail} />
+                    </Suspense>
+                  </TabsContent>
+                )}
                 <TabsContent
                   value="documents"
                   className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 pt-3"
@@ -2361,7 +2346,7 @@ const AdminCustomers = () => {
           ) : null}
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 };
 

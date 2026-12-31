@@ -566,6 +566,9 @@ public class TendersControllerTests : IntegrationTestBase
 
     // ---------- helpers ----------
 
+    // Two individual customers may not share a primary phone, so a random one fails now and then.
+    private static int _phoneSequence = 100000;
+
     private async Task<int> CreateCustomerAsync()
     {
         var res = await Client.PostAsJsonAsync("/api/customers", new
@@ -577,7 +580,7 @@ public class TendersControllerTests : IntegrationTestBase
             primaryContact = new
             {
                 fullName = "Contact",
-                phone = "0922" + Random.Shared.Next(100000, 999999),
+                phone = "0933" + Interlocked.Increment(ref _phoneSequence),
                 isPrimary = true,
             },
         });

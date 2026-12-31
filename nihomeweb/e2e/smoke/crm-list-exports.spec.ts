@@ -63,11 +63,13 @@ test("customer export keeps the search filter, tax ID and readable labels", asyn
     expect(text.startsWith("﻿")).toBe(true);
     const lines = text.slice(1).split("\r\n");
     expect(lines[0]).toContain("Mã số thuế");
+    expect(lines[0]).toContain("Nhóm khách hàng");
     // Only the filtered customer, with labels instead of codes.
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain(name);
     expect(lines[1]).toContain(taxId);
     expect(lines[1]).toContain("Doanh nghiệp");
+    expect(lines[1]).toContain("Chưa có cơ hội");
     expect(lines[1]).not.toContain(",Company,");
   } finally {
     if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);

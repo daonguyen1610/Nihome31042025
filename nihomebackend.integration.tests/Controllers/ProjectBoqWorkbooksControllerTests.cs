@@ -286,9 +286,12 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         var bytes = Fill(await TemplateAsync(projectId), priced: true);
 
         await LoginAsync("TENDER_QS");
+        var templateUrl = $"{Base(projectId)}/boq-templates/{TemplateCode}/file";
+        (await Client.GetAsync(templateUrl)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await PreviewAsync(projectId, bytes)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         await AddQsToTeamAsync(projectId);
+        (await Client.GetAsync(templateUrl)).StatusCode.Should().Be(HttpStatusCode.OK);
         var revision = await ImportOkAsync(projectId, bytes);
         var id = revision.GetProperty("id").GetInt32();
         var submitted = await PostJsonAsync($"{Base(projectId)}/boq-revisions/{id}/submit", new { rowVersion = revision.GetProperty("rowVersion").GetString() });

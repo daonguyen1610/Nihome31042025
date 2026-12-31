@@ -408,7 +408,7 @@ function ComplaintRow({
             <span className="whitespace-nowrap font-mono tabular-nums text-foreground/80">
               {item.code}
             </span>
-            {` · ${t(`complaints.kind.${item.kind}`)} · ${item.projectCode} · ${item.projectName} · ${item.customerName}`}{" "}
+            {` · ${t(`complaints.kind.${item.kind}`)} · ${item.customerName} · ${item.projectCode} · ${item.projectName}`}{" "}
             <ArchivedBadge archived={item.customerArchived} />
           </span>
         </span>
@@ -568,12 +568,15 @@ function CreateDialog({
   ) => Promise<boolean>;
 }) {
   const { t } = useI18n();
+  const [customerName, setCustomerName] = useState("");
   const [projectId, setProjectId] = useState("");
   const [kind, setKind] = useState<ComplaintKind>("Complaint");
   const [content, setContent] = useState("");
   const [receivedOn, setReceivedOn] = useState(todayIsoDate());
   const [photos, setPhotos] = useState<File[]>([]);
   const project = references.projects.find((x) => String(x.id) === projectId);
+  // shortcut: the references carry customer names only, add the id if two customers share a name.
+  const customers = new Map(references.projects.map((x) => [x.customerName, x.customerArchived]));
   return (
     <DialogShell
       title={t("complaints.new")}
@@ -590,27 +593,39 @@ function CreateDialog({
       }
     >
       <div className="space-y-1">
+        <Label htmlFor="complaint-customer">{t("complaints.field.customer")} *</Label>
+        <SearchableSelect
+          id="complaint-customer"
+          required
+          value={customerName}
+          onChange={(value) => {
+            if (value === customerName) return;
+            setCustomerName(value);
+            setProjectId("");
+          }}
+          placeholder={t("operationalProjects.selectCustomer")}
+          searchPlaceholder={t("common.search")}
+          options={Array.from(customers, ([name, archived]) => ({
+            value: name,
+            label: name,
+            hint: archived ? t("recordArchive.status.archived") : undefined,
+          }))}
+        />
+      </div>
+      <div className="space-y-1">
         <Label htmlFor="complaint-project">{t("complaints.field.project")} *</Label>
         <SearchableSelect
           id="complaint-project"
+          disabled={!customerName}
           value={projectId}
           onChange={setProjectId}
           placeholder={t("complaints.pickProject")}
           searchPlaceholder={t("complaints.searchProject")}
-          options={references.projects.map((item) => ({
-            value: String(item.id),
-            label: `${item.code} · ${item.name}`,
-            hint: item.customerArchived
-              ? `${item.customerName} · ${t("recordArchive.status.archived")}`
-              : item.customerName,
-          }))}
+          options={references.projects
+            .filter((item) => item.customerName === customerName)
+            .map((item) => ({ value: String(item.id), label: `${item.code} · ${item.name}` }))}
         />
-        {project ? (
-          <p className="text-xs text-muted-foreground">
-            {t("complaints.field.customer")}: {project.customerName}{" "}
-            <ArchivedBadge archived={project.customerArchived} />
-          </p>
-        ) : null}
+        {project?.customerArchived ? <ArchivedBadge archived /> : null}
       </div>
       <Choice<ComplaintKind>
         id="complaint-kind"

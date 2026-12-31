@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -116,6 +117,10 @@ public class ContractAttachmentService(
     public async Task<bool> DeleteAsync(
         int contractId, int attachmentId, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
+        // Retain the evidence even if another delete or a closing decision runs concurrently.
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
         var contract = await FetchContractAsync(contractId, callerUserId, canSeeAll, ct);
         if (contract == null) return false;
 
@@ -148,6 +153,7 @@ public class ContractAttachmentService(
         var keepFile = await IsSharedAsync(entity.FilePath, entity.Id, ct);
         db.ContractAttachments.Remove(entity);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         if (!keepFile) DeleteManagedFile(fullPath);
         logger.LogInformation("Deleted attachment {Id} for contract {Contract}", attachmentId, contractId);
         return true;

@@ -110,6 +110,87 @@ public class QuoteServiceTests : IDisposable
     // ---------------- Create ----------------
 
     [Fact]
+    public async Task CreationOptions_CanIncludeReadableCustomersWithoutOpportunitiesButOmitsArchivedCustomers()
+    {
+        var (user, eligible) = await SeedOpportunityAsync();
+        var (_, foreignOpportunity) = await SeedOpportunityAsync();
+        var newCustomer = new Customer { Name = "New customer", OwnerUserId = user.Id, SourceCode = "marketing" };
+        var archivedCustomer = new Customer
+        {
+            Name = "Archived customer",
+            OwnerUserId = user.Id,
+            SourceCode = "marketing",
+            ArchivedAt = DateTime.UtcNow,
+        };
+        _db.Customers.AddRange(newCustomer, archivedCustomer);
+        await _db.SaveChangesAsync();
+
+        Task<QuoteCreationOptions> Lookup(bool canViewCustomers, bool canManageOpportunities, int? customerId = null) =>
+            _sut.GetCreationOptionsAsync(user.Id, false, canViewCustomers, false, canManageOpportunities,
+                customerId, null, null, (_, _) => Task.FromResult(false), null, default);
+
+        Assert.Equal(eligible.CustomerId, Assert.Single((await Lookup(false, false)).Customers).Id);
+        var readable = await Lookup(true, false);
+        Assert.Equal(new[] { eligible.CustomerId, newCustomer.Id }.Order(), readable.Customers.Select(c => c.Id).Order());
+        var found = await _sut.GetCreationOptionsAsync(user.Id, false, true, false, false,
+            null, null, null, (_, _) => Task.FromResult(false), " New cust ", default);
+        Assert.Equal(newCustomer.Id, Assert.Single(found.Customers).Id);
+        Assert.Equal("scope", (await Lookup(true, true, foreignOpportunity.CustomerId)).EmptyReason);
+        Assert.Equal("scope", (await Lookup(true, true, archivedCustomer.Id)).EmptyReason);
+        var empty = await Lookup(true, false, newCustomer.Id);
+        Assert.Equal("noOpportunity", empty.EmptyReason);
+        Assert.False(empty.CanCreateOpportunity);
+        Assert.True((await Lookup(true, true, newCustomer.Id)).CanCreateOpportunity);
+    }
+
+    [Fact]
+    public async Task CreationOptions_UsesQuoteScopeAndReturnsOnlyLinksTheCallerCanOpen()
+    {
+        var (user, eligible) = await SeedOpportunityAsync();
+        var pendingProject = new OperationalProject { Code = "P-PENDING", Name = "Pending project", CustomerId = eligible.CustomerId };
+        var pending = new Opportunity
+        {
+            Name = "Pending gate",
+            CustomerId = eligible.CustomerId,
+            OperationalProject = pendingProject,
+            OwnerUserId = user.Id,
+            Stage = OpportunityStage.Prospecting,
+        };
+        var unlinked = new Opportunity
+        {
+            Name = "Missing project",
+            CustomerId = eligible.CustomerId,
+            OwnerUserId = user.Id,
+            Stage = OpportunityStage.Proposal,
+        };
+        _db.Opportunities.AddRange(pending, unlinked);
+        await _db.SaveChangesAsync();
+
+        async Task<QuoteCreationOptions> Lookup(int? projectId, bool canOpen) =>
+            await _sut.GetCreationOptionsAsync(user.Id, false, false, false, false,
+                eligible.CustomerId, projectId, null, (_, _) => Task.FromResult(canOpen), null, default);
+
+        var options = await Lookup(null, false);
+        Assert.Equal(eligible.Id, Assert.Single(options.Opportunities).Id);
+        Assert.Equal(2, options.Projects.Count);
+
+        var gated = await Lookup(pendingProject.Id, true);
+        Assert.Empty(gated.Opportunities);
+        Assert.Equal("gateRequired", gated.EmptyReason);
+        Assert.Equal(pending.Id, Assert.Single(gated.Blockers!).Id);
+        Assert.Equal("scope", (await Lookup(pendingProject.Id, false)).EmptyReason);
+
+        eligible.Stage = OpportunityStage.Lost;
+        await _db.SaveChangesAsync();
+        Assert.Equal("gateRequired", (await Lookup(null, true)).EmptyReason);
+        pending.Stage = OpportunityStage.Lost;
+        await _db.SaveChangesAsync();
+        var missing = await Lookup(null, true);
+        Assert.Equal("projectRequired", missing.EmptyReason);
+        Assert.Equal(unlinked.Id, Assert.Single(missing.Blockers!).Id);
+    }
+
+    [Fact]
     public async Task BasicDraft_WaitsForApprovedInputPriceBeforeOutputPricing()
     {
         var (user, opportunity) = await SeedOpportunityAsync();

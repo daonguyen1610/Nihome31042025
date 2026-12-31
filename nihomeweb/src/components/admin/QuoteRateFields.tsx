@@ -3,7 +3,7 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,9 +15,12 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import QuoteCatalogEmptyState from "@/components/admin/QuoteCatalogEmptyState";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
 import { formatNumber } from "@/lib/displaySettings";
+import { buildCatalogSetupLink, quoteReturnTarget } from "@/lib/quoteCatalogSetup";
 import { roundQuoteMoney } from "@/lib/quoteTotals";
 import {
   adminApi,
@@ -64,6 +67,8 @@ const QuoteRateFields = ({
 }: QuoteRateFieldsProps) => {
   const uiError = useUiError();
   const { t } = useI18n();
+  const { has } = usePermissions();
+  const { pathname, search } = useLocation();
   const [catalogs, setCatalogs] = useState<MaterialRateCatalogResponse[]>([]);
   const [catalogsLoaded, setCatalogsLoaded] = useState(false);
   const [revision, setRevision] = useState<MaterialRateRevisionResponse | null>(null);
@@ -163,12 +168,16 @@ const QuoteRateFields = ({
     <div className="space-y-3">
       <div className="text-xs leading-relaxed text-muted-foreground">
         {t("quotes.rate.usageHint")}{" "}
-        <Link
-          className="font-medium text-primary underline underline-offset-2"
-          to="/admin/material-rates/investment"
-        >
-          {t("quotes.rate.manageCatalogs")}
-        </Link>
+        {has(ADMIN_PERMS.materialRates) && (
+          <Link
+            className="font-medium text-primary underline underline-offset-2"
+            to={buildCatalogSetupLink("InvestmentRate", quoteReturnTarget(pathname, search), {
+              create: false,
+            })}
+          >
+            {t("quotes.rate.manageCatalogs")}
+          </Link>
+        )}
       </div>
       {catalogsLoaded && catalogs.length === 0 && (
         <QuoteCatalogEmptyState catalogType="InvestmentRate" />

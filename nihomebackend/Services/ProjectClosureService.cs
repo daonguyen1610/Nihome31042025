@@ -260,11 +260,14 @@ public sealed class ProjectClosureService(
         return missing;
     }
 
-    private async Task<DateOnly?> WarrantyEndsOnAsync(int projectId, CancellationToken ct) =>
-        await db.ProjectClosureGates.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Gate == ProjectClosureGateKind.HandoverSettlement
-                && x.Status == ProjectClosureGateStatus.Approved)
-            .OrderByDescending(x => x.DecidedAt).Select(x => x.WarrantyEndsOn).FirstOrDefaultAsync(ct);
+    internal static IOrderedQueryable<ProjectClosureGate> ApprovedGateSix(AppDbContext db) =>
+        db.ProjectClosureGates.AsNoTracking()
+            .Where(x => x.Gate == ProjectClosureGateKind.HandoverSettlement && x.Status == ProjectClosureGateStatus.Approved)
+            .OrderByDescending(x => x.DecidedAt).ThenByDescending(x => x.Id);
+
+    private Task<DateOnly?> WarrantyEndsOnAsync(int projectId, CancellationToken ct) =>
+        ApprovedGateSix(db).Where(x => x.OperationalProjectId == projectId)
+            .Select(x => x.WarrantyEndsOn).FirstOrDefaultAsync(ct);
 
     private async Task<List<ClosureInstalmentFact>> InstalmentFactsAsync(int projectId, CancellationToken ct) =>
         await db.ContractPaymentMilestones.AsNoTracking()

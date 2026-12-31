@@ -57,7 +57,8 @@ public class ContractService(
         string? sortDirection = null,
         bool includeAll = false,
         CancellationToken ct = default,
-        bool overdueOnly = false)
+        bool overdueOnly = false,
+        ContractPhase? phase = null)
     {
         if (page < 1) page = 1;
         if (!includeAll)
@@ -139,10 +140,16 @@ public class ContractService(
         var statusCounts = await query.GroupBy(c => c.Status)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToListAsync(ct);
+        var phaseCounts = await WithLifecycle(query).Where(row => row.Phase != null)
+            .GroupBy(row => row.Phase)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToListAsync(ct);
         var overdue = await StillOwedAsync(query, overdueMilestones, ct);
         var overdueIds = overdue.Keys.ToList();
         var allOverdueCount = overdueIds.Count;
         if (status.HasValue) query = query.Where(c => c.Status == status.Value);
+        if (phase.HasValue)
+            query = WithLifecycle(query).Where(row => row.Phase == phase.Value).Select(row => row.Contract);
         if (overdueOnly)
             query = query.Where(c => overdueIds.Contains(c.Id));
 
@@ -196,55 +203,59 @@ public class ContractService(
             resultQuery = resultQuery.Skip((page - 1) * pageSize).Take(pageSize);
         }
 
-        var rows = await resultQuery
-            .Select(c => new
-            {
-                Contract = c,
-                CustomerName = c.Customer.Name,
-                CustomerArchived = c.Customer.ArchivedAt != null,
-                VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
-                VendorName = c.Vendor != null ? c.Vendor.CompanyName : null,
-                OpportunityTitle = c.Opportunity != null ? c.Opportunity.Name : null,
-                SourceTender = db.Tenders
-                    .Where(tender => c.Opportunity != null &&
-                        tender.Status == TenderStatus.Won &&
-                        tender.WonOpportunityId == c.OpportunityId)
-                    .OrderByDescending(tender => tender.ClosedAt)
-                    .ThenByDescending(tender => tender.Id)
-                    .Select(tender => new { tender.Id, tender.Code, tender.Name, tender.ArchivedAt })
-                    .FirstOrDefault(),
-                QuoteCode = c.Quote != null ? c.Quote.Code : null,
-                OwnerName = c.Owner != null ? c.Owner.FullName : null,
-                OperationalProjectCode = c.OperationalProject != null ? c.OperationalProject.Code : null,
-                OperationalProjectName = c.OperationalProject != null ? c.OperationalProject.Name : null,
-                ApprovedDeltas = db.ContractAppendices
-                    .Where(v => v.ContractId == c.Id && v.Status == ContractAppendixStatus.Approved)
-                    .Select(v => v.ValueDelta).ToList(),
-                HasSignedScan = db.ContractAttachments
-                    .Any(a => a.ContractId == c.Id && a.Kind == ContractAttachmentKind.SignedScan),
-                AttachmentCount = db.ContractAttachments.Count(a => a.ContractId == c.Id),
-                AppendixCount = db.ContractAppendices.Count(v => v.ContractId == c.Id && v.Status != ContractAppendixStatus.Archived),
-                Schedule = db.ContractPaymentMilestones
-                    .Where(m => m.ContractId == c.Id)
-                    .OrderBy(m => m.Order)
-                    .Select(m => new
-                    {
-                        m.Id,
-                        m.DueDate,
-                        m.Order,
-                        m.PercentValue,
-                        m.Status,
-                    }).ToList(),
-                DesignProject = db.DesignProjects
-                    .Where(dp => dp.ContractId == c.Id ||
-                        dp.ContractId == null && c.OperationalProjectId != null &&
-                        dp.OperationalProjectId == c.OperationalProjectId &&
-                        db.DesignProjects.Count(other => other.OperationalProjectId == c.OperationalProjectId) == 1)
-                    .OrderByDescending(dp => dp.ContractId == c.Id)
-                    .ThenBy(dp => dp.Id)
-                    .Select(dp => new { dp.Id, dp.ProjectCode, dp.Name, dp.CurrentStage })
-                    .FirstOrDefault(),
-            })
+        var rows = await (from lifecycle in WithLifecycle(resultQuery)
+                          let c = lifecycle.Contract
+                          select new
+                          {
+                              Contract = c,
+                              lifecycle.Phase,
+                              lifecycle.WarrantyEndsOn,
+                              lifecycle.GateSixNotApplicable,
+                              CustomerName = c.Customer.Name,
+                              CustomerArchived = c.Customer.ArchivedAt != null,
+                              VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
+                              VendorName = c.Vendor != null ? c.Vendor.CompanyName : null,
+                              OpportunityTitle = c.Opportunity != null ? c.Opportunity.Name : null,
+                              SourceTender = db.Tenders
+                                  .Where(tender => c.Opportunity != null &&
+                                      tender.Status == TenderStatus.Won &&
+                                      tender.WonOpportunityId == c.OpportunityId)
+                                  .OrderByDescending(tender => tender.ClosedAt)
+                                  .ThenByDescending(tender => tender.Id)
+                                  .Select(tender => new { tender.Id, tender.Code, tender.Name, tender.ArchivedAt })
+                                  .FirstOrDefault(),
+                              QuoteCode = c.Quote != null ? c.Quote.Code : null,
+                              OwnerName = c.Owner != null ? c.Owner.FullName : null,
+                              OperationalProjectCode = c.OperationalProject != null ? c.OperationalProject.Code : null,
+                              OperationalProjectName = c.OperationalProject != null ? c.OperationalProject.Name : null,
+                              ApprovedDeltas = db.ContractAppendices
+                                  .Where(v => v.ContractId == c.Id && v.Status == ContractAppendixStatus.Approved)
+                                  .Select(v => v.ValueDelta).ToList(),
+                              HasSignedScan = db.ContractAttachments
+                                  .Any(a => a.ContractId == c.Id && a.Kind == ContractAttachmentKind.SignedScan),
+                              AttachmentCount = db.ContractAttachments.Count(a => a.ContractId == c.Id),
+                              AppendixCount = db.ContractAppendices.Count(v => v.ContractId == c.Id && v.Status != ContractAppendixStatus.Archived),
+                              Schedule = db.ContractPaymentMilestones
+                                  .Where(m => m.ContractId == c.Id)
+                                  .OrderBy(m => m.Order)
+                                  .Select(m => new
+                                  {
+                                      m.Id,
+                                      m.DueDate,
+                                      m.Order,
+                                      m.PercentValue,
+                                      m.Status,
+                                  }).ToList(),
+                              DesignProject = db.DesignProjects
+                                  .Where(dp => dp.ContractId == c.Id ||
+                                      dp.ContractId == null && c.OperationalProjectId != null &&
+                                      dp.OperationalProjectId == c.OperationalProjectId &&
+                                      db.DesignProjects.Count(other => other.OperationalProjectId == c.OperationalProjectId) == 1)
+                                  .OrderByDescending(dp => dp.ContractId == c.Id)
+                                  .ThenBy(dp => dp.Id)
+                                  .Select(dp => new { dp.Id, dp.ProjectCode, dp.Name, dp.CurrentStage })
+                                  .FirstOrDefault(),
+                          })
             .ToListAsync(ct);
 
         var receiptContractIds = rows.Where(x => x.Contract.Direction == ContractDirection.Upstream)
@@ -282,6 +293,7 @@ public class ContractService(
             OverdueContractCount = overdueContractCount,
             DueSoonContractCount = dueSoonContractCount,
             StatusCounts = statusCounts.ToDictionary(row => row.Key.ToString(), row => row.Count),
+            PhaseCounts = phaseCounts.ToDictionary(row => row.Key!.Value.ToString(), row => row.Count),
             AllOverdueCount = allOverdueCount,
             Items = rows.Select((r, index) => MapToResponse(
                 r.Contract, today, r.CustomerName, r.VendorCode, r.VendorName,
@@ -305,7 +317,9 @@ public class ContractService(
                 nextPaymentAmount: next[index].Amount,
                 outstandingScheduledAmount: next[index].Outstanding,
                 overduePaymentMilestoneCount: overdue.GetValueOrDefault(r.Contract.Id).Count,
-                overdueUnrequestedCount: overdue.GetValueOrDefault(r.Contract.Id).Unrequested)).ToList(),
+                overdueUnrequestedCount: overdue.GetValueOrDefault(r.Contract.Id).Unrequested,
+                phase: r.Phase, warrantyEndsOn: r.WarrantyEndsOn,
+                gateSixNotApplicable: r.GateSixNotApplicable)).ToList(),
         };
         for (var index = 0; index < response.Items.Count; index++)
         {
@@ -315,6 +329,40 @@ public class ContractService(
                 item.NotScheduledAmount = Math.Max(0, left - next[index].Outstanding);
         }
         return response;
+    }
+
+    private sealed class ContractLifecycle
+    {
+        public required Contract Contract { get; init; }
+        public ContractPhase? Phase { get; init; }
+        public DateOnly? WarrantyEndsOn { get; init; }
+        public bool GateSixNotApplicable { get; init; }
+    }
+
+    private IQueryable<ContractLifecycle> WithLifecycle(IQueryable<Contract> query)
+    {
+        var approvals = ProjectClosureService.ApprovedGateSix(db);
+        return query.Select(c => new ContractLifecycle
+        {
+            Contract = c,
+            Phase = c.Status == ContractStatus.Draft || c.Status == ContractStatus.UnderReview || c.Status == ContractStatus.Approved
+                ? ContractPhase.Negotiation
+                : c.Status == ContractStatus.Signed || c.Status == ContractStatus.InProgress || c.Status == ContractStatus.OnHold
+                    ? ContractPhase.Execution
+                    : c.Status == ContractStatus.Settled ? ContractPhase.Completion
+                    : c.Status == ContractStatus.Liquidated ? ContractPhase.Liquidation
+                    : (ContractPhase?)null,
+            // Only a sale Gate 6 accepted carries its warranty date (FR-063).
+            // shortcut: CreatedAt stands for "was in the gate's contracts"; read EvidenceJson if a
+            // contract moved to the project or to site work afterwards must be told apart.
+            WarrantyEndsOn = c.Direction == ContractDirection.Upstream && c.OperationalProjectId != null
+                    && ContractTypes.WithConstructionScope.Contains(c.Type) && ContractStatuses.Closed.Contains(c.Status)
+                ? approvals.Where(gate => gate.OperationalProjectId == c.OperationalProjectId && c.CreatedAt <= gate.DecidedAt)
+                    .Select(gate => gate.WarrantyEndsOn).FirstOrDefault()
+                : null,
+            GateSixNotApplicable = c.Direction == ContractDirection.Upstream && c.Status == ContractStatus.Settled
+                && ContractTypes.WithoutConstructionScope.Contains(c.Type),
+        });
     }
 
     // An instalment with nothing left to collect is neither overdue nor due soon (FR-019). Only the
@@ -423,54 +471,58 @@ public class ContractService(
 
     public async Task<ContractResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
-        var row = await db.Contracts
+        var query = db.Contracts
             .AsNoTracking()
-            .Where(c => c.Id == id)
-            .Select(c => new
-            {
-                Contract = c,
-                CustomerName = c.Customer.Name,
-                CustomerArchived = c.Customer.ArchivedAt != null,
-                VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
-                VendorName = c.Vendor != null ? c.Vendor.CompanyName : null,
-                OpportunityTitle = c.Opportunity != null ? c.Opportunity.Name : null,
-                OpportunityStage = c.Opportunity != null ? (OpportunityStage?)c.Opportunity.Stage : null,
-                SourceTender = db.Tenders
-                    .Where(tender => c.Opportunity != null &&
-                        tender.Status == TenderStatus.Won &&
-                        tender.WonOpportunityId == c.OpportunityId)
-                    .OrderByDescending(tender => tender.ClosedAt)
-                    .ThenByDescending(tender => tender.Id)
-                    .Select(tender => new { tender.Id, tender.Code, tender.Name, tender.ArchivedAt })
-                    .FirstOrDefault(),
-                QuoteCode = c.Quote != null ? c.Quote.Code : null,
-                OwnerName = c.Owner != null ? c.Owner.FullName : null,
-                OperationalProjectCode = c.OperationalProject != null ? c.OperationalProject.Code : null,
-                OperationalProjectName = c.OperationalProject != null ? c.OperationalProject.Name : null,
-                ProjectSite = c.OperationalProject == null ? null : new
-                {
-                    c.OperationalProject.SiteAddress,
-                    c.OperationalProject.ConstructionKind,
-                    c.OperationalProject.BusinessSectorCode,
-                    c.OperationalProject.SiteAreaM2,
-                },
-                // Contract has no navigation to DesignProject — the foreign key
-                // lives on the other side — so this reads as a correlated subquery,
-                // the same shape the list projection already uses.
-                DesignProject = db.DesignProjects
-                    .Where(dp => dp.ContractId == c.Id ||
-                        dp.ContractId == null && c.OperationalProjectId != null &&
-                        dp.OperationalProjectId == c.OperationalProjectId &&
-                        db.DesignProjects.Count(other => other.OperationalProjectId == c.OperationalProjectId) == 1)
-                    .OrderByDescending(dp => dp.ContractId == c.Id)
-                    .ThenBy(dp => dp.Id)
-                    .Select(dp => new { dp.Id, dp.ProjectCode, dp.Name, dp.CurrentStage })
-                    .FirstOrDefault(),
-            })
+            .Where(c => c.Id == id && (canSeeAll || c.OwnerUserId == callerUserId));
+        var row = await (from lifecycle in WithLifecycle(query)
+                         let c = lifecycle.Contract
+                         select new
+                         {
+                             Contract = c,
+                             lifecycle.Phase,
+                             lifecycle.WarrantyEndsOn,
+                             lifecycle.GateSixNotApplicable,
+                             CustomerName = c.Customer.Name,
+                             CustomerArchived = c.Customer.ArchivedAt != null,
+                             VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
+                             VendorName = c.Vendor != null ? c.Vendor.CompanyName : null,
+                             OpportunityTitle = c.Opportunity != null ? c.Opportunity.Name : null,
+                             OpportunityStage = c.Opportunity != null ? (OpportunityStage?)c.Opportunity.Stage : null,
+                             SourceTender = db.Tenders
+                                 .Where(tender => c.Opportunity != null &&
+                                     tender.Status == TenderStatus.Won &&
+                                     tender.WonOpportunityId == c.OpportunityId)
+                                 .OrderByDescending(tender => tender.ClosedAt)
+                                 .ThenByDescending(tender => tender.Id)
+                                 .Select(tender => new { tender.Id, tender.Code, tender.Name, tender.ArchivedAt })
+                                 .FirstOrDefault(),
+                             QuoteCode = c.Quote != null ? c.Quote.Code : null,
+                             OwnerName = c.Owner != null ? c.Owner.FullName : null,
+                             OperationalProjectCode = c.OperationalProject != null ? c.OperationalProject.Code : null,
+                             OperationalProjectName = c.OperationalProject != null ? c.OperationalProject.Name : null,
+                             ProjectSite = c.OperationalProject == null ? null : new
+                             {
+                                 c.OperationalProject.SiteAddress,
+                                 c.OperationalProject.ConstructionKind,
+                                 c.OperationalProject.BusinessSectorCode,
+                                 c.OperationalProject.SiteAreaM2,
+                             },
+                             // Contract has no navigation to DesignProject — the foreign key
+                             // lives on the other side — so this reads as a correlated subquery,
+                             // the same shape the list projection already uses.
+                             DesignProject = db.DesignProjects
+                                 .Where(dp => dp.ContractId == c.Id ||
+                                     dp.ContractId == null && c.OperationalProjectId != null &&
+                                     dp.OperationalProjectId == c.OperationalProjectId &&
+                                     db.DesignProjects.Count(other => other.OperationalProjectId == c.OperationalProjectId) == 1)
+                                 .OrderByDescending(dp => dp.ContractId == c.Id)
+                                 .ThenBy(dp => dp.Id)
+                                 .Select(dp => new { dp.Id, dp.ProjectCode, dp.Name, dp.CurrentStage })
+                                 .FirstOrDefault(),
+                         })
             .FirstOrDefaultAsync(ct);
 
         if (row == null) return null;
-        if (!canSeeAll && row.Contract.OwnerUserId != callerUserId) return null;
 
         var milestones = await db.ContractPaymentMilestones
             .AsNoTracking()
@@ -514,7 +566,8 @@ public class ContractService(
             sourceTenderCode: row.SourceTender?.Code,
             sourceTenderName: row.SourceTender?.Name,
             sourceTenderArchived: row.SourceTender?.ArchivedAt != null,
-            customerArchived: row.CustomerArchived);
+            customerArchived: row.CustomerArchived, phase: row.Phase,
+            warrantyEndsOn: row.WarrantyEndsOn, gateSixNotApplicable: row.GateSixNotApplicable);
         response.OpportunityStage = row.OpportunityStage;
         response.HasLegalSetup = hasLegalSetup;
         if (row.Contract.Direction == ContractDirection.Downstream)
@@ -2540,7 +2593,10 @@ public class ContractService(
         string? sourceTenderCode = null,
         string? sourceTenderName = null,
         bool sourceTenderArchived = false,
-        bool customerArchived = false)
+        bool customerArchived = false,
+        ContractPhase? phase = null,
+        DateOnly? warrantyEndsOn = null,
+        bool gateSixNotApplicable = false)
     {
         // CurrentValue = base value + approved VO deltas. Milestone Amount
         // still divides the base <c>entity.Value</c> — % refer to the
@@ -2574,6 +2630,9 @@ public class ContractService(
         }
         return new ContractResponse
         {
+            Phase = phase,
+            WarrantyEndsOn = warrantyEndsOn,
+            GateSixNotApplicable = warrantyEndsOn is null && gateSixNotApplicable,
             Id = entity.Id,
             SourceContractId = entity.SourceContractId,
             ContinuationKind = entity.ContinuationKind,

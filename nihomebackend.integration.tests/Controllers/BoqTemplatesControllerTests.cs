@@ -105,8 +105,10 @@ public class BoqTemplatesControllerTests(NihomeWebApplicationFactory factory) : 
 
         await LoginAsync("ARCHITECT");
         (await Client.GetAsync("/api/boq-templates")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.GetAsync("/api/boq-templates/PCCC-CAN-HO/file")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         Client.DefaultRequestHeaders.Authorization = null;
         (await Client.GetAsync("/api/boq-templates")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Client.GetAsync("/api/boq-templates/PCCC-CAN-HO/file")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 }

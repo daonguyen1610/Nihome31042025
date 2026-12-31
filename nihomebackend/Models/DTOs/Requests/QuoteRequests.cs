@@ -35,6 +35,9 @@ public class CreateQuoteRequest
     [Required]
     public int OpportunityId { get; set; }
 
+    public int? CustomerId { get; set; }
+    public int? OperationalProjectId { get; set; }
+
     public int? OwnerUserId { get; set; }
 
     // Basic drafts omit the output method; legacy priced creates default to UnitCost.

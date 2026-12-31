@@ -877,8 +877,17 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         await WithDbAsync(async db =>
         {
-            (await db.Opportunities.SingleAsync(item => item.Id == lostId)).Stage = OpportunityStage.Lost;
-            var won = await db.Opportunities.SingleAsync(item => item.Id == wonId);
+            int[] ids = [eligibleId, ungatedId, lostId, wonId];
+            var opportunities = await db.Opportunities.Where(item => ids.Contains(item.Id)).ToListAsync();
+            foreach (var item in opportunities)
+                item.OperationalProject = new OperationalProject
+                {
+                    Code = UniqueSlug("PJ-ELIGIBLE").ToUpperInvariant(),
+                    Name = "Quote project",
+                    CustomerId = item.CustomerId,
+                };
+            opportunities.Single(item => item.Id == lostId).Stage = OpportunityStage.Lost;
+            var won = opportunities.Single(item => item.Id == wonId);
             won.Stage = OpportunityStage.Won;
             var quote = new Quote
             {

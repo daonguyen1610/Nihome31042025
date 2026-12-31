@@ -1,12 +1,19 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
-import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { Suspense, type ReactNode } from "react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import QuoteRateFields from "@/components/admin/QuoteRateFields";
+import { ConfirmationProvider } from "@/components/ui/confirmation";
 import api from "@/lib/api";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { adminApi, type QuoteListItemResponse } from "@/services/adminApi";
+import {
+  adminApi,
+  type QuoteCreationOptions,
+  type QuoteListItemResponse,
+} from "@/services/adminApi";
 import AdminQuotes from "./Quotes";
+import QuotesWorkspace from "./QuotesWorkspace";
 
 vi.mock("@/components/layout/AdminLayout", () => ({
   default: ({ children }: { children: ReactNode }) => children,
@@ -29,10 +36,234 @@ vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ has: (code: string) => permissions.has(code) }),
 }));
 
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
 afterEach(() => {
   cleanup();
   permissions.clear();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+const pickerCustomers = [
+  { id: 1, name: "Customer A" },
+  { id: 2, name: "Customer B" },
+];
+const pickerProjects = [
+  { id: 10, name: "Project A", code: "P-A" },
+  { id: 20, name: "Project B", code: "P-B" },
+];
+const pickerOpportunity = {
+  id: 100,
+  name: "Opportunity A",
+  projectId: 10,
+  projectName: "Project A",
+  projectCode: "P-A",
+};
+
+function renderPicker(
+  read: (
+    params: Parameters<typeof adminApi.getQuoteCreationOptions>[0],
+  ) => Partial<QuoteCreationOptions>,
+  url = "/admin/quotes?create=1",
+) {
+  permissions.add(ADMIN_PERMS.quotesManage);
+  vi.spyOn(adminApi, "listQuotes").mockResolvedValue({
+    data: { items: [], total: 0, page: 1, pageSize: 20 },
+  } as Awaited<ReturnType<typeof adminApi.listQuotes>>);
+  vi.spyOn(adminApi, "getQuoteCreationOptions").mockImplementation(
+    async (params) =>
+      ({
+        data: {
+          customers: pickerCustomers,
+          projects: pickerProjects,
+          opportunities: [],
+          customer: pickerCustomers.find((customer) => customer.id === params.customerId),
+          canCreateOpportunity: false,
+          ...read(params),
+        },
+      }) as Awaited<ReturnType<typeof adminApi.getQuoteCreationOptions>>,
+  );
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <AdminQuotes />
+    </MemoryRouter>,
+  );
+}
+
+async function choosePickerOption(field: string, name: string) {
+  await userEvent.click(screen.getByTestId(field));
+  await userEvent.click(await screen.findByRole("option", { name: new RegExp(name) }));
+}
+
+it("fills a sole eligible opportunity, then clears it when the project or customer changes", async () => {
+  renderPicker(({ customerId, projectId }) => {
+    if (projectId === 20)
+      return {
+        emptyReason: "gateRequired",
+        blockers: [{ id: 101, name: "Pending Opportunity" }],
+      };
+    if (customerId === 1) return { opportunities: [pickerOpportunity] };
+    if (customerId === 2)
+      return {
+        opportunities: [
+          pickerOpportunity,
+          { ...pickerOpportunity, id: 200, name: "Opportunity B" },
+        ],
+      };
+    return {};
+  });
+
+  await choosePickerOption("quote-create-customer", "Customer A");
+  expect(screen.getByTestId("quote-create-opportunity").textContent).toContain(
+    "Opportunity A · Project A",
+  );
+  await choosePickerOption("quote-create-project", "Project B");
+  expect(
+    (
+      await screen.findByRole("link", { name: "quotes.opportunityPicker.gateRequired" })
+    ).getAttribute("href"),
+  ).toBe("/admin/opportunities/101?tab=assessment");
+  expect(screen.getByTestId("quote-create-opportunity").textContent).toContain(
+    "quotes.opportunityPicker.placeholder",
+  );
+  await choosePickerOption("quote-create-customer", "Customer B");
+  expect(screen.getByTestId("quote-create-project").textContent).toContain(
+    "quotes.opportunityPicker.allProjects",
+  );
+  expect(screen.getByTestId("quote-create-opportunity").textContent).toContain(
+    "quotes.opportunityPicker.placeholder",
+  );
+  await choosePickerOption("quote-create-opportunity", "Opportunity B");
+  expect(screen.getByTestId("quote-create-opportunity").textContent).toContain(
+    "Opportunity B · Project A",
+  );
+});
+
+it.each([
+  { emptyReason: "projectRequired", canCreateOpportunity: false, href: "/admin/opportunities/101" },
+  {
+    emptyReason: "noOpportunity",
+    canCreateOpportunity: true,
+    href: "/admin/opportunities/new?customerId=1",
+  },
+  { emptyReason: "noOpportunity", canCreateOpportunity: false, href: undefined },
+  { emptyReason: "scope", canCreateOpportunity: false, href: undefined },
+] as const)(
+  "shows the next step for $emptyReason and create permission $canCreateOpportunity",
+  async ({ emptyReason, canCreateOpportunity, href }) => {
+    renderPicker(({ customerId }) =>
+      customerId
+        ? {
+            emptyReason,
+            canCreateOpportunity,
+            blockers: emptyReason === "projectRequired" ? [{ id: 101, name: "No project" }] : [],
+          }
+        : {},
+    );
+    await choosePickerOption("quote-create-customer", "Customer A");
+    const dialog = within(screen.getByTestId("quote-create-dialog"));
+    if (href) {
+      expect((await dialog.findByRole("link")).getAttribute("href")).toBe(href);
+    } else {
+      const key = emptyReason === "scope" ? "scope" : "createPermission";
+      await dialog.findByText("quotes.opportunityPicker." + key);
+      expect(dialog.queryByRole("link")).toBeNull();
+    }
+  },
+);
+
+it("uses the eligible opportunity in a create deep link even when its project has other opportunities", async () => {
+  renderPicker(
+    () => ({
+      customer: pickerCustomers[0],
+      opportunities: [pickerOpportunity, { ...pickerOpportunity, id: 200, name: "Opportunity B" }],
+    }),
+    "/admin/quotes?create=1&opportunityId=100",
+  );
+  await waitFor(() => {
+    expect(screen.getByTestId("quote-create-customer").textContent).toContain("Customer A");
+    expect(screen.getByTestId("quote-create-project").textContent).toContain("Project A");
+    expect(screen.getByTestId("quote-create-opportunity").textContent).toContain("Opportunity A");
+  });
+});
+
+it.each([
+  { quoteAccess: false, active: "materialRates.tabs.rates", tabs: ["materialRates.tabs.rates"] },
+  { quoteAccess: true, active: "nav.quotes", tabs: ["nav.quotes", "materialRates.tabs.rates"] },
+])(
+  "opens the first permitted tab with quote access set to $quoteAccess",
+  async ({ quoteAccess, active, tabs }) => {
+    if (quoteAccess) permissions.add(ADMIN_PERMS.quotes);
+    permissions.add(ADMIN_PERMS.materialRates);
+    const listQuotes = vi.spyOn(adminApi, "listQuotes").mockRejectedValue(new Error("Offline"));
+    const listRates = vi
+      .spyOn(adminApi, "listMaterialRateCatalogs")
+      .mockRejectedValue(new Error("Offline"));
+
+    render(
+      <MemoryRouter initialEntries={["/admin/quotes"]}>
+        <ConfirmationProvider>
+          <Suspense>
+            <Routes>
+              <Route path="/admin/quotes" element={<QuotesWorkspace />} />
+              <Route
+                path="/admin/material-rates/investment"
+                element={<QuotesWorkspace section="investment" />}
+              />
+            </Routes>
+          </Suspense>
+        </ConfirmationProvider>
+      </MemoryRouter>,
+    );
+
+    const tabList = await screen.findByRole("tablist", { name: "nav.quotes" });
+    expect(
+      within(tabList)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(tabs);
+    expect(within(tabList).getByRole("tab", { selected: true, name: active })).toBeTruthy();
+    if (quoteAccess) {
+      await waitFor(() => expect(listQuotes).toHaveBeenCalled());
+      expect(listRates).not.toHaveBeenCalled();
+      const quoteTab = within(tabList).getByRole("tab", { name: "nav.quotes" });
+      const ratesTab = within(tabList).getByRole("tab", { name: "materialRates.tabs.rates" });
+      quoteTab.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      await screen.findByTestId("material-rates-page");
+      expect(ratesTab.getAttribute("aria-selected")).toBe("true");
+      expect(document.activeElement).toBe(ratesTab);
+    } else {
+      await screen.findByText("Request failed");
+      expect(listRates).toHaveBeenCalled();
+      expect(listQuotes).not.toHaveBeenCalled();
+    }
+  },
+);
+
+it("opens the investment catalog with a link back to the quote being edited", () => {
+  permissions.add(ADMIN_PERMS.materialRates);
+  vi.spyOn(adminApi, "listMaterialRateCatalogs").mockImplementation(() => new Promise(() => {}));
+  render(
+    <MemoryRouter initialEntries={["/admin/quotes/7?source=pricing"]}>
+      <QuoteRateFields canOverride={false} onChange={vi.fn()} />
+    </MemoryRouter>,
+  );
+  const link = screen.getByRole("link", { name: "quotes.rate.manageCatalogs" });
+  expect(link.getAttribute("href")).toBe(
+    "/admin/material-rates/investment?returnTo=%2Fadmin%2Fquotes%2F7%3Fsource%3Dpricing",
+  );
 });
 
 it("hides quote writes in the archive and gates restore and purge separately", async () => {
@@ -132,4 +363,13 @@ it("hides quote writes in the archive and gates restore and purge separately", a
     data: { confirmation: archived.code, planToken: "plan", rowVersion: archived.rowVersion },
   });
   expect(await dialog.findByText("deletionImpact.operation.processing")).toBeTruthy();
+});
+
+it("asks the server again when the person types a customer name", async () => {
+  renderPicker(() => ({}));
+  await userEvent.click(await screen.findByTestId("quote-create-customer"));
+  await userEvent.type(screen.getByPlaceholderText("customers.picker.search"), "Zed");
+  await waitFor(() =>
+    expect(adminApi.getQuoteCreationOptions).toHaveBeenCalledWith({ search: "Zed" }),
+  );
 });

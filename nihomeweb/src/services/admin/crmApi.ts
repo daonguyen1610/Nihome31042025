@@ -92,6 +92,7 @@ export const crmApi = {
     const q = new URLSearchParams();
     if (params.type) q.append("type", params.type);
     if (params.status) q.append("status", params.status);
+    if (params.group) q.append("group", params.group);
     if (params.ownerUserId != null) q.append("ownerUserId", String(params.ownerUserId));
     if (params.sourceCode) q.append("sourceCode", params.sourceCode);
     if (params.businessSectorCode) q.append("businessSectorCode", params.businessSectorCode);
@@ -198,8 +199,6 @@ export const crmApi = {
     if (params.search) q.append("search", params.search);
     if (params.page) q.append("page", String(params.page));
     if (params.pageSize) q.append("pageSize", String(params.pageSize));
-    if (params.quoteEligibleOnly != null)
-      q.append("quoteEligibleOnly", String(params.quoteEligibleOnly));
     const qs = q.toString();
     return api.get<OpportunityListResponse>(`/opportunities${qs ? `?${qs}` : ""}`);
   },

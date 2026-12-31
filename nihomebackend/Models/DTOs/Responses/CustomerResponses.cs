@@ -1,4 +1,15 @@
+using System.Text.Json.Serialization;
+
 namespace NihomeBackend.Models.DTOs.Responses;
+
+public enum CustomerGroup
+{
+    NoOpportunity,
+    Opportunity,
+    Quoted,
+    Signed,
+    ProjectCompleted,
+}
 
 public class CustomerContactResponse
 {
@@ -58,6 +69,8 @@ public class CustomerResponse
     public string? BusinessSectorCode { get; set; }
     public string? BusinessDetail { get; set; }
     public CustomerRelationshipStatus RelationshipStatus { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CustomerGroup? Group { get; set; }
     public int? OwnerUserId { get; set; }
     public string? OwnerName { get; set; }
     public string? Note { get; set; }
@@ -80,6 +93,9 @@ public class CustomerListResponse
 
     /// <summary>Records per status under every other filter, for the list quick views.</summary>
     public Dictionary<string, int> StatusCounts { get; set; } = new();
+
+    /// <summary>Records per group under every other filter, including relationship status.</summary>
+    public Dictionary<string, int> GroupCounts { get; set; } = new();
 }
 
 /// <summary>

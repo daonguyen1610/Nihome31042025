@@ -5,7 +5,6 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Plus, Search, ArrowRight, RefreshCw, Pencil, Save } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
@@ -545,7 +544,7 @@ const AdminLeads = () => {
     });
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-4">
         <PageHeader
           title={t("leads.title")}
@@ -1403,7 +1402,7 @@ const AdminLeads = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 };
 

@@ -38,6 +38,11 @@
 | Gợi ý mẫu checklist theo loại và quy mô công trình | Implemented | Xem `004-permits` FR-012, FR-016 và FR-017 (#746). Pháp lý quyết định nội dung theo FR-013. |
 | Lưu trữ, khôi phục, xóa vĩnh viễn Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu, Hồ sơ năng lực (#739 đợt 5) | Implemented | User Story 8, FR-046 đến FR-052; `010-platform` FR-022 |
 | Lưu trữ, khôi phục và xóa vĩnh viễn Khách hàng ([#739](https://github.com/daonguyen1610/Nihome31042025/issues/739), PR đầu của đợt 6) | Partial | User Story 9, FR-053 đến FR-057. Còn kiểm tra trên hệ thống chạy. |
+| Thứ tự Dự án và nhãn Hợp đồng trong menu CRM (#954) | Implemented | Phần menu độc lập của FR-060. |
+| Tab Đơn giá và mẫu BOQ trong Báo giá (#954) | Implemented | FR-065 và phần Báo giá của FR-060. |
+| Tab Cơ hội trong Khách hàng và lập báo giá theo khách (#954) | Implemented | FR-059 và phần Cơ hội của FR-060. |
+| Menu CRM, lập Báo giá từ Khách hàng, nhóm khách hàng, Khảo sát, Hợp đồng và hồ sơ năng lực (#954) | Implemented | FR-058 đến FR-067, User Story 10. |
+| Giai đoạn, bộ lọc và tài liệu hợp đồng (#954) | Implemented | FR-063 và FR-064, User Story 10. |
 
 ## Clarifications
 
@@ -57,7 +62,7 @@ Quyết định theo ủy quyền.
 
 ## Sơ đồ luồng
 
-Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 5 và FR-003 đến FR-034. Khi hành vi đổi, sửa sơ đồ cùng PR.
+Các sơ đồ mô tả những luồng bán hàng, lưu trữ và điều hướng CRM đã giao.
 
 ### Đường bán hàng tổng thể
 
@@ -291,6 +296,127 @@ flowchart TD
   P -->|Không, nhập mã xác nhận| D[Xóa vĩnh viễn]
 ```
 
+### Mở tab Báo giá theo quyền (Implemented, #954, phần Báo giá của FR-060 và FR-065)
+
+```mermaid
+flowchart TD
+  Menu["Mở menu CRM"] --> Quotes{"Có quyền xem Báo giá?"}
+  Quotes -->|Có| QuoteTab["Hiện mục Báo giá và mở tab Báo giá"]
+  Quotes -->|Không| Rates{"Có quyền xem Đơn giá?"}
+  Rates -->|Có| RateTab["Hiện mục Báo giá và mở tab Đơn giá"]
+  Rates -->|Không| Hide["Ẩn mục Báo giá"]
+  QuoteTab --> Both{"Có quyền xem Đơn giá?"}
+  Both -->|Có, chọn tab Đơn giá| RateTab
+  Link["Mở URL Đơn giá cũ"] --> Legacy{"Có quyền xem Đơn giá?"}
+  Legacy -->|Có| RateTab
+  Legacy -->|Không| Deny["Từ chối truy cập"]
+  RateTab --> Sections["Mở Suất đầu tư hoặc thư viện mẫu BOQ"]
+```
+
+### Mở tab Khách hàng, Lead và Cơ hội theo quyền (Implemented, #954, FR-058 và FR-060)
+
+```mermaid
+flowchart TD
+  Menu["Mở menu CRM"] --> Customers["Xét quyền xem Khách hàng, Lead và Cơ hội"]
+  Customers --> Perm{"Có quyền xem ít nhất một tab?"}
+  Perm -->|Có| Tab["Mở tab được xem đầu tiên theo thứ tự Khách hàng, Lead, Cơ hội"]
+  Perm -->|Không| Hide["Ẩn mục menu"]
+  Link["Mở đường dẫn Cơ hội cũ hoặc đường dẫn duyệt"] --> Scope["Kiểm tra quyền và phạm vi của Cơ hội"]
+  LeadLink["Mở đường dẫn Lead cũ"] --> LeadScope["Kiểm tra quyền xem Lead"]
+  LeadScope --> LeadTab["Mở tab Lead và hồ sơ được chỉ định trong phạm vi xem"]
+```
+
+### Lập báo giá từ Khách hàng (Implemented, #954, FR-059)
+```mermaid
+flowchart TD
+  Customer["Chọn Khách hàng chưa lưu trữ, có thể chọn Dự án để lọc"] --> Query["Máy chủ xét Cơ hội của khách trong phạm vi đã chọn"]
+  Query --> Count{"Có bao nhiêu Cơ hội đủ điều kiện?"}
+  Count -->|Một| Fill["Điền Cơ hội, hiện tên và dự án, cho đổi"]
+  Count -->|Nhiều| Pick["Người dùng chọn Cơ hội"]
+  Count -->|Không| Why{"Lý do đầu tiên"}
+  Why -->|Chờ Cổng 1| Gate["Dẫn tới phiếu Cổng 1"]
+  Why -->|Thiếu Dự án| Attach["Dẫn tới Cơ hội để gắn Dự án"]
+  Why -->|Chưa có Cơ hội| Create["Tạo Cơ hội hoặc nêu quyền cần xin"]
+  Why -->|Ngoài phạm vi hoặc đã đóng| Scope["Đổi bộ lọc hoặc chọn khách hàng khác"]
+  Fill --> Save{"Khóa ghi, đọc lại: khách, dự án, lưu trữ, phạm vi"}
+  Pick --> Save
+  Save -->|Cổng 1 đạt, giai đoạn hợp lệ| Draft["Lưu Báo giá gắn với Cơ hội"]
+  Save -->|Thắng, chưa có báo giá thắng| Draft
+  Save -->|Thiếu điều kiện| Deny["Từ chối và nêu bước tiếp theo"]
+```
+### Xếp nhóm khách hàng (Implemented, #954, FR-061)
+
+```mermaid
+flowchart TD
+  Visible["Lọc khách theo phạm vi xem, lưu trữ và các bộ lọc khác"] --> Running{"Có hợp đồng đầu ra đang chạy?"}
+  Running -->|Có| Signed["Đã ký hợp đồng"]
+  Running -->|Không| Done{"Có dự án Hoàn thành?"}
+  Done -->|Có| Project["Hoàn thành dự án"]
+  Done -->|Không| Closed{"Có hợp đồng đầu ra Đã quyết toán hoặc Đã thanh lý?"}
+  Closed -->|Có| Signed
+  Closed -->|Không| Quoted{"Có báo giá được tính?"}
+  Quoted -->|Có| Quote["Có báo giá"]
+  Quoted -->|Không| HasOpp{"Có Cơ hội?"}
+  HasOpp -->|Có| Opp["Có cơ hội"]
+  HasOpp -->|Không| None["Chưa có cơ hội"]
+  Signed & Project & Quote & Opp & None --> Counts["Đếm khách theo nhóm"]
+  Counts --> Filter["Lọc nhóm đã chọn rồi phân trang cho danh sách và bản xuất"]
+```
+
+### Xem tên khách trên Khảo sát (Implemented, #954, FR-062)
+
+```mermaid
+flowchart LR
+  Read{"Được xem phiếu?"} -->|Có| Names["Lấy tên dự án và mã, tên khách của dự án"]
+  Read -->|Không| Deny["Từ chối"]
+  Names --> Link{"Mở được hồ sơ khách?"}
+  Link -->|Có| Anchor["Hiện tên khách có đường dẫn"]
+  Link -->|Không| Text["Hiện tên khách dạng chữ"]
+  Names --> Export["Đưa hai tên vào bản xuất hiện có"]
+```
+
+### Xem giai đoạn và hồ sơ hợp đồng (Implemented, #954, FR-063, FR-064)
+
+```mermaid
+flowchart TD
+  Open["Mở hợp đồng theo quyền xem"] --> Phase["Máy chủ tính giai đoạn từ trạng thái chi tiết"]
+  Phase --> Warranty{"Hợp đồng đầu ra?"}
+  Warranty -->|Có| Works{"Loại có thi công?"}
+  Works -->|Có| Gate{"Đã quyết toán hoặc thanh lý, lập trước khi Cổng 6 duyệt, cổng có ngày?"}
+  Gate -->|Có| Date["Hiện ngày hết bảo hành"]
+  Gate -->|Không, đã quyết toán| Pending["Chưa bắt đầu bảo hành"]
+  Works -->|Không, đã quyết toán| Exempt["Không áp dụng"]
+  Open --> Docs["Tab Tài liệu: tệp và đường dẫn phụ lục"]
+  Open -->|"Đánh dấu Đã ký, thiếu bản scan"| Scan["Mở tab Tài liệu và chọn sẵn loại bản scan đã ký"]
+  Docs --> Manage{"Có quyền quản lý hợp đồng?"}
+  Manage -->|Có| Kind["Chọn nhiều tệp, mặc định là tài liệu hỗ trợ"]
+  Scan --> Validate
+  Kind --> Validate["Máy chủ kiểm định dạng và dung lượng"]
+  Validate -->|Hợp lệ| Store["Lưu tệp theo loại đã chọn"]
+  Validate -->|Lỗi| Retry["Thử lại riêng tệp lỗi với loại đã chọn"]
+  Store --> Evidence["Bước ký, quyết toán và thanh lý kiểm đúng loại bằng chứng"]
+```
+
+### Tải mẫu BOQ (Implemented, #954, FR-065)
+
+```mermaid
+flowchart TD
+  Boq["Chọn mẫu trong hộp tải BOQ"] --> Other{"Mẫu BOQ khác?"}
+  Other -->|Có| Disable["Tắt nút tải mẫu và hiện lý do dưới ô chọn"]
+  Other -->|Không, trong Dự án| Project["Tải mẫu đang chọn từ API Dự án"]
+  Other -->|Không, trong gói giá đầu vào| Library["Tải mẫu đang chọn từ API thư viện"]
+```
+
+### Tải hồ sơ năng lực (Implemented, #954, FR-066)
+
+```mermaid
+flowchart TD
+  Limit["ADMIN lưu giới hạn mỗi tệp từ 1 đến 100 MB"] --> Read["Đọc giới hạn khi tạo, tải nhanh hoặc thay tệp"]
+  Read --> Check{"Tệp hồ sơ năng lực vượt giới hạn hiện hành?"}
+  Check -->|Có| Reject["Nêu giới hạn và cách xử lý"]
+  Check -->|Không| Upload["Tải lên hoặc thay tệp theo quyền"]
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Từ Lead đến Cơ hội và Dự án (Priority: P1)
@@ -346,7 +472,7 @@ Kinh doanh lập báo giá từ giá đầu vào đã duyệt, duyệt nội b�
 
 1. **Given** Cơ hội thuộc Dự án, **When** tạo báo giá, **Then** có bản nháp chưa có giá.
 2. **Given** giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án và cùng nhóm công việc Cung ứng, **When** chọn làm nguồn, **Then** tổng tiền được chụp lại. Sửa giá đầu vào sau đó không đổi giá đã báo.
-3. **Given** phương thức Suất đầu tư, **When** chưa có bảng đơn giá áp dụng, **Then** form hiện ba bước thiết lập và liên kết tới Mẫu báo giá, Suất đầu tư.
+3. **Given** phương thức Suất đầu tư, **When** chưa có bảng đơn giá áp dụng, **Then** form hiện ba bước thiết lập và liên kết tới Suất đầu tư trong tab Đơn giá theo FR-065.
 4. **Given** phương thức BOQ và dự án có BOQ đã duyệt mới hơn bản đang dùng, **When** Gửi duyệt, **Then** server chặn.
 5. **Given** chưa có rà soát thương mại Đã duyệt đúng phiên bản, **When** Gửi khách, **Then** server từ chối.
 6. **Given** báo giá chưa gắn Dự án, **Then** hệ thống yêu cầu gắn Dự án trước.
@@ -479,6 +605,22 @@ Nhân viên Kinh doanh lưu trữ khách hàng của mình để bỏ khỏi dan
 4. Hồ sơ nằm trong mục Đã lưu trữ cho đến khi được khôi phục hoặc xóa vĩnh viễn, không có hạn. Người có quyền xóa vĩnh viễn chỉ xóa được khi bảng ảnh hưởng hết mục chặn. Cơ hội đã đóng hoặc đã lưu trữ vẫn chặn xóa vĩnh viễn.
 5. Nếu khách báo khiếu nại mới về dự án đã hoàn thành và khách hàng đã lưu trữ, nhân viên vẫn lập và xử lý phiếu theo QT-07. Khách hàng giữ trạng thái lưu trữ.
 6. Doanh nghiệp đã lưu trữ hai năm trước quay lại với công trình mới. Khi nhân viên nhập mã số thuế cũ, thông báo đề nghị khôi phục khách cũ. Sau khi khôi phục, nhân viên lập Cơ hội mới trên cùng hồ sơ, và Ban giám đốc mở lại được Dự án Hoàn thành của khách khi cần.
+
+### User Story 10 - Làm việc theo menu và hồ sơ CRM mới (Implemented, #954)
+
+**Acceptance Scenarios**:
+
+1. **Given** hai Lead trùng số điện thoại, một đã chuyển đổi và một còn lịch sử chăm sóc, **When** mở tab Lead trong Khách hàng, **Then** cả hai còn nguyên ID, lịch sử và thao tác theo quyền. Lead chưa gắn khách cũng hiện theo phạm vi. Số Lead và KPI chuyển đổi bằng trước khi phát hành.
+2. **Given** khách có Cơ hội đã qua Cổng 1 ở dự án A và Cơ hội của dự án B đang chờ duyệt, **When** chọn khách rồi chọn dự án B trong form Báo giá, **Then** form nêu tên và dẫn tới Cổng 1 của B. Khi bỏ lọc dự án, nếu A là lựa chọn duy nhất đủ điều kiện, form điền A, hiện tên và dự án, cho đổi. Khi có hai lựa chọn đủ điều kiện, ô Cơ hội để trống.
+3. **Given** danh sách Cơ hội đủ điều kiện trống, **When** có Cơ hội chưa gắn Dự án, **Then** form dẫn tới Cơ hội để gắn. Nếu khách chưa có Cơ hội, form cho tạo khi có quyền quản lý hoặc nêu quyền cần xin. Mọi ô chọn người để trống cho đến khi người dùng chọn.
+4. **Given** Cơ hội đủ điều kiện khi mở form, **When** gửi một khách hoặc dự án lệch, Cơ hội vừa lưu trữ, đổi giai đoạn hoặc mất quyền, **Then** máy chủ từ chối. Cơ hội Thắng chưa có báo giá thắng vẫn lập được một báo giá nếu đủ điều kiện.
+5. **Given** người chỉ có quyền xem Lead, Cơ hội hoặc Đơn giá, **When** mở menu, **Then** thấy Khách hàng hoặc Báo giá và vào thẳng tab được xem. Tab thiếu quyền không hiện và không gọi API. Người được giao duyệt Cổng 1 mở được phiếu từ thông báo, email và Chờ tôi duyệt bằng quyền hiện hành. Các đường dẫn cũ trong FR-058, FR-059 và FR-065 mở được theo quyền.
+6. **Given** khách có dự án Hoàn thành, báo giá mới và hợp đồng đầu ra đang chạy ngoài phạm vi đọc của một người xem khách, **When** hai người có phạm vi đọc hợp đồng khác nhau xem khách đó, **Then** cả hai thấy Đã ký hợp đồng. Khi hợp đồng đóng, cả hai thấy Hoàn thành dự án. Tên nhóm xuất hiện cùng nhãn Tạm ngưng nếu có. Tổng năm nhóm, danh sách và bản xuất khớp sau các bộ lọc khác.
+7. **Given** một kỹ sư xem được phiếu Khảo sát nhưng thiếu quyền mở hồ sơ Khách hàng, **When** xem danh sách, thẻ điện thoại, chi tiết hoặc bản xuất, **Then** thấy tên khách và dự án từ chính Dự án của phiếu. Tên khách hiện dạng chữ, API chỉ thêm mã định danh và tên khách.
+8. **Given** một hợp đồng vừa ký và một hợp đồng đầu ra đã quyết toán đang chờ Cổng 6, **When** xem danh sách hoặc chi tiết, **Then** hợp đồng trước hiện Đang thực hiện kèm Đã ký, hợp đồng sau hiện Hoàn thành và bảo hành kèm Chưa bắt đầu bảo hành. Ngày hết bảo hành chỉ hiện sau khi Cổng 6 đã duyệt và có ngày. Hợp đồng đầu vào đã quyết toán hiện Hoàn thành. Lọc Đã hủy đứng riêng và lọc theo trạng thái chi tiết vẫn dùng được.
+9. **Given** người có quyền quản lý hợp đồng đã quyết toán, **When** tải nhiều tệp đúng định dạng và dung lượng cùng lúc, **Then** các tệp mặc định là tài liệu hỗ trợ, phụ lục đã lập hiện trạng thái và đường dẫn tới hồ sơ gốc. Máy chủ từ chối chuyển trạng thái nếu thiếu loại bằng chứng tương ứng và từ chối xóa biên bản cuối cùng đang bắt buộc.
+10. **Given** hộp tải BOQ ở Dự án hoặc gói giá đầu vào, **When** chọn mẫu có sẵn rồi chọn Mẫu BOQ khác, **Then** nút tải lần lượt trả mẫu đã chọn rồi tắt và hiện lời giải thích ngay dưới ô chọn.
+11. **Given** hồ sơ năng lực 30,3 MB và giới hạn 20 MB, **When** tải tệp, **Then** lời báo nêu giới hạn và cách xử lý. Sau khi ADMIN lưu giới hạn từ 31 MB, người đang mở form có thể thử lại. Tệp tải lên, thay và tải về được trên môi trường triển khai. Lưu ngoài khoảng 1 đến 100 MB bị từ chối và báo khoảng cho phép.
 
 ### Edge Cases
 
@@ -630,6 +772,51 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
   - Đối chiếu nguồn, 28/12/2026: **giữ**. Tình huống: một khách nhập nhầm, chưa có Cơ hội hay Hợp đồng, được xóa; khách có một Cơ hội đã Thua thì không. Góp ý của NICON: `docs/Nicon/MoMs/2026-11-19/PRD_v2_NICON_Management_System.md` dòng 216, 347 và `docs/Nicon/MoMs/2026-11-19/Gop_y_lap_trinh_v2_NICON_Management_System.md` dòng 49 muốn bỏ hẳn xóa vĩnh viễn. [Procore, ngừng dùng công ty](https://v2.support.procore.com/product-manuals/directory-company/tutorials/inactivate-a-company-in-the-company-directory) cũng không cho xóa công ty, để giữ dữ liệu lịch sử. [Odoo 19, mã nguồn `res_partner.py`](https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_partner.py) cho xóa liên hệ khi không gắn tài khoản đang hoạt động, và khuyên lưu trữ khi còn gắn. Giữ xóa vĩnh viễn theo quyết định ngày 13/12/2026 tại `010-platform` FR-022, nhưng chỉ cho khách không còn hồ sơ nghiệp vụ liên kết, nên lịch sử mà NICON và Procore muốn bảo vệ vẫn còn.
 
 Tài liệu của NICON trong `docs/Nicon/MoMs/` là góp ý đầu vào, không tự thành quy tắc. Mỗi quy tắc riêng của Khách hàng ở trên ghi góp ý đó, nguồn bên ngoài đã đọc ngày 28/12/2026 và lý do giữ hoặc điều chỉnh.
+
+#### Phản hồi CRM ngày 30/12/2026 (#954)
+
+Các quyết định chốt ngày 31/12/2026. Số ô và số dòng dưới đây trỏ tới [phản hồi của NICON ngày 30/12](../../docs/Nicon/MoMs/2026-12-30/Phan_hoi_web_Nicon_30-12-2026.md).
+
+- **FR-058** (Implemented, #954): Mục Lead MUST rời menu. Tab Lead trong trang Khách hàng MUST gồm cả Lead chưa gắn khách và giữ thao tác tạo, sửa, chuyển đổi, hoàn tác, lưu trữ và khôi phục theo quyền và phạm vi hiện hành. Hai đường dẫn `/admin/leads` và `/admin/leads/:id` MUST tiếp tục mở theo `crm.leads.view` và phạm vi hiện hành. Việc đổi menu MUST giữ nguyên từng Lead, lịch sử, số Lead và KPI chuyển đổi. Việc gộp, xóa hoặc chuyển đổi hàng loạt nằm ngoài đợt đổi menu.
+  - Góp ý B5 dòng 31, bỏ Quản lý Lead khỏi menu. Kết luận **điều chỉnh**. Chuyển lối vào và giữ dữ liệu, vì gộp làm mất khả năng hoàn tác, còn Nihome cho hoàn tác chuyển đổi. [Procore, Merge Companies](https://v2.support.procore.com/product-manuals/directory-company/tutorials/merge-companies), [Odoo 19, Merge similar leads and opportunities](https://raw.githubusercontent.com/odoo/documentation/19.0/content/applications/sales/crm/pipeline/merge_similar.rst), [Odoo 19, Convert leads into opportunities](https://www.odoo.com/documentation/19.0/applications/sales/crm/acquire_leads/convert.html).
+- **FR-059** (Implemented, #954): Mục Cơ hội MUST rời menu. Trang Khách hàng và chi tiết từng khách MUST có tab Cơ hội, giữ thao tác và phạm vi hiện hành, với tab chi tiết lọc theo khách đó. Các đường dẫn `/admin/opportunities`, `/admin/opportunities/:id` và tham số `?tab=assessment` MUST tiếp tục dùng được.
+  - Trong chi tiết khách hàng, danh sách Cơ hội MUST chỉ có trong tab **Cơ hội**. Tab **Dự án / Báo giá / Hợp đồng** MUST hiện các hồ sơ theo quyền xem của từng loại.
+  - Form lập báo giá MUST hỏi Khách hàng bắt buộc, tiếp đến Dự án tùy chọn để lọc, rồi Cơ hội bắt buộc. Bỏ trống bộ lọc Dự án cho phép xét Cơ hội của khách ở mọi dự án. Danh sách MUST chỉ gồm Cơ hội đã gắn Dự án, đủ điều kiện lập báo giá trên máy chủ, thuộc khách đã chọn và khớp dự án nếu đã chọn. Một kết quả MUST được điền sẵn kèm tên Cơ hội và dự án, người dùng được đổi. Từ hai kết quả, người dùng MUST tự chọn.
+  - Nếu rỗng vì Cơ hội phù hợp chưa qua Cổng 1, form MUST nêu tên Cơ hội và dẫn tới phiếu Cổng 1. Nếu Cơ hội chưa gắn Dự án, form MUST dẫn tới Cơ hội để gắn. Nếu chưa có Cơ hội, form MUST cho tạo khi có `crm.opportunities.manage`, hoặc nêu quyền cần xin. Lý do và đường dẫn chỉ nêu hồ sơ người dùng được phép mở. Khi nhiều lý do cùng có, form MUST nêu theo thứ tự chờ Cổng 1, thiếu Dự án, chưa có Cơ hội, và liệt kê mọi hồ sơ được mở của lý do đầu tiên. Đường dẫn tới Cơ hội hoặc Cổng 1 MUST cần `crm.opportunities.view` và phạm vi của hồ sơ đó.
+  - Máy chủ MUST kiểm tra lại khi lưu, gồm phạm vi, lưu trữ, giai đoạn, Cổng 1 và khách, dự án khớp với Cơ hội. Cơ hội Thắng chưa có báo giá thắng MUST vẫn lập được một báo giá theo điều kiện hiện hành. Mọi ô chọn người MUST để trống đến khi người dùng chọn. Báo giá hoặc Đấu thầu không có Dự án thuộc #955. Tra cứu và ghi MUST cần `crm.quotes.manage`, với phạm vi ngoài hồ sơ của mình lấy từ `crm.quotes.view.all`. Khách hàng đã lưu trữ MUST không có trong ô chọn. API tạo nhận mã khách tùy chọn: khi có, máy chủ MUST từ chối nếu khách hoặc dự án không khớp Cơ hội; bên gọi cũ không gửi mã khách vẫn dùng được. Lối tạo từ Cơ hội (`?create=1&opportunityId=`) MUST điền khách và dự án từ Cơ hội đó khi Cơ hội còn đủ điều kiện.
+  - Góp ý B5 dòng 31 và B7 dòng 19, bỏ mục Cơ hội, nhập khách trước và cho để trống Dự án. Kết luận **điều chỉnh**. Dự án là bộ lọc tùy chọn. Liên kết Cơ hội giữ bắt buộc vì Cổng 1, mã dự án và BOQ đi theo Cơ hội. Quyết định chưa tìm thấy tài liệu tương ứng của Procore. [Odoo 19, Create and send quotations](https://www.odoo.com/documentation/19.0/applications/sales/crm/acquire_leads/send_quotes.html), [Odoo 19, Create quotations](https://raw.githubusercontent.com/odoo/documentation/19.0/content/applications/sales/sales_quotations/create_quotations.rst).
+- **FR-060** (Implemented, #954): Menu Khách hàng MUST hiện khi có ít nhất một trong `crm.customers.view`, `crm.leads.view`, `crm.opportunities.view`. Menu Báo giá MUST hiện khi có `crm.quotes.view` hoặc `crm.material-rates.view`. Mỗi mục MUST mở tab đầu tiên được phép xem theo thứ tự Khách hàng, Lead, Cơ hội hoặc Báo giá, Đơn giá. Mỗi tab MUST chỉ hiện và gọi API khi có đúng quyền của tab đó. Máy chủ MUST giữ phạm vi riêng của từng hồ sơ. Thông báo, email và Chờ tôi duyệt MUST mở được hồ sơ theo quyền hiện hành, kể cả khi người nhận không thấy trang Khách hàng. Đợt phát hành MUST giữ nguyên các quyền đã cấp. Trong nhóm CRM, mục Dự án MUST đứng ngay sau Đấu thầu và mục Sổ hợp đồng đổi nhãn thành Hợp đồng.
+  - Góp ý B5 dòng 31, bỏ ba mục, dời Dự án và đổi nhãn hợp đồng. Kết luận **điều chỉnh** phần lối vào theo từng quyền để người chỉ có một quyền vẫn làm được việc, **giữ** thứ tự và nhãn NICON yêu cầu. [Procore, What does each permission level mean?](https://support.procore.com/faq/what-does-each-permission-level-mean), [Odoo 19, Access rights](https://www.odoo.com/documentation/19.0/applications/general/users/access_rights.html).
+- **FR-061** (Implemented, #954): Máy chủ MUST xếp mỗi khách vào đúng một nhóm theo điều kiện đầu tiên thỏa mãn trên toàn bộ hồ sơ của khách, kể cả hồ sơ người xem khách không có quyền đọc riêng. Nhóm giống nhau với mọi người được xem khách đó.
+  1. Đã ký hợp đồng, nếu có hợp đồng đầu ra Đã ký, Đang thực hiện hoặc Tạm dừng.
+  2. Hoàn thành dự án, nếu có dự án Hoàn thành.
+  3. Đã ký hợp đồng, nếu có hợp đồng đầu ra Đã quyết toán hoặc Đã thanh lý.
+  4. Có báo giá, nếu có báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn.
+  5. Có cơ hội, nếu có ít nhất một Cơ hội, kể cả đã Thua.
+  6. Chưa có cơ hội, nếu không thỏa điều kiện nào trên.
+  - Hồ sơ đã lưu trữ, báo giá Nháp, Chờ duyệt hoặc Đã hủy, hợp đồng chưa ký hoặc Đã hủy MUST NOT được tính. Giao diện MUST chỉ hiện tên nhóm. Mã, giá trị, số lượng và đường dẫn của hồ sơ liên quan MUST cần quyền riêng. Danh sách, bộ lọc, số đếm và bản xuất MUST dùng cùng điều kiện và chỉ tính khách được xem. Tổng năm nhóm MUST bằng tổng khách sau các bộ lọc khác. Bộ lọc nhanh MUST dùng năm nhóm. Trạng thái quan hệ và tham số lọc trạng thái cũ của API MUST được giữ. Khách Tạm ngưng có nhãn riêng cạnh nhóm.
+  - Góp ý B6 dòng 32, chia năm nhóm. Kết luận **điều chỉnh**. Hợp đồng đang chạy được ưu tiên hơn dự án cũ đã xong. Tính từ toàn bộ hồ sơ để người chỉ có quyền xem khách vẫn nhận đúng nhóm. [Procore, default project stages](https://v2.support.procore.com/faq-what-are-the-default-project-stages-in-procore), [Odoo 19, CRM `res_partner.py`](https://raw.githubusercontent.com/odoo/odoo/19.0/addons/crm/models/res_partner.py), [Odoo 19, Sales `res_partner.py`](https://raw.githubusercontent.com/odoo/odoo/19.0/addons/sale/models/res_partner.py).
+- **FR-062** (Implemented, #954): Danh sách, thẻ điện thoại và chi tiết Khảo sát MUST hiện tên dự án và tên khách hàng từ Dự án mà phiếu thuộc về (FR-014). Bản xuất hiện có MUST có hai trường này. Mọi người được xem phiếu MUST thấy hai tên. API Khảo sát MUST chỉ trả thêm mã định danh và tên khách hàng, giới hạn dữ liệu khách ở hai trường đó. Tên khách có đường dẫn chỉ khi người xem mở được đúng hồ sơ khách đó.
+  - Góp ý B8 dòng 33, thêm tên khách hàng và dự án. Kết luận **giữ**. Người đi hiện trường được xem phiếu cần hai tên để nhận ra công việc. [Procore, Project Inspections permissions](https://support.procore.com/products/online/user-guide/project-level/inspections/permissions), [Odoo 19, tên hiển thị của bản ghi liên kết](https://raw.githubusercontent.com/odoo/odoo/19.0/addons/web/models/models.py).
+- **FR-063** (Implemented, #954): Danh sách và chi tiết hợp đồng MUST hiện trạng thái chi tiết cạnh giai đoạn do máy chủ tính theo bảng dưới. Đã hủy đứng ngoài bốn giai đoạn và có bộ lọc riêng. Máy chủ MUST lọc và đếm theo giai đoạn trong phạm vi xem hợp đồng hiện hành. Bộ lọc trạng thái cũ MUST vẫn dùng được. Giai đoạn chỉ đọc. Giữ vòng đời, điều kiện chuyển trạng thái, luồng thu và luồng đóng dự án.
+
+  | Giai đoạn | Trạng thái chi tiết |
+  |---|---|
+  | Đang thương thảo | Nháp, Đang xem xét, Đã duyệt |
+  | Đang thực hiện | Đã ký, Đang thực hiện, Tạm dừng |
+  | Hoàn thành và bảo hành (đầu ra), Hoàn thành (đầu vào) | Đã quyết toán |
+  | Thanh lý | Đã thanh lý |
+
+  - Ngày hết bảo hành của dự án (`001-projects` FR-056) MUST chỉ hiện trên hợp đồng đầu ra có thi công, Đã quyết toán hoặc Đã thanh lý, được lập trước khi Cổng 6 được duyệt. Hợp đồng đầu ra có thi công đã quyết toán mà chưa đạt điều kiện đó MUST hiện “Chưa bắt đầu bảo hành”. Hợp đồng đầu ra không thi công đã quyết toán MUST hiện “Không áp dụng”. Mọi trường hợp khác MUST NOT hiện chữ về bảo hành. Lý do: Cổng 6 chỉ nghiệm thu các hợp đồng thi công đã có lúc duyệt (`001-projects` FR-053), nên hợp đồng lập sau không mang hạn của cổng đó. Tham khảo: [Procore, General Project Information](https://v2.support.procore.com/en-au/product-manuals/admin-project/tutorials/update-general-project-information), [Procore, Defects Liability Period](https://www.procore.com/en-au/library/defect-liability-period).
+  - Góp ý B11 dòng 34, hiện bốn giai đoạn. Kết luận **điều chỉnh**. Bốn giai đoạn tóm tắt trạng thái hiện có. Bảo hành đầu ra tính từ Cổng 6 của Dự án theo `001-projects`. [Procore, Edit Prime Contracts](https://v2.support.procore.com/product-manuals/prime-contracts-project/tutorials/edit-prime-contracts), [Procore, default project stages](https://v2.support.procore.com/faq-what-are-the-default-project-stages-in-procore).
+- **FR-064** (Implemented, #954): Tab Tài liệu MUST cho người có `crm.contracts.manage` trong phạm vi hiện hành tải nhiều tệp một lần ở mọi trạng thái. Loại mặc định là tài liệu hỗ trợ. Khi người dùng chọn **Đánh dấu Đã ký** mà hợp đồng chưa có bản scan đã ký, tab Tài liệu mở với loại **Bản scan hợp đồng đã ký** được chọn sẵn. Người dùng MUST chọn đúng loại khi tải bản scan đã ký, HD-04 hoặc HD-05. Máy chủ MUST kiểm định dạng PDF, DOC, DOCX, XLS, XLSX, PNG, JPG (gồm `.jpg` và `.jpeg`) và giới hạn dung lượng do ADMIN cấu hình. Tệp được nhận theo định dạng và dung lượng, nội dung không cần theo mẫu chung.
+  - Tab MUST liệt kê phụ lục đã lập kèm trạng thái và đường dẫn tới bản gốc theo quyền hiện hành. Phụ lục giữ vòng đời riêng và không sinh bản sao dưới dạng tệp đính kèm. Khi chuyển sang Đã ký, Đã quyết toán hoặc Đã thanh lý, máy chủ MUST kiểm đúng loại bằng chứng theo FR-017 và FR-018. Tài liệu hỗ trợ không đáp ứng điều kiện đó. Máy chủ MUST chặn xóa biên bản cuối cùng đang bắt buộc của hợp đồng đã đóng.
+  - Góp ý B11 dòng 34, tải mọi hồ sơ hợp đồng tại đây, không theo mẫu chung. Kết luận **giữ**. Phân loại giúp máy chủ nhận đúng bằng chứng và đường dẫn giữ một bản phụ lục theo `007-finance` FR-040. [Procore, Edit Prime Contracts](https://v2.support.procore.com/product-manuals/prime-contracts-project/tutorials/edit-prime-contracts).
+- **FR-065** (Implemented, #954): Mục Mẫu báo giá MUST rời menu. Tab Đơn giá trong trang Báo giá MUST mở danh mục đơn giá và thư viện mẫu BOQ theo quyền `crm.material-rates.*` hiện hành. Các đường dẫn `/admin/material-rates/*` MUST vẫn dùng được. Hộp tải BOQ của Dự án và gói giá đầu vào MUST giữ nút tải mẫu đang chọn. Khi chọn Mẫu BOQ khác, nút MUST tắt và lời giải thích MUST hiện ngay dưới ô chọn.
+  - Góp ý B5 dòng 31, bỏ Mẫu báo giá khỏi menu. Kết luận **giữ**. Tải mẫu tại bước nhập giúp dùng đúng mẫu đã chọn. [Procore, Import a Budget](https://support.procore.com/products/online/user-guide/project-level/budget/tutorials/import-a-budget).
+- **FR-066** (Implemented, #954): Giới hạn mỗi tệp hồ sơ năng lực MUST lấy từ cài đặt ADMIN, từ 1 đến 100 MB, có hiệu lực ngay sau khi lưu. Màn hình cài đặt MUST hiện trần 100 MB và từ chối giá trị ngoài khoảng kèm khoảng hợp lệ. Khi tệp vượt giới hạn đang áp dụng, thông báo MUST nêu giới hạn và cách xử lý, giảm dung lượng hoặc nhờ ADMIN tăng giới hạn. Khi ADMIN đặt từ 31 MB, tệp 30,3 MB MUST tải lên, thay và tải về được trên môi trường triển khai.
+- **FR-067** (Implemented, #954, góp ý NICON ngày 30/12/2026, dòng 7 và 8 trong bảng Excel). Hộp tạo và sửa Dự án đặt Khách hàng bắt buộc ở đầu, sau đó là Tên dự án. Danh sách, chi tiết và tệp Excel của Dự án và Khảo sát hiện tên khách hàng trước dự án. Hộp tạo và sửa Khảo sát đặt Khách hàng trước Dự án và bắt buộc chọn cả hai. Ô Dự án chỉ liệt kê dự án của khách hàng đã chọn. Khi đổi sang khách hàng khác, hộp thoại bỏ dự án và cơ hội đã chọn. Khi sửa phiếu hoặc mở hộp tạo với dự án hoặc cơ hội chọn sẵn, hộp thoại điền khách hàng tương ứng. Phiếu mới để trống người phụ trách và người đi cùng. Máy chủ lấy khách hàng từ dự án khi lưu phiếu.
+  - Góp ý B12 dòng 35, bỏ giới hạn vì tệp 30,3 MB bị chặn ở 20 MB. Kết luận **điều chỉnh**. Giữ trần kỹ thuật 100 MB và để ADMIN đặt giới hạn trong khoảng đó, đủ cho tệp NICON đã báo. [Procore, How can I upload large files](https://v2.support.procore.com/faq-how-can-i-upload-large-files-to-the-procore-web-app).
 
 ### Key Entities
 

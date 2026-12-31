@@ -207,12 +207,12 @@ function Detail({
       <p className="whitespace-pre-line rounded-lg bg-muted/40 p-4 text-sm">{complaint.content}</p>
 
       <dl className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
+        <Fact label={t("complaints.field.customer")} wide>
+          {complaint.customerName} <ArchivedBadge archived={complaint.customerArchived} />
+        </Fact>
         <Fact label={t("complaints.field.project")} wide>
           <span className="font-mono text-xs text-info-strong">{complaint.projectCode}</span> ·{" "}
           {complaint.projectName}
-        </Fact>
-        <Fact label={t("complaints.field.customer")}>
-          {complaint.customerName} <ArchivedBadge archived={complaint.customerArchived} />
         </Fact>
         <Fact label={t("complaints.createdBy")}>
           {complaint.createdByName ? <PersonChip name={complaint.createdByName} size="xs" /> : "—"}

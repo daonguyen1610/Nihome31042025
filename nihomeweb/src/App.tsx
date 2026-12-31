@@ -24,6 +24,8 @@ import RequirePermission from "@/components/auth/RequirePermission";
 import { PageLoading } from "@/components/PageState";
 import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
 import Forbidden from "./pages/Forbidden.tsx";
+import QuotesWorkspace from "./pages/admin/QuotesWorkspace";
+import CustomersWorkspace from "./pages/admin/CustomersWorkspace";
 
 const Index = lazyWithReload(() => import("./pages/Index.tsx"));
 const Profile = lazyWithReload(() => import("./pages/Profile.tsx"));
@@ -51,8 +53,6 @@ const AdminActivities = lazyWithReload(() => import("./pages/admin/Activities.ts
 const AdminNews = lazyWithReload(() => import("./pages/admin/News.tsx"));
 const AdminProjects = lazyWithReload(() => import("./pages/admin/Projects.tsx"));
 const AdminContacts = lazyWithReload(() => import("./pages/admin/Contacts.tsx"));
-const AdminLeads = lazyWithReload(() => import("./pages/admin/Leads.tsx"));
-const AdminCustomers = lazyWithReload(() => import("./pages/admin/Customers.tsx"));
 const VendorPage = lazyWithReload(() => import("./pages/admin/procurement/VendorPage.tsx"));
 const EquipmentPage = lazyWithReload(() => import("./pages/admin/equipment/EquipmentPage.tsx"));
 const VendorDetail = lazyWithReload(() => import("./pages/admin/procurement/VendorDetail.tsx"));
@@ -83,10 +83,7 @@ const FinanceControlPage = lazyWithReload(
   () => import("./pages/admin/finance/FinanceControlPage.tsx"),
 );
 const AdminOpportunities = lazyWithReload(() => import("./pages/admin/Opportunities.tsx"));
-const AdminQuotes = lazyWithReload(() => import("./pages/admin/Quotes.tsx"));
 const AdminQuoteDetail = lazyWithReload(() => import("./pages/admin/QuoteDetail.tsx"));
-const AdminMaterialRates = lazyWithReload(() => import("./pages/admin/MaterialRates.tsx"));
-const BoqTemplateLibrary = lazyWithReload(() => import("./pages/admin/BoqTemplateLibrary.tsx"));
 const AdminCapabilityDocuments = lazyWithReload(
   () => import("./pages/admin/CapabilityDocuments.tsx"),
 );
@@ -322,13 +319,29 @@ const App = () => (
                         <Route path="/admin/contacts" element={<AdminContacts />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.leads} />}>
-                        <Route path="/admin/leads" element={<AdminLeads />} />
+                        <Route
+                          path="/admin/leads"
+                          element={<CustomersWorkspace legacyLeadRoute />}
+                        />
                         {/* Lead notifications link to /admin/leads/{id} (LeadService.cs:490).
                     The list page reads the id and opens that record itself. */}
-                        <Route path="/admin/leads/:id" element={<AdminLeads />} />
+                        <Route
+                          path="/admin/leads/:id"
+                          element={<CustomersWorkspace legacyLeadRoute />}
+                        />
                       </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.customers} />}>
-                        <Route path="/admin/customers" element={<AdminCustomers />} />
+                      <Route
+                        element={
+                          <RequirePermission
+                            code={[
+                              ADMIN_PERMS.customers,
+                              ADMIN_PERMS.leads,
+                              ADMIN_PERMS.opportunities,
+                            ]}
+                          />
+                        }
+                      >
+                        <Route path="/admin/customers" element={<CustomersWorkspace />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.vendors} />}>
                         <Route path="/admin/vendors" element={<VendorPage />} />
@@ -484,17 +497,35 @@ const App = () => (
                         <Route path="/admin/opportunities" element={<AdminOpportunities />} />
                         <Route path="/admin/opportunities/:id" element={<AdminOpportunities />} />
                       </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.quotes} />}>
-                        <Route path="/admin/quotes" element={<AdminQuotes />} />
-                        <Route path="/admin/quotes/:id" element={<AdminQuoteDetail />} />
+                      <Route element={<RequirePermission code={ADMIN_PERMS.opportunitiesManage} />}>
+                        <Route
+                          path="/admin/opportunities/new"
+                          element={<AdminOpportunities createOnly />}
+                        />
                       </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.materialRates} />}>
-                        <Route path="/admin/material-rates" element={<AdminMaterialRates />} />
+                      <Route
+                        element={
+                          <RequirePermission
+                            code={[ADMIN_PERMS.quotes, ADMIN_PERMS.materialRates]}
+                          />
+                        }
+                      >
+                        <Route path="/admin/quotes" element={<QuotesWorkspace />} />
+                        <Route
+                          path="/admin/material-rates"
+                          element={<QuotesWorkspace section="investment" />}
+                        />
                         <Route
                           path="/admin/material-rates/investment"
-                          element={<AdminMaterialRates />}
+                          element={<QuotesWorkspace section="investment" />}
                         />
-                        <Route path="/admin/material-rates/boq" element={<BoqTemplateLibrary />} />
+                        <Route
+                          path="/admin/material-rates/boq"
+                          element={<QuotesWorkspace section="boq" />}
+                        />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.quotes} />}>
+                        <Route path="/admin/quotes/:id" element={<AdminQuoteDetail />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.capabilityDocs} />}>
                         <Route

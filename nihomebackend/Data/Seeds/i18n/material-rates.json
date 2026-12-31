@@ -7,6 +7,7 @@
   {"key":"materialRates.quoteReturn.action","category":"materialRates","vi":"Quay lại báo giá","en":"Back to the quote","zh":"返回报价","ja":"見積に戻る"},
   {"key":"materialRates.catalogType.investment","category":"materialRates","vi":"Suất đầu tư","en":"Investment rate","zh":"单方造价","ja":"㎡単価"},
   {"key":"materialRates.catalogType.boq","category":"materialRates","vi":"Bảng khối lượng BOQ","en":"BOQ","zh":"工程量清单 BOQ","ja":"数量明細 BOQ"},
+  {"key":"materialRates.tabs.rates","category":"materialRates","vi":"Đơn giá","en":"Rates","zh":"单价","ja":"単価"},
   {"key":"materialRates.catalog.code","category":"materialRates","vi":"Mã danh mục","en":"Catalog code","zh":"目录代码","ja":"カタログコード"},
   {"key":"materialRates.catalog.name","category":"materialRates","vi":"Tên danh mục","en":"Catalog name","zh":"目录名称","ja":"カタログ名"},
   {"key":"materialRates.catalog.currency","category":"materialRates","vi":"Tiền tệ","en":"Currency","zh":"币种","ja":"通貨"},

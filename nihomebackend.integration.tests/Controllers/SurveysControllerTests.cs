@@ -46,6 +46,63 @@ public class SurveysControllerTests : IntegrationTestBase
         body.GetProperty("items").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Array);
     }
 
+    [Theory]
+    [InlineData("SALE", true)]
+    [InlineData("PM", false)]
+    public async Task Survey_NamesTheCustomer_AndLinksItOnlyForSomeoneWhoCanOpenIt(string ownerRole, bool linked)
+    {
+        var (surveyId, customerId, customerName) = await WithDbAsync(async db =>
+        {
+            var sales = await db.Users.SingleAsync(user =>
+                user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"]);
+            var owner = await db.Users.SingleAsync(user =>
+                user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[ownerRole]);
+            var customer = new Customer
+            {
+                Name = $"Survey customer {Guid.NewGuid():N}",
+                Type = CustomerType.Company,
+                OwnerUserId = owner.Id,
+            };
+            db.Customers.Add(customer);
+            await db.SaveChangesAsync();
+            var project = new OperationalProject
+            {
+                Code = $"OP-{Guid.NewGuid():N}",
+                Name = "Named project",
+                CustomerId = customer.Id,
+                CreatedByUserId = sales.Id,
+            };
+            db.OperationalProjects.Add(project);
+            await db.SaveChangesAsync();
+            var survey = new Survey
+            {
+                Code = $"SV-NAME-{Guid.NewGuid():N}"[..30],
+                Location = "Named site",
+                SurveyDate = DateTime.UtcNow.AddDays(-1),
+                OperationalProjectId = project.Id,
+                SurveyorUserId = sales.Id,
+                CreatedByUserId = sales.Id,
+            };
+            db.Surveys.Add(survey);
+            await db.SaveChangesAsync();
+            return (survey.Id, customer.Id, customer.Name);
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
+
+        var detail = await ReadJsonAsync(await Client.GetAsync($"/api/surveys/{surveyId}"));
+        var list = await ReadJsonAsync(await Client.GetAsync("/api/surveys?pageSize=100"));
+        var row = list.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("id").GetInt32() == surveyId);
+
+        foreach (var survey in new[] { detail, row })
+        {
+            survey.GetProperty("customerName").GetString().Should().Be(customerName);
+            survey.GetProperty("operationalProjectName").GetString().Should().Be("Named project");
+            var id = survey.GetProperty("customerId");
+            if (linked) id.GetInt32().Should().Be(customerId);
+            else id.ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        }
+    }
+
     [Fact]
     public async Task Sales_ScopeHidesAnotherProjectAcrossSurveyEndpoints_UntilAssignedAsSurveyor()
     {

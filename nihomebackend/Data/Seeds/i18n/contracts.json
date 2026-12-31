@@ -1,5 +1,93 @@
 [
   {
+    "key": "nav.crmContracts",
+    "category": "nav",
+    "vi": "Hợp đồng",
+    "en": "Contracts",
+    "zh": "合同",
+    "ja": "契約"
+  },
+  {
+    "key": "contracts.phase.label",
+    "category": "contracts",
+    "vi": "Giai đoạn",
+    "en": "Phase",
+    "zh": "阶段",
+    "ja": "フェーズ"
+  },
+  {
+    "key": "contracts.phase.negotiation",
+    "category": "contracts",
+    "vi": "Đang thương thảo",
+    "en": "In negotiation",
+    "zh": "洽谈中",
+    "ja": "交渉中"
+  },
+  {
+    "key": "contracts.phase.execution",
+    "category": "contracts",
+    "vi": "Đang thực hiện",
+    "en": "In progress",
+    "zh": "履行中",
+    "ja": "履行中"
+  },
+  {
+    "key": "contracts.phase.completionWithWarranty",
+    "category": "contracts",
+    "vi": "Hoàn thành và bảo hành",
+    "en": "Completion and warranty",
+    "zh": "完成及保修",
+    "ja": "完了・保証"
+  },
+  {
+    "key": "contracts.phase.completion",
+    "category": "contracts",
+    "vi": "Hoàn thành",
+    "en": "Completed",
+    "zh": "已完成",
+    "ja": "完了"
+  },
+  {
+    "key": "contracts.phase.liquidation",
+    "category": "contracts",
+    "vi": "Thanh lý",
+    "en": "Liquidated",
+    "zh": "已清算",
+    "ja": "清算済み"
+  },
+  {
+    "key": "contracts.phase.warrantyPending",
+    "category": "contracts",
+    "vi": "Chưa bắt đầu bảo hành",
+    "en": "Warranty has not started",
+    "zh": "保修尚未开始",
+    "ja": "保証開始前"
+  },
+  {
+    "key": "contracts.phase.warrantyNotApplicable",
+    "category": "contracts",
+    "vi": "Không áp dụng",
+    "en": "Not applicable",
+    "zh": "不适用",
+    "ja": "対象外"
+  },
+  {
+    "key": "contracts.documents.linkedAppendices",
+    "category": "contracts",
+    "vi": "Phụ lục hợp đồng",
+    "en": "Contract appendices",
+    "zh": "合同补充协议",
+    "ja": "契約付属書"
+  },
+  {
+    "key": "contracts.documents.uploaded",
+    "category": "contracts",
+    "vi": "Đã tải lên",
+    "en": "Uploaded",
+    "zh": "已上传",
+    "ja": "アップロード済み"
+  },
+  {
     "key": "nav.contracts",
     "category": "nav",
     "vi": "Sổ hợp đồng",
@@ -1470,14 +1558,6 @@
     "en": "Delete this document?",
     "zh": "确定删除此文件？",
     "ja": "この資料を削除しますか？"
-  },
-  {
-    "key": "contracts.documents.uploadHintMulti",
-    "category": "contracts",
-    "vi": "Kéo thả hoặc chọn nhiều tệp cùng lúc. Giới hạn dung lượng theo Cài đặt hợp đồng.",
-    "en": "Drag and drop or choose several files at once. The size limit follows the contract Settings.",
-    "zh": "可拖放或一次选择多个文件。大小限制以合同设置为准。",
-    "ja": "複数ファイルをまとめてドロップまたは選択できます。サイズ上限は契約の設定に従います。"
   },
   {
     "key": "contracts.timeline.empty",

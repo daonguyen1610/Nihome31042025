@@ -232,6 +232,115 @@ public class QuoteService(
 
     // ------------------------------ Create / Update ------------------------------
 
+    private const string PickerMismatch = "QUOTE_OPPORTUNITY_SELECTION_MISMATCH";
+    private const string PickerProjectRequired = "QUOTE_OPPORTUNITY_PROJECT_REQUIRED";
+    private enum CreationBlock
+    {
+        OpportunityArchived,
+        CustomerArchived,
+        Lost,
+        AlreadyWon,
+        GateRequired,
+        ProjectRequired,
+    }
+
+    private sealed class CreationCandidate
+    {
+        public required Opportunity Opportunity { get; init; }
+        public required OperationalProject? Project { get; init; }
+        public required CreationBlock? Block { get; init; }
+    }
+
+    private static IQueryable<CreationCandidate> CreationCandidates(AppDbContext db, IQueryable<Opportunity> opportunities) =>
+        opportunities.Select(o => new CreationCandidate
+        {
+            Opportunity = o,
+            Project = o.OperationalProject,
+            Block = o.ArchivedAt != null ? CreationBlock.OpportunityArchived
+                : o.Customer.ArchivedAt != null ? CreationBlock.CustomerArchived
+                : o.Stage == OpportunityStage.Lost ? CreationBlock.Lost
+                : o.Stage == OpportunityStage.Won && o.WonQuoteId != null ? CreationBlock.AlreadyWon
+                : (o.Stage == OpportunityStage.Prospecting || o.Stage == OpportunityStage.Qualification) &&
+                    !db.OpportunityAssessments.Any(a => a.OpportunityId == o.Id && a.Status == OpportunityAssessmentStatus.Approved)
+                    ? CreationBlock.GateRequired
+                : o.OperationalProject == null || o.OperationalProject.CustomerId != o.CustomerId
+                    ? CreationBlock.ProjectRequired
+                : null,
+        });
+
+    internal static IQueryable<int> EligibleOpportunityIds(AppDbContext db) =>
+        CreationCandidates(db, db.Opportunities).Where(row => row.Block == null).Select(row => row.Opportunity.Id);
+
+    private const int CustomerPickerSize = 50;
+
+    public async Task<QuoteCreationOptions> GetCreationOptionsAsync(
+        int callerUserId, bool canSeeAll, bool canViewCustomers, bool canSeeAllCustomers,
+        bool canManageOpportunities, int? customerId, int? projectId, int? opportunityId,
+        Func<int, int?, Task<bool>> canOpenOpportunity, string? customerSearch, CancellationToken ct)
+    {
+        var scoped = db.Opportunities.AsNoTracking()
+            .Where(o => canSeeAll || o.OwnerUserId == callerUserId);
+        var customers = db.Customers.AsNoTracking().Where(c => c.ArchivedAt == null &&
+            (canViewCustomers && (canSeeAllCustomers || c.OwnerUserId == callerUserId) ||
+                scoped.Any(o => o.CustomerId == c.Id && o.ArchivedAt == null)));
+
+        var seed = opportunityId.HasValue
+            ? await CreationCandidates(db, scoped.Where(o => o.Id == opportunityId))
+                .Where(row => row.Block == null).SingleOrDefaultAsync(ct)
+            : null;
+        if (seed is not null)
+        {
+            customerId = seed.Opportunity.CustomerId;
+            projectId = seed.Opportunity.OperationalProjectId;
+        }
+
+        IReadOnlyList<QuotePickerOption> customerOptions = !customerId.HasValue || opportunityId.HasValue
+            ? await customers.Where(c => string.IsNullOrWhiteSpace(customerSearch) || c.Name.Contains(customerSearch.Trim()))
+                .OrderBy(c => c.Name).ThenBy(c => c.Id).Take(CustomerPickerSize)
+                .Select(c => new QuotePickerOption(c.Id, c.Name, null)).ToListAsync(ct)
+            : [];
+        if (!customerId.HasValue)
+            return new(customerOptions, [], [], EmptyReason: opportunityId.HasValue ? "scope" : null);
+
+        var customer = await customers.Where(c => c.Id == customerId)
+            .Select(c => new QuotePickerOption(c.Id, c.Name, null)).SingleOrDefaultAsync(ct);
+        if (customer is null) return new(customerOptions, [], [], EmptyReason: "scope");
+
+        var rows = await CreationCandidates(db, scoped.Where(o => o.CustomerId == customer.Id))
+            .OrderBy(row => row.Opportunity.Name).ThenBy(row => row.Opportunity.Id).ToListAsync(ct);
+        var projects = rows.Where(row => row.Opportunity.ArchivedAt == null && row.Project?.CustomerId == customer.Id)
+            .Select(row => new QuotePickerOption(row.Project!.Id, row.Project.Name, row.Project.Code))
+            .Distinct().OrderBy(project => project.Name).ThenBy(project => project.Id).ToList();
+        var matching = rows.Where(row => !projectId.HasValue || row.Opportunity.OperationalProjectId == projectId).ToList();
+        var eligible = matching.Where(row => row.Block == null)
+            .Select(row => new QuotePickerOpportunity(row.Opportunity.Id, row.Opportunity.Name,
+                row.Project!.Id, row.Project.Name, row.Project.Code)).ToList();
+        if (eligible.Count > 0)
+            return new(customerOptions, projects, eligible, customer);
+
+        foreach (var (block, reason) in new[]
+        {
+            (CreationBlock.GateRequired, "gateRequired"),
+            (CreationBlock.ProjectRequired, "projectRequired"),
+        })
+        {
+            var blocked = matching.Where(row => row.Block == block).ToList();
+            if (blocked.Count == 0) continue;
+            var links = new List<QuotePickerBlocker>();
+            foreach (var row in blocked)
+                if (await canOpenOpportunity(row.Opportunity.Id, row.Opportunity.OwnerUserId))
+                    links.Add(new(row.Opportunity.Id, row.Opportunity.Name));
+            if (links.Count > 0) return new(customerOptions, projects, [], customer, reason, links);
+        }
+
+        if (rows.Count == 0 && !projectId.HasValue &&
+            !await db.Opportunities.AnyAsync(o => o.CustomerId == customer.Id, ct))
+            return new(customerOptions, projects, [], customer, "noOpportunity",
+                CanCreateOpportunity: canManageOpportunities);
+
+        return new(customerOptions, projects, [], customer, "scope", []);
+    }
+
     public async Task<QuoteResponse> CreateAsync(
         CreateQuoteRequest request,
         int callerUserId,
@@ -252,42 +361,59 @@ public class QuoteService(
             request.DiscountPercent != 0 || request.VatPercent != 8))
             throw new QuoteOperationException("Báo giá mới chỉ nhận thông tin cơ bản; hãy yêu cầu giá đầu vào trước khi lập giá đầu ra.");
 
-        var opportunity = await db.Opportunities
-            .FirstOrDefaultAsync(o => o.Id == request.OpportunityId, ct)
-            ?? throw new QuoteOperationException($"Không tìm thấy cơ hội #{request.OpportunityId}.");
-        if (!canSeeAll && opportunity.OwnerUserId != callerUserId)
+        var today = await TodayAsync(ct);
+        // Read before the transaction, so the customer is locked first, in the order archiving takes.
+        var customerId = await db.Opportunities.AsNoTracking()
+            .Where(o => o.Id == request.OpportunityId && (canSeeAll || o.OwnerUserId == callerUserId))
+            .Select(o => (int?)o.CustomerId).SingleOrDefaultAsync(ct);
+        using var codeGateLease = await AcquireQuoteCodeGateAsync(ct);
+        await using IDbContextTransaction? transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+        if (customerId is int lockedCustomerId)
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, lockedCustomerId, ct);
+        if (transaction is not null && db.Database.IsSqlServer())
         {
-            throw new QuoteOperationException("Không tìm thấy Cơ hội trong phạm vi được phân công.");
+            var codeLockResource = $"QuoteCode:{today.Year}";
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"DECLARE @lockResult int; EXEC @lockResult = sp_getapplock @Resource={codeLockResource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @lockResult < 0 THROW 51000, 'Unable to acquire Quote code lock.', 1;",
+                ct);
         }
-        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
+        var candidate = await CreationCandidates(db, ArchivedRecordGuard.Locked<Opportunity>(db)
+            .Where(o => o.Id == request.OpportunityId && (canSeeAll || o.OwnerUserId == callerUserId)))
+            .SingleOrDefaultAsync(ct)
+            ?? throw new QuoteOperationException("Không tìm thấy Cơ hội trong phạm vi được phân công.");
+        var opportunity = candidate.Opportunity;
+        if (candidate.Block is CreationBlock.OpportunityArchived) RecordArchiving.EnsureActive(opportunity.ArchivedAt);
+        CustomerArchivePolicy.EnsureCustomerActive(candidate.Block is CreationBlock.CustomerArchived);
+        if (request.CustomerId.HasValue && request.CustomerId != opportunity.CustomerId ||
+            request.OperationalProjectId.HasValue && request.OperationalProjectId != opportunity.OperationalProjectId)
+            throw new QuoteOperationException("Cơ hội không khớp với khách hàng hoặc dự án đã chọn.",
+                PickerMismatch, new Dictionary<string, object>());
         if (!canSeeAll && request.OwnerUserId.HasValue && request.OwnerUserId.Value != callerUserId)
             throw new QuoteOperationException("Bạn không có quyền gán báo giá cho người khác.");
         if (request.OwnerUserId.HasValue &&
             !await db.Users.AsNoTracking().AnyAsync(user => user.Id == request.OwnerUserId.Value && user.IsActive, ct))
             throw new QuoteOperationException($"Người phụ trách #{request.OwnerUserId} không tồn tại hoặc đã ngừng hoạt động.");
 
-        // A lost opportunity remains closed. A won opportunity without a winning
-        // quote is the supported recovery path from the demo defect (NIH-449):
-        // create one quote and atomically link it as the winning quote. Whether a
-        // won opportunity may own multiple independent quotes remains a business
-        // decision, so the existing one-quote link is preserved.
-        if (opportunity.Stage is OpportunityStage.Lost)
+        if (candidate.Block is CreationBlock.Lost)
         {
             throw new QuoteOperationException(
                 $"Cơ hội #{opportunity.Id} đã Thua nên không tạo được báo giá mới. Mở lại Cơ hội nếu khách hàng quay lại.");
         }
-        if (opportunity.Stage is OpportunityStage.Won && opportunity.WonQuoteId.HasValue)
+        if (candidate.Block is CreationBlock.AlreadyWon)
         {
             throw new QuoteOperationException(
-                $"Cơ hội #{opportunity.Id} đã có báo giá thắng #{opportunity.WonQuoteId.Value}.");
+                $"Cơ hội #{opportunity.Id} đã có báo giá thắng #{opportunity.WonQuoteId}.");
         }
-        if (!await OpportunityAssessmentService.PassedAsync(db, opportunity.Id, ct))
+        if (candidate.Block is CreationBlock.GateRequired)
         {
             throw new QuoteOperationException(OpportunityAssessmentService.GateRequiredMessage,
                 OpportunityAssessmentService.GateRequiredCode, new Dictionary<string, object>());
         }
-        if (request.DraftOnly && !opportunity.OperationalProjectId.HasValue)
-            throw new QuoteOperationException("Cơ hội phải gắn Dự án trước khi yêu cầu giá đầu vào Cung ứng.");
+        if (candidate.Block is CreationBlock.ProjectRequired)
+            throw new QuoteOperationException("Cơ hội phải gắn Dự án trước khi lập báo giá.",
+                PickerProjectRequired, new Dictionary<string, object>());
 
         var now = DateTime.UtcNow;
         var method = request.Method ?? QuoteMethod.UnitCost;
@@ -306,24 +432,10 @@ public class QuoteService(
                 request.DiscountPercent, request.VatPercent);
 
         var ownerId = request.OwnerUserId ?? opportunity.OwnerUserId ?? callerUserId;
-        var today = await TodayAsync(ct);
         var validUntil = request.ValidUntil ?? today.AddDays(DefaultValidityDays);
         if (validUntil < today)
         {
             throw new QuoteOperationException("Hạn hiệu lực không được nhỏ hơn hôm nay.");
-        }
-
-        using var codeGateLease = await AcquireQuoteCodeGateAsync(ct);
-        await using IDbContextTransaction? transaction = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
-            : null;
-        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, opportunity.CustomerId, ct);
-        if (transaction is not null && db.Database.IsSqlServer())
-        {
-            var codeLockResource = $"QuoteCode:{today.Year}";
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"DECLARE @lockResult int; EXEC @lockResult = sp_getapplock @Resource={codeLockResource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @lockResult < 0 THROW 51000, 'Unable to acquire Quote code lock.', 1;",
-                ct);
         }
 
         var quote = new Quote

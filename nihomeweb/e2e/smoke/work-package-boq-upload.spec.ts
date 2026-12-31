@@ -95,14 +95,24 @@ test("procurement uploads the filled BOQ in its work package and the lead approv
   );
   await section.getByTestId("work-package-boq-upload").click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("BOQ form")).toContainText(
-    "Serviced-apartment fire protection quotation",
-  );
+  const templateSelect = dialog.getByLabel("BOQ form");
+  await expect(templateSelect).toContainText("Serviced-apartment fire protection quotation");
   // A work-package upload is always a tender BOQ, so there is no contract choice.
   await expect(dialog.getByLabel("Upstream contract")).toHaveCount(0);
 
+  const downloadButton = dialog.getByTestId("boq-workbook-template-download");
+  await templateSelect.selectOption({ label: "Other BOQ layout (file only)" });
+  await expect(downloadButton).toBeDisabled();
+  await expect(templateSelect).toHaveAccessibleDescription(/The file is only stored/);
+  await templateSelect.selectOption("PCCC-CAN-HO");
   const downloading = page.waitForEvent("download");
-  await dialog.getByTestId("boq-workbook-template-download").click();
+  const source = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith("/boq-templates/PCCC-CAN-HO/file") &&
+      !new URL(response.url()).pathname.includes("/procurement/"),
+  );
+  await downloadButton.click();
+  expect((await source).ok()).toBeTruthy();
   const template = await (await downloading).path();
   // A wrong cell is named by sheet and cell, and nothing is saved.
   await dialog.getByLabel("Completed BOQ file").setInputFiles({

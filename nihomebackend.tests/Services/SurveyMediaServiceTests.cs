@@ -301,6 +301,7 @@ public sealed class SurveyMediaServiceTests : IDisposable
 
         Assert.Equal(2, pages.Count);
         Assert.Contains("photo-60.jpg", pages[^1]);
+        Assert.Contains("Survey customer", pages[0]);
     }
 
     [Fact]
@@ -513,7 +514,7 @@ public sealed class SurveyMediaServiceTests : IDisposable
         {
             Code = $"OP-{Guid.NewGuid():N}",
             Name = "Survey project",
-            CustomerId = 1,
+            Customer = new Customer { Name = "Survey customer" },
         };
         db.OperationalProjects.Add(project);
         await db.SaveChangesAsync();
@@ -532,13 +533,13 @@ public sealed class SurveyMediaServiceTests : IDisposable
 
     private async Task<(Survey Survey, OperationalProject Project)> AddLinkedSurveyAsync()
     {
-        var project = new OperationalProject { Code = $"OP-{Guid.NewGuid():N}", Name = "Linked project", CustomerId = 1 };
+        var project = new OperationalProject { Code = $"OP-{Guid.NewGuid():N}", Name = "Linked project", Customer = new Customer { Name = "Linked customer" } };
         db.OperationalProjects.Add(project);
         await db.SaveChangesAsync();
         var opportunity = new Opportunity
         {
             Name = "Linked opportunity",
-            CustomerId = 1,
+            CustomerId = project.CustomerId,
             OperationalProjectId = project.Id,
         };
         db.Opportunities.Add(opportunity);

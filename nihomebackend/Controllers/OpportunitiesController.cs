@@ -36,10 +36,7 @@ public class OpportunitiesController(
     /// assessment (before and after their turn) and the delegates who decide for one of them.
     /// </summary>
     private async Task<bool> CanReadAcrossOwnersAsync(int userId, int id, CancellationToken ct) =>
-        await permissions.HasAsync(userId, "crm.opportunities.view.all", ct)
-        || await assessments.IsReviewerAsync(id, userId, ct)
-        || await projectAccess.ReachesDelegatedRecordAsync(userId, entry =>
-            entry.Item.Source == PendingApprovalSources.OpportunityAssessment && entry.Key == id, ct);
+        await assessments.CanReadAcrossOwnersAsync(userId, id, projectAccess, ct);
 
     [HttpGet]
     [RequirePermission("crm.opportunities", "view")]

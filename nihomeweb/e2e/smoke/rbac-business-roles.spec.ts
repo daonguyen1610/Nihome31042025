@@ -29,7 +29,9 @@ test.describe("Business role access verification", () => {
     // SALE should access leads
     await page.goto("/admin/leads");
     await expect(page.locator("text=/^403$/").first()).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: /lead|tiềm năng/i }).first()).toBeVisible();
+    await expect(
+      page.getByRole("tab", { name: /^(Lead|Leads|销售线索|リード)$/, selected: true }),
+    ).toBeVisible();
 
     // SALE should access opportunities
     await loginInBrowserAs(page, TEST_USERS.sale);

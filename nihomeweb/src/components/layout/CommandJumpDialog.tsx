@@ -17,6 +17,10 @@ export interface JumpNavEntry {
   label: string;
   groupLabel?: string;
   icon: LucideIcon;
+  /** Further addresses of the same page, so the breadcrumb can name it there too. */
+  also?: string[];
+  /** Names of the tabs inside the page, so search still finds them. */
+  keywords?: string;
 }
 
 /**
@@ -72,7 +76,9 @@ export function CommandJumpDialog({
 
   const grouped = useMemo(() => {
     const filtered = query.trim()
-      ? items.filter((item) => matchesAllTerms(`${item.label} ${item.groupLabel ?? ""}`, query))
+      ? items.filter((item) =>
+          matchesAllTerms(`${item.label} ${item.groupLabel ?? ""} ${item.keywords ?? ""}`, query),
+        )
       : items;
     const groups = new Map<string, JumpNavEntry[]>();
     for (const item of filtered) {

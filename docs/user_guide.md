@@ -82,7 +82,7 @@ Mọi phân hệ dùng chung một cấu trúc: **một Khách hàng (công ty h
 
 Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu. Hệ thống không ép mã gõ tay theo dạng `PJ-yyyy-nnnn`, vì quy ước mã có thể đổi: mã chỉ cần dài 2 đến 40 ký tự gồm chữ A-Z không dấu, số, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
 
-Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Sổ hợp đồng, Báo cáo dự án, Mẫu báo giá (định mức, đơn giá vật liệu và mẫu BOQ), Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền.
+Menu CRM có Quản lý Khách hàng, Khảo sát, Báo giá, Đấu thầu, Dự án, Hợp đồng, Phiếu khiếu nại, Báo cáo dự án và Hồ sơ năng lực. Mục Quản lý Khách hàng mở tab đầu tiên bạn có quyền xem theo thứ tự Khách hàng, Lead, Cơ hội. Mục Báo giá mở tab đầu tiên theo thứ tự Báo giá, Đơn giá.
 
 | Phân hệ | Phạm vi |
 |---|---|
@@ -219,7 +219,7 @@ Theo quyết định họp 31/10/2026, mỗi Dự án có một BOQ gốc; khi h
 | 31/10/2026 | Nhóm công việc xếp tab theo việc đã gắn hợp đồng hay chưa. Công việc cha tự tổng hợp từ công việc con, nhiều cấp. Một BOQ gốc mỗi dự án. Menu Thiết kế gọi là **Hồ Sơ Thiết Kế** | Người dùng; biên bản họp |
 | 08/11/2026 | Gửi IFC cho Cung ứng chỉ gồm nhận, xem, xác nhận; không phải duyệt thiết kế, không tự tạo mua sắm. Báo giá BOQ lấy dòng từ BOQ dự án đã duyệt | Chủ sản phẩm |
 | 09/11/2026 | NICON ủy quyền người đại diện chủ sản phẩm chốt quy tắc S-Curve (2.5.4) | NICON ủy quyền |
-| 13/11/2026 | Cung ứng upload BOQ trong nhóm công việc yêu cầu giá đầu vào; trang Mẫu báo giá → BOQ thành thư viện mẫu chỉ đọc | Triển khai |
+| 13/11/2026 | Cung ứng tải BOQ trong gói giá đầu vào. Thư viện BOQ chuyển sang chế độ chỉ đọc. | Triển khai |
 | 14/11/2026 | Chuyển BOQ dự thầu thành BOQ hợp đồng; hai nguồn giá đầu vào chung khung **Báo giá đầu vào**; thêm 4 mẫu BOQ | Triển khai |
 | 19/11/2026 | Cả phòng Cung ứng (trưởng phòng và nhân viên) xem được mọi báo giá của NICON; chỉ người được chọn duyệt mới duyệt được và nhận thông báo kèm link tới báo giá | Người dùng |
 | 05/12/2026 | Báo giá đầu ra đi qua hai bước: một thành viên phòng Kinh doanh kiểm tra (24 giờ), rồi một thành viên Ban Giám đốc phê duyệt (48 giờ); người gửi chọn từng người. Người lập, người gửi và người phụ trách báo giá không tự duyệt. Trả lại báo giá phải có lý do và người gửi nhận thông báo. Quyền Duyệt báo giá cũng cho gia hạn hiệu lực mọi báo giá. Báo giá đang chờ giữ chuỗi cũ. Thay quyết định 29–31/10/2026 về Trưởng phòng Cung ứng | Chủ sản phẩm |
@@ -558,7 +558,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 
 *Phần trên: BOQ dự án (file Excel)* cho cả công trình.
 
-1. Tải mẫu từ **Thư viện mẫu BOQ** (**Mẫu báo giá → BOQ**), điền khối lượng và đơn giá trong Excel. Giữ tên sheet và tiêu đề cột. Dòng không có khối lượng sẽ không thành dòng BOQ.
+1. Chọn và tải mẫu ngay trong hộp tải BOQ của Dự án hoặc gói giá đầu vào. Người có quyền xem đơn giá cũng có thể tải từ **CRM → Báo giá → Đơn giá → BOQ**. Điền khối lượng và đơn giá trong Excel, giữ tên sheet và tiêu đề cột. Dòng thiếu khối lượng không thành dòng BOQ. Khi chọn **Mẫu BOQ khác**, đọc hướng dẫn dưới ô chọn và dùng tệp của bạn. Lựa chọn này không có mẫu để tải.
    - Được xoá sheet, dòng tổng, các dòng phía trên tiêu đề, và cột không bắt buộc: đơn vị, quy cách, xuất xứ, kích thước, đo bóc, STT ở mẫu không đánh số hạng mục.
    - Không được xoá hay đổi tên cột tên hạng mục, khối lượng, đơn giá, thành tiền, và STT ở mẫu đánh số hạng mục. Sheet thiếu một trong các cột này không được đọc.
    - Được thêm dòng hạng mục vào giữa các dòng của mẫu (họp 12/12/2026). Dòng thêm cần STT là số nguyên như các dòng khác, hoặc dạng 1.1 kèm đơn vị tính, và công thức tổng của sheet phải cộng cả dòng đó; nếu tổng lệch với các dòng, file bị chặn như thường.
@@ -651,7 +651,7 @@ Trong thời gian nhắc bảo hành, quản lý dự án và người sở hữ
 
 #### Phiếu khiếu nại và bảo hành (PH-12)
 
-Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** ở nhóm **CRM** trên thanh bên, sau Sổ hợp đồng, hoặc tìm bằng ô **Tìm trang**. Danh sách có các tab trạng thái kèm số phiếu và tab **Chờ tôi** cho phiếu đang chờ bạn. Mỗi dòng cho thấy khách phản ánh gì, dự án và trạng thái; chấm đỏ báo phiếu cần bạn xử lý. Bấm một dòng để mở phiếu ở khung bên phải: dòng đầu khung nói bước tiếp theo và có nút để làm bước đó.
+Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** trong **CRM**, ngay sau mục **Hợp đồng**, hoặc tìm qua ô **Tìm trang**. Danh sách có các tab trạng thái kèm số phiếu và tab **Chờ tôi** cho phiếu đang chờ bạn. Mỗi dòng hiện nội dung phản ánh, dự án và trạng thái. Chấm đỏ báo phiếu cần bạn xử lý. Bấm một dòng để mở phiếu và xem bước tiếp theo.
 
 1. Mọi nhân viên bấm **Lập phiếu mới**: chọn dự án (khách hàng hiện theo dự án), loại **Khiếu nại** hoặc **Bảo hành**, ngày nhận, nội dung và ảnh PNG hoặc JPG. Người lập chỉ thấy phiếu mình lập. Thành viên đội dự án (người được cấp quyền xem phiếu của dự án, mặc định là mọi vai trò xem được dự án) thấy phiếu của dự án mình; Trưởng bộ phận Kinh doanh và Ban giám đốc thấy mọi phiếu. Quản trị viên cấp thêm quyền này ở **Phân quyền**.
 2. Ban giám đốc nhận thông báo, chọn phiếu rồi bấm **Giao người xử lý**. Danh sách chỉ có người giữ quyền **Xử lý phiếu khiếu nại**, không có người lập phiếu. Nếu danh sách trống, báo quản trị viên cấp quyền đó cho một vai trò.
@@ -821,6 +821,17 @@ flowchart LR
 
 Lưu khách hàng cá nhân và doanh nghiệp, nhiều người liên hệ cho mỗi khách, thông tin pháp lý (mã số thuế, địa chỉ, người đại diện). Khách hàng liên kết với Lead, Cơ hội, Báo giá, Hợp đồng và Dự án. Trạng thái: tiềm năng, đang giao dịch, đã ký, ngừng giao dịch. Trang chi tiết có tổng quan, người liên hệ, lịch sử chăm sóc (nhắc gọi lại, nhắc thăm) và các bản ghi liên quan.
 
+Chọn một trong năm **Nhóm khách hàng** để lọc nhanh. Số cạnh mỗi nhóm đếm khách bạn được xem sau khi áp dụng tìm kiếm và các bộ lọc khác. Khách tạm ngưng có nhãn **Ngưng** cạnh tên nhóm. Trong mục **Đang dùng**, **Xuất Excel** thêm cột nhóm và lấy mọi trang khớp bộ lọc.
+
+Hệ thống xếp khách theo điều kiện đầu tiên thỏa mãn trên các hồ sơ chưa lưu trữ, kể cả hồ sơ bạn cần quyền riêng để mở.
+
+1. **Đã ký hợp đồng** nếu có hợp đồng đầu ra Đã ký, Đang thực hiện hoặc Tạm dừng.
+2. **Hoàn thành dự án** nếu có dự án Hoàn thành.
+3. **Đã ký hợp đồng** nếu có hợp đồng đầu ra Đã quyết toán hoặc Đã thanh lý.
+4. **Có báo giá** nếu có báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn.
+5. **Có cơ hội** nếu có ít nhất một Cơ hội, kể cả đã Thua.
+6. **Chưa có cơ hội** trong các trường hợp còn lại.
+
 Để ngừng dùng một khách hàng, mở hồ sơ, bấm **Lưu trữ** và nhập lý do.
 Nếu khách còn việc đang mở hoặc còn hạn bảo hành, màn hình liệt kê các mục
 cần xử lý. Khách hàng đã lưu trữ rời danh sách Đang dùng, bản xuất, ô chọn
@@ -853,6 +864,8 @@ Tab **Tài liệu** của khách hàng tải được nhiều tệp một lần.
 Không xóa được khách hàng còn Cơ hội (tính cả cơ hội đã lưu trữ), Gói thầu, Hợp đồng hoặc Dự án độc lập; xử lý từng bản ghi đó trước (xem [3.4.7](#347-xóa-vĩnh-viễn)).
 
 #### 3.1.2 Lead
+
+Mở **CRM → Quản lý Khách hàng → Lead** để xem Lead trong phạm vi của bạn, gồm cả Lead chưa gắn khách hàng. Liên kết Lead từ danh bạ hoặc thông báo vẫn mở hồ sơ trong tab này.
 
 Ghi nhận lead theo nguồn (marketing, giới thiệu…), chọn nhân viên kinh doanh phụ trách trong danh sách (không chọn sẵn ai, kể cả khi tạo Lead từ liên hệ), lưu lịch sử tư vấn. Danh sách lọc theo nguồn, trạng thái, người phụ trách, phân khúc.
 
@@ -890,7 +903,13 @@ Trang chi tiết liệt kê các hợp đồng liên kết (với người có q
 - Người duyệt ở bước hiện tại thấy phiếu trong **Việc của tôi → Chờ tôi duyệt**, mở được cơ hội để xem và chọn **Duyệt**, **Trả lại** hoặc, ở bước cuối, **Dừng**. **Trả lại** cần lý do; phiếu về Nháp để người phụ trách sửa và gửi lại. **Dừng** cần lý do thua và ghi chú; cơ hội chuyển sang Thua.
 - Bước cuối được duyệt thì phiếu thành **Đã qua Cổng 1** và nút **Tạo Báo giá**, **Tạo hợp đồng** dùng được. Phiếu đang chờ duyệt hoặc đã duyệt chỉ để xem.
 
-**Báo giá từ Cơ hội.** Sau khi cơ hội qua Cổng 1, **Tạo Báo giá** có ở mọi giai đoạn đang mở (và ở Ký hợp đồng khi chưa có báo giá thắng). Tab **Báo giá** liệt kê báo giá của cơ hội: trạng thái, phiên bản, tổng tiền, báo giá thắng. Ở trang Báo giá, ô chọn Cơ hội tìm trên toàn bộ dữ liệu theo mã, tên, khách hàng, người phụ trách; không hiện Cơ hội Thua, Cơ hội chưa qua Cổng 1 và Cơ hội đã ký có báo giá thắng.
+Mở **Quản lý Khách hàng → Cơ hội** để tìm và thao tác trên các Cơ hội bạn có quyền xem. Trong chi tiết khách hàng, tab **Cơ hội** chỉ hiện Cơ hội của khách đó. Tab **Dự án / Báo giá / Hợp đồng** hiện ba loại hồ sơ theo quyền xem của bạn. Bạn vẫn có thể mở Cơ hội hoặc phiếu Cổng 1 từ liên kết đã nhận.
+
+**Báo giá từ Cơ hội.** Nút **Tạo Báo giá** điền khách hàng, dự án và Cơ hội đủ điều kiện. Tab **Báo giá** của Cơ hội liệt kê trạng thái, phiên bản, tổng tiền và báo giá thắng.
+
+**Báo giá từ danh sách Báo giá.** Chọn khách hàng trước. Để trống Dự án nếu muốn xem Cơ hội ở mọi dự án của khách. Form điền sẵn khi có đúng một Cơ hội đủ điều kiện. Nếu có nhiều, bạn tự chọn.
+
+Khi danh sách trống, mở phiếu Cổng 1 hoặc mở Cơ hội để gắn Dự án nếu form có liên kết. Nếu khách chưa có Cơ hội, bấm **Tạo Cơ hội mới** hoặc xin quyền Quản lý Cơ hội. Nếu form báo ngoài phạm vi, hãy đổi bộ lọc hoặc chọn khách hàng khác.
 
 **Thiết kế trước hợp đồng.** Kinh doanh có thể gắn Dự án của cùng khách hàng khi tạo/sửa Cơ hội.
 
@@ -933,9 +952,9 @@ Admin đặt biên tối thiểu ở **Cài đặt → Ngưỡng biên lợi nhu
 2. Hệ thống tự tính tổng đơn giá trên m². Chỉ bảng loại Suất đầu tư dùng được cho phương thức này.
 3. Muốn ghi đè giá phải có quyền và nhập lý do bằng tiếng Việt; lý do hiện trong các phiên bản và file Excel.
 
-Nếu chưa có bảng đơn giá nào đang áp dụng, form hiển thị ba bước thiết lập và liên kết tới trang **Mẫu báo giá → Suất đầu tư**; trang đó có nút quay lại đúng báo giá cho đến khi phiên bản được duyệt. Người không có quyền sẽ được hướng dẫn liên hệ QS hoặc trưởng phòng kinh doanh.
+Nếu chưa có bảng đơn giá nào đang áp dụng, form hiển thị ba bước thiết lập và liên kết tới **Báo giá → Đơn giá → Suất đầu tư**. Nút quay lại mở đúng báo giá đang làm. Người thiếu quyền được hướng dẫn liên hệ QS hoặc trưởng phòng kinh doanh.
 
-**Lập bảng Suất đầu tư** (**Mẫu báo giá → Suất đầu tư**):
+**Lập bảng Suất đầu tư** từ **Báo giá → Đơn giá → Suất đầu tư**.
 
 1. Tạo phiên bản Nháp.
 2. **Tải biểu mẫu Excel**, điền sheet **Entry**, giữ tên và thứ tự cột: mã/tên vật tư, đơn vị, định mức/m², đơn giá, % hao hụt. File có sẵn định dạng số, công thức thành tiền và sheet hướng dẫn; không cần xóa ví dụ hay đổi sang CSV.
@@ -958,7 +977,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 - Dự án chưa có BOQ đã duyệt: khung hiện liên kết tới trang dự án.
 - Báo giá cũ lập từ bảng đơn giá hoặc dòng gõ tay vẫn xem được, nhưng phải áp dụng BOQ dự án trước khi lưu hoặc gửi duyệt lại.
 
-**Mẫu báo giá → BOQ** là thư viện chỉ đọc các mẫu BOQ theo định dạng của khách. Mỗi mẫu là một thư mục, mỗi sheet là một mục con; chọn sheet để xem nhóm, hạng mục, dòng tổng. **Tải mẫu Excel** trả về đúng file mẫu. Trang không có phiên bản hay nhập liệu. Cung ứng và Trưởng phòng Cung ứng mở được trang này. Các màn hình bảng đơn giá BOQ cũ không còn trên menu; dữ liệu cũ vẫn giữ.
+**Báo giá → Đơn giá → BOQ** là thư viện chỉ đọc các mẫu BOQ theo định dạng của khách. Người có quyền xem đơn giá có thể mở từng mẫu và chọn sheet để xem nhóm, hạng mục và dòng tổng. **Tải mẫu Excel** tải tệp của mẫu đang chọn.
 
 **Gửi khách.** Chọn **Gửi khách**, kiểm tra hoặc nhập email khách, xem tiêu đề và nội dung, rồi gửi. Email có dòng giá, tổng tiền và đính kèm file Excel báo giá. Sửa tiêu đề/nội dung cần quyền quản lý báo giá; gửi cần quyền gửi báo giá. Báo giá còn hiệu lực đến hết ngày ghi ở **Hạn hiệu lực** (24:00 theo múi giờ cài đặt); từ ngày hôm sau, báo giá chưa được khách duyệt không gửi khách và không gắn vào hợp đồng được.
 
@@ -987,6 +1006,7 @@ Báo giá không xóa thẳng được: xem [Lưu trữ hồ sơ Kinh doanh](#31
 - Mặc định có 7 dòng chuẩn; bản vẽ dự thầu là tùy chọn. Có thể thêm dòng riêng cho gói thầu, đặt dòng nào bắt buộc theo thư mời, hoặc đánh dấu dòng tùy chọn **Không áp dụng** kèm lý do. Chỉ xóa được dòng riêng còn trống; dòng chuẩn giữ lại để đối chiếu.
 - Người có quyền quản lý đấu thầu giao từng dòng cho một người dùng đang hoạt động có quyền đấu thầu, đặt hạn nội bộ từ hôm nay đến ngày nộp. Người được giao nhận thông báo (lưu lại cùng người không gửi thông báo trùng).
 - Dòng **Hồ sơ năng lực** phải chọn tài liệu có sẵn trong thư viện **Hồ sơ năng lực** dùng chung. Dòng riêng của dự án (BOQ, biện pháp thi công, bản vẽ dự thầu) thì tải tệp trực tiếp.
+- Khi tạo hồ sơ năng lực, tải nhanh hoặc thay tệp, hệ thống kiểm tra giới hạn hiện hành cho từng tệp. Quản trị viên đặt mức từ 1 đến 100 MB trong **Cài đặt**. Nếu tệp quá lớn, hãy nén hoặc tách tệp rồi thử lại sau khi giảm dung lượng, hoặc nhờ quản trị viên tăng giới hạn.
 - Chỉ đánh dấu **Xong** hoặc **Đã nộp** khi đã có bằng chứng. Người đánh dấu Đã nộp phải khác người làm dòng đó. Tệp xem trước ngay trong trang; mọi lần thay tệp đều giữ trong lịch sử.
 - Khung **Mức độ sẵn sàng** liệt kê từng điều kiện còn chặn và cách xử lý.
 
@@ -1021,6 +1041,8 @@ Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, tính 
 
 #### 3.1.6 Khảo sát
 
+Danh sách, chi tiết, tệp PDF và bản xuất hiện tên dự án và tên khách hàng của phiếu. Ai xem được phiếu đều thấy hai tên. Tên khách hàng là đường dẫn khi bạn mở được hồ sơ khách đó.
+
 Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video ngay trong ứng dụng, tải tệp, ghi chú kỹ thuật, thời điểm và tọa độ. Ghi nhận **Đã khảo sát** cần ít nhất một ảnh hoặc video hiện trường trên phiếu (tệp PDF không đủ); ảnh hoặc video cuối cùng của phiếu đã khảo sát không xóa được, hãy mở lại phiếu trước. Khi Cổng 1 của Cơ hội đã duyệt, phiếu đã khảo sát không mở lại và không đổi sang Cơ hội khác được. Tab **Điều kiện** ghi lộ giới, cao độ, tình trạng hạ tầng bằng form hoặc nhập file (tất cả hoặc không). Mỗi điều kiện hiện thành một thẻ gọn ghi tên, tình trạng và giá trị; bấm vào thẻ để xem mô tả và ghi chú, bấm nút bút chì để sửa thẻ đó (có Lưu, Hủy và Xoá), và **Thêm điều kiện** mở một thẻ trống. Bề rộng lối vào và Cao độ nền luôn có trên phiếu: lưu một điều kiện khác thì hai dòng này tự thêm ở trạng thái Chưa biết để bạn điền sau. Bấm **Tải mẫu Excel**: mẫu có sáu cột (Điều kiện, Tình trạng, Giá trị, Đơn vị, Mô tả, Ghi chú) và sẵn các dòng cần ghi; Điều kiện, Tình trạng và Đơn vị chọn từ danh sách, danh sách hạ tầng theo cấu hình của quản trị. Điền xong bấm **Nhập từ Excel**, các điều kiện đang có của khảo sát được thay bằng nội dung tệp. Lỗi được chỉ rõ dòng và cột của tệp Excel. File CSV UTF-8 vẫn nhập được. Bề rộng lối vào và cao độ nền tính bằng mét. File PDF khảo sát gồm mọi điều kiện đã ghi.
 
 - Quyền: có quyền xem khảo sát và quyền quản lý khảo sát riêng. Mặc định Kinh doanh có cả hai, PM chỉ xem.
@@ -1032,11 +1054,11 @@ Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video 
 
 #### 3.1.7 Hợp đồng
 
-**Sổ hợp đồng** (**CRM → Sổ hợp đồng**) là nơi duy nhất để tạo, sửa, chuyển trạng thái, đính kèm tài liệu và phụ lục, và xóa hợp đồng. Màn hình Tài chính không tạo bản hợp đồng thứ hai: **Theo dõi phải thu** lọc hợp đồng đầu ra (Upstream, với khách hàng), **Theo dõi phải trả** lọc hợp đồng đầu vào (Downstream, với nhà cung cấp/thầu phụ).
+Mở **CRM → Hợp đồng** để tạo, sửa, chuyển trạng thái, thêm tài liệu và phụ lục hoặc xóa hợp đồng. Trong Tài chính, **Theo dõi phải thu** lọc hợp đồng đầu ra với khách hàng, còn **Theo dõi phải trả** lọc hợp đồng đầu vào với nhà cung cấp hoặc thầu phụ.
 
 **Tạo hợp đồng**
 
-1. Chọn **Tạo hợp đồng** từ Cơ hội, từ báo giá đã duyệt, hoặc tạo mới trong Sổ hợp đồng.
+1. Chọn **Tạo hợp đồng** từ Cơ hội, từ báo giá đã duyệt hoặc từ danh sách hợp đồng.
 2. Số hợp đồng được đề xuất theo dạng `HD-YYYY-NNNN`. Có thể sửa theo quy ước bên ngoài (duy nhất, tối đa 40 ký tự). Nếu giữ số đề xuất, số chính thức được cấp khi lưu nên có thể nhảy nếu có người vừa tạo hợp đồng khác.
 3. Chọn Dự án của cùng khách hàng. Hợp đồng tạo từ Cơ hội hoặc báo giá dùng dự án của nguồn. Khách chỉ có một dự án thì hệ thống tự chọn; không có hoặc có nhiều dự án thì phải chọn. Chưa có dự án phù hợp thì chọn **Tạo dự án mới** dưới ô dự án (cần quyền quản lý dự án). Chọn xong, form hiện **Thông tin công trình** mới nhất của dự án (địa chỉ, loại hình Xây mới/Cải tạo, ngành nghề kinh doanh, diện tích; cần quyền xem Dự án), không phải nhập lại. Còn thiếu gì thì bấm **Bổ sung ở trang Dự án**: trang Dự án mở ở tab mới, bản nháp hợp đồng vẫn giữ nguyên. Lĩnh vực đã bị tắt trong danh mục vẫn hiện đúng tên. Tab **Thông tin** của hợp đồng cũng hiện mục này.
    Loại hợp đồng có: Thiết kế, Thi công, Thiết kế và Thi công, Tư vấn, Xin phép, Thiết kế - Xin phép, Thi công - Xin phép, Thiết kế - Xin phép - Thi công, Cung ứng, Thầu phụ.
@@ -1120,7 +1142,11 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 
 Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán hoặc Đã thanh lý; không cần chờ hết hạn, và một hợp đồng có thể có nhiều lần tiếp nối. Chọn Tái ký hoặc Kinh doanh mới, nhập lý do (1–2,000 ký tự). Cơ hội tiếp nối bắt đầu ở Tiếp cận. Hợp đồng mới không chép ngày ký, thanh toán, VO, QS, tệp đã ký, email nhắc hay lịch sử chăm sóc của hợp đồng cũ, và không dùng lại ngầm báo giá cũ. Hợp đồng mới giữ khách hàng của hợp đồng nguồn. Nếu khách đã lưu trữ, khôi phục khách trước. Chọn dự án của khách đó hoặc tạo mới. Hợp đồng mới là Bản nháp riêng; hợp đồng nguồn không đổi. Nếu nguồn thay đổi trước khi lưu, dùng **Cập nhật hợp đồng nguồn** rồi lưu lại; dữ liệu đã nhập vẫn giữ. Cơ hội Thua không tạo được hợp đồng; khách quay lại thì tạo Cơ hội mới. Hợp đồng và Cơ hội tiếp nối không xóa vĩnh viễn được. Đổi điều khoản của hợp đồng đang có thì dùng phụ lục. Nếu Cơ hội đến từ gói thầu trúng, mục Nguồn của hợp đồng hiện mã và tên gói thầu.
 
-**Danh sách và tổng hợp.** Sổ hợp đồng lọc theo dự án, khách hàng, trạng thái, chiều, loại, khoảng ngày ký, khoảng giá trị; sắp theo số, ngày ký, ngày kết thúc, giá trị, cập nhật cuối. **Xuất Excel** gồm mọi dòng khớp bộ lọc trên tất cả các trang, ngày luôn dạng dd/mm/yyyy dù giao diện đang ở ngôn ngữ nào, kèm bốn cột thông tin công trình của dự án (địa chỉ, loại hình, ngành nghề, diện tích) với dự án bạn được xem. Trang Dự án hiện giá trị hiện tại của hợp đồng đầu ra và đầu vào (không tính hợp đồng hủy, có cộng VO đã duyệt) và tiến độ thanh toán (tiền đợt đã thanh toán / tổng tiền các đợt), bấm vào để xem chi tiết. Xem tổng hợp theo quyền dự án; mở chi tiết hợp đồng cần thêm quyền hợp đồng.
+**Giai đoạn và bộ lọc.** Danh sách và chi tiết hiện giai đoạn cạnh trạng thái. Chọn giai đoạn trên danh sách hoặc dùng mục **Đã hủy**. Mở bộ lọc để chọn trạng thái chi tiết. Hợp đồng đã quyết toán hiện **Hoàn thành và bảo hành** với hợp đồng đầu ra, **Hoàn thành** với hợp đồng đầu vào. Ngày hết bảo hành chỉ hiện trên hợp đồng đầu ra có thi công, đã quyết toán hoặc thanh lý, mà Cổng 6 của dự án đã nghiệm thu. Hợp đồng thi công đã quyết toán chưa qua cổng hiện **Chưa bắt đầu bảo hành**. Hợp đồng không thi công (thiết kế, xin phép, tư vấn, cung ứng) đã quyết toán hiện **Không áp dụng**.
+
+**Tài liệu.** Người có quyền quản lý hợp đồng trong phạm vi được giao có thể chọn nhiều tệp ở mọi trạng thái. Mỗi lượt tải dùng chung một loại tệp, mặc định **Tài liệu bổ sung**. Nếu bạn bấm **Đánh dấu Đã ký** khi chưa có bản scan đã ký, tab **Tài liệu** mở với loại **Bản scan hợp đồng đã ký** được chọn sẵn. Chọn đúng loại cho bản scan đã ký, HD-04 hoặc HD-05. Hệ thống nhận PDF, DOC, DOCX, XLS, XLSX, PNG, JPG và JPEG theo dung lượng tối đa trong Cài đặt. Nếu một tệp lỗi, bấm **Thử lại** cạnh tên tệp. Danh sách phụ lục hiện trạng thái và mở đúng hồ sơ trong tab **Phụ lục**.
+
+**Xuất và tổng hợp.** Danh sách còn lọc theo dự án, khách hàng, chiều, loại, khoảng ngày ký và khoảng giá trị. Có thể sắp theo số hợp đồng, ngày ký, ngày kết thúc, giá trị hoặc lần cập nhật cuối. **Xuất Excel** gồm mọi dòng khớp bộ lọc trên tất cả các trang. Bản xuất có ngày dạng dd/mm/yyyy và bốn cột thông tin công trình (địa chỉ, loại hình, ngành nghề, diện tích) nếu bạn được xem dự án. Trang Dự án hiện giá trị theo chiều hợp đồng, cộng phần điều chỉnh của phụ lục đã duyệt và bỏ hợp đồng đã hủy. Tiến độ thanh toán là số tiền đã thanh toán chia cho tổng tiền các đợt. Để mở hồ sơ từ trang Dự án, cần quyền xem hợp đồng.
 
 **Kế toán** chỉnh lịch thu/chi, kế toán phụ trách, trạng thái đề nghị và ngày thu/chi thực tế. Không sửa được thông tin chính, trạng thái pháp lý, tài liệu, VO, trừ khi có thêm quyền CRM tương ứng.
 
@@ -2656,7 +2682,7 @@ stateDiagram-v2
   state "Bút toán điều chỉnh: người<br/>lập, người gửi, kế toán<br/>phụ trách không tự duyệt" as BuTru
 ```
 
-Hợp đồng là một bản ghi duy nhất trong **Sổ hợp đồng** ([3.1.7](#317-hợp-đồng)). Tài chính chỉ lọc và theo dõi; bấm một dòng sẽ mở đúng hợp đồng đó, có nút quay lại danh sách đã lọc.
+Hồ sơ gốc nằm ở **CRM → Hợp đồng** ([3.1.7](#317-hợp-đồng)). Bấm một dòng trong Tài chính để mở hồ sơ. Nút quay lại mở danh sách đã lọc.
 
 #### 3.6.1 Theo dõi phải thu
 

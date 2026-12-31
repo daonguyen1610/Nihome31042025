@@ -56,13 +56,8 @@ public class OpportunityService(
 
         if (quoteEligibleOnly)
         {
-            query = query.Where(opportunity =>
-                opportunity.Stage != OpportunityStage.Lost &&
-                (opportunity.Stage != OpportunityStage.Won || opportunity.WonQuoteId == null) &&
-                // Cổng 1: before Proposal, only an opportunity whose assessment is approved can be quoted.
-                (opportunity.Stage != OpportunityStage.Prospecting && opportunity.Stage != OpportunityStage.Qualification ||
-                    db.OpportunityAssessments.Any(a => a.OpportunityId == opportunity.Id &&
-                        a.Status == OpportunityAssessmentStatus.Approved)));
+            var eligibleIds = QuoteService.EligibleOpportunityIds(db);
+            query = query.Where(opportunity => eligibleIds.Contains(opportunity.Id));
         }
 
         // Quick views show what each would hold, so count before applying the chosen one.

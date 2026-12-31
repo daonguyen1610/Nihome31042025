@@ -148,7 +148,13 @@ test("the PM turns a tender BOQ approved after signing into the contract BOQ, th
   const upload = page.getByRole("dialog");
   await expect(upload.getByLabel("Upstream contract")).toHaveValue(String(contract.id));
   const downloading = page.waitForEvent("download");
+  const source = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith(
+      `/operational-projects/${projectId}/procurement/boq-templates/PCCC-CAN-HO/file`,
+    ),
+  );
   await upload.getByTestId("boq-workbook-template-download").click();
+  expect((await source).ok()).toBeTruthy();
   const template = await (await downloading).path();
   await upload.getByLabel("Completed BOQ file").setInputFiles({
     name: "boq-hop-dong-dieu-chinh.xlsx",

@@ -215,9 +215,33 @@ export interface QuoteVersionsResponse {
   versions: QuoteVersionResponse[];
 }
 
+export interface QuotePickerOption {
+  id: number;
+  name: string;
+  code?: string | null;
+}
+
+export interface QuoteCreationOptions {
+  customers: QuotePickerOption[];
+  projects: QuotePickerOption[];
+  opportunities: {
+    id: number;
+    name: string;
+    projectId: number;
+    projectName: string;
+    projectCode: string;
+  }[];
+  customer?: QuotePickerOption | null;
+  emptyReason?: "scope" | "gateRequired" | "projectRequired" | "noOpportunity" | null;
+  blockers?: QuotePickerOption[] | null;
+  canCreateOpportunity: boolean;
+}
+
 export interface CreateQuoteRequest {
   draftOnly?: boolean;
   opportunityId: number;
+  customerId?: number;
+  operationalProjectId?: number;
   ownerUserId?: number | null;
   inputPriceOfferId?: number | null;
   method?: QuoteMethod;

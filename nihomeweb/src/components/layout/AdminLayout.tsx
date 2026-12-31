@@ -41,7 +41,6 @@ import {
   ConciergeBell,
   UserPlus,
   UserRound,
-  Target,
   FileSpreadsheet,
   KeyRound,
   ClipboardList,
@@ -115,6 +114,8 @@ type NavItem = {
   section?: FinanceSectionId;
   /** Further addresses that keep this entry active. */
   also?: string[];
+  /** Tabs inside the page, as [permission, name], for page search. */
+  tabs?: [string, string][];
   /** Hide this entry when the user already has a role-specific entry for the same route. */
   hideWhen?: readonly string[];
 };
@@ -133,8 +134,11 @@ function matchesNavRoute(to: string, pathname: string, search: string, end = fal
   );
 }
 
-const matchesNavItem = (item: NavItem, pathname: string, search: string) =>
-  [item.to, ...(item.also ?? [])].some((to) => matchesNavRoute(to, pathname, search, item.end));
+const matchesNavItem = (
+  item: Pick<NavItem, "to" | "also" | "end">,
+  pathname: string,
+  search: string,
+) => [item.to, ...(item.also ?? [])].some((to) => matchesNavRoute(to, pathname, search, item.end));
 
 /** Distinct jewel-toned icon colors for each module group on the deep navy sidebar. */
 const GROUP_ICON_COLOR: Record<string, string> = {
@@ -274,31 +278,21 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         label: t("nav.crm"),
         icon: UserPlus,
         items: [
-          // The order NICON works in (feedback row 31): customer, project, lead, opportunity,
-          // survey, quote, tender, contract, then reports and reference material.
           {
             to: "/admin/customers",
+            also: [
+              "/admin/customers?tab=leads",
+              "/admin/customers?tab=opportunities",
+              "/admin/leads",
+              "/admin/opportunities",
+            ],
+            tabs: [
+              [ADMIN_PERMS.leads, t("customers.tabs.leads")],
+              [ADMIN_PERMS.opportunities, t("nav.opportunities")],
+            ],
             label: t("nav.customers"),
             icon: UserRound,
-            permission: ADMIN_PERMS.customers,
-          },
-          {
-            to: "/admin/operational-projects",
-            label: t("nav.operationalProjects"),
-            icon: BriefcaseBusiness,
-            permission: ADMIN_PERMS.operationalProjects,
-          },
-          {
-            to: "/admin/leads",
-            label: t("nav.leads"),
-            icon: UserPlus,
-            permission: ADMIN_PERMS.leads,
-          },
-          {
-            to: "/admin/opportunities",
-            label: t("nav.opportunities"),
-            icon: Target,
-            permission: ADMIN_PERMS.opportunities,
+            permission: [ADMIN_PERMS.customers, ADMIN_PERMS.leads, ADMIN_PERMS.opportunities],
           },
           {
             to: "/admin/surveys",
@@ -308,9 +302,14 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           },
           {
             to: "/admin/quotes",
+            also: ["/admin/material-rates"],
+            tabs: [
+              [ADMIN_PERMS.materialRates, t("materialRates.tabs.rates")],
+              [ADMIN_PERMS.materialRates, t("nav.materialRates")],
+            ],
             label: t("nav.quotes"),
             icon: FileSpreadsheet,
-            permission: ADMIN_PERMS.quotes,
+            permission: [ADMIN_PERMS.quotes, ADMIN_PERMS.materialRates],
           },
           {
             to: "/admin/tenders",
@@ -319,8 +318,14 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             permission: ADMIN_PERMS.tenders,
           },
           {
+            to: "/admin/operational-projects",
+            label: t("nav.operationalProjects"),
+            icon: BriefcaseBusiness,
+            permission: ADMIN_PERMS.operationalProjects,
+          },
+          {
             to: "/admin/contracts",
-            label: t("nav.contracts"),
+            label: t("nav.crmContracts"),
             icon: FileText,
             permission: ADMIN_PERMS.contracts,
           },
@@ -335,12 +340,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("nav.projectReports"),
             icon: ChartNoAxesCombined,
             permission: ADMIN_PERMS.projectReports,
-          },
-          {
-            to: "/admin/material-rates",
-            label: t("nav.materialRates"),
-            icon: Database,
-            permission: ADMIN_PERMS.materialRates,
           },
           {
             to: "/admin/capability-documents",
@@ -801,7 +800,9 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           const resolved = g.items.flatMap((it) => {
             if (!it.section) return [it];
             const [first, ...rest] = permittedTabs(it.section, (code) => permissions.has(code));
-            return first ? [{ ...it, to: first.to, also: rest.map((tab) => tab.to) }] : [];
+            return first
+              ? [{ ...it, to: first.to, also: [...(it.also ?? []), ...rest.map((tab) => tab.to)] }]
+              : [];
           });
           const items = resolved.filter((it) => {
             const scopedFinanceReader =
@@ -932,11 +933,31 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
     for (const g of groups) {
       for (const it of g.items) {
-        all.push({ to: it.to, label: it.label, groupLabel: g.label, icon: it.icon });
+        const keywords = it.tabs
+          ?.filter(([code]) => permissions.has(code))
+          .map(([, name]) => name)
+          .join(" ");
+        all.push({
+          to: it.to,
+          also: it.also,
+          keywords,
+          label: it.label,
+          groupLabel: g.label,
+          icon: it.icon,
+        });
       }
     }
     return all;
-  }, [dashboardItem, notificationsItem, workPackagesItem, myWorkItem, hrRequestsItem, groups, t]);
+  }, [
+    dashboardItem,
+    notificationsItem,
+    workPackagesItem,
+    myWorkItem,
+    hrRequestsItem,
+    groups,
+    permissions,
+    t,
+  ]);
 
   const breadcrumb = useMemo(() => {
     const crumbs: { label: string; to?: string }[] = [

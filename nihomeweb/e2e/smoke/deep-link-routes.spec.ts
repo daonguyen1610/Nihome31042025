@@ -2,6 +2,37 @@ import { expect } from "@playwright/test";
 import { test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 
+test("legacy rates and BOQ links open the Rates tab and keep the quote return path", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  await page.goto("/admin/quotes");
+  const quoteTab = page.getByRole("tab", { name: "Quotes", exact: true, selected: true });
+  await quoteTab.press("ArrowRight");
+  const ratesTab = page.getByRole("tab", { name: "Rates", selected: true });
+  await expect(ratesTab).toBeFocused();
+  await expect(page.getByRole("tabpanel", { name: "Rates" })).toBeVisible();
+
+  await page.goto("/admin/material-rates");
+  await expect(page.getByTestId("material-rates-page")).toBeVisible();
+  // The tab has no menu entry of its own; the breadcrumb still names Quotes.
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(
+    /Báo giá|Quotes|报价|見積/,
+  );
+
+  const returnTo = "/admin/quotes?create=1&opportunityId=7";
+  await page.goto(`/admin/material-rates/investment?returnTo=${encodeURIComponent(returnTo)}`);
+  const backToQuote = page.getByTestId("material-rates-quote-return").getByRole("link");
+  await expect(backToQuote).toHaveAttribute("href", returnTo);
+  await page.getByRole("link", { name: "BOQ", exact: true }).click();
+  await expect(page.getByTestId("boq-library")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Rates", selected: true })).toBeVisible();
+  await page.getByRole("link", { name: "Investment rate", exact: true }).click();
+  await expect(backToQuote).toHaveAttribute("href", returnTo);
+});
+
 /**
  * Notification links use path form — /admin/leads/{id}, /admin/opportunities/{id},
  * /admin/roles/{id} — but App.tsx declared no matching routes, so every one of
@@ -49,6 +80,12 @@ test.describe("notification deep links", () => {
 
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("dialog")).toContainText(opp.name, { timeout: 15_000 });
+
+    await page.goto(`/admin/opportunities/${opp.id}?tab=assessment`);
+    await expect(page.getByTestId("opportunity-assessment-tab")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   test("the ?open= form still works alongside the route", async ({

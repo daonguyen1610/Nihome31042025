@@ -14,14 +14,14 @@ export function useBusinessFileCheck(kind: UploadLimitKind) {
   const { t, lang } = useI18n();
   const limitMb = useUploadLimit(kind);
   const problemFor = useCallback(
-    (file: File): string | null => {
-      const problem = businessFileProblem(file, limitMb);
+    (file: File, maxMb = limitMb): string | null => {
+      const problem = businessFileProblem(file, maxMb);
       if (!problem) return null;
       if (problem.code === "tooLarge")
-        return t("designFiles.tooLarge", {
+        return t("designFiles.tooLargeAskAdmin", {
           name: file.name,
           size: formatNumber(problem.sizeMb, lang, { maximumFractionDigits: 1 }),
-          max: limitMb,
+          max: maxMb,
         });
       if (problem.code === "empty") return t("designFiles.empty", { name: file.name });
       return t("designFiles.unsupported", { name: file.name });

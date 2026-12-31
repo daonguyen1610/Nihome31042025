@@ -18,6 +18,33 @@ const { archiveFailureLine, extractDownloadError, extractApiError, getUiError } 
 
 const failure = (data) => ({ response: { status: 409, data }, message: "HTTP 409" });
 
+test("a business file size rejection gives the server's limit in all four languages", async () => {
+  const seed = JSON.parse(
+    await readFile(
+      new URL("../../nihomebackend/Data/Seeds/i18n/design-projects.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const error = {
+    response: {
+      status: 400,
+      data: {
+        code: "BUSINESS_FILE_TOO_LARGE",
+        message: "Fallback",
+        params: { name: "insurance.pdf", size: "30.3", max: 20 },
+      },
+    },
+  };
+  for (const lang of ["vi", "en", "zh", "ja"]) {
+    const message = getUiError(error, (key, params) => {
+      const template = seed.find((entry) => entry.key === key)?.[lang] ?? key;
+      return template.replace(/\{(\w+)\}/g, (_, name) => params[name]);
+    });
+    assert.match(message, /insurance\.pdf/);
+    assert.match(message, /20 MB/);
+  }
+});
+
 test("construction progress refusals use the site manager guidance", () => {
   const data = { code: "CONSTRUCTION_PROGRESS_REPORTER_ONLY", message: "Server reason" };
   assert.equal(

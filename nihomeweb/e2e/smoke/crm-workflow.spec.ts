@@ -17,7 +17,6 @@ test.describe("CRM workflow navigation", () => {
     page.on("pageerror", (err) => jsErrors.push(err.message));
 
     const crmPages = [
-      { path: "/admin/leads", heading: /lead|tiềm năng|潜在客户|リード/i },
       { path: "/admin/customers", heading: /khách hàng|customer|客户|顧客/i },
       { path: "/admin/opportunities", heading: /cơ hội|opportunit|商机|案件/i },
       { path: "/admin/quotes", heading: /báo giá|quote|报价|見積/i },
@@ -40,7 +39,9 @@ test.describe("CRM workflow navigation", () => {
 
     await page.goto("/admin/leads", { waitUntil: "networkidle" });
 
-    await expect(page.getByRole("heading", { name: /lead|tiềm năng/i }).first()).toBeVisible();
+    await expect(
+      page.getByRole("tab", { name: /^(Lead|Leads|销售线索|リード)$/, selected: true }),
+    ).toBeVisible();
 
     // Search/filter should be present
     await expect(
@@ -53,7 +54,7 @@ test.describe("CRM workflow navigation", () => {
     expect(jsErrors).toHaveLength(0);
   });
 
-  test("Opportunities page shows kanban or list view", async ({ page }) => {
+  test("Opportunities page shows the list view", async ({ page }) => {
     const jsErrors: string[] = [];
     page.on("pageerror", (err) => jsErrors.push(err.message));
 
@@ -61,27 +62,9 @@ test.describe("CRM workflow navigation", () => {
 
     await expect(page.getByRole("heading", { name: /cơ hội|opportunit/i }).first()).toBeVisible();
 
-    // Either kanban board columns or table should be visible
-    const hasKanban = await page
-      .locator("[data-kanban], [class*='kanban'], [class*='board']")
-      .first()
-      .isVisible()
-      .catch(() => false);
-    const hasTable = await page
-      .locator("table")
-      .first()
-      .isVisible()
-      .catch(() => false);
-    const hasList = await page
-      .locator("[role='list'], [class*='list']")
-      .first()
-      .isVisible()
-      .catch(() => false);
-
-    expect(
-      hasKanban || hasTable || hasList,
-      "Opportunities should show kanban, table, or list view",
-    ).toBe(true);
+    await expect(
+      page.locator("main").getByRole("table", { name: /^(Cơ hội|Opportunities|商机|商談)$/i }),
+    ).toBeVisible();
 
     expect(jsErrors).toHaveLength(0);
   });
@@ -129,38 +112,46 @@ test.describe("CRM workflow navigation", () => {
     await page.goto("/admin", { waitUntil: "networkidle" });
 
     // Find and click CRM menu button in sidebar
-    const crmMenuButton = page.getByRole("button", { name: /crm/i });
-    await crmMenuButton.click();
+    const crmMenuButton = page.locator('button[aria-controls="admin-nav-group-crm"]');
+    await expect(crmMenuButton).toBeVisible();
+    if ((await crmMenuButton.getAttribute("aria-expanded")) === "false") {
+      await crmMenuButton.click();
+    }
 
     // CRM submenu should expand
     const crmLinks = page.locator("#admin-nav-group-crm a");
-    await expect(crmLinks).toHaveCount(13);
+    await expect(crmLinks).toHaveCount(10);
     await expect(page.locator('#admin-nav-group-crm a[href="/admin/work-packages"]')).toHaveCount(
       0,
     );
     await expect
       .poll(async () =>
         crmLinks.evaluateAll((links) =>
-          links.slice(0, 4).map((link) => new URL((link as HTMLAnchorElement).href).pathname),
+          links.slice(0, 7).map((link) => new URL((link as HTMLAnchorElement).href).pathname),
         ),
       )
       // The department overview opens the group (#952), then NICON's working order (row 31).
       .toEqual([
         "/admin/overview/crm",
         "/admin/customers",
+        "/admin/surveys",
+        "/admin/quotes",
+        "/admin/tenders",
         "/admin/operational-projects",
-        "/admin/leads",
+        "/admin/contracts",
       ]);
     // Scope to the sidebar group: the dashboard also links to these lists (sales funnel).
     const crmGroup = page.locator("#admin-nav-group-crm");
-    await expect(crmGroup.getByRole("link", { name: /lead|tiềm năng/i })).toBeVisible();
+    await expect(crmGroup.locator('a[href="/admin/leads"]')).toHaveCount(0);
     await expect(crmGroup.getByRole("link", { name: /khách hàng|customer/i })).toBeVisible();
-    await expect(crmGroup.getByRole("link", { name: /cơ hội|opportunit/i })).toBeVisible();
+    await expect(crmGroup.locator('a[href="/admin/opportunities"]')).toHaveCount(0);
     await expect(crmGroup.getByRole("link", { name: /^(báo giá|quotes)$/i })).toBeVisible();
     await expect(
       crmGroup.getByRole("link", { name: /^(mẫu báo giá|quote templates)$/i }),
+    ).toHaveCount(0);
+    await expect(
+      crmGroup.getByRole("link", { name: /^(Hợp đồng|Contracts|合同|契約)$/i }),
     ).toBeVisible();
-    await expect(crmGroup.getByRole("link", { name: /hợp đồng|contract/i })).toBeVisible();
 
     expect(jsErrors).toHaveLength(0);
   });

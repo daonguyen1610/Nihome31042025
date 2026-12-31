@@ -214,7 +214,7 @@ export const contractsApi = {
   uploadContractAttachment: (
     contractId: number,
     file: File,
-    kind: ContractAttachmentKind,
+    kind: ContractAttachmentKind = "Supporting",
     label?: string,
   ) => {
     const form = new FormData();

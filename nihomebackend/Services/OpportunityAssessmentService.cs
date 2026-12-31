@@ -292,6 +292,13 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         InChain(await db.OpportunityAssessments.AsNoTracking().Where(a => a.OpportunityId == opportunityId)
             .Select(a => a.StepsJson).FirstOrDefaultAsync(ct), userId);
 
+    internal async Task<bool> CanReadAcrossOwnersAsync(
+        int userId, int opportunityId, IProjectAccessService projectAccess, CancellationToken ct) =>
+        await permissions.HasAsync(userId, "crm.opportunities.view.all", ct)
+        || await IsReviewerAsync(opportunityId, userId, ct)
+        || await projectAccess.ReachesDelegatedRecordAsync(userId, entry =>
+            entry.Item.Source == PendingApprovalSources.OpportunityAssessment && entry.Key == opportunityId, ct);
+
     private async Task<IReadOnlyList<QuoteApprovalChainStepResponse>> StepsWithCandidatesAsync(int callerId,
         int? ownerUserId, CancellationToken ct)
     {

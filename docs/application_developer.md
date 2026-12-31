@@ -1237,6 +1237,20 @@ Customer có `BusinessSectorCode` (tuỳ chọn, mã master data `business_secto
 
 Customer doanh nghiệp có thêm `EnglishName` (≤ 200), `RepresentativeBirthYear` (từ 1900 đến năm nay theo múi giờ hiển thị) và `RepresentativeAddress` (≤ 500), đều tuỳ chọn (NICON dòng 23). Khách cá nhân luôn lưu null. Đổi người đại diện sẽ xoá năm sinh và địa chỉ: qua upsert contact thì luôn xoá; qua form sửa (đổi tên người đại diện) thì xoá giá trị được gửi lại y nguyên, giữ giá trị người dùng nhập mới. Năm sinh sai bị từ chối trước khi kiểm tra trùng và trước khi sửa liên hệ.
 
+#### Nhóm khách hàng
+
+`GET /api/customers` trả mã `group` trên từng dòng. Tham số `group` nhận
+`NoOpportunity`, `Opportunity`, `Quoted`, `Signed` hoặc `ProjectCompleted`.
+Máy chủ áp dụng phép kiểm tra tồn tại theo thứ tự FR-061 trong truy vấn
+khách hàng. Phạm vi khách vẫn theo `crm.customers.view` và
+`crm.customers.view.all`. Nhóm dùng toàn bộ hồ sơ chưa lưu trữ của khách
+và chỉ trả mã nhóm.
+
+`groupCounts` đếm đủ năm nhóm sau các bộ lọc khác, gồm cả `status`, trước
+khi lọc `group`. `total` và phân trang áp dụng cả bộ lọc nhóm. API giữ
+`relationshipStatus`, tham số `status` và cách đếm cũ của `statusCounts`.
+Trang Khách hàng gọi cùng API và bộ lọc cho danh sách và từng trang xuất.
+
 #### Lưu trữ và khôi phục Khách hàng
 
 - `GET /api/customers` mặc định lấy khách hàng đang dùng. `archived=true` lấy
@@ -1307,6 +1321,10 @@ Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duy�
 
 **Lưu trữ Khảo sát, Gói thầu, Hồ sơ năng lực.** `/api/surveys`, `/api/tenders` và `/api/capability-documents` dùng cùng bốn request ở bảng trên với quyền `crm.surveys.*`, `crm.tenders.*`, `crm.capability-docs.*` (`archive`, `restore`, `purge`). Vai trò đang có `manage` được cấp một lần `archive` và `restore`; `purge` mặc định chỉ SUPER_ADMIN và ADMIN, `DEPT_HEAD:CRM` bị từ chối trong `rbac-defaults.json`. Khảo sát giữ phạm vi của thao tác xóa; Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
 
+Mục Khách hàng mở tab được phép xem đầu tiên theo thứ tự `crm.customers.view`, `crm.leads.view`, `crm.opportunities.view`. Hai URL `/admin/leads` và `/admin/leads/:id` mở tab Lead; URL có ID mở thêm hồ sơ tương ứng. Các API `/api/leads` giữ quyền và phạm vi hiện hành.
+
+Tạo hồ sơ năng lực, tải nhanh và thay tệp đều đọc `GET /api/site-settings/upload-limits/capability` khi gửi. `POST /api/capability-documents/upload` cần `crm.capability-docs.manage` và kiểm lại giới hạn đã lưu. Nếu tệp quá lớn, API trả `400` với mã `BUSINESS_FILE_TOO_LARGE`, thông báo dự phòng và `params` gồm `name`, `size`, `max` tính theo MB cho các giá trị dung lượng. Giao diện dịch thông báo bằng khóa `designFiles.tooLargeAskAdmin`.
+
 - Chặn lưu trữ: Khảo sát khi có tệp đang đồng bộ (`Processing`) hoặc Cổng 1 liên kết đang chờ duyệt; Gói thầu khi đang chờ duyệt cổng, email duyệt chưa gửi xong hoặc còn gói việc phòng ban mở; Hồ sơ năng lực khi một Gói thầu `Preparing` chưa lưu trữ đã chọn nó. Gói thầu đã rời `Preparing` cần thêm `crm.tenders.mark-result`.
 - Liên kết tới Cơ hội đã lưu trữ mang nhãn: danh sách và chi tiết Khảo sát trả `linkedOpportunityArchived`, chi tiết Gói thầu trả `wonOpportunityArchived`.
 - Danh sách và chi tiết Khảo sát trả `archiveActions` với `canArchive`, `canRestore` và `canPurge` theo trạng thái lưu trữ, quyền và phạm vi. Endpoint thao tác vẫn kiểm tra lại. Worker xóa vĩnh viễn CRM kiểm tra lại quyền `view`, quyền `purge` và phạm vi trước khi xử lý.
@@ -1327,7 +1345,8 @@ như Customer. Truy cập theo owner, `crm.quotes.view.all` cho xem chéo owner.
 | `GET` | `/api/quotes/{id}/documents/{documentId}/content` | `crm.quotes.view` | Xem/tải |
 | `POST` | `/api/quotes/{id}/documents` | `crm.quotes.manage` | Upload; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/quotes` (mặc định 20 MB, 1–100 MB) |
 | `DELETE` | `/api/quotes/{id}/documents/{documentId}` | `crm.quotes.manage` | Xoá |
-| `GET` | `/api/opportunities?quoteEligibleOnly=true&search=...` | — | Picker tạo báo giá |
+| `GET` | `/api/quotes/creation-options` | `crm.quotes.manage` | Khách hàng, bộ lọc dự án và Cơ hội đủ điều kiện |
+| `GET` | `/api/opportunities?quoteEligibleOnly=true&search=...` | `crm.opportunities.view` | Bộ lọc Cơ hội cho bên gọi cũ |
 | `GET` | `/api/quotes/{id}/email-preview` | `crm.quotes.send` | Điền sẵn email liên hệ chính, subject, body |
 | `POST` | `/api/quotes/{id}/send` | `crm.quotes.send` | Gửi kèm file `.xlsx` |
 | `GET` | `/api/quotes/{id}/export.xlsx?lang=vi` | `crm.quotes.view` | Workbook báo giá `vi`/`en`/`zh`/`ja` |
@@ -1339,17 +1358,29 @@ như Customer. Truy cập theo owner, `crm.quotes.view.all` cho xem chéo owner.
 | `POST` | `/api/quotes/{id}/approve`, `/reject-internal` | `crm.quotes.approve` | Chỉ người duyệt được chọn; người lập, người gửi và người phụ trách bị `QUOTE_APPROVAL_AUTHOR`. `reject-internal` bắt buộc `note` (lý do) |
 | `GET` | `/api/quotes/{id}/project-boq` | `crm.quotes.view` + scope | BOQ dự án đã duyệt mới nhất cho Sales |
 
-Picker: server áp search và owner scope trước khi phân trang; loại Opportunity
-Lost và Opportunity Won đã có báo giá thắng. Picker lấy tối đa 50 dòng mỗi lần
-tìm và tải riêng Opportunity được chọn sẵn từ URL.
+### Chọn Cơ hội và tạo báo giá
 
-Tạo báo giá: `POST /api/quotes` nhận `draftOnly: true` cho luồng Sales hiện tại.
-Opportunity phải thuộc một Operational Project; payload chỉ có field cơ bản, không
-có `method`; tạo Draft giá trị 0. Lần cập nhật giá đầu tiên qua
+Gọi `/api/quotes/creation-options` để lấy `customers` theo phạm vi lập Báo giá và
+phạm vi đọc Khách hàng. Danh sách chỉ gồm khách chưa lưu trữ, tối đa 50 khách xếp theo tên; truyền `search` để tìm theo tên. Truyền `customerId`
+để lấy `projects` và mọi `opportunities` đủ điều kiện của khách. Truyền thêm `projectId`
+để lọc theo dự án. `opportunityId` cho phép lấy khách và dự án từ Cơ hội đủ điều kiện
+khi mở liên kết tạo từ Cơ hội.
+
+Máy chủ dùng `crm.quotes.view.all` để xét Cơ hội ngoài phạm vi phụ trách.
+Khi danh sách trống, `emptyReason` có thể là `gateRequired`, `projectRequired`, `noOpportunity` hoặc `scope`. `blockers` chỉ nêu hồ sơ
+mở được theo `crm.opportunities.view` và phạm vi chi tiết Cơ hội.
+
+`POST /api/quotes` nhận `customerId` và `operationalProjectId` tùy chọn. Máy chủ khóa ghi
+và đọc lại phạm vi, khách, dự án, lưu trữ, giai đoạn và Cổng 1 trong cùng giao dịch.
+Cơ hội phải thuộc một dự án của khách. Máy chủ từ chối nếu mã khách hoặc mã dự án
+đã gửi khác hồ sơ hiện tại. Cơ hội Thắng được lập một báo giá khi chưa có báo giá thắng.
+Bên gọi cũ có thể bỏ qua hai trường mới.
+
+Form gửi `draftOnly: true` để tạo bản nháp giá trị 0 và bỏ qua `method`.
+Lần cập nhật giá đầu tiên qua
 `PUT /api/quotes/{id}` bắt buộc chọn `method` và một input price offer đã duyệt,
 còn hạn, cùng dự án (riêng phương thức BOQ xem [10.6](#106-báo-giá-boq)). Hợp đồng
-tạo kèm giá cũ vẫn giữ cho tích hợp và test lịch sử. Sales không tạo báo giá cho
-Opportunity của owner khác. Gửi lại `Idempotency-Key` trả response tạo ban đầu.
+tạo kèm giá cũ vẫn dùng được. Gửi lại `Idempotency-Key` trả kết quả tạo ban đầu.
 
 Duyệt nội bộ theo luồng `quotes|approve` ở `/admin/workflows` (`QuoteApprovalChain`; không
 có luồng đang bật thì chuỗi dự phòng `QuoteApprovalChain.Default` gồm hai bước Trưởng bộ phận Kinh doanh (24 giờ) và Ban Giám đốc (48 giờ), bằng
@@ -1670,7 +1701,7 @@ WHERE c.OpportunityId IS NULL OR c.OpportunityId <> q.OpportunityId;
 
 ### 8.5 Hợp đồng: danh sách, phạm vi đọc và Finance
 
-`GET /api/contracts` (`crm.contracts.view`) nhận `status`, `direction`, `type`,
+`GET /api/contracts` (`crm.contracts.view`) nhận `status`, `phase`, `direction`, `type`,
 `vendorId`, `ownerUserId`, `customerId`, `operationalProjectId`, `search`,
 `signedFrom`, `signedTo`, `endFrom`, `endTo`, `valueMin`, `valueMax`, `page`,
 `pageSize`, `sortBy` (`signedDate` mặc định, `endDate`, `value`,
@@ -1687,6 +1718,10 @@ hình, ngành nghề kèm tên theo ngôn ngữ, diện tích) cho dự án ngư
 (`IContractService.IncludeProjectSitesAsync`, cùng luật với trang chi tiết; còn lại
 null). Frontend ghi ngày trong file dạng dd/mm/yyyy.
 
+`phase` nhận `Negotiation`, `Execution`, `Completion` hoặc `Liquidation`. Danh sách, chi tiết và bản xuất trả `phase` do máy chủ tính. Hợp đồng `Cancelled` có `phase: null` và lọc bằng `status=Cancelled`. `statusCounts` và `phaseCounts` đếm sau khi áp dụng phạm vi, chiều và các bộ lọc thông tin hợp đồng, trước khi áp dụng `phase`, `status`, `overdueOnly` và phân trang. Khi gửi cả `status` và `phase`, dòng trả về phải khớp cả hai.
+
+`warrantyEndsOn` là ngày trên phiếu Cổng 6 đã duyệt gần nhất của dự án, chỉ trả cho hợp đồng đầu ra có thi công ở `Settled` hoặc `Liquidated` và được tạo trước lúc duyệt phiếu. `gateSixNotApplicable` đánh dấu hợp đồng đầu ra không thi công ở `Settled`. Giai đoạn, ngày bảo hành và điều kiện áp dụng đều là trường chỉ đọc.
+
 Phạm vi đọc: không có `crm.contracts.view.all` thì theo owner. Kế toán có
 `crm.contracts.view.upstream.all` và `crm.contracts.view.downstream.all` (chỉ đọc)
 để đối soát phải thu/phải trả trên cùng danh mục dự án của
@@ -1694,11 +1729,14 @@ Phạm vi đọc: không có `crm.contracts.view.all` thì theo owner. Kế toá
 và chỉ có hiệu lực khi list lọc rõ `direction=Upstream`/`Downstream` hoặc detail
 đúng hướng đó; list không lọc hướng vẫn theo owner. Các quyền này không cho sửa.
 
-Sổ hợp đồng chuẩn và mọi thao tác sửa ở `/admin/contracts`. Finance có hai màn chỉ
+Mục **Hợp đồng** trong CRM mở `/admin/contracts`. Finance có hai màn chỉ
 đọc trên cùng ID: `/admin/finance/contracts` (Upstream) và
 `/admin/finance/input-contracts` (Downstream); chọn dòng mở
 `/admin/contracts/{id}` kèm `returnTo` đã validate. URL Finance `/{id}` cũ
 redirect. Header, trạng thái pháp lý, attachment, VO do `crm.contracts.manage`.
+
+`POST /api/contracts/{id}/attachments` nhận từng tệp multipart. Bỏ trường `kind` thì máy chủ lưu `Supporting`. Nêu rõ `SignedScan`, `SettlementMinutes` hoặc `LiquidationMinutes` để gửi bằng chứng. Quyền `crm.contracts.manage` và phạm vi ghi áp dụng ở mọi trạng thái, với định dạng và giới hạn dung lượng do máy chủ kiểm tra. Tab Tài liệu dùng `GET /api/contracts/{id}/appendices` để hiện và mở phụ lục gốc, theo phạm vi đọc hợp đồng.
+
 `PUT /api/contracts/{id}/milestones` (chỉ field lịch) và
 `PATCH /api/contracts/{id}/milestones/{milestoneId}/status` (kế toán phụ trách,
 trạng thái yêu cầu, ngày thu/chi thực tế) nhận `crm.contracts.manage` hoặc
@@ -2865,13 +2903,27 @@ Mẫu 18 cột (`BMA-18-COT`, #643 giai đoạn B, FR-039 đến FR-046): mẫu 
 
 ### 10.3 Thư viện mẫu
 
-`/admin/material-rates/boq` hiển thị `BoqTemplateLibrary`, cây chỉ đọc mẫu → sheet.
+`/admin/quotes` mở tab Báo giá với `crm.quotes.view` hoặc tab Đơn giá khi chỉ có
+`crm.material-rates.view`. Trang chỉ gắn nội dung của tab đang mở. Chi tiết
+`/admin/quotes/:id` vẫn cần `crm.quotes.view`. Các URL `/admin/material-rates` và
+`/admin/material-rates/investment` mở Suất đầu tư trong tab Đơn giá và giữ tham số
+`returnTo` cho đường quay lại báo giá. `/admin/material-rates/boq` mở thư viện mẫu
+chỉ đọc trong cùng tab. Cả ba URL Đơn giá cần `crm.material-rates.view`.
+
+`GET /api/material-rate-catalogs` và các lối tải `csv-template`, `excel-template`
+và `template-package` giữ tham số hiện có và quyền `crm.material-rates.view`.
 `BoqTemplatesController` (`/api/boq-templates`, `crm.material-rates.view`, không theo
 dự án) trả danh sách mẫu kèm sheet và số hạng mục, file, và outline một sheet
 (`ProjectBoqWorkbookParser.Outline`, cùng quy tắc với `Parse`, bỏ header lặp; cache
 trong `ProjectBoqTemplateCatalog.Outline`). Migration
 `20261113100000_GrantProcurementBoqTemplateLibrary` cấp `crm.material-rates.view` cho
 role Cung ứng và Trưởng phòng Cung ứng còn thiếu.
+
+Hộp tải BOQ của Dự án tải mẫu từ
+`GET /api/operational-projects/{projectId}/procurement/boq-templates/{code}/file`
+với `proc.boq.view` và quyền xem dự án. Hộp tải trong gói giá đầu vào tải mẫu từ
+`GET /api/boq-templates/{code}/file` với `crm.material-rates.view`. Lựa chọn
+`KHAC` tắt nút tải mẫu trong cả hai hộp.
 
 ### 10.4 BOQ trong gói giá đầu vào
 

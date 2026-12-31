@@ -7,7 +7,7 @@ import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { focusFormField } from "@/lib/formFocus";
 import { personOption } from "@/lib/people";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ContinuationFields } from "@/components/admin/ContractContinuations";
 import { useContractContinuation } from "@/hooks/useContractContinuation";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -128,10 +128,13 @@ const NEXT_PIPELINE_STAGE: Partial<Record<OpportunityStage, OpportunityStage>> =
 const isTerminalStage = (stage: OpportunityStage) => stage === "Won" || stage === "Lost";
 // Mirrors QuoteService.CreateAsync: no quotes on a lost deal, and a won deal
 // takes one only while it has no winning quote yet.
-const canRaiseQuote = (opportunity: OpportunityResponse) =>
+const stageTakesQuote = (opportunity: OpportunityResponse) =>
   !opportunity.archivedAt &&
+  !opportunity.customerArchived &&
   opportunity.stage !== "Lost" &&
   !(opportunity.stage === "Won" && opportunity.wonQuoteId != null);
+const canRaiseQuote = (opportunity: OpportunityResponse) =>
+  stageTakesQuote(opportunity) && opportunity.operationalProjectId != null;
 
 // An available approved quotation can prefill a contract, but an agreed deal
 // can proceed directly without one.
@@ -178,7 +181,15 @@ const emptyCreate = (): CreateOpportunityRequest => ({
   stage: "Prospecting",
 });
 
-const AdminOpportunities = () => {
+const AdminOpportunities = ({
+  embedded = false,
+  customer,
+  createOnly = false,
+}: {
+  embedded?: boolean;
+  customer?: { id: number; name: string; archivedAt?: string | null };
+  createOnly?: boolean;
+}) => {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const display = useDisplaySettings();
@@ -190,6 +201,9 @@ const AdminOpportunities = () => {
   const [handledOpenId, setHandledOpenId] = useState<number | null>(null);
 
   const canManage = has(ADMIN_PERMS.opportunitiesManage);
+  const canView = has(ADMIN_PERMS.opportunities);
+  const canViewCustomers = has(ADMIN_PERMS.customers);
+  const canViewProjects = has(ADMIN_PERMS.operationalProjects);
   const canArchive = has(ADMIN_PERMS.opportunitiesArchive);
   const canRestore = has(ADMIN_PERMS.opportunitiesRestore);
   const canPurge = has(ADMIN_PERMS.opportunitiesPurge);
@@ -227,9 +241,10 @@ const AdminOpportunities = () => {
   // filters
   const [stageFilter, setStageFilter] = useState<OpportunityStage | "">("");
   const customerIdParam = Number(searchParams.get("customerId"));
-  const [customerFilter, setCustomerFilter] = useState<number | "">(
+  const [selectedCustomerFilter, setCustomerFilter] = useState<number | "">(
     Number.isInteger(customerIdParam) && customerIdParam > 0 ? customerIdParam : "",
   );
+  const customerFilter = customer?.id ?? selectedCustomerFilter;
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [minValue, setMinValue] = useState<string>("");
@@ -245,14 +260,18 @@ const AdminOpportunities = () => {
 
   // masters
   const [customers, setCustomers] = useState<CustomerResponse[]>([]);
-  const customerChoices = useMemo(
-    () =>
-      customerSelectOptions(
-        customers.filter((customer) => !customer.archivedAt),
-        t("customers.field.taxId"),
-      ),
-    [customers, t],
-  );
+  const [quoteCustomer, setQuoteCustomer] = useState<{ id: number; name: string } | null>(null);
+  const customerChoices = useMemo(() => {
+    const choices = customerSelectOptions(
+      customers.filter((item) => !item.archivedAt),
+      t("customers.field.taxId"),
+    );
+    const fixed = customer ?? quoteCustomer;
+    if (fixed && !choices.some((choice) => choice.value === String(fixed.id))) {
+      choices.push({ value: String(fixed.id), label: fixed.name });
+    }
+    return choices;
+  }, [customer, customers, quoteCustomer, t]);
   const [lostReasons, setLostReasons] = useState<MasterDataOption[]>([]);
   const [salesUsers, setSalesUsers] = useState<OpportunityOwnerOption[]>([]);
   // Without see-all the only possible owner is the author, still picked by hand.
@@ -341,9 +360,10 @@ const AdminOpportunities = () => {
   }, [customerFilter, minValue, maxValue, toast, t, uiError]);
 
   useEffect(() => {
+    if (createOnly) return;
     if (view === "table") void fetchList();
     else void fetchPipeline();
-  }, [view, fetchList, fetchPipeline]);
+  }, [createOnly, view, fetchList, fetchPipeline]);
 
   const [lookupFailed, setLookupFailed] = useState(false);
   const [lookupRevision, setLookupRevision] = useState(0);
@@ -355,23 +375,27 @@ const AdminOpportunities = () => {
     };
     (async () => {
       setLookupFailed(false);
-      try {
-        const { data } = await collectLookupPages((page) =>
-          adminApi.listCustomers({ pageSize: 100, page, includeArchived: true }),
-        );
-        if (!cancelled) setCustomers(data.items);
-      } catch {
-        markFailed();
+      if (canViewCustomers) {
+        try {
+          const { data } = await collectLookupPages((page) =>
+            adminApi.listCustomers({ pageSize: 100, page, includeArchived: true }),
+          );
+          if (!cancelled) setCustomers(data.items);
+        } catch {
+          markFailed();
+        }
       }
-      try {
-        const { data } = await adminApi.getMasterDataOptions("opportunity_lost_reason", lang);
-        if (!cancelled) setLostReasons(data);
-      } catch {
-        markFailed();
+      if (!createOnly && canManage) {
+        try {
+          const { data } = await adminApi.getMasterDataOptions("opportunity_lost_reason", lang);
+          if (!cancelled) setLostReasons(data);
+        } catch {
+          markFailed();
+        }
       }
       // Owner picker is only useful for callers that can reassign
       // (canSeeAll). For plain sales the field is hidden — no need to fetch.
-      if (canSeeAll) {
+      if (canSeeAll && canManage) {
         try {
           const { data } = await adminApi.listOpportunityOwnerOptions();
           if (!cancelled) setSalesUsers(data);
@@ -383,7 +407,7 @@ const AdminOpportunities = () => {
     return () => {
       cancelled = true;
     };
-  }, [canSeeAll, lang, lookupRevision]);
+  }, [canManage, canSeeAll, canViewCustomers, createOnly, lang, lookupRevision]);
 
   const customerLabel = useMemo(() => {
     const map = new Map<number, string>();
@@ -392,9 +416,28 @@ const AdminOpportunities = () => {
   }, [customers]);
 
   // ---------- create ----------
-  const [creating, setCreating] = useState(false);
-  const [createForm, setCreateForm] = useState<CreateOpportunityRequest>(emptyCreate());
-  const sourceContractId = Number(searchParams.get("sourceContractId")) || null;
+  const [creating, setCreating] = useState(createOnly);
+  const [createForm, setCreateForm] = useState<CreateOpportunityRequest>(() => ({
+    ...emptyCreate(),
+    customerId: createOnly && customerIdParam > 0 ? customerIdParam : (customer?.id ?? 0),
+  }));
+  const sourceContractId =
+    !embedded && !createOnly ? Number(searchParams.get("sourceContractId")) || null : null;
+  useEffect(() => {
+    if (!createOnly || !canCreateQuote || !customerIdParam) return;
+    let cancelled = false;
+    void adminApi
+      .getQuoteCreationOptions({ customerId: customerIdParam })
+      .then(({ data }) => {
+        if (!cancelled) setQuoteCustomer(data.customer ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setLookupFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canCreateQuote, createOnly, customerIdParam]);
   const continuation = useContractContinuation(sourceContractId);
   const initializedContinuation = useRef<number | null>(null);
   const createAttempt = useRef({ body: "", key: "" });
@@ -434,6 +477,10 @@ const AdminOpportunities = () => {
   };
   const closeCreate = () => {
     if (saving) return;
+    if (createOnly) {
+      navigate("/admin/quotes?create=1", { replace: true });
+      return;
+    }
     setCreating(false);
     clearCreateParams();
     setCreateError(null);
@@ -453,7 +500,7 @@ const AdminOpportunities = () => {
   const openCreate = () => {
     clearCreateParams();
     createAttempt.current = { body: "", key: "" };
-    setCreateForm(emptyCreate());
+    setCreateForm({ ...emptyCreate(), customerId: customer?.id ?? 0 });
     setCreateError(null);
     setCreateAttempted(false);
     setCreating(true);
@@ -495,9 +542,9 @@ const AdminOpportunities = () => {
       if (createAttempt.current.body !== serialized)
         createAttempt.current = { body: serialized, key: randomId() };
       const created = await adminApi.createOpportunity(payload, createAttempt.current.key);
-      if (continuation.source) {
+      if (createOnly || continuation.source) {
         setCreating(false);
-        navigate(`/admin/opportunities/${created.data.id}`);
+        navigate(canView ? `/admin/opportunities/${created.data.id}` : "/admin/quotes?create=1");
         return;
       }
       toast({ title: t("opportunities.created") });
@@ -523,7 +570,7 @@ const AdminOpportunities = () => {
   const canEditDetail = !detail?.archivedAt && canManage && reaches(detail?.ownerUserId);
   // A right the viewer holds but cannot use on this deal is drawn greyed, with the reason.
   const reachesDetail = reaches(detail?.ownerUserId);
-  const reachesForQuote = reachesDetail || has(ADMIN_PERMS.quotesViewAll);
+  const reachesForQuote = detail?.ownerUserId === currentUserId || has(ADMIN_PERMS.quotesViewAll);
   const offersContract = reachesDetail || canCreateContract;
   const offersQuote = reachesForQuote || canCreateQuote;
   // Cổng 1: before the assessment is approved the server blocks quotes, contracts and Proposal.
@@ -568,7 +615,7 @@ const AdminOpportunities = () => {
       ? editForm?.customerId
       : detail?.customerId;
   useEffect(() => {
-    if (!projectCustomerId || !canManage) {
+    if (!projectCustomerId || !canManage || !canViewProjects) {
       setProjects([]);
       setProjectLoadError(null);
       return;
@@ -605,7 +652,7 @@ const AdminOpportunities = () => {
     return () => {
       cancelled = true;
     };
-  }, [projectCustomerId, canManage, uiError]);
+  }, [projectCustomerId, canManage, canViewProjects, uiError]);
 
   const projectOptions = projects
     .filter((project) => project.customerId === projectCustomerId)
@@ -744,6 +791,7 @@ const AdminOpportunities = () => {
   // (OpportunityService.cs:524, :553), and the ?open= query other pages already
   // use (Customers.tsx:1524). The route wins when both are present.
   useEffect(() => {
+    if (embedded || createOnly) return;
     const fromRoute = Number(routeId);
     const fromQuery = Number(searchParams.get("open"));
     const openId = Number.isInteger(fromRoute) && fromRoute > 0 ? fromRoute : fromQuery;
@@ -760,7 +808,7 @@ const AdminOpportunities = () => {
             : undefined,
       });
     }
-  }, [handledOpenId, openDetail, searchParams, routeId]);
+  }, [createOnly, embedded, handledOpenId, openDetail, searchParams, routeId]);
 
   const closeDetail = () => {
     setDetail(null);
@@ -773,7 +821,7 @@ const AdminOpportunities = () => {
     if (routeId) {
       // If opened via URL path like /admin/opportunities/6, navigate back to list
       navigate("/admin/opportunities", { replace: true });
-    } else if (searchParams.has("open")) {
+    } else if (!embedded && searchParams.has("open")) {
       setSearchParams(
         (current) => {
           const next = new URLSearchParams(current);
@@ -896,80 +944,98 @@ const AdminOpportunities = () => {
   };
 
   // ---------- render ----------
-  return (
-    <AdminLayout>
-      <div className="space-y-4">
-        <PageHeader
-          title={t("opportunities.title")}
-          count={view === "table" ? tabCount : undefined}
-          description={
-            canSeeAll || !tabCounts
-              ? t("opportunities.subtitle")
-              : t("opportunities.myScopeCount").replace("{count}", groupNumber(total))
-          }
-          actions={
-            <>
-              <RecordArchiveViews
-                archived={archived}
-                onChange={(next) => {
-                  listRequest.current++;
-                  setLoading(true);
-                  setArchived(next);
-                  setPage(1);
-                  if (next) setView("table");
-                }}
-              />
-              {!archived && (
-                <div className="inline-flex rounded-md border border-border bg-card p-0.5">
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
-                      view === "table"
-                        ? "bg-workspace text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                    onClick={() => setView("table")}
-                    aria-pressed={view === "table"}
-                  >
-                    <List className="h-4 w-4" /> {t("opportunities.viewToggle.table")}
-                  </button>
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
-                      view === "pipeline"
-                        ? "bg-workspace text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                    onClick={() => setView("pipeline")}
-                    aria-pressed={view === "pipeline"}
-                  >
-                    <LayoutGrid className="h-4 w-4" /> {t("opportunities.viewToggle.pipeline")}
-                  </button>
-                </div>
-              )}
-              <Button
-                variant="outline"
-                onClick={() => (view === "table" ? void fetchList() : void fetchPipeline())}
-              >
-                <RefreshCw className="mr-1.5 h-4 w-4" /> {t("common.refresh")}
-              </Button>
-              {view === "table" && (
-                <AdminExportButton
-                  onClick={() => void exportOpportunities()}
-                  disabled={total === 0 || exporting}
-                  label={exporting ? t("common.exporting") : undefined}
-                />
-              )}
-              {canManage && !archived && (
-                <Button onClick={openCreate}>
-                  <Plus className="mr-1.5 h-4 w-4" /> {t("opportunities.new")}
-                </Button>
-              )}
-            </>
-          }
+  const actions = (
+    <>
+      <RecordArchiveViews
+        archived={archived}
+        onChange={(next) => {
+          listRequest.current++;
+          setLoading(true);
+          setArchived(next);
+          setPage(1);
+          if (next) setView("table");
+        }}
+      />
+      {!archived && (
+        <div className="inline-flex rounded-md border border-border bg-card p-0.5">
+          <button
+            type="button"
+            className={cn(
+              "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
+              view === "table"
+                ? "bg-workspace text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => setView("table")}
+            aria-pressed={view === "table"}
+          >
+            <List className="h-4 w-4" /> {t("opportunities.viewToggle.table")}
+          </button>
+          <button
+            type="button"
+            className={cn(
+              "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
+              view === "pipeline"
+                ? "bg-workspace text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => setView("pipeline")}
+            aria-pressed={view === "pipeline"}
+          >
+            <LayoutGrid className="h-4 w-4" /> {t("opportunities.viewToggle.pipeline")}
+          </button>
+        </div>
+      )}
+      <Button
+        variant="outline"
+        onClick={() => (view === "table" ? void fetchList() : void fetchPipeline())}
+      >
+        <RefreshCw className="mr-1.5 h-4 w-4" /> {t("common.refresh")}
+      </Button>
+      {view === "table" && (
+        <AdminExportButton
+          onClick={() => void exportOpportunities()}
+          disabled={total === 0 || exporting}
+          label={exporting ? t("common.exporting") : undefined}
         />
+      )}
+      {canManage && !archived && !customer?.archivedAt && (
+        <Button onClick={openCreate}>
+          <Plus className="mr-1.5 h-4 w-4" /> {t("opportunities.new")}
+        </Button>
+      )}
+    </>
+  );
+
+  const Layout = embedded ? Fragment : AdminLayout;
+  return (
+    <Layout>
+      <div className="space-y-4" hidden={createOnly}>
+        {customer ? (
+          <div
+            className="flex min-w-0 flex-wrap items-center gap-2"
+            data-testid="customer-opportunity-actions"
+          >
+            {actions}
+          </div>
+        ) : (
+          <PageHeader
+            title={t("opportunities.title")}
+            count={view === "table" ? tabCount : undefined}
+            description={
+              canSeeAll || !tabCounts
+                ? t("opportunities.subtitle")
+                : t("opportunities.myScopeCount").replace("{count}", groupNumber(total))
+            }
+            actions={actions}
+          />
+        )}
+
+        {customer && !canSeeAll && tabCounts && (
+          <p className="text-sm text-muted-foreground">
+            {t("opportunities.myScopeCount").replace("{count}", groupNumber(total))}
+          </p>
+        )}
 
         {lookupFailed && (
           <InlineWarning
@@ -1032,13 +1098,17 @@ const AdminOpportunities = () => {
             )
           }
           filterCount={
-            [customerFilter !== "", minValue !== "", maxValue !== ""].filter(Boolean).length
+            [selectedCustomerFilter !== "" && !customer, minValue !== "", maxValue !== ""].filter(
+              Boolean,
+            ).length
           }
           filtersOpen={filtersOpen}
           onFiltersOpenChange={setFiltersOpen}
           onClear={
             (view === "table" && (searchInput !== "" || stageFilter !== "")) ||
-            [customerFilter !== "", minValue !== "", maxValue !== ""].some(Boolean)
+            [selectedCustomerFilter !== "" && !customer, minValue !== "", maxValue !== ""].some(
+              Boolean,
+            )
               ? () => {
                   setSearchInput("");
                   setSearch("");
@@ -1052,7 +1122,7 @@ const AdminOpportunities = () => {
           }
           filters={
             <>
-              <FieldScope>
+              <FieldScope hidden={!!customer}>
                 <Label className="text-xs">{t("opportunities.filter.customer")}</Label>
                 <Select
                   value={customerFilter ? String(customerFilter) : "all"}
@@ -1111,7 +1181,7 @@ const AdminOpportunities = () => {
                   <Search className="h-5 w-5 text-primary/70" aria-hidden />
                 </div>
                 <p>{t(archived ? "recordArchive.empty" : "opportunities.empty")}</p>
-                {canManage && !archived && (
+                {canManage && !archived && !customer?.archivedAt && (
                   <Button size="sm" onClick={openCreate}>
                     <Plus className="mr-1.5 h-4 w-4" /> {t("opportunities.new")}
                   </Button>
@@ -1359,7 +1429,7 @@ const AdminOpportunities = () => {
                 aria-describedby={
                   createFieldError("customer") ? "opportunity-create-customer-error" : undefined
                 }
-                disabled={!!continuation.source}
+                disabled={!!continuation.source || !!customer}
                 value={createForm.customerId ? String(createForm.customerId) : ""}
                 onChange={(v) =>
                   setCreateForm({
@@ -1640,14 +1710,21 @@ const AdminOpportunities = () => {
                           {t("opportunities.action.createContract")}
                         </Button>
                       )}
-                      {canRaiseQuote(detail) && offersQuote && (
+                      {stageTakesQuote(detail) && offersQuote && (
                         <Button
                           size="sm"
                           variant="outline"
                           data-testid="opportunity-create-quote"
-                          disabled={!canCreateQuote || gateBlocked || !reachesForQuote}
+                          disabled={
+                            !canRaiseQuote(detail) ||
+                            !canCreateQuote ||
+                            gateBlocked ||
+                            !reachesForQuote
+                          }
                           aria-describedby={
-                            canCreateQuote ? undefined : "opportunity-create-quote-blocked"
+                            !canCreateQuote || !canRaiseQuote(detail)
+                              ? "opportunity-create-quote-blocked"
+                              : undefined
                           }
                           onClick={() =>
                             navigate(`/admin/quotes?create=1&opportunityId=${detail.id}`)
@@ -1696,14 +1773,20 @@ const AdminOpportunities = () => {
                           {t("opportunities.action.createContractBlocked")}
                         </p>
                       )}
-                      {canRaiseQuote(detail) && offersQuote && !canCreateQuote && (
-                        <p
-                          id="opportunity-create-quote-blocked"
-                          className="w-full text-xs text-muted-foreground"
-                        >
-                          {t("opportunities.action.createQuoteBlocked")}
-                        </p>
-                      )}
+                      {stageTakesQuote(detail) &&
+                        offersQuote &&
+                        (!canCreateQuote || !canRaiseQuote(detail)) && (
+                          <p
+                            id="opportunity-create-quote-blocked"
+                            className="w-full text-xs text-muted-foreground"
+                          >
+                            {t(
+                              canCreateQuote
+                                ? "quotes.opportunityPicker.linkProject"
+                                : "opportunities.action.createQuoteBlocked",
+                            )}
+                          </p>
+                        )}
                       {!reachesDetail && (canManage || canCreateContract || canCreateQuote) && (
                         <BlockedNote reason="notOwner" />
                       )}
@@ -2247,19 +2330,22 @@ const AdminOpportunities = () => {
                       ) : opportunityQuotes.length === 0 ? (
                         <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
                           <p>{t("opportunities.quotes.empty")}</p>
-                          {canCreateQuote && canRaiseQuote(detail) && !gateBlocked && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="mt-3"
-                              onClick={() =>
-                                navigate(`/admin/quotes?create=1&opportunityId=${detail.id}`)
-                              }
-                            >
-                              <Plus className="mr-1.5 h-4 w-4" />
-                              {t("opportunities.action.createQuote")}
-                            </Button>
-                          )}
+                          {canCreateQuote &&
+                            reachesForQuote &&
+                            canRaiseQuote(detail) &&
+                            !gateBlocked && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="mt-3"
+                                onClick={() =>
+                                  navigate(`/admin/quotes?create=1&opportunityId=${detail.id}`)
+                                }
+                              >
+                                <Plus className="mr-1.5 h-4 w-4" />
+                                {t("opportunities.action.createQuote")}
+                              </Button>
+                            )}
                         </div>
                       ) : (
                         <ul className="divide-y rounded-md border">
@@ -2483,7 +2569,7 @@ const AdminOpportunities = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </Layout>
   );
 };
 

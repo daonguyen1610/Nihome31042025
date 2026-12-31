@@ -1,4 +1,8 @@
 import type { QuoteApprovalCandidate, QuoteApprovalChainStep } from "./quotes";
+
+export const CONTRACT_PHASES = ["Negotiation", "Execution", "Completion", "Liquidation"] as const;
+export type ContractPhase = (typeof CONTRACT_PHASES)[number];
+
 export type ContractStatus =
   | "Draft"
   | "UnderReview"
