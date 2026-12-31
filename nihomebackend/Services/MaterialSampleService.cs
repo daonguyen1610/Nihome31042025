@@ -77,8 +77,8 @@ public sealed class MaterialSampleService(
     public async Task<IReadOnlyList<MaterialSampleSummaryResponse>> ListAsync(int projectId, CancellationToken ct,
         ConstructionProjectPage? page = null, string? status = null, IDictionary<string, int>? statusCounts = null)
     {
-        var query = db.MaterialSamples.AsNoTracking().Where(x => x.OperationalProjectId == projectId);
-        query = Search(query, page?.Search);
+        var projectSamples = db.MaterialSamples.AsNoTracking().Where(x => x.OperationalProjectId == projectId);
+        var query = Search(projectSamples, page?.Search);
         var today = await TodayAsync(ct);
         var counts = statusCounts is null ? null : await ReadStatusCountsAsync(query, today, ct);
         if (counts is not null)
@@ -105,7 +105,7 @@ public sealed class MaterialSampleService(
         var total = counts is null ? (int?)null : TotalForStatus(counts, status);
         var items = page is null ? await projected.ToListAsync(ct) : await page.ReadAsync(projected, ct, total);
         var failedIds = items.Where(x => x.Status == MaterialSampleStatus.Failed).Select(x => x.Id).ToArray();
-        var passedCounts = await ReadPassedCountsAsync(projectId, failedIds, ct);
+        var passedCounts = await ReadPassedCountsAsync(projectSamples, failedIds, ct);
         return items.Select(x => new MaterialSampleSummaryResponse(
             x.Id, Code(x.Number), Summary(x.FirstLine.Name, x.LineCount), x.LineCount, x.FirstLine.Brand, x.FirstLine.Origin,
             x.Status.ToString(), ToDateOnly(x.NeedByDate), DaysUntilReply(x.Status, x.NeedByDate, today),
@@ -113,12 +113,12 @@ public sealed class MaterialSampleService(
             passedCounts.TryGetValue(x.Id, out var passedCount) ? passedCount : null)).ToList();
     }
 
-    private async Task<Dictionary<int, int>> ReadPassedCountsAsync(int projectId, int[] failedIds, CancellationToken ct)
+    internal static async Task<Dictionary<int, int>> ReadPassedCountsAsync(
+        IQueryable<MaterialSample> samples, int[] failedIds, CancellationToken ct)
     {
         if (failedIds.Length == 0) return [];
 
-        var failed = await db.MaterialSamples.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && failedIds.Contains(x.Id))
+        var failed = await samples.Where(x => x.Status == MaterialSampleStatus.Failed && failedIds.Contains(x.Id))
             .Include(x => x.Lines)
             .Include(x => x.Rounds).ThenInclude(x => x.Lines.Where(l => l.Result != null))
             .AsSplitQuery().ToListAsync(ct);
