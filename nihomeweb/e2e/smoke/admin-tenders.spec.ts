@@ -122,6 +122,7 @@ test("SALE can prepare a tender but cannot submit or cancel it", async ({
 
     await loginInBrowserAs(page, TEST_USERS.sale);
     await page.goto(`/admin/tenders/${tenderId}`, { waitUntil: "networkidle" });
+    await expect(page.getByText(/^Còn\s*ngày$|^days left$/i)).toHaveCount(0);
     await page.getByTestId("tender-estimate-tab").click();
 
     await expect(page.getByTestId("tender-lifecycle")).toBeVisible();
@@ -262,6 +263,7 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     await page.keyboard.press("Escape");
     await page.goBack({ waitUntil: "networkidle" });
     await page.getByRole("tab", { name: /Kế hoạch đấu thầu|Tender plan/ }).click();
+    await expect(page.getByRole("columnheader", { name: /^(STT|No\.)$/ })).toBeVisible();
 
     for (const item of checklistItems) {
       const key = item.templateCode ?? item.id;
@@ -285,7 +287,12 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     );
     await page.getByTestId("tender-checklist-add").click();
     await page.getByTestId("tender-checklist-custom-title").fill("Bản vẽ phối cảnh theo HSMT");
-    await page.getByTestId("tender-checklist-custom-required").uncheck();
+    await expect(page.getByTestId("tender-checklist-custom-required")).not.toBeChecked();
+    await page
+      .getByRole("dialog")
+      .getByRole("combobox", { name: /Phần kế hoạch|Plan section/ })
+      .click();
+    await page.getByRole("option", { name: /Hồ sơ kỹ thuật|Technical documents/i }).click();
     await page.getByTestId("tender-checklist-custom-save").click();
     const createCustom = await createCustomResponse;
     expect(createCustom.status(), await createCustom.text()).toBe(200);
@@ -294,13 +301,56 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     ) as { id: number };
     const customRow = page.getByTestId(`tender-checklist-row-${customItem.id}-desktop`);
     await expect(customRow).toBeVisible();
+    await page.getByTestId("tender-checklist-add").click();
+    await expect(page.getByTestId("tender-checklist-custom-required")).not.toBeChecked();
+    await page.keyboard.press("Escape");
+
+    const checklistUrl = `**/api/tenders/${tenderId}/checklist/${customItem.id}`;
+    let releaseFirstNote = () => {};
+    const firstNoteGate = new Promise<void>((resolve) => {
+      releaseFirstNote = resolve;
+    });
+    await page.route(checklistUrl, async (route) => {
+      if (
+        route.request().method() === "PATCH" &&
+        route.request().postDataJSON().note === "First note"
+      )
+        await firstNoteGate;
+      await route.continue();
+    });
+    const note = customRow.getByRole("textbox", { name: /Ghi chú|Note/ });
+    const firstNote = page.waitForRequest(
+      (request) =>
+        request.method() === "PATCH" &&
+        request.url().endsWith(`/checklist/${customItem.id}`) &&
+        request.postDataJSON().note === "First note",
+    );
+    const updatedNote = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        response.url().endsWith(`/checklist/${customItem.id}`) &&
+        response.request().postDataJSON().note === "Second note",
+    );
+    try {
+      await note.fill("First note");
+      await note.blur();
+      await firstNote;
+      await note.fill("Second note");
+      await note.blur();
+      await expect(note).toHaveValue("Second note");
+    } finally {
+      releaseFirstNote();
+    }
+    expect((await updatedNote).status()).toBe(200);
+    await page.unroute(checklistUrl);
+    await expect(note).toHaveValue("Second note");
 
     const markNotApplicableResponse = page.waitForResponse(
       (response) =>
         response.request().method() === "PATCH" &&
         response.url().endsWith(`/api/tenders/${tenderId}/checklist/${customItem.id}`),
     );
-    await customRow.getByRole("combobox").first().click();
+    await customRow.getByRole("combobox", { name: /Trạng thái|Status/ }).click();
     await page.getByRole("option", { name: /Không áp dụng|Not applicable/ }).click();
     await page
       .getByTestId("tender-checklist-na-reason")

@@ -44,7 +44,8 @@ public interface ITenderService
 
     Task<TenderResponse> CreateAsync(CreateTenderRequest request, int callerUserId, CancellationToken ct = default);
 
-    Task<TenderResponse?> UpdateAsync(int id, UpdateTenderRequest request, int callerUserId, CancellationToken ct = default);
+    Task<TenderResponse?> UpdateAsync(int id, UpdateTenderRequest request, int callerUserId,
+        CancellationToken ct = default, Func<int, Task<bool>>? canViewNewProject = null);
 
     Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default);
 

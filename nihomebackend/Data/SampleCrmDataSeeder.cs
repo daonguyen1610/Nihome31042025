@@ -1067,12 +1067,12 @@ public static class SampleCrmDataSeeder
         if (sampleOpportunities.Count == 0) return;
 
         var sampleQuotes = db.Quotes
-            .Where(q => q.Note != null && q.Note.StartsWith(SampleQuoteNoteMarker))
+            .Where(q => q.OpportunityId.HasValue && q.Note != null && q.Note.StartsWith(SampleQuoteNoteMarker))
             .OrderByDescending(q => q.Status == QuoteStatus.CustomerApproved)
             .ThenBy(q => q.Id)
             .ToList()
             .Where(q => q.Status is QuoteStatus.Approved or QuoteStatus.SentToCustomer or QuoteStatus.CustomerApproved)
-            .GroupBy(q => q.OpportunityId)
+            .GroupBy(q => q.OpportunityId!.Value)
             .ToDictionary(group => group.Key, group => group.ToList());
         var usedQuoteIds = new HashSet<int>();
 

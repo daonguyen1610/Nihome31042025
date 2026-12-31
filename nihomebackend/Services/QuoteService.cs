@@ -287,11 +287,13 @@ public class QuoteService(
         int callerUserId, bool canSeeAll, bool canViewCustomers, bool canSeeAllCustomers,
         bool canManageOpportunities, int? customerId, int? projectId, int? opportunityId,
         Func<int, int?, Task<bool>> canOpenOpportunity, string? customerSearch, CancellationToken ct,
-        QuoteMethod? method = null, IProjectAccessService? projectAccess = null)
+        QuoteMethod? method = null, IProjectAccessService? projectAccess = null,
+        bool canViewOpportunities = false, bool canSeeAllOpportunities = false)
     {
         if (method == QuoteMethod.File && projectAccess is not null)
             return await GetFileCreationOptionsAsync(callerUserId, canViewCustomers, canSeeAllCustomers,
-                customerId, projectId, opportunityId, canOpenOpportunity, customerSearch, projectAccess, ct);
+                customerId, projectId, opportunityId, canOpenOpportunity, customerSearch, projectAccess,
+                canViewOpportunities, canSeeAllOpportunities, ct);
 
         var scoped = db.Opportunities.AsNoTracking()
             .Where(o => canSeeAll || o.OwnerUserId == callerUserId);
@@ -358,7 +360,8 @@ public class QuoteService(
 
     private async Task<QuoteCreationOptions> GetFileCreationOptionsAsync(int caller, bool canViewCustomers,
         bool canSeeAllCustomers, int? customerId, int? projectId, int? opportunityId,
-        Func<int, int?, Task<bool>> canOpenOpportunity, string? search, IProjectAccessService projectAccess, CancellationToken ct)
+        Func<int, int?, Task<bool>> canOpenOpportunity, string? search, IProjectAccessService projectAccess,
+        bool canViewOpportunities, bool canSeeAllOpportunities, CancellationToken ct)
     {
         var customers = ReadableCustomers(caller, canViewCustomers, canSeeAllCustomers);
         if (!customerId.HasValue && opportunityId.HasValue)
@@ -380,27 +383,36 @@ public class QuoteService(
             .Select(item => new QuotePickerOption(item.Id, item.Name, null)).SingleOrDefaultAsync(ct);
         if (customer is null) return new(options, [], [], EmptyReason: "scope", Warnings: []);
 
-        var candidates = await db.OperationalProjects.AsNoTracking().Where(item => item.CustomerId == customer.Id)
+        var projectIds = await projectAccess.GetViewableOperationalProjectIdsAsync(caller, ct);
+        var projects = await ActiveFileQuoteProjects(db.OperationalProjects.AsNoTracking(), customer.Id)
+            .Where(item => projectIds.Contains(item.Id))
             .OrderBy(item => item.Name).ThenBy(item => item.Id)
             .Select(item => new QuotePickerOption(item.Id, item.Name, item.Code)).ToListAsync(ct);
-        var projects = new List<QuotePickerOption>();
-        foreach (var candidate in candidates)
-            if (await projectAccess.CanViewOperationalProjectAsync(caller, candidate.Id, ct))
-                projects.Add(candidate);
-
-        var opportunities = await db.Opportunities.AsNoTracking()
-            .Where(item => item.CustomerId == customer.Id && item.ArchivedAt == null)
+        HashSet<int> delegatedIds = canViewOpportunities && !canSeeAllOpportunities
+            ? (await projectAccess.GetDelegatedRecordsAsync(caller, ct))
+                .Where(entry => entry.Item.Source == PendingApprovalSources.OpportunityAssessment)
+                .Select(entry => entry.Key).ToHashSet()
+            : [];
+        var opportunities = (await db.Opportunities.AsNoTracking()
+            .Where(item => canViewOpportunities && item.CustomerId == customer.Id && item.ArchivedAt == null)
             .OrderBy(item => item.Name).ThenBy(item => item.Id)
-            .Select(item => new { item.Id, item.Name, item.OwnerUserId, item.OperationalProjectId, item.Stage })
-            .ToListAsync(ct);
+            .Select(item => new
+            {
+                item.Id, item.Name, item.OwnerUserId, item.OperationalProjectId, item.Stage,
+                Steps = db.OpportunityAssessments.Where(a => a.OpportunityId == item.Id)
+                    .Select(a => a.StepsJson).FirstOrDefault(),
+                Approved = db.OpportunityAssessments.Any(a => a.OpportunityId == item.Id &&
+                    a.Status == OpportunityAssessmentStatus.Approved),
+            }).ToListAsync(ct))
+            .Where(item => canSeeAllOpportunities || item.OwnerUserId == caller || delegatedIds.Contains(item.Id) ||
+                OpportunityAssessmentService.InChain(item.Steps, caller)).ToList();
         var eligible = new List<QuotePickerOpportunity>();
         foreach (var opportunity in opportunities)
         {
             var project = projects.Find(item => item.Id == opportunity.OperationalProjectId);
             if (opportunity.OperationalProjectId.HasValue && (project is null || projectId.HasValue && project.Id != projectId))
                 continue;
-            if (await canOpenOpportunity(opportunity.Id, opportunity.OwnerUserId) &&
-                await OpportunityAssessmentService.PassedAsync(db, opportunity.Id, ct))
+            if (OpportunityAssessmentService.PassesGate(opportunity.Stage, opportunity.Approved))
                 eligible.Add(new(opportunity.Id, opportunity.Name, project?.Id, project?.Name, project?.Code));
         }
 
@@ -609,9 +621,7 @@ public class QuoteService(
         }
 
         if (projectId is int selectedProjectId &&
-            (!await db.OperationalProjects.AnyAsync(project => project.Id == selectedProjectId &&
-                project.CustomerId == request.CustomerId, ct) ||
-             !await projectAccess.CanViewOperationalProjectAsync(callerUserId, selectedProjectId, ct)))
+            !await CanUseFileQuoteProjectAsync(selectedProjectId, request.CustomerId, callerUserId, projectAccess, ct))
             throw FileQuoteError(PickerMismatch, "operationalProjectId");
 
         EnsureQuoteType(request.Type);
@@ -694,10 +704,7 @@ public class QuoteService(
 
         await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.CustomerId, ct);
         var projectId = request.OperationalProjectId;
-        if (!await ArchivedRecordGuard.Locked<OperationalProject>(db).AnyAsync(project => project.Id == projectId &&
-                project.CustomerId == quote.CustomerId && project.Status != OperationalProjectStatus.Completed &&
-                project.Status != OperationalProjectStatus.Cancelled, ct) ||
-            !await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct))
+        if (!await CanUseFileQuoteProjectAsync(projectId, quote.CustomerId, callerUserId, projectAccess, ct))
             throw FileQuoteError("QUOTE_LINK_PROJECT_INVALID", "operationalProjectId");
 
         var now = DateTime.UtcNow;
@@ -738,7 +745,7 @@ public class QuoteService(
         if (!canSeeAll && quote.OwnerUserId != callerUserId) return null;
         if (quote.Method == QuoteMethod.File)
         {
-            if (await ApplyFileEditAsync(quote, request, callerUserId, ct))
+            if (await ApplyFileEditAsync(quote, request, callerUserId, canSeeAll, ct))
                 await CrmConcurrency.SaveChangesAsync(db, ct);
             if (tx is not null) await tx.CommitAsync(ct);
             return await GetAsync(id, callerUserId, canSeeAll: true, ct);
@@ -910,11 +917,13 @@ public class QuoteService(
         return await GetAsync(quote.Id, callerUserId, canSeeAll: true, ct);
     }
 
-    private async Task<bool> ApplyFileEditAsync(Quote quote, UpdateQuoteRequest request, int callerUserId, CancellationToken ct)
+    private async Task<bool> ApplyFileEditAsync(Quote quote, UpdateQuoteRequest request, int callerUserId,
+        bool canSeeAll, CancellationToken ct)
     {
-        if (quote.Status == QuoteStatus.PendingApproval && quote.ArchivedAt is null)
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
+        if (quote.Status == QuoteStatus.PendingApproval)
             throw FileQuoteError("QUOTE_PENDING_LOCKED", "status");
-        if (quote.ArchivedAt is not null || quote.Status is not
+        if (quote.Status is not
             (QuoteStatus.Draft or QuoteStatus.Approved or QuoteStatus.SentToCustomer or QuoteStatus.Expired))
             throw FileQuoteError("QUOTE_FILE_EDIT_LOCKED", "status");
 
@@ -929,6 +938,13 @@ public class QuoteService(
 
         CrmConcurrency.Apply(db, quote, request.RowVersion);
         await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.CustomerId, ct);
+        if (request.OwnerUserId is int ownerId)
+        {
+            if (!canSeeAll && ownerId != callerUserId)
+                throw new QuoteOperationException("Bạn không có quyền gán báo giá cho người khác.");
+            if (!await db.Users.AsNoTracking().AnyAsync(user => user.Id == ownerId && user.IsActive, ct))
+                throw new QuoteOperationException($"Người phụ trách #{ownerId} không tồn tại hoặc đã ngừng hoạt động.");
+        }
         var type = request.IsSpecified(nameof(request.Type)) ? request.Type : quote.Type;
         decimal? cost = request.IsSpecified(nameof(request.ExpectedCost))
             ? request.ExpectedCost is decimal expectedCost ? RoundMoney(expectedCost) : null
@@ -944,13 +960,18 @@ public class QuoteService(
 
         EnsureQuoteType(type);
         ValidateMethodPayload(QuoteMethod.File, null, null, 0m, vat);
-        if (type == quote.Type && cost == quote.ExpectedCost && subtotal == quote.Subtotal &&
-            vat == quote.VatPercent && validity == quote.ValidUntil && projectName == quote.ProjectNameText &&
-            offerId == quote.InputPriceOfferId)
+        var commercialChanged = type != quote.Type || cost != quote.ExpectedCost || subtotal != quote.Subtotal ||
+            vat != quote.VatPercent || validity != quote.ValidUntil || projectName != quote.ProjectNameText ||
+            offerId != quote.InputPriceOfferId;
+        var note = request.IsSpecified(nameof(request.Note))
+            ? (string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim()) : quote.Note;
+        var owner = request.OwnerUserId ?? quote.OwnerUserId;
+        var reminder = request.ExpiryReminderDays ?? quote.ExpiryReminderDays;
+        if (!commercialChanged && note == quote.Note && owner == quote.OwnerUserId && reminder == quote.ExpiryReminderDays)
             return false;
 
         var now = DateTime.UtcNow;
-        if (quote.Status != QuoteStatus.Draft)
+        if (commercialChanged && quote.Status != QuoteStatus.Draft)
             await OpenDraftVersionAsync(db, quote, callerUserId, now, ct);
         if (request.IsSpecified(nameof(request.InputPriceOfferId)))
         {
@@ -965,6 +986,9 @@ public class QuoteService(
         quote.VatPercent = vat;
         quote.ValidUntil = validity;
         quote.ProjectNameText = projectName;
+        quote.Note = note;
+        quote.OwnerUserId = owner;
+        quote.ExpiryReminderDays = reminder;
         quote.UpdatedAt = now;
         quote.UpdatedByUserId = callerUserId;
         RecomputeTotals(quote);
@@ -982,6 +1006,17 @@ public class QuoteService(
 
     private static QuoteOperationException FileQuoteError(string code, string field) =>
         new(code, code, new Dictionary<string, object> { ["field"] = field });
+
+    private static IQueryable<OperationalProject> ActiveFileQuoteProjects(IQueryable<OperationalProject> projects,
+        int customerId) =>
+        projects.Where(project => project.CustomerId == customerId &&
+            project.Status != OperationalProjectStatus.Completed && project.Status != OperationalProjectStatus.Cancelled);
+
+    private async Task<bool> CanUseFileQuoteProjectAsync(int projectId, int customerId, int caller,
+        IProjectAccessService access, CancellationToken ct) =>
+        await ActiveFileQuoteProjects(ArchivedRecordGuard.Locked<OperationalProject>(db), customerId)
+            .AnyAsync(project => project.Id == projectId, ct) &&
+        await access.CanViewOperationalProjectAsync(caller, projectId, ct);
 
     internal static async Task OpenDraftVersionAsync(AppDbContext db, Quote quote, int callerUserId, DateTime now, CancellationToken ct)
     {

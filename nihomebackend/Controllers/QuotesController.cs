@@ -236,7 +236,8 @@ public class QuotesController(
             canManageOpportunities, customerId, projectId, opportunityId,
             async (id, owner) => canViewOpportunities &&
                 (owner == caller || await assessments.CanReadAcrossOwnersAsync(caller, id, projectAccess, ct)),
-            search, ct, method, projectAccess));
+            search, ct, method, projectAccess, canViewOpportunities,
+            canViewOpportunities && await permissions.HasAsync(caller, "crm.opportunities.view.all", ct)));
     }
 
     [HttpPost]

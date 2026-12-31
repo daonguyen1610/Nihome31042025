@@ -74,6 +74,7 @@ public class TenderSubmissionResponse
 
 public class TenderSubmissionItemResponse
 {
+    public string? OwnerName { get; set; }
     public int ChecklistItemId { get; set; }
     public string? SectionCode { get; set; }
     public int? OwnerUserId { get; set; }

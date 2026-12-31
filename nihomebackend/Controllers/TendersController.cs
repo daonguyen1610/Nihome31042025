@@ -82,7 +82,7 @@ public class TendersController(
     [HttpGet("plan-sections")]
     [RequirePermission("crm.tenders", "view")]
     public async Task<ActionResult<List<MasterDataOptionResponse>>> GetPlanSections(
-        [FromServices] MasterDataService masterData, [FromQuery] string lang = "vi",
+        [FromServices] IMasterDataService masterData, [FromQuery] string lang = "vi",
         CancellationToken ct = default) =>
         Ok(await masterData.GetByCategoryAsync(MasterDataOption.TenderPlanSectionCategory,
             includeInactive: true, lang, ct));
@@ -127,12 +127,11 @@ public class TendersController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (request.OperationalProjectId is int projectId &&
-            !await projects.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         try
         {
             request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
-            var response = await svc.UpdateAsync(id, request, userId.Value, ct);
+            var response = await svc.UpdateAsync(id, request, userId.Value, ct,
+                projectId => projects.CanViewOperationalProjectAsync(userId.Value, projectId, ct));
             if (response is null) return NotFound();
             audit.Log(new AuditEvent
             {

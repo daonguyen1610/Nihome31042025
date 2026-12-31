@@ -811,6 +811,7 @@
     "ja": "見積"
   },
   {"key": "tenders.plan.section", "category": "tenders", "vi": "Phần kế hoạch", "en": "Plan section", "zh": "计划分区", "ja": "計画の区分"},
+  {"key": "tenders.plan.rowNumber", "category": "tenders", "vi": "STT", "en": "No.", "zh": "序号", "ja": "番号"},
   {"key": "tenders.plan.sectionInvalid", "category": "tenders", "vi": "Hãy chọn một phần kế hoạch đang dùng.", "en": "Select an active plan section.", "zh": "请选择启用的计划分区。", "ja": "有効な計画区分を選択してください。"},
   {"key": "tenders.plan.gateTwoLocked", "category": "tenders", "vi": "Hãy chờ duyệt xong hoặc yêu cầu trả lại Cổng 2 trước khi sửa hồ sơ bắt buộc.", "en": "Wait for Gate 2 approval or request a return before editing required documents.", "zh": "请等待关卡 2 审批完成，或先请求退回，再编辑必需文件。", "ja": "必須書類を編集する前に、ゲート2の承認を待つか、差し戻しを依頼してください。"},
   {"key": "tenders.plan.versionRequired", "category": "tenders", "vi": "Hãy tải lại gói thầu rồi thực hiện lại thao tác.", "en": "Reload the tender and try again.", "zh": "请重新加载投标项目后重试。", "ja": "入札案件を再読み込みして、もう一度操作してください。"},

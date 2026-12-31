@@ -2763,6 +2763,30 @@ public class ContractServiceTests : IDisposable
 
     // ---------------- Signing a sale contract updates the CRM (M-04) ----------------
 
+    [Fact]
+    public async Task SignedContract_ClosesLinkedQuoteAndReopensItWhenRemoved()
+    {
+        var request = Req();
+        var quoteId = request.QuoteId!.Value;
+        request.QuoteId = null;
+        var contract = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        var signed = await SignSaleAsync(contract);
+
+        var linked = await _sut.LinkQuoteAsync(signed.Id, quoteId, 1, canSeeAll: true, signed.RowVersion);
+        var quote = await _db.Quotes.SingleAsync(item => item.Id == quoteId);
+        Assert.Equal(QuoteStatus.CustomerApproved, quote.Status);
+        Assert.NotNull(quote.ClosedAt);
+
+        request.Status = ContractStatus.Signed;
+        request.SignedDate = linked!.SignedDate;
+        request.OpportunityId = linked.OpportunityId;
+        request.RowVersion = linked.RowVersion;
+        var cleared = await _sut.UpdateAsync(signed.Id, request, 1, canSeeAll: true, canReassignOwner: true);
+        Assert.Null(cleared!.QuoteId);
+        Assert.Equal(QuoteStatus.Approved, quote.Status);
+        Assert.Null(quote.ClosedAt);
+    }
+
     private async Task<ContractResponse> SignSaleAsync(ContractResponse contract)
     {
         await AddSignedScanAsync(contract.Id);

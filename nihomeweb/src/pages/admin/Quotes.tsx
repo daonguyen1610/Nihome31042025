@@ -822,7 +822,7 @@ const AdminQuotes = () => {
               <Label>
                 {t(
                   fileMode
-                    ? "quotes.field.projectNameText"
+                    ? "tenders.field.operationalProject"
                     : "quotes.opportunityPicker.projectFilter",
                 )}
               </Label>

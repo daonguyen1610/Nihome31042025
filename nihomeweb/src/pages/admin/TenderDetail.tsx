@@ -256,7 +256,7 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep, archiveActions }: Hea
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
             {formatDateTimeInZone(toDate(tender.submissionDeadline ?? ""), lang)}
           </div>
-          {awaitsSubmission ? (
+          {awaitsSubmission && tender.submissionDeadline ? (
             <div
               className={cn(
                 "mt-1 inline-flex items-center gap-1 text-xs font-medium",
@@ -526,6 +526,7 @@ const ChecklistTab = ({
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   const { has } = usePermissions();
   const canReadLibrary = has(ADMIN_PERMS.capabilityDocs);
+  const uiError = useUiError();
   const disabled = !canManage || isTerminal;
   const gateLocked =
     tender.status === "Preparing" &&
@@ -556,20 +557,25 @@ const ChecklistTab = ({
   const [sections, setSections] = useState<
     Awaited<ReturnType<typeof adminApi.listTenderPlanSections>>["data"]
   >([]);
+  const [sectionsError, setSectionsError] = useState<string | null>(null);
+  const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
   useEffect(() => {
     let ignore = false;
     void adminApi
       .listTenderPlanSections(lang)
       .then(({ data }) => {
-        if (!ignore) setSections(data);
+        if (!ignore) {
+          setSections(data);
+          setSectionsError(null);
+        }
       })
-      .catch(() => {
-        if (!ignore) setSections([]);
+      .catch((error) => {
+        if (!ignore) setSectionsError(uiError(error));
       });
     return () => {
       ignore = true;
     };
-  }, [lang]);
+  }, [lang, uiError]);
   const activeSections = sections.filter((section) => section.isActive);
   const sectionName = (code: string) =>
     sections.find((section) => section.code === code)?.name ?? code;
@@ -581,7 +587,7 @@ const ChecklistTab = ({
   const [newSection, setNewSection] = useState("");
   const [newNote, setNewNote] = useState("");
   const [newTitle, setNewTitle] = useState("");
-  const [newRequired, setNewRequired] = useState(true);
+  const [newRequired, setNewRequired] = useState(false);
   const [newDocumentKind, setNewDocumentKind] = useState("Custom");
   const [newWorkTaskId, setNewWorkTaskId] = useState<string>("unlinked");
   const [notApplicableItem, setNotApplicableItem] = useState<TenderChecklistItemResponse | null>(
@@ -623,7 +629,7 @@ const ChecklistTab = ({
       if (!saved) return;
       setNewNote("");
       setNewTitle("");
-      setNewRequired(true);
+      setNewRequired(false);
       setNewDocumentKind("Custom");
       setNewWorkTaskId("unlinked");
       setCreateOpen(false);
@@ -751,6 +757,9 @@ const ChecklistTab = ({
       items: visibleItems.filter((item) => item.sectionCode === code),
     }))
     .filter(({ items }) => items.length > 0);
+  const rowNumbers = new Map(
+    groups.flatMap(({ items }) => items).map((item, index) => [item.id, index + 1]),
+  );
   const rowDetails = (item: TenderChecklistItemResponse) => (
     <div className="mt-1 space-y-1 text-xs text-muted-foreground">
       <div>{t(`tenders.detail.checklist.documentKind.${item.documentKind}`)}</div>
@@ -780,17 +789,26 @@ const ChecklistTab = ({
       )}
       {canEdit(item) ? (
         <Input
-          key={item.note ?? ""}
-          defaultValue={item.note ?? ""}
+          value={noteDrafts[item.id] ?? item.note ?? ""}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setNoteDrafts((drafts) => ({ ...drafts, [item.id]: value }));
+          }}
           maxLength={4000}
           aria-label={t("tenders.field.note")}
           placeholder={t("tenders.field.note")}
           onBlur={(event) => {
-            const value = event.currentTarget.value.trim();
+            const draft = event.currentTarget.value;
+            const value = draft.trim();
             if (value !== (item.note ?? "")) {
-              const input = event.currentTarget;
               void onPatch(item.id, { note: value || null }).then((saved) => {
-                if (!saved && input.value.trim() === value) input.value = item.note ?? "";
+                if (!saved) return;
+                setNoteDrafts((drafts) => {
+                  if (drafts[item.id] !== draft) return drafts;
+                  const remaining = { ...drafts };
+                  delete remaining[item.id];
+                  return remaining;
+                });
               });
             }
           }}
@@ -803,6 +821,11 @@ const ChecklistTab = ({
 
   return (
     <div className="space-y-3">
+      {sectionsError && (
+        <p role="alert" className="text-sm text-destructive">
+          {sectionsError}
+        </p>
+      )}
       {gateLocked && (
         <p className="text-sm text-muted-foreground">{t("tenders.plan.gateTwoLocked")}</p>
       )}
@@ -887,6 +910,9 @@ const ChecklistTab = ({
         <table className="min-w-full text-sm">
           <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
             <tr>
+              <th scope="col" className="px-2 py-2">
+                {t("tenders.plan.rowNumber")}
+              </th>
               <th className="px-2 py-2">{t("tenders.detail.checklist.header.title")}</th>
               <th className="px-2 py-2">{t("tenders.detail.checklist.header.status")}</th>
               <th className="px-2 py-2">{t("tenders.detail.checklist.header.owner")}</th>
@@ -901,7 +927,7 @@ const ChecklistTab = ({
             {groups.map(({ code, items }) => (
               <Fragment key={code}>
                 <tr className="border-t bg-muted/40">
-                  <th scope="rowgroup" colSpan={6} className="px-2 py-2 text-left">
+                  <th scope="rowgroup" colSpan={7} className="px-2 py-2 text-left">
                     {sectionName(code)}
                   </th>
                 </tr>
@@ -911,6 +937,9 @@ const ChecklistTab = ({
                     className="border-t align-top"
                     data-testid={`tender-checklist-row-${item.templateCode ?? item.id}-desktop`}
                   >
+                    <td className="px-2 py-2 tabular-nums">
+                      {groupNumber(rowNumbers.get(item.id))}
+                    </td>
                     <td className="px-2 py-2 font-medium text-foreground">
                       <div>{item.title}</div>
                       {rowDetails(item)}
@@ -1110,6 +1139,7 @@ const ChecklistTab = ({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="break-words text-sm font-medium text-foreground">
+                      {t("tenders.plan.rowNumber")} {groupNumber(rowNumbers.get(item.id))} ·{" "}
                       {item.title}
                     </div>
                     <label className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
@@ -1319,9 +1349,9 @@ const ChecklistTab = ({
                   >
                     <div className="break-words font-medium">{item.title}</div>
                     {item.sectionCode && <div>{sectionName(item.sectionCode)}</div>}
-                    {item.ownerUserId != null && (
+                    {item.ownerName && (
                       <div>
-                        {t("tenders.detail.checklist.header.owner")} #{item.ownerUserId}
+                        {t("tenders.detail.checklist.header.owner")} {item.ownerName}
                       </div>
                     )}
                     {item.internalDeadline && (
@@ -1347,7 +1377,13 @@ const ChecklistTab = ({
         </section>
       ) : null}
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          if (!open) setNewRequired(false);
+          setCreateOpen(open);
+        }}
+      >
         <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
           <DialogHeader>
             <DialogTitle>{t("tenders.detail.checklist.add")}</DialogTitle>
@@ -1356,7 +1392,7 @@ const ChecklistTab = ({
             <FieldScope className="space-y-1">
               <Label>{t("tenders.plan.section")}</Label>
               <Select value={newSection} onValueChange={setNewSection}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={t("tenders.plan.section")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2477,7 +2513,7 @@ const AdminTenderDetail = () => {
   const { id } = useParams<{ id: string }>();
   const tenderId = Number(id);
   const confirmAction = useConfirm();
-  const checklistWritePending = useRef(false);
+  const checklistWriteQueue = useRef(Promise.resolve(false));
   const { t } = useI18n();
   const { toast } = useToast();
   const fileCheck = useBusinessFileCheck("tenders");
@@ -2487,7 +2523,12 @@ const AdminTenderDetail = () => {
   const canApproveEstimate = has(ADMIN_PERMS.tendersApproveEstimate);
   const navigate = useNavigate();
 
-  const [tender, setTender] = useState<TenderResponse | null>(null);
+  const [tender, setTenderState] = useState<TenderResponse | null>(null);
+  const latestTender = useRef<TenderResponse | null>(null);
+  const setTender = useCallback((value: TenderResponse) => {
+    latestTender.current = value;
+    setTenderState(value);
+  }, []);
   const readOnly = Boolean(tender?.archivedAt);
   const canManage = !readOnly && has(ADMIN_PERMS.tendersManage);
   const canAssignDepartment = canManage && has(ADMIN_PERMS.workPackagesManage);
@@ -2518,7 +2559,7 @@ const AdminTenderDetail = () => {
     } finally {
       setLoading(false);
     }
-  }, [tenderId, uiError]);
+  }, [tenderId, uiError, setTender]);
 
   const fetchTimeline = useCallback(async () => {
     if (!Number.isFinite(tenderId)) return;
@@ -2610,35 +2651,37 @@ const AdminTenderDetail = () => {
   // ----- action handlers -----
 
   const runChecklistWrite = async (
-    required: boolean,
+    required: boolean | ((tender: TenderResponse) => boolean),
     send: (version: string) => ReturnType<typeof adminApi.updateTenderChecklistItem>,
   ) => {
-    if (!tender || checklistWritePending.current) return false;
-    checklistWritePending.current = true;
-    try {
-      if (
-        required &&
-        tender.status === "Preparing" &&
-        tender.gateTwoApprovedAt &&
-        !(await confirmAction(t("tenders.plan.confirmGateTwoReset"), {
-          confirmLabel: t("common.save"),
-        }))
-      )
+    const write = checklistWriteQueue.current.then(async () => {
+      const tender = latestTender.current;
+      if (!tender || tender.id !== tenderId) return false;
+      try {
+        if (
+          (typeof required === "function" ? required(tender) : required) &&
+          tender.status === "Preparing" &&
+          tender.gateTwoApprovedAt &&
+          !(await confirmAction(t("tenders.plan.confirmGateTwoReset"), {
+            confirmLabel: t("common.save"),
+          }))
+        )
+          return false;
+        const { data, headers } = await send(tender.rowVersion);
+        const rowVersion =
+          typeof headers.etag === "string" ? headers.etag.replace(/^"|"$/g, "") : data.rowVersion;
+        setTender({ ...data, rowVersion });
+        toast({ title: t("tenders.detail.saved") });
+        void fetchTimeline();
+        return true;
+      } catch (err) {
+        toast({ title: t("common.error"), description: uiError(err), variant: "destructive" });
+        if (isAxiosError(err) && err.response?.status === 409) await fetchTender();
         return false;
-      const { data, headers } = await send(tender.rowVersion);
-      const rowVersion =
-        typeof headers.etag === "string" ? headers.etag.replace(/^"|"$/g, "") : data.rowVersion;
-      setTender({ ...data, rowVersion });
-      toast({ title: t("tenders.detail.saved") });
-      void fetchTimeline();
-      return true;
-    } catch (err) {
-      toast({ title: t("common.error"), description: uiError(err), variant: "destructive" });
-      if (isAxiosError(err) && err.response?.status === 409) await fetchTender();
-      return false;
-    } finally {
-      checklistWritePending.current = false;
-    }
+      }
+    });
+    checklistWriteQueue.current = write.catch(() => false);
+    return write;
   };
 
   const handleChecklistPatch = (
@@ -2646,9 +2689,10 @@ const AdminTenderDetail = () => {
     body: Parameters<typeof adminApi.updateTenderChecklistItem>[2],
   ) =>
     runChecklistWrite(
-      Boolean(
-        body.isRequired || tender?.checklistItems.find((item) => item.id === itemId)?.isRequired,
-      ),
+      (current) =>
+        Boolean(
+          body.isRequired || current.checklistItems.find((item) => item.id === itemId)?.isRequired,
+        ),
       (version) => adminApi.updateTenderChecklistItem(tenderId, itemId, body, version),
     );
 
@@ -2659,7 +2703,7 @@ const AdminTenderDetail = () => {
       return;
     }
     await runChecklistWrite(
-      Boolean(tender?.checklistItems.find((item) => item.id === itemId)?.isRequired),
+      (current) => Boolean(current.checklistItems.find((item) => item.id === itemId)?.isRequired),
       (version) => adminApi.uploadTenderChecklistFile(tenderId, itemId, file, version),
     );
   };
@@ -2698,7 +2742,7 @@ const AdminTenderDetail = () => {
 
   const handleChecklistDelete = async (itemId: number) => {
     await runChecklistWrite(
-      Boolean(tender?.checklistItems.find((item) => item.id === itemId)?.isRequired),
+      (current) => Boolean(current.checklistItems.find((item) => item.id === itemId)?.isRequired),
       (version) => adminApi.deleteTenderChecklistItem(tenderId, itemId, version),
     );
   };
@@ -2707,13 +2751,12 @@ const AdminTenderDetail = () => {
     assignments: { checklistItemId: number; capabilityDocumentId: number }[],
   ) =>
     runChecklistWrite(
-      Boolean(
-        tender?.checklistItems.some(
+      (current) =>
+        current.checklistItems.some(
           (item) =>
             item.isRequired &&
             assignments.some((assignment) => assignment.checklistItemId === item.id),
         ),
-      ),
       (version) =>
         adminApi.attachTenderChecklistFromLibrary(tenderId, { items: assignments }, version),
     );

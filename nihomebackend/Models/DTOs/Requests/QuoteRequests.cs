@@ -122,6 +122,7 @@ public sealed class CreateFileQuoteRequest
 
 public class UpdateQuoteRequest : IConcurrencyRequest
 {
+    private string? _note;
     private readonly HashSet<string> _specifiedFields = [];
     private ContractType? _type;
     private decimal? _expectedCost;
@@ -274,7 +275,15 @@ public class UpdateQuoteRequest : IConcurrencyRequest
     public int? ExpiryReminderDays { get; set; }
 
     [StringLength(4000)]
-    public string? Note { get; set; }
+    public string? Note
+    {
+        get => _note;
+        set
+        {
+            _note = value;
+            _specifiedFields.Add(nameof(Note));
+        }
+    }
 }
 
 public sealed class LinkQuoteProjectRequest : IConcurrencyRequest

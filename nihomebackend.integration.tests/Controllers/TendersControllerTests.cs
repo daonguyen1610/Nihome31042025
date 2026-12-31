@@ -20,6 +20,14 @@ public class TendersControllerTests : IntegrationTestBase
     public TendersControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
+    public async Task PlanSections_AsTenderViewer_ReturnsSeededSections()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var sections = await Client.GetFromJsonAsync<JsonElement>("/api/tenders/plan-sections?lang=en");
+        sections.EnumerateArray().Select(section => section.GetProperty("code").GetString()).Should().Contain("TECHNICAL");
+    }
+
+    [Fact]
     public async Task List_WithoutAuth_ReturnsUnauthorized()
     {
         (await Client.GetAsync("/api/tenders")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);

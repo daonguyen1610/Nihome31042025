@@ -1024,6 +1024,13 @@ public class ContractService(
         {
             await DiscardUnsentDemandsAsync(db, id, ct);
         }
+        var previousQuoteId = entity.QuoteId;
+        var changesSignedQuote = previousQuoteId != req.QuoteId &&
+            entity.Direction == ContractDirection.Upstream && RequiresSignedCustomer(entity.Status);
+        if (changesSignedQuote)
+            await closureInvariant.ReopenQuoteWithoutContractAsync(entity,
+                $"Đổi báo giá nguồn của hợp đồng {entity.ContractNumber}.", callerUserId, DateTime.UtcNow, ct);
+
         entity.ContractNumber = newNumber;
         entity.CustomerId = req.CustomerId;
         entity.Direction = req.Direction;
@@ -1053,6 +1060,9 @@ public class ContractService(
         entity.WarrantyMonths = req.WarrantyMonths;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
+
+        var wonOpportunity = changesSignedQuote
+            ? await ApplySignedSaleAsync(entity, callerUserId, ct, previousQuoteId) : null;
 
         if (previousProjectId != operationalProjectId)
         {
@@ -1086,7 +1096,8 @@ public class ContractService(
                 previousProjectId, operationalProjectId, [.. attachments, .. appendices], callerUserId, ct);
         }
 
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        using (changesSignedQuote ? db.AllowArchivedChanges() : null)
+            await CrmConcurrency.SaveChangesAsync(db, ct);
 
         // Milestone list is only synchronized when the caller sent a value.
         // Null == leave alone, empty == wipe the schedule.
@@ -1108,6 +1119,7 @@ public class ContractService(
             await transaction.CommitAsync(ct);
         }
 
+        if (wonOpportunity is not null) await AnnounceWonOpportunityAsync(wonOpportunity, ct);
         logger.LogInformation("Updated contract {Id} ({Number})", entity.Id, entity.ContractNumber);
         return await GetAsync(entity.Id, callerUserId, canSeeAll: true, ct);
     }
@@ -1245,10 +1257,13 @@ public class ContractService(
 
         entity.QuoteId = quoteId;
         entity.OpportunityId ??= quote.OpportunityId;
+        var wonOpportunity = RequiresSignedCustomer(entity.Status)
+            ? await ApplySignedSaleAsync(entity, callerUserId, ct) : null;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        if (wonOpportunity is not null) await AnnounceWonOpportunityAsync(wonOpportunity, ct);
         return await GetAsync(id, callerUserId, canSeeAll: true, ct);
     }
 
@@ -1628,7 +1643,8 @@ public class ContractService(
     /// makes the customer a signed customer. Edits tracked entities only; the caller's single save
     /// commits them with the contract. Returns the opportunity when this call moved it to Won.
     /// </summary>
-    private async Task<Opportunity?> ApplySignedSaleAsync(Contract entity, int callerUserId, CancellationToken ct)
+    private async Task<Opportunity?> ApplySignedSaleAsync(Contract entity, int callerUserId, CancellationToken ct,
+        int? previousQuoteId = null)
     {
         var now = DateTime.UtcNow;
         Opportunity? won = null;
@@ -1640,7 +1656,10 @@ public class ContractService(
             {
                 if (opportunity.Stage == OpportunityStage.Won)
                 {
-                    opportunity.WonQuoteId ??= entity.QuoteId;
+                    if (opportunity.WonQuoteId is null || opportunity.WonQuoteId == previousQuoteId &&
+                        !await db.Contracts.AnyAsync(other => other.Id != entity.Id &&
+                            other.QuoteId == previousQuoteId && ContractStatuses.Signed.Contains(other.Status), ct))
+                        opportunity.WonQuoteId = entity.QuoteId;
                     FillEmptyOpportunityValue(opportunity, entity, callerUserId, now);
                 }
                 else if (opportunity.Stage != OpportunityStage.Lost)

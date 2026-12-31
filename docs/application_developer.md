@@ -1580,6 +1580,10 @@ chỉ tạo snapshot `LegacyUnknown` khi có audit `tender.transition` thành c�
 chứng minh lần Submitted (dùng thời điểm audit); không suy từ `UpdatedAt`.
 Lần nộp mới lưu cả dòng tùy chọn, kèm phần, người làm, hạn và ghi chú ở từng dòng.
 
+Migration `CrmQuoteFileAndTenderPlan` từ chối hạ phiên bản nếu còn báo giá Tệp,
+báo giá chưa gắn Cơ hội hoặc gói thầu chưa có hạn nộp. Trước khi hạ phiên bản,
+sao lưu cơ sở dữ liệu và xử lý các bản ghi đó theo quyết định nghiệp vụ.
+
 | Method | Route | Permission | Mục đích |
 |---|---|---|---|
 | `GET` | `/api/tenders/assignee-options` | `crm.tenders.manage` | User có thể nhận việc checklist |

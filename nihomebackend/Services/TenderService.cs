@@ -229,7 +229,11 @@ public class TenderService(
                 .Select(m => m.Name)
                 .FirstOrDefaultAsync(ct);
 
-        var response = MapDetail(entity, wonOpportunity?.Name, lostReasonLabel);
+        var snapshotOwnerIds = entity.Submissions.SelectMany(submission => submission.Items)
+            .Select(item => item.OwnerUserId).OfType<int>().Distinct().ToArray();
+        var snapshotOwners = snapshotOwnerIds.Length == 0 ? null : await db.Users.AsNoTracking()
+            .Where(user => snapshotOwnerIds.Contains(user.Id)).ToDictionaryAsync(user => user.Id, user => user.FullName, ct);
+        var response = MapDetail(entity, wonOpportunity?.Name, lostReasonLabel, snapshotOwners);
         response.WonOpportunityArchived = wonOpportunity?.ArchivedAt != null;
         return response;
     }
@@ -316,7 +320,8 @@ public class TenderService(
 
     // ------------------------------ Update ----------------------------------
 
-    public async Task<TenderResponse?> UpdateAsync(int id, UpdateTenderRequest request, int callerUserId, CancellationToken ct = default)
+    public async Task<TenderResponse?> UpdateAsync(int id, UpdateTenderRequest request, int callerUserId,
+        CancellationToken ct = default, Func<int, Task<bool>>? canViewNewProject = null)
     {
         var entity = await db.Tenders.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (entity is null) return null;
@@ -340,8 +345,10 @@ public class TenderService(
 
             if (request.IsSpecified(nameof(request.Name)))
                 entity.Name = ValidateTenderName(request.Name);
-            if (request.IsSpecified(nameof(request.OperationalProjectId)))
+            if (request.IsSpecified(nameof(request.OperationalProjectId)) && request.OperationalProjectId != entity.OperationalProjectId)
             {
+                if (request.OperationalProjectId is int projectId && canViewNewProject is not null &&
+                    !await canViewNewProject(projectId)) return null;
                 await ValidateTenderProjectAsync(request.OperationalProjectId, entity.CustomerId, ct);
                 entity.OperationalProjectId = request.OperationalProjectId;
             }
@@ -776,7 +783,8 @@ public class TenderService(
         tender.UpdatedByUserId = callerUserId;
 
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        return MapDetail(tender);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return await GetAsync(tenderId, ct);
     }
 
     public async Task<TenderChecklistFileReference?> GetChecklistFileAsync(
@@ -1947,8 +1955,9 @@ public class TenderService(
     }
 
     private static TenderResponse MapDetail(Tender t,
-        string? wonOpportunityName = null,
-        string? lostReasonLabel = null)
+        string? wonOpportunityName,
+        string? lostReasonLabel,
+        IReadOnlyDictionary<int, string?>? snapshotOwners)
     {
         var now = DateTime.UtcNow;
         var requiredItems = t.ChecklistItems.Where(i => i.IsRequired).ToList();
@@ -2067,6 +2076,7 @@ public class TenderService(
                         ChecklistItemId = snapshot.ChecklistItemId,
                         SectionCode = snapshot.SectionCode,
                         OwnerUserId = snapshot.OwnerUserId,
+                        OwnerName = snapshot.OwnerUserId is int ownerId ? snapshotOwners?.GetValueOrDefault(ownerId) : null,
                         InternalDeadline = snapshot.InternalDeadline,
                         Note = snapshot.Note,
                         TemplateCode = snapshot.TemplateCode,

@@ -21,6 +21,88 @@ public class QuotesControllerTests : IntegrationTestBase
     public QuotesControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
+    public async Task FileCreationOptions_WarnsOnlyAboutVisibleOpenOpportunities()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var customerId = await CreateCustomerAsync();
+        var sales = UserIdOf(Client);
+        var hiddenId = await WithDbAsync(async db =>
+        {
+            var opportunity = new Opportunity
+            {
+                Name = "Hidden opportunity", CustomerId = customerId, Stage = OpportunityStage.Proposal,
+                OwnerUserId = await PendingApprovalFixture.UserIdAsync(db, "SUPER_ADMIN"),
+            };
+            db.Opportunities.Add(opportunity);
+            await db.SaveChangesAsync();
+            return opportunity.Id;
+        });
+        var url = $"/api/quotes/creation-options?method=File&customerId={customerId}";
+        var hidden = await ReadJsonAsync(await Client.GetAsync(url));
+        hidden.GetProperty("opportunities").GetArrayLength().Should().Be(0);
+        hidden.GetProperty("warnings").GetArrayLength().Should().Be(0);
+
+        await WithDbAsync(async db =>
+        {
+            var row = await db.Opportunities.SingleAsync(opportunity => opportunity.Id == hiddenId);
+            row.OwnerUserId = sales;
+            await db.SaveChangesAsync();
+        });
+        var visible = await ReadJsonAsync(await Client.GetAsync(url));
+        visible.GetProperty("opportunities")[0].GetProperty("id").GetInt32().Should().Be(hiddenId);
+        visible.GetProperty("warnings")[0].GetProperty("code").GetString()
+            .Should().Be("QUOTE_OPEN_OPPORTUNITY_NOT_SELECTED");
+    }
+
+    [Fact]
+    public async Task FileQuoteUpdate_SavesCosmeticFieldsAndHonorsArchiveGuard()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        var created = await ReadJsonAsync(await CreateFileQuoteAsync(customerId, Guid.NewGuid().ToString("N")));
+        var id = created.GetProperty("id").GetInt32();
+        var sales = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "SALE"));
+        var saved = await ReadJsonAsync(await Client.PutAsJsonAsync($"/api/quotes/{id}", new
+        {
+            note = "  New note  ", ownerUserId = sales, expiryReminderDays = 0,
+            rowVersion = created.GetProperty("rowVersion").GetString(),
+        }));
+        saved.GetProperty("note").GetString().Should().Be("New note");
+        saved.GetProperty("ownerUserId").GetInt32().Should().Be(sales);
+        saved.GetProperty("expiryReminderDays").GetInt32().Should().Be(0);
+        saved.GetProperty("version").GetInt32().Should().Be(created.GetProperty("version").GetInt32());
+
+        await WithDbAsync(async db =>
+        {
+            var quote = await db.Quotes.SingleAsync(item => item.Id == id);
+            quote.ArchivedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        using var refused = await Client.PutAsJsonAsync($"/api/quotes/{id}", new { note = "Blocked" });
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be(RecordArchiving.ArchivedCode);
+    }
+
+    [Theory]
+    [InlineData(OperationalProjectStatus.Completed)]
+    [InlineData(OperationalProjectStatus.Cancelled)]
+    public async Task CreateFile_RefusesClosedProject(OperationalProjectStatus status)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        var projectId = await WithDbAsync(async db =>
+        {
+            var project = new OperationalProject { Code = "PJ-" + Guid.NewGuid().ToString("N")[..8],
+                Name = "Closed project", CustomerId = customerId, Status = status };
+            db.OperationalProjects.Add(project);
+            await db.SaveChangesAsync();
+            return project.Id;
+        });
+        using var refused = await CreateFileQuoteAsync(customerId, Guid.NewGuid().ToString("N"), projectId: projectId);
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public void Create_OpenApiListsJsonAndMultipartOnBothRoutes()
     {
         using var scope = Factory.Services.CreateScope();
@@ -2548,13 +2630,16 @@ public class QuotesControllerTests : IntegrationTestBase
 
     // ---------- helpers ----------
 
-    private async Task<HttpResponseMessage> CreateFileQuoteAsync(int customerId, string? key, int? opportunityId = null)
+    private async Task<HttpResponseMessage> CreateFileQuoteAsync(int customerId, string? key, int? opportunityId = null,
+        int? projectId = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/quotes");
         var form = new MultipartFormDataContent();
         form.Add(new StringContent(customerId.ToString(System.Globalization.CultureInfo.InvariantCulture)), "customerId");
         if (opportunityId.HasValue)
             form.Add(new StringContent(opportunityId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)), "opportunityId");
+        if (projectId.HasValue)
+            form.Add(new StringContent(projectId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)), "operationalProjectId");
         form.Add(new ByteArrayContent("proposal"u8.ToArray()), "file", "proposal.pdf");
         request.Content = form;
         if (key is not null) request.Headers.Add("Idempotency-Key", key);

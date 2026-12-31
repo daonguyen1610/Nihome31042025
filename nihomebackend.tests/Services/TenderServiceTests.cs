@@ -115,6 +115,28 @@ public class TenderServiceTests : IDisposable
         Note = "Ghi chú",
     };
 
+    [Fact]
+    public async Task Update_ChecksProjectScopeOnlyWhenProjectChanges()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        var scopeChecks = 0;
+        Task<bool> CannotSeeProject(int _)
+        {
+            scopeChecks++;
+            return Task.FromResult(false);
+        }
+
+        var updated = await _sut.UpdateAsync(created.Id,
+            new() { OperationalProjectId = _projectId, Note = "Keep existing project" },
+            _userId, canViewNewProject: CannotSeeProject);
+        Assert.Equal("Keep existing project", updated!.Note);
+        Assert.Equal(0, scopeChecks);
+
+        Assert.Null(await _sut.UpdateAsync(created.Id, new() { OperationalProjectId = _projectId + 1 },
+            _userId, canViewNewProject: CannotSeeProject));
+        Assert.Equal(1, scopeChecks);
+    }
+
     // ---------------- Create ----------------
 
     [Fact]
@@ -1260,6 +1282,7 @@ public class TenderServiceTests : IDisposable
         optional.Status = TenderChecklistItemStatus.Preparing;
         optional.SectionCode = "TECHNICAL";
         optional.Note = "Optional but useful";
+        optional.OwnerUserId = _userId;
         await _db.SaveChangesAsync();
         await PassGateTwoAsync(tenderId, await SeedGateTwoApproversAsync());
 
@@ -1271,6 +1294,7 @@ public class TenderServiceTests : IDisposable
         Assert.Equal("Preparing", captured.Status);
         Assert.Equal(optional.SectionCode, captured.SectionCode);
         Assert.Equal(optional.Note, captured.Note);
+        Assert.Equal("Sale Tester", captured.OwnerName);
     }
 
     [Theory]

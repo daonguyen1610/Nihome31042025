@@ -171,7 +171,7 @@ Không phải dự án nào cũng đi đủ một chuỗi.
 | 1. Lead | Kinh doanh | Lead bị khóa sau khi chuyển đổi | Chuyển Lead tạo hoặc nối Khách hàng, Cơ hội và Dự án (Lập kế hoạch) |
 | 2. Cơ hội | Kinh doanh | Tiếp cận → Khảo sát → Báo giá/Đấu thầu → Thương thảo → Ký hợp đồng; hoặc Thua | Ký hợp đồng cần hợp đồng liên kết có ngày ký, không Nháp/Đã hủy |
 | 3. Dự án | Kinh doanh hoặc PM | Lập kế hoạch → Đang thực hiện / Tạm dừng / Hoàn thành / Đã hủy | Có khách hàng, mã, tên, người phụ trách. Mã đổi được sau khi tạo, có lý do và lịch sử |
-| 4a. Báo giá | Kinh doanh; Cung ứng (giá đầu vào; cả phòng xem mọi báo giá); người duyệt theo Luồng duyệt báo giá, mặc định một người có quyền "Duyệt báo giá: kiểm tra Kinh doanh" rồi một người có quyền "Duyệt báo giá: phê duyệt cấp Giám đốc" (duyệt lần lượt từng bước, nhận thông báo kèm link khi tới lượt); Tài chính (rà soát) | Nháp → Chờ duyệt nội bộ → Đã duyệt → Đã gửi khách → Khách đã duyệt | Gửi khách cần báo giá gắn Dự án và Tài chính rà soát đã duyệt đúng phiên bản |
+| 4a. Báo giá | Kinh doanh, Cung ứng, người duyệt theo luồng báo giá và Tài chính | Nháp → Chờ duyệt nội bộ → Đã duyệt → Đã chốt khi ký hợp đồng | Suất đầu tư và BOQ có thể gửi khách sau khi Tài chính rà soát đúng phiên bản |
 | 4b. Đấu thầu | Kinh doanh/QS văn phòng; các phòng theo kế hoạch thầu; Tài chính | Đang chuẩn bị → Đã nộp → Trúng/Trượt | Nộp cần kế hoạch đã xong, checklist đủ, dự toán đã duyệt, Tài chính rà soát hồ sơ thầu đã duyệt |
 | 5. Hợp đồng | Kinh doanh; Kế toán theo dõi thu/chi | Bản nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý (Tạm dừng, Đã huỷ) | Từ báo giá đã duyệt hoặc tạo trực tiếp khi khách đã đồng ý giá trị. Đã ký cần bản scan hợp đồng đã ký |
 | 6. Tiến độ tổng dự án | Kinh doanh lập; Trưởng phòng Kinh doanh (trước ký) hoặc PM (sau ký) duyệt | Nháp → chờ duyệt → phát hành | Ngày công việc phòng ban, thiết kế, thi công nằm trong mốc WBS; sau phát hành, thẻ Tiến độ tổng thể so kế hoạch với thực tế |
@@ -830,7 +830,7 @@ Hệ thống xếp khách theo điều kiện đầu tiên thỏa mãn trên cá
 1. **Đã ký hợp đồng** nếu có hợp đồng đầu ra Đã ký, Đang thực hiện hoặc Tạm dừng.
 2. **Hoàn thành dự án** nếu có dự án Hoàn thành.
 3. **Đã ký hợp đồng** nếu có hợp đồng đầu ra Đã quyết toán hoặc Đã thanh lý.
-4. **Có báo giá** nếu có báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn.
+4. **Có báo giá** nếu có báo giá Đã duyệt, Đã gửi khách, Đã chốt, Không thành công hoặc Hết hạn.
 5. **Có cơ hội** nếu có ít nhất một Cơ hội, kể cả đã Thua.
 6. **Chưa có cơ hội** trong các trường hợp còn lại.
 

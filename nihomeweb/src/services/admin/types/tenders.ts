@@ -99,6 +99,7 @@ export interface TenderSubmissionResponse {
 }
 
 export interface TenderSubmissionItemResponse {
+  ownerName?: string | null;
   sectionCode?: string | null;
   ownerUserId?: number | null;
   internalDeadline?: string | null;
