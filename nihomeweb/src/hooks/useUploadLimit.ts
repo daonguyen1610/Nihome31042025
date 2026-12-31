@@ -13,10 +13,9 @@ export function forgetUploadLimit(kind: UploadLimitKind) {
  * A module's per-file upload limit from Settings, in MB, or null while loading
  * or when it could not be read (the server still enforces it on upload).
  */
-export function useUploadLimit(kind: UploadLimitKind | null): number | null {
+export function useUploadLimit(kind: UploadLimitKind): number | null {
   const [limitMb, setLimitMb] = useState<number | null>(null);
   useEffect(() => {
-    if (kind === null) return;
     let request = limitRequests.get(kind);
     if (!request) {
       request = adminApi

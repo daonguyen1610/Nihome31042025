@@ -603,7 +603,9 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
       const crmGroup = page.locator("#admin-nav-group-crm");
       const contractLink = crmGroup.locator('a[href="/admin/contracts"]');
       const crmToggle = page.locator('button[aria-controls="admin-nav-group-crm"]');
-      const canSeeContracts = allowed.includes("/admin/contracts");
+      // A finance reader with scoped access opens contracts from the Finance menu only.
+      const canSeeContracts =
+        allowed.includes("/admin/contracts") && c.user !== TEST_USERS.accountant;
       if (canSeeContracts) {
         await expect(crmToggle).toBeVisible();
       } else {

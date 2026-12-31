@@ -442,8 +442,8 @@ test("mobile customer detail keeps every tab reachable without shrinking touch t
     const initialDialogHeight = await dialog.evaluate((element) => element.clientHeight);
     expect(initialDialogHeight).toBeGreaterThan(0);
     const tabButtons = tabs.getByRole("tab");
-    await expect(tabButtons).toHaveCount(4);
-    for (let index = 0; index < 4; index += 1) {
+    await expect(tabButtons).toHaveCount(5);
+    for (let index = 0; index < 5; index += 1) {
       expect((await tabButtons.nth(index).boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
     await tabButtons.last().scrollIntoViewIfNeeded();
