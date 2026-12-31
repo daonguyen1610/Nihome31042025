@@ -30,7 +30,9 @@ public class QuotesControllerTests : IntegrationTestBase
         {
             var opportunity = new Opportunity
             {
-                Name = "Hidden opportunity", CustomerId = customerId, Stage = OpportunityStage.Proposal,
+                Name = "Hidden opportunity",
+                CustomerId = customerId,
+                Stage = OpportunityStage.Proposal,
                 OwnerUserId = await PendingApprovalFixture.UserIdAsync(db, "SUPER_ADMIN"),
             };
             db.Opportunities.Add(opportunity);
@@ -64,7 +66,9 @@ public class QuotesControllerTests : IntegrationTestBase
         var sales = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "SALE"));
         var saved = await ReadJsonAsync(await Client.PutAsJsonAsync($"/api/quotes/{id}", new
         {
-            note = "  New note  ", ownerUserId = sales, expiryReminderDays = 0,
+            note = "  New note  ",
+            ownerUserId = sales,
+            expiryReminderDays = 0,
             rowVersion = created.GetProperty("rowVersion").GetString(),
         }));
         saved.GetProperty("note").GetString().Should().Be("New note");
@@ -92,8 +96,13 @@ public class QuotesControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var projectId = await WithDbAsync(async db =>
         {
-            var project = new OperationalProject { Code = "PJ-" + Guid.NewGuid().ToString("N")[..8],
-                Name = "Closed project", CustomerId = customerId, Status = status };
+            var project = new OperationalProject
+            {
+                Code = "PJ-" + Guid.NewGuid().ToString("N")[..8],
+                Name = "Closed project",
+                CustomerId = customerId,
+                Status = status
+            };
             db.OperationalProjects.Add(project);
             await db.SaveChangesAsync();
             return project.Id;

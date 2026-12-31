@@ -41,7 +41,9 @@ public sealed class TenderChecklistUploadSqlTests
             await AuthTestHelper.AuthenticateAsync(client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
             var tender = new Tender
             {
-                Code = "TD-SQL-UPLOAD", Name = "Tender checklist upload", Customer = new Customer { Name = "SQL customer" },
+                Code = "TD-SQL-UPLOAD",
+                Name = "Tender checklist upload",
+                Customer = new Customer { Name = "SQL customer" },
             };
             var item = new TenderChecklistItem { Tender = tender, Title = "Technical drawing", SectionCode = "TECHNICAL" };
             db.TenderChecklistItems.Add(item);

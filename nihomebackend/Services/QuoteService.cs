@@ -398,7 +398,11 @@ public class QuoteService(
             .OrderBy(item => item.Name).ThenBy(item => item.Id)
             .Select(item => new
             {
-                item.Id, item.Name, item.OwnerUserId, item.OperationalProjectId, item.Stage,
+                item.Id,
+                item.Name,
+                item.OwnerUserId,
+                item.OperationalProjectId,
+                item.Stage,
                 Steps = db.OpportunityAssessments.Where(a => a.OpportunityId == item.Id)
                     .Select(a => a.StepsJson).FirstOrDefault(),
                 Approved = db.OpportunityAssessments.Any(a => a.OpportunityId == item.Id &&
