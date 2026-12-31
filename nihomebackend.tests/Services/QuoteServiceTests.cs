@@ -117,7 +117,10 @@ public class QuoteServiceTests : IDisposable
         var newCustomer = new Customer { Name = "New customer", OwnerUserId = user.Id, SourceCode = "marketing" };
         var archivedCustomer = new Customer
         {
-            Name = "Archived customer", OwnerUserId = user.Id, SourceCode = "marketing", ArchivedAt = DateTime.UtcNow,
+            Name = "Archived customer",
+            OwnerUserId = user.Id,
+            SourceCode = "marketing",
+            ArchivedAt = DateTime.UtcNow,
         };
         _db.Customers.AddRange(newCustomer, archivedCustomer);
         await _db.SaveChangesAsync();
@@ -144,13 +147,18 @@ public class QuoteServiceTests : IDisposable
         var pendingProject = new OperationalProject { Code = "P-PENDING", Name = "Pending project", CustomerId = eligible.CustomerId };
         var pending = new Opportunity
         {
-            Name = "Pending gate", CustomerId = eligible.CustomerId, OperationalProject = pendingProject,
-            OwnerUserId = user.Id, Stage = OpportunityStage.Prospecting,
+            Name = "Pending gate",
+            CustomerId = eligible.CustomerId,
+            OperationalProject = pendingProject,
+            OwnerUserId = user.Id,
+            Stage = OpportunityStage.Prospecting,
         };
         var unlinked = new Opportunity
         {
-            Name = "Missing project", CustomerId = eligible.CustomerId,
-            OwnerUserId = user.Id, Stage = OpportunityStage.Proposal,
+            Name = "Missing project",
+            CustomerId = eligible.CustomerId,
+            OwnerUserId = user.Id,
+            Stage = OpportunityStage.Proposal,
         };
         _db.Opportunities.AddRange(pending, unlinked);
         await _db.SaveChangesAsync();
