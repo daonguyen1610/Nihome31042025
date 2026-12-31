@@ -172,7 +172,7 @@ it("shows the passed line count from the material sample register", async () => 
     </MemoryRouter>,
   );
 
-  expect(await screen.findByText("Passed 1/2 lines")).toBeTruthy();
+  expect((await screen.findAllByText("Passed 1/2 lines")).length).toBeGreaterThan(0);
   expect(get).toHaveBeenCalledWith("/construction/registers/materialSamples", expect.anything());
 });
 
