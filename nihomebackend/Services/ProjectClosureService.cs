@@ -239,16 +239,12 @@ public sealed class ProjectClosureService(
     }
 
     /// <summary>Construction started, or a live handover, approved acceptance or confirmed diary: the project built something.</summary>
-    internal static IQueryable<OperationalProject> ProjectsWithSiteWork(AppDbContext db) =>
-        db.OperationalProjects.Where(project =>
-            db.HandoverRecords.Any(x => x.OperationalProjectId == project.Id && x.Status != HandoverStatus.Cancelled) ||
-            db.AcceptanceRecords.Any(x => x.OperationalProjectId == project.Id && x.Status == AcceptanceStatus.Approved) ||
-            db.SiteDiaries.Any(x => x.OperationalProjectId == project.Id && x.Status == SiteDiaryStatus.Confirmed) ||
-            db.ConstructionPreparations.Any(x => x.OperationalProjectId == project.Id &&
-                x.Status == ConstructionPreparationStatus.InConstruction));
-
-    private Task<bool> SiteWorkRecordedAsync(int projectId, CancellationToken ct) =>
-        ProjectsWithSiteWork(db).AnyAsync(project => project.Id == projectId, ct);
+    private async Task<bool> SiteWorkRecordedAsync(int projectId, CancellationToken ct) =>
+        await db.HandoverRecords.AnyAsync(x => x.OperationalProjectId == projectId && x.Status != HandoverStatus.Cancelled, ct) ||
+        await db.AcceptanceRecords.AnyAsync(x => x.OperationalProjectId == projectId && x.Status == AcceptanceStatus.Approved, ct) ||
+        await db.SiteDiaries.AnyAsync(x => x.OperationalProjectId == projectId && x.Status == SiteDiaryStatus.Confirmed, ct) ||
+        await db.ConstructionPreparations.AnyAsync(
+            x => x.OperationalProjectId == projectId && x.Status == ConstructionPreparationStatus.InConstruction, ct);
 
     private async Task<List<ClosureMissingItem>> CloseMissingAsync(OperationalProject project, CancellationToken ct)
     {

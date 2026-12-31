@@ -1697,7 +1697,7 @@ null). Frontend ghi ngày trong file dạng dd/mm/yyyy.
 
 `phase` nhận `Negotiation`, `Execution`, `Completion` hoặc `Liquidation`. Danh sách, chi tiết và bản xuất trả `phase` do máy chủ tính. Hợp đồng `Cancelled` có `phase: null` và lọc bằng `status=Cancelled`. `statusCounts` và `phaseCounts` đếm sau khi áp dụng phạm vi, chiều và các bộ lọc thông tin hợp đồng, trước khi áp dụng `phase`, `status`, `overdueOnly` và phân trang. Khi gửi cả `status` và `phase`, dòng trả về phải khớp cả hai.
 
-`warrantyEndsOn` là ngày trên phiếu Cổng 6 đã duyệt gần nhất của dự án, chỉ trả cho hợp đồng đầu ra. `gateSixNotApplicable` đánh dấu hợp đồng đầu ra đã quyết toán thuộc dự án chỉ bán công việc không thi công và chưa có hồ sơ thi công. Giai đoạn, ngày bảo hành và điều kiện áp dụng đều là trường chỉ đọc.
+`warrantyEndsOn` là ngày trên phiếu Cổng 6 đã duyệt gần nhất của dự án, chỉ trả cho hợp đồng đầu ra có thi công ở `Settled` hoặc `Liquidated` và được tạo trước lúc duyệt phiếu. `gateSixNotApplicable` đánh dấu hợp đồng đầu ra không thi công ở `Settled`. Giai đoạn, ngày bảo hành và điều kiện áp dụng đều là trường chỉ đọc.
 
 Phạm vi đọc: không có `crm.contracts.view.all` thì theo owner. Kế toán có
 `crm.contracts.view.upstream.all` và `crm.contracts.view.downstream.all` (chỉ đọc)

@@ -342,7 +342,6 @@ public class ContractService(
     private IQueryable<ContractLifecycle> WithLifecycle(IQueryable<Contract> query)
     {
         var approvals = ProjectClosureService.ApprovedGateSix(db);
-        var siteWork = ProjectClosureService.ProjectsWithSiteWork(db);
         return query.Select(c => new ContractLifecycle
         {
             Contract = c,
@@ -353,17 +352,16 @@ public class ContractService(
                     : c.Status == ContractStatus.Settled ? ContractPhase.Completion
                     : c.Status == ContractStatus.Liquidated ? ContractPhase.Liquidation
                     : (ContractPhase?)null,
+            // Only a sale Gate 6 accepted carries its warranty date (FR-063).
+            // shortcut: CreatedAt stands for "was in the gate's contracts"; read EvidenceJson if a
+            // contract moved to the project or to site work afterwards must be told apart.
             WarrantyEndsOn = c.Direction == ContractDirection.Upstream && c.OperationalProjectId != null
-                ? approvals.Where(gate => gate.OperationalProjectId == c.OperationalProjectId)
+                    && ContractTypes.WithConstructionScope.Contains(c.Type) && ContractStatuses.Closed.Contains(c.Status)
+                ? approvals.Where(gate => gate.OperationalProjectId == c.OperationalProjectId && c.CreatedAt <= gate.DecidedAt)
                     .Select(gate => gate.WarrantyEndsOn).FirstOrDefault()
                 : null,
-            // For a settled sale, this contract already satisfies the requirement for a live sale.
             GateSixNotApplicable = c.Direction == ContractDirection.Upstream && c.Status == ContractStatus.Settled
-                && c.OperationalProjectId != null
-                && !db.Contracts.Any(other => other.OperationalProjectId == c.OperationalProjectId
-                    && other.Direction == ContractDirection.Upstream && other.Status != ContractStatus.Cancelled
-                    && !ContractTypes.WithoutConstructionScope.Contains(other.Type))
-                && !siteWork.Any(project => project.Id == c.OperationalProjectId),
+                && ContractTypes.WithoutConstructionScope.Contains(c.Type),
         });
     }
 

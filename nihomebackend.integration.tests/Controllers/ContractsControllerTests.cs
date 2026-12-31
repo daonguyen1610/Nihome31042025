@@ -537,6 +537,29 @@ public class ContractsControllerTests : IntegrationTestBase
         var list = await ReadJsonAsync(await Client.GetAsync($"/api/contracts?customerId={customerId}&phase=Completion"));
         list.GetProperty("items").EnumerateArray().Single().GetProperty("warrantyEndsOn")
             .GetString().Should().Be("2027-12-15");
+
+        // A sale written after the gate, a design sale and an open sale never borrow that date.
+        async Task<JsonElement> ReadAfterAsync(Action<Contract> change)
+        {
+            await WithDbAsync(async db =>
+            {
+                change(await db.Contracts.SingleAsync(row => row.Id == contractId));
+                await db.SaveChangesAsync();
+            });
+            return await ReadJsonAsync(await Client.GetAsync(route));
+        }
+
+        foreach (var (change, notApplicable) in new (Action<Contract>, bool)[]
+        {
+            (row => row.CreatedAt = DateTime.UtcNow.AddDays(1), false),
+            (row => { row.CreatedAt = DateTime.UtcNow.AddDays(-1); row.Status = ContractStatus.UnderReview; }, false),
+            (row => { row.Status = ContractStatus.Settled; row.Type = ContractType.Design; }, true),
+        })
+        {
+            var other = await ReadAfterAsync(change);
+            other.GetProperty("warrantyEndsOn").ValueKind.Should().Be(JsonValueKind.Null);
+            other.GetProperty("gateSixNotApplicable").GetBoolean().Should().Be(notApplicable);
+        }
     }
 
     [Fact]

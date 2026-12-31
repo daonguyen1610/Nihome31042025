@@ -365,12 +365,11 @@ flowchart LR
 flowchart TD
   Open["Mở hợp đồng theo quyền xem"] --> Phase["Máy chủ tính giai đoạn từ trạng thái chi tiết"]
   Phase --> Warranty{"Hợp đồng đầu ra?"}
-  Warranty -->|Có| Gate{"Cổng 6 đã duyệt và có ngày hết bảo hành?"}
+  Warranty -->|Có| Works{"Loại có thi công?"}
+  Works -->|Có| Gate{"Đã quyết toán hoặc thanh lý, lập trước khi Cổng 6 duyệt, cổng có ngày?"}
   Gate -->|Có| Date["Hiện ngày hết bảo hành"]
-  Gate -->|Không| Settled{"Đã quyết toán?"}
-  Settled -->|Có| Applies{"Dự án áp dụng Cổng 6?"}
-  Applies -->|Có| Pending["Chưa bắt đầu bảo hành"]
-  Applies -->|Không| Exempt["Không áp dụng"]
+  Gate -->|Không, đã quyết toán| Pending["Chưa bắt đầu bảo hành"]
+  Works -->|Không, đã quyết toán| Exempt["Không áp dụng"]
   Open --> Docs["Tab Tài liệu: tệp và đường dẫn phụ lục"]
   Docs --> Manage{"Có quyền quản lý hợp đồng?"}
   Manage -->|Có| Kind["Chọn nhiều tệp, mặc định là tài liệu hỗ trợ"]
@@ -781,7 +780,7 @@ Các quyết định chốt ngày 31/12/2026. Số ô và số dòng dưới đ�
   | Hoàn thành và bảo hành (đầu ra), Hoàn thành (đầu vào) | Đã quyết toán |
   | Thanh lý | Đã thanh lý |
 
-  - Ngày hết bảo hành của dự án MUST chỉ hiện khi Cổng 6 đã duyệt và có ngày hết bảo hành (`001-projects` FR-056). Hợp đồng đầu ra đã quyết toán trước mốc đó MUST hiện “Chưa bắt đầu bảo hành”. Dự án không áp dụng Cổng 6 (`001-projects` FR-053, FR-057) MUST hiện “Không áp dụng” thay cho nhãn đó.
+  - Ngày hết bảo hành của dự án (`001-projects` FR-056) MUST chỉ hiện trên hợp đồng đầu ra có thi công, Đã quyết toán hoặc Đã thanh lý, được lập trước khi Cổng 6 được duyệt. Hợp đồng đầu ra có thi công đã quyết toán mà chưa đạt điều kiện đó MUST hiện “Chưa bắt đầu bảo hành”. Hợp đồng đầu ra không thi công đã quyết toán MUST hiện “Không áp dụng”. Mọi trường hợp khác MUST NOT hiện chữ về bảo hành. Lý do: Cổng 6 chỉ nghiệm thu các hợp đồng thi công đã có lúc duyệt (`001-projects` FR-053), nên hợp đồng lập sau không mang hạn của cổng đó. Tham khảo: [Procore, General Project Information](https://v2.support.procore.com/en-au/product-manuals/admin-project/tutorials/update-general-project-information), [Procore, Defects Liability Period](https://www.procore.com/en-au/library/defect-liability-period).
   - Góp ý B11 dòng 34, hiện bốn giai đoạn. Kết luận **điều chỉnh**. Bốn giai đoạn tóm tắt trạng thái hiện có. Bảo hành đầu ra tính từ Cổng 6 của Dự án theo `001-projects`. [Procore, Edit Prime Contracts](https://v2.support.procore.com/product-manuals/prime-contracts-project/tutorials/edit-prime-contracts), [Procore, default project stages](https://v2.support.procore.com/faq-what-are-the-default-project-stages-in-procore).
 - **FR-064** (Implemented, #954): Tab Tài liệu MUST cho người có `crm.contracts.manage` trong phạm vi hiện hành tải nhiều tệp một lần ở mọi trạng thái. Loại mặc định là tài liệu hỗ trợ. Người dùng MUST chọn đúng loại khi tải bản scan đã ký, HD-04 hoặc HD-05. Máy chủ MUST kiểm định dạng PDF, DOC, DOCX, XLS, XLSX, PNG, JPG (gồm `.jpg` và `.jpeg`) và giới hạn dung lượng do ADMIN cấu hình. Tệp được nhận theo định dạng và dung lượng, nội dung không cần theo mẫu chung.
   - Tab MUST liệt kê phụ lục đã lập kèm trạng thái và đường dẫn tới bản gốc theo quyền hiện hành. Phụ lục giữ vòng đời riêng và không sinh bản sao dưới dạng tệp đính kèm. Khi chuyển sang Đã ký, Đã quyết toán hoặc Đã thanh lý, máy chủ MUST kiểm đúng loại bằng chứng theo FR-017 và FR-018. Tài liệu hỗ trợ không đáp ứng điều kiện đó. Máy chủ MUST chặn xóa biên bản cuối cùng đang bắt buộc của hợp đồng đã đóng.
