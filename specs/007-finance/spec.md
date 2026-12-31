@@ -34,6 +34,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Chủ đầu tư xác nhận VO, mở khối lượng cho đợt QS đầu ra (#743) | Implemented | FR-038; quy tắc đợt QS ở `005-construction` FR-025 |
 | Lưu trữ, khôi phục, xóa vĩnh viễn phụ lục hợp đồng (#739) | Implemented | FR-040 đến FR-042 |
 | Thanh toán đầu vào không gắn đợt QS (#888) | Implemented | FR-052 |
+| Nhóm Tài chính kế toán: menu, tổng quan hợp đồng, phiếu thu chi, thuế, hợp đồng vay và khế ước (#961) | Target | FR-063 đến FR-078 |
 
 ## Sơ đồ luồng
 
@@ -249,6 +250,45 @@ flowchart TD
   B --> J["Lãi gộp theo tháng,<br/>năm và lũy kế"]
   I --> J
   I --> K["So với Dự chi,<br/>phần đã ký và chi phí dự kiến"]
+```
+
+### Thu chi theo hợp đồng (Target, #961)
+
+```mermaid
+flowchart TD
+    A[Tab Phiếu thu chi] --> B{Loại}
+    B -->|Tạo phiếu thu| C[Chọn hợp đồng với khách hàng]
+    C --> D[Ghi thu theo đợt]
+    D --> E{Trong trần và kỳ còn mở?}
+    E -->|Không| F[Chặn, nêu lý do]
+    E -->|Có| G[Phiếu thu]
+    B -->|Tạo đề nghị chi| H[Chọn hợp đồng với thầu phụ hoặc nhà cung cấp]
+    H --> I[Xem Dự chi của hợp đồng, chỉ cảnh báo]
+    I --> J[Đề nghị thanh toán]
+    J --> K[Đợt chi tuần được duyệt]
+    K --> L[Ghi Đã chi]
+    G --> M[Danh sách phiếu và dòng tiền]
+    L --> M
+    M --> N[Xuất sang phần mềm kế toán]
+```
+
+### Khoản vay (Target, #961)
+
+```mermaid
+flowchart TD
+    A[Ghi hợp đồng vay đã ký] --> B[Đang hiệu lực]
+    B --> C[Thêm khế ước]
+    C --> D{Trong số tiền vay hoặc hạn mức?}
+    D -->|Không| E[Chặn, ghi phần còn dùng được]
+    D -->|Có| F[Nhập lịch trả gốc và lãi]
+    F --> G[Ghi khoản trả]
+    G --> H{Còn dư nợ gốc?}
+    H -->|Có| G
+    H -->|Không| I[Khế ước đã trả hết gốc]
+    I --> J{Mọi khế ước đã trả hết gốc?}
+    J -->|Không| B
+    J -->|Có| K[Người quản lý tất toán hợp đồng]
+    B -->|Chưa có khế ước còn hiệu lực| L[Hủy kèm lý do]
 ```
 
 ## User Scenarios & Testing
@@ -571,6 +611,210 @@ Các quy tắc FR-055 đến FR-061 áp dụng cho #753, giai đoạn 2 (quyết
   - Phiếu lấy từ sổ dòng tiền (FR-049 đến FR-052): khoản thu đã xác minh, đề nghị thanh toán đã chi, và dòng đảo mang số âm theo ngày đảo. Dòng đảo có số chứng từ riêng (số gốc thêm "-DAO") và ghi số gốc trong diễn giải, vì phần mềm kế toán từ chối số đã có. Chứng từ của hợp đồng chưa gắn dự án không xuất.
   - Nguồn đã đọc (Opus 5.6 quyết định theo ủy quyền, 29/12/2026): [MISA, nhập khẩu sao kê](https://helpact.misa.vn/kb/lam-the-nao-de-nhap-khau-sao-ke-ngan-hang-vao-phan-mem/) và [lỗi nhập trùng số](https://helpact.misa.vn/kb/lam-the-nao-khi-nhap-khau-chung-tu-tu-file-excel-vao-phan-mem-bao-loi-khong-hop-le/); [Procore, xuất hóa đơn sang ERP](https://support.procore.com/products/online/user-guide/company-level/erp-integrations/tutorials/export-owner-invoices-from-procore-to-erp) (chỉ xuất chứng từ đã duyệt); [Odoo 19, nhập dữ liệu](https://www.odoo.com/documentation/19.0/applications/essentials/export_import_data.html). Khoản thu chuyển đổi chưa xác minh không xuất, vì đó là số ước tính.
   - Người có `finance.cashflow.view` tải tệp Excel cho khoảng ngày trong cùng một năm, hai sheet Phiếu thu và Phiếu chi, đúng phạm vi dự án được xem (FR-051). Người có `system.settings.manage` đặt tên, thứ tự và dữ liệu từng cột cho mỗi sheet (1 đến 40 cột, tên không trùng). Cột "Để trống" dành cho trường phần mềm yêu cầu mà Nihome không có, như tài khoản hạch toán. Lưu cấu hình ghi nhật ký giá trị cũ và mới.
+
+Trạng thái lúc ghi vào spec là `Target`. Đổi sang `Implemented` trong cùng PR giao.
+
+#### Tên nhóm, trang và quyền
+
+- **FR-063** (Target, #961): Nhóm menu Tài chính MUST đổi tên thành "Tài chính kế toán". Sau mục Tổng quan của `010-platform` FR-060, nhóm có bốn trang theo thứ tự dưới đây.
+
+| Trang | Tab trong trang | Nguồn |
+|---|---|---|
+| Quản lý hợp đồng | Phải thu, Phải trả | Hai trang đang có |
+| Quản lý thu chi | Phiếu thu chi, Dòng tiền, Lãi lỗ và Dự chi, Thanh toán và kỳ kế toán | Tab đầu là mới; ba tab sau là ba trang đang có |
+| Quản lý thuế | Không có tab | Mới |
+| Tài chính ngân hàng | Không có tab | Mới |
+
+  - Menu giữ hai cấp. Mỗi tab giữ địa chỉ riêng. Địa chỉ cũ, liên kết trong email và thông báo MUST vẫn mở đúng chỗ.
+  - Trang chỉ hiện tab người dùng có quyền. Bấm tên trang thì mở tab đầu tiên được xem. Không có tab nào thì trang không hiện trên menu.
+  - Góp ý: ô C29, đổi tên và chia bốn tab.
+  - Tham chiếu: [Procore, Permissions](https://v2.support.procore.com/faq-what-are-permissions-in-procore-and-how-do-they-work): mức None thì công cụ không hiện trên menu. [Odoo 19, Reporting](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting.html): báo cáo công nợ và dòng tiền là các báo cáo riêng trong phân hệ kế toán. `DESIGN.md` giới hạn menu hai cấp và sáu tab.
+  - Kết luận: **điều chỉnh**. Bốn mục của NICON thành bốn trang. Trang đang có được gom vào, không viết lại.
+
+- **FR-064** (Target, #961): Trang Quản lý hợp đồng MUST chỉ theo dõi, không tạo và không sửa nội dung hợp đồng. Mỗi dòng mở được bản ghi trong Sổ hợp đồng nếu người dùng có quyền.
+  - Nhãn dùng "Hợp đồng với khách hàng (phải thu)" và "Hợp đồng với thầu phụ, nhà cung cấp (phải trả)". Không dùng riêng chữ "đầu vào" hay "đầu ra" trên các trang của nhóm này. Chiều lưu trong dữ liệu giữ nguyên.
+  - Kế toán vẫn sửa được lịch thanh toán theo FR-010.
+  - Góp ý: ô C29, "Ở đây chỉ quản lý k tạo hợp đồng", lấy từ CRM, CM và Cung ứng.
+  - Tham chiếu: [Procore, Switch Between Financial Views](https://support.procore.com/products/online/user-guide/company-level/portfolio-company/tutorials/switch-between-financial-views): cấp công ty chỉ tổng hợp Prime Contract và Commitment của các dự án, thành hai bảng riêng.
+  - Kết luận: **giữ**. Phần không tạo hợp đồng đã giao; phần mới là nhãn theo đối tác.
+
+- **FR-065** (Target, #961): Mỗi trang, tab, ô số và thao tác MUST có quyền riêng trong ma trận vai trò. Máy chủ MUST kiểm mã quyền, không xét vai trò hay phòng ban.
+
+| Phần | Quyền xem | Quyền thao tác |
+|---|---|---|
+| Hợp đồng phải thu | `crm.contracts.view.all` hoặc `crm.contracts.view.upstream.all` | Như hiện nay |
+| Hợp đồng phải trả | `crm.contracts.view.all` hoặc `crm.contracts.view.downstream.all` | Như hiện nay |
+| Phiếu thu chi, Dòng tiền | `finance.cashflow.view` | Quyền hiện có của phiếu thu và đề nghị thanh toán |
+| Lãi lỗ và Dự chi | `finance.profit.view` | Không có |
+| Thanh toán và kỳ kế toán | Các quyền `finance.payments`, `finance.periods`, `finance.corrections` | Như hiện nay |
+| Thuế | `finance.tax.view` (mới) | `finance.tax.manage` (mới) |
+| Khoản vay | `finance.loans.view` (mới) | `finance.loans.manage` (mới) |
+
+  - Bốn quyền mới cấp một lần lúc khởi tạo cho vai trò Kế toán và Trưởng bộ phận Tài chính. Ban giám đốc nhận hai quyền xem qua `**.view`. ADMIN đổi được sau đó và lần khởi động sau không ghi đè.
+  - Bốn quyền mới có nhãn dễ hiểu trong ma trận vai trò, đủ bốn ngôn ngữ.
+  - Thiếu quyền của một ô số thì ô đó không hiện, trình duyệt không gọi, máy chủ trả 403.
+  - Góp ý: ô C29, "phân quyền, chia nhỏ vai trò để xem từng mục nhỏ bất kỳ"; dòng 106 nêu xung đột giữa quyền và phòng ban.
+  - Tham chiếu: [Procore, Permissions](https://v2.support.procore.com/faq-what-are-permissions-in-procore-and-how-do-they-work): quyền đặt theo từng công cụ, thêm quyền chi tiết khi cần.
+  - Kết luận: **giữ**, thực hiện bằng quyền theo mục, không bằng phòng ban.
+
+#### Tổng quan toàn công ty
+
+- **FR-066** (Target, #961): Trang Tổng quan của nhóm (`/admin/overview/finance`, `010-platform` FR-062) MUST thêm phần "Tình hình hợp đồng toàn công ty", mỗi chiều hợp đồng một cột. Không lập trang tổng quan thứ hai.
+
+| Số | Hợp đồng với khách hàng | Hợp đồng với thầu phụ, nhà cung cấp |
+|---|---|---|
+| Số hợp đồng đã ký | Trạng thái Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán, Đã thanh lý | Như bên trái |
+| Số hợp đồng chưa ký | Trạng thái Nháp, Đang xem xét, Đã duyệt | Như bên trái |
+| Giá trị đã ký | Tổng giá trị hợp đồng đã ký cộng phụ lục Đã duyệt | Như bên trái |
+| Đã thực hiện | Tổng giá trị xác nhận của các đợt QS hợp lệ theo FR-055 | Hai dòng: QS hợp lệ của thầu phụ; hàng đã nhập kho của hợp đồng không có QS |
+| Phải thu, phải trả | Còn phải thu (FR-067) | Còn phải trả (FR-067) |
+
+  - Hàng đã nhập kho bằng số lượng trên phiếu nhập đã ghi sổ nhân đơn giá của dòng hợp đồng. Phiếu đã đảo không tính. Hợp đồng đã có QS thì không cộng hàng nhập kho, để không tính hai lần.
+  - Mỗi số ghi cơ sở VAT. Giá trị đã ký và QS thầu phụ được hiểu là gồm VAT. QS với khách hàng và hàng nhập kho là trước VAT.
+  - Màn hình MUST NOT tính tỷ lệ phần trăm đã thực hiện trên đã ký, vì hai số khác cơ sở VAT.
+  - Hợp đồng đã ký chưa có đợt QS hay phiếu nhập được đếm riêng ở dòng "Chưa có số thực hiện". Không hiểu là bằng 0.
+  - Mọi số quy ra VND theo tỷ giá ADMIN đặt, như FR-058, và ghi tỷ giá đã dùng. Phụ lục đã lưu trữ không tính.
+  - Bấm vào một số thì mở danh sách đã lọc. Tổng của danh sách bằng số trên ô.
+  - Góp ý: ô C29, số lượng hợp đồng, giá trị Đã ký và Đã thực hiện, khoản phải thu và phải trả.
+  - Tham chiếu: [Procore, Switch Between Financial Views](https://support.procore.com/products/online/user-guide/company-level/portfolio-company/tutorials/switch-between-financial-views). [Procore, cột mặc định của Commitments](https://v2.support.procore.com/faq-what-are-the-default-columns-in-the-contracts-tab-of-the-commitments-tool/): giá trị hợp đồng sau điều chỉnh bằng giá trị gốc cộng thay đổi đã duyệt; phần chờ duyệt đứng cột riêng.
+  - Kết luận: **điều chỉnh**. Lấy đủ các số NICON nêu, tách cơ sở VAT và nêu rõ hợp đồng chưa có số.
+
+- **FR-067** (Target, #961): Công nợ theo hợp đồng MUST dùng hai công thức sau. Hai công thức chỉ áp dụng cho hợp đồng Đã ký, Đang thực hiện, Tạm dừng và Đã quyết toán.
+  - Còn phải thu bằng số còn phải thu của FR-045: trần của FR-043 trừ các khoản thu chưa đảo, thấp nhất bằng 0. Dòng phụ ghi phần đã quá hạn và phần đến hạn trong 30 ngày, theo điều kiện của FR-019.
+  - Còn phải trả bằng trần của FR-035 trừ tổng giá trị hóa đơn của các đề nghị Đã chi, thấp nhất bằng 0. Đề nghị đã đảo không trừ. Tiền phạt đã trừ vào đề nghị được coi là đã thanh toán.
+  - Dòng phụ của phải trả là "Đề nghị chờ chi": tổng thực chi của đề nghị Chờ duyệt và Đã duyệt.
+  - Danh sách hợp đồng phải trả MUST đổi cột số còn phải trả sang cùng công thức. Cột hiện nay cộng các đợt chưa thanh toán, nên bỏ sót phụ lục và phần đã chi một phần.
+  - Hợp đồng có đợt đánh dấu đã thanh toán bằng tay nhưng không có đề nghị Đã chi được đếm và cảnh báo, vì phần đó vẫn nằm trong số còn phải trả. Bấm vào thì mở danh sách các hợp đồng đó.
+  - Nhãn là "Còn phải thu theo hợp đồng" và "Còn phải trả theo hợp đồng". Dòng giải thích ghi: "Đây là phần hợp đồng chưa thanh toán, không phải số dư công nợ trong sổ kế toán."
+  - Góp ý: ô C29, giá trị phải thu và phải trả.
+  - Tham chiếu: [Procore, cột mặc định của Commitments](https://v2.support.procore.com/faq-what-are-the-default-columns-in-the-contracts-tab-of-the-commitments-tool/): Remaining Balance Outstanding bằng giá trị hợp đồng sau điều chỉnh trừ các khoản đã chi. [Odoo 19, Reporting](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting.html): báo cáo tuổi nợ của Odoo tính trên hóa đơn, không tính trên hợp đồng. Thông tư 99/2025/TT-BTC, hiệu lực 01/01/2026, Phụ lục II: nợ phải trả theo dõi theo từng đối tượng, kỳ hạn và nguyên tệ.
+  - Kết luận: **điều chỉnh**. Dùng số còn lại theo hợp đồng như Procore; không gọi đó là công nợ kế toán.
+
+- **FR-068** (Target, #961): Tổng quan MUST có báo cáo thu chi toàn công ty theo tháng: thu, chi và chênh lệch, cộng từ dòng tiền các dự án theo FR-050 và FR-050a.
+  - Báo cáo cần `finance.cashflow.view` và `finance.cashflow.view.all`. Người chỉ xem được dự án của mình dùng tab Dòng tiền.
+  - Hợp đồng chưa gắn dự án có phiếu thu hoặc chi được nêu tên và số tiền ở dòng riêng, không cộng vào tổng.
+  - Không cộng tiền đầu kỳ của các dự án thành số dư tiền của công ty.
+  - Góp ý: ô C29, "Lấy thông tin từ tab thu chi ⇒ báo cáo thu chi tổng hợp".
+  - Tham chiếu: [Odoo 19, Reporting](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting.html): báo cáo lưu chuyển tiền tệ chia ba loại hoạt động và lấy từ sổ kế toán. Nihome không có sổ này.
+  - Kết luận: **điều chỉnh**. Tên là "Thu chi các dự án", không gọi là báo cáo lưu chuyển tiền tệ.
+
+- **FR-069** (Target, #961): Tổng quan MUST ghi rõ các số chưa có nguồn dữ liệu và MUST NOT hiện số 0 thay cho chúng.
+
+| Số | Lý do |
+|---|---|
+| Số dư tài khoản 131, 331 | Nihome không có sổ kế toán |
+| Hóa đơn đã xuất cho khách hàng | Nihome không lưu hóa đơn đầu ra |
+| Số dư tạm ứng và tiền giữ lại | Chưa giao (FR-016) |
+| Lương, chi phí chung, thuế đã nộp, tiền gửi ngân hàng | Không có nơi nhập |
+
+  - Các dòng này nằm trong một ghi chú "Báo cáo chưa gồm", đóng sẵn, mở bằng một lần bấm.
+  - Góp ý: ô C29 muốn tình trạng toàn công ty.
+  - Tham chiếu: Nghị định 254/2026/NĐ-CP, hiệu lực 01/7/2026, Điều 9 khoản 4 điểm c: hóa đơn xây dựng, lắp đặt lập lúc nghiệm thu, bàn giao, không phụ thuộc đã thu tiền hay chưa. Phiếu thu không thay được số hóa đơn đã xuất.
+  - Kết luận: **điều chỉnh**. Không suy số hóa đơn từ số đã thu.
+
+#### Thu chi và Dự chi
+
+- **FR-070** (Target, #961): Tab Phiếu thu chi MUST liệt kê phiếu thu, khoản thu tiền phạt thầu phụ, đề nghị đã chi và các bút toán đảo. Mỗi dòng có ngày, loại, đối tác, hợp đồng, dự án, số tiền, tiền tệ và số VND.
+  - Danh sách lọc theo loại, khoảng ngày, dự án và hợp đồng. Mỗi dòng mở bản ghi gốc.
+  - Khoản thu "Chưa kiểm chứng" vẫn hiện và có nhãn. Tổng tách riêng khoản này, vì FR-062 không xuất nó sang phần mềm kế toán.
+  - Phạm vi dự án theo quyền của tab Dòng tiền. Hợp đồng chưa gắn dự án chỉ hiện với người có `finance.cashflow.view.all`.
+  - Danh sách và tệp xuất của FR-062 dùng chung một nguồn dữ liệu.
+  - Góp ý: ô C30, tạo phiếu thu chi cho từng hợp đồng.
+  - Tham chiếu: [Procore, Create a Payment Received](https://v2.support.procore.com/product-manuals/prime-contracts-project/tutorials/create-a-payment-received-for-a-prime-contract) và [Procore, Payments Issued](https://support.procore.com/products/online/user-guide/project-level/invoicing/tutorials/add-a-new-payment-to-the-payments-issued-tab-of-a-commitment): khoản thu và khoản chi đều ghi trên từng hợp đồng, có ngày, số tiền, số hóa đơn và tệp.
+  - Kết luận: **giữ**. Dùng bản ghi đang có, không thêm bảng phiếu.
+
+- **FR-071** (Target, #961): Tab Phiếu thu chi MUST có hai nút, mỗi nút bắt đầu bằng việc chọn một hợp đồng đã ký.
+  - "Tạo phiếu thu" chọn hợp đồng với khách hàng rồi mở biểu mẫu ghi thu đang có. Các điều kiện của FR-043 giữ nguyên.
+  - "Tạo đề nghị chi" chọn hợp đồng với thầu phụ hoặc nhà cung cấp rồi mở biểu mẫu đề nghị thanh toán đang có. Phiếu chi chỉ xuất hiện khi đề nghị đã qua đợt chi tuần và được ghi Đã chi (FR-026 đến FR-034).
+  - Hệ thống MUST NOT cho lập phiếu chi bỏ qua đợt chi tuần.
+  - Nút chỉ hiện khi người dùng có quyền ghi thu hoặc lập đề nghị. Biểu mẫu không chọn sẵn hợp đồng.
+  - Nihome không in phiếu thu, phiếu chi và không cấp số chứng từ kế toán. Màn hình ghi "Chứng từ kế toán lập trên phần mềm kế toán". FR-050a điểm 5 và FR-062 giữ nguyên.
+  - Góp ý: ô C30, "Tạo phiếu thu chi cho từng HĐ".
+  - Tham chiếu: hai trang Procore ở FR-070. Luật Kế toán 88/2015/QH13 (sửa đổi bởi Luật 56/2024/QH15, hiệu lực 01/01/2025), Điều 18 khoản 1: mỗi nghiệp vụ chỉ lập chứng từ một lần; Điều 16 khoản 1: chứng từ phải có chữ ký người lập, người duyệt và số tiền bằng chữ. Thông tư 99/2025/TT-BTC, Điều 10 khoản 1 cũng quy định lập một lần.
+  - Kết luận: **điều chỉnh**. Giữ phiếu theo hợp đồng. Bác phiếu chi độc lập và bản in thứ hai.
+
+- **FR-072** (Target, #961): Khi lập đề nghị chi và khi xem một dòng của đợt chi tuần, màn hình MUST hiện phần "Dự chi của hợp đồng này".
+  - Mỗi mã hàng và đơn vị trên hợp đồng có một dòng: Dự chi hiện hành, chi phí dự kiến, còn lại và nhãn "Vượt Dự chi". Cách tính theo FR-059. Có liên kết sang báo cáo chi phí của dự án.
+  - Liên kết đi từ phiếu sang hợp đồng, rồi từ dòng hợp đồng sang Dự chi. Kế toán không phải chọn lại mã Dự chi trên phiếu.
+  - Hợp đồng không có dòng BOQ, hoặc dự án chưa có Dự chi, thì ghi "Hợp đồng này chưa nối với Dự chi" và lý do.
+  - Phần này chỉ cảnh báo, không chặn. Trần thanh toán của FR-035 vẫn chặn như hiện nay.
+  - MUST NOT lấy Dự chi trừ số tiền của phiếu, vì phiếu gồm VAT còn Dự chi thì không.
+  - Phần này cần `finance.profit.view`. Thiếu quyền thì ẩn, việc lập đề nghị vẫn làm được.
+  - Góp ý: ô C30, "Link từ Dự chi của dự án của phòng CM".
+  - Tham chiếu: [Procore, Standard Budget Views](https://v2.support.procore.com/faq-what-are-procores-standard-budget-views): chi phí dự kiến bằng chi phí đã cam kết cộng chi phí trực tiếp và thay đổi chờ duyệt, so trên từng dòng ngân sách; phần chênh lệch âm nghĩa là vượt.
+  - Kết luận: **điều chỉnh**. Nối qua hợp đồng, để một khoản không bị tính hai lần.
+
+#### Thuế
+
+- **FR-073** (Target, #961): Trang Quản lý thuế MUST cho tạo, giao và theo dõi việc thuế bằng công việc nội bộ đang có.
+  - Hệ thống giữ một nhóm công việc nội bộ có mục đích Thuế, tự tạo khi có việc thuế đầu tiên. Nhóm này không đóng và không xóa được trên màn hình.
+  - Người có `finance.tax.manage` tạo việc, chọn người làm, người duyệt, hạn, mức ưu tiên, mô tả và tệp. Không chọn sẵn ai.
+  - Người có `finance.tax.view` xem mọi việc thuế. Người làm, người duyệt và người nhận bản sao xem việc của mình ở Việc của tôi. Người cùng phòng ban không tự được xem.
+  - Việc thuế dùng trạng thái, tiến độ, bước duyệt, lịch sử và nhắc quá hạn của công việc nội bộ.
+  - Góp ý: ô C31, "Tạo công việc, Theo dõi công việc".
+  - Tham chiếu: chưa tìm thấy trang Procore về thuế của công ty. [Odoo 19, Tax returns](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting/tax_returns.html): mỗi tờ khai là một mục có kỳ, hạn và các bước kiểm tra, nộp, trả tiền; quá hạn hiện màu đỏ.
+  - Kết luận: **giữ**. NICON chỉ xin tạo và theo dõi việc, nên không làm tờ khai hay tính thuế.
+
+- **FR-074** (Target, #961): Danh sách việc thuế MUST hiện tên việc, người làm, hạn, trạng thái và nhãn "Quá hạn" hoặc "Đến hạn trong N ngày". Danh sách lọc theo người làm, trạng thái và khoảng hạn. Việc quá hạn đứng đầu.
+  - Người tạo nhập hạn. Hệ thống MUST NOT tự tính hạn hay số thuế, và không ghi cứng hạn theo luật trong mã nguồn.
+  - Biểu mẫu nhắc đính kèm thông báo tiếp nhận hồ sơ và chứng từ nộp tiền. Thiếu tệp không chặn hoàn thành.
+  - Ô "Việc thuế quá hạn" hiện ở Tổng quan nhóm với người có `finance.tax.view`.
+  - `docs/user_guide.md` ghi bảng tham khảo dưới đây, kèm câu nhắc kiểm tra loại khai và gia hạn đang áp dụng.
+
+| Loại khai | Hạn nộp hồ sơ | Căn cứ |
+|---|---|---|
+| Từng lần phát sinh | Ngày thứ 10 kể từ ngày tiếp theo ngày phát sinh | Nghị định 252/2026/NĐ-CP, Điều 10 khoản 1 |
+| Theo tháng | Ngày 20 của tháng tiếp theo | Điều 10 khoản 2 |
+| Theo quý | Ngày cuối của tháng đầu quý tiếp theo | Điều 10 khoản 3 |
+| Theo năm | Ngày cuối của tháng đầu năm tiếp theo | Điều 10 khoản 4 |
+| Quyết toán | Ngày cuối của tháng thứ 3 kể từ ngày kết thúc kỳ quyết toán | Điều 10 khoản 5 điểm a |
+| Nộp tiền thuế tự tính | Chậm nhất ngày cuối của hạn nộp hồ sơ | Luật Quản lý thuế 108/2025/QH15, Điều 14 khoản 1 điểm a |
+
+  - Góp ý: ô C31.
+  - Tham chiếu: [Luật 108/2025/QH15](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/01/108-qh15.signed.pdf), hiệu lực 01/7/2026 theo Điều 52. [Nghị định 252/2026/NĐ-CP](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/252-ndcp.signed.pdf), hiệu lực 01/7/2026 theo Điều 74, thay Nghị định 126/2020/NĐ-CP. Trang Odoo ở FR-073.
+  - Kết luận: **điều chỉnh**. Thêm hạn và cảnh báo để việc theo dõi có tác dụng; hạn do người dùng nhập.
+
+#### Hợp đồng vay và khế ước
+
+- **FR-075** (Target, #961): Trang Tài chính ngân hàng MUST quản lý hợp đồng vay của công ty.
+  - Bắt buộc: số hợp đồng, bên cho vay, ngày ký, phương thức (Từng lần hoặc Hạn mức), số tiền vay hoặc hạn mức, tiền tệ, mục đích vay, ngày hết hạn. Với phương thức Hạn mức, ngày này là ngày hết thời hạn duy trì hạn mức.
+  - Không bắt buộc: thỏa thuận lãi suất, tài sản bảo đảm, ghi chú, người theo dõi và tệp. Tệp cần `finance.loans.view` mới tải được.
+  - Trạng thái: Đang hiệu lực, Đã tất toán, Đã hủy. Chỉ hủy được khi chưa có khế ước còn hiệu lực. Chỉ tất toán khi mọi khế ước còn hiệu lực đã hết dư nợ gốc.
+  - Người có `finance.loans.manage` ghi dữ liệu theo hợp đồng đã ký với ngân hàng. Nihome không có bước duyệt vay.
+  - Số hợp đồng là chữ tự do, không ép định dạng. Trùng số của cùng bên cho vay thì chặn.
+  - Góp ý: ô C32, "tạo thông tin các Hợp đồng vay".
+  - Tham chiếu: chưa tìm thấy trang Procore về khoản vay. [MISA AMIS, Khế ước đi vay](https://helpact.misa.vn/kb/khai-bao-khe-uoc-vay-hop-dong-tin-dung/): hợp đồng tín dụng có số, ngày ký, bên cho vay và tài sản bảo đảm; khế ước khai riêng với thông tin giải ngân. Thông tư 39/2016/TT-NHNN, bản hợp nhất [86/VBHN-NHNN năm 2026](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/86-vbhn-nhnn.pdf), hiệu lực từ 15/3/2017, sửa đổi gần nhất hiệu lực 15/8/2026: Điều 23 khoản 1 nêu nội dung tối thiểu của thỏa thuận cho vay.
+  - Kết luận: **giữ**.
+
+- **FR-076** (Target, #961): Một hợp đồng vay MUST chứa được nhiều khế ước. Khế ước có số, ngày nhận tiền, số tiền, ngày đáo hạn, lãi suất ghi dạng chữ và tệp. Tiền tệ theo hợp đồng vay.
+  - Từng lần: tổng số tiền các khế ước còn hiệu lực không vượt số tiền vay.
+  - Hạn mức: dư nợ gốc cộng khế ước mới không vượt hạn mức. Gốc đã trả thì dùng lại được phần hạn mức đó. Ngày nhận tiền nằm từ ngày ký đến ngày hết thời hạn duy trì hạn mức.
+  - Bằng đúng giới hạn thì được. Vượt thì máy chủ chặn, ghi phần còn dùng được và chỉ cách sửa: cập nhật hợp đồng vay kèm lý do và tệp phụ lục.
+  - Không cho giảm số tiền vay hoặc hạn mức xuống dưới phần đang dùng. Hai người ghi cùng lúc không được làm vượt giới hạn.
+  - Khế ước nhập sai và chưa có khoản trả thì hủy kèm lý do. Khế ước đã hủy vẫn hiện và không tính vào tổng.
+  - Góp ý: ô C32, "trong HĐ vay có nhiều khế ước".
+  - Tham chiếu: 86/VBHN-NHNN, Điều 23 khoản 3 (thỏa thuận khung và thỏa thuận cụ thể), Điều 27 khoản 1 (cho vay từng lần) và khoản 4 (hạn mức là mức dư nợ tối đa trong một khoảng thời gian). Trang MISA ở FR-075.
+  - Kết luận: **giữ**, thêm kiểm tra giới hạn theo hai phương thức.
+
+- **FR-077** (Target, #961): Mỗi khế ước MUST có lịch trả nợ và sổ trả nợ. Tiến độ tính từ hai phần này.
+  - Mỗi dòng lịch có ngày đến hạn, gốc và lãi. Người dùng nhập theo thông báo của ngân hàng. Hệ thống không tự tính lãi.
+  - Tổng gốc trên lịch không vượt số tiền khế ước. Phần thiếu hiện là "Gốc chưa xếp lịch".
+  - Dư nợ gốc bằng số tiền khế ước trừ gốc đã trả. Tiến độ bằng gốc đã trả chia số tiền khế ước. Khế ước hết dư nợ gốc hiện "Đã trả hết gốc".
+  - Quá hạn bằng gốc và lãi đến hạn trước hôm nay trừ gốc và lãi đã trả, tính riêng từng loại, thấp nhất bằng 0. Khoản trả được trừ vào dòng lịch đến hạn sớm nhất.
+  - Hợp đồng vay hiện tổng đã nhận, gốc đã trả, dư nợ gốc, hạn mức còn dùng được, kỳ trả kế tiếp và số quá hạn của các khế ước.
+  - Đầu trang hiện tổng dư nợ, khoản đến hạn trong 30 ngày và khoản quá hạn, quy ra VND theo tỷ giá ADMIN đặt. Tổng quan nhóm hiện ba số này với người có `finance.loans.view`.
+  - Góp ý: ô C32, theo dõi tiến độ từng hợp đồng vay, từng khế ước.
+  - Tham chiếu: [Odoo 19, Loans](https://www.odoo.com/documentation/19.0/applications/finance/accounting/bank/loans.html): danh sách khoản vay có ngày đến hạn kế tiếp; lịch trả có ngày, gốc và lãi; tổng không khớp thì báo đỏ. Trang MISA ở FR-075: theo dõi hạn và nợ gốc, lãi đến hạn của từng khế ước. Thông tư 99/2025/TT-BTC, Phụ lục II, tài khoản 341: theo dõi theo từng bên cho vay, từng khế ước và kỳ hạn.
+  - Kết luận: **điều chỉnh**. Lấy tiến độ theo gốc đã trả; không tính lãi thay ngân hàng.
+
+- **FR-078** (Target, #961): Khoản trả nợ MUST có ngày trả, gốc, lãi và số chứng từ ngân hàng. Ngày trả không sau hôm nay và không nằm trong kỳ kế toán đã đóng. Gốc trả không vượt dư nợ gốc.
+  - Khoản trả đã ghi không sửa và không xóa. Ghi sai thì đảo kèm lý do, cần `finance.corrections.reverse`. Quyền này hiện cấp cho Ban giám đốc, nên người ghi khoản trả không tự đảo; ADMIN đổi được. Khoản đã đảo vẫn hiện.
+  - Sửa số tiền vay, hạn mức, ngày hết hạn, ngày đáo hạn hoặc lịch trả đã có MUST ghi lý do. Lịch sử giữ giá trị trước và sau, người sửa và thời điểm.
+  - Khoản vay và khoản trả nợ không vào dòng tiền dự án, thu chi các dự án hay lãi lỗ dự án. Trang ghi rõ điều này.
+  - Không có thao tác xóa vĩnh viễn hợp đồng vay hay khế ước.
+  - Góp ý: ô C32, theo dõi tiến độ.
+  - Tham chiếu: [Odoo 19, Loans](https://www.odoo.com/documentation/19.0/applications/finance/accounting/bank/loans.html): khoản vay đóng khi khoản trả cuối được ghi sổ hoặc khi đóng sớm. 86/VBHN-NHNN, Điều 24 khoản 1: khách hàng trả gốc và lãi đúng hạn, cung cấp tài liệu chứng minh việc dùng vốn. FR-047 quy định cách đảo khoản thu.
+  - Kết luận: **điều chỉnh**. Dùng cùng cách đảo và khóa kỳ của phiếu thu.
 
 ### Key Entities
 
