@@ -213,6 +213,7 @@
 {"key":"loans.field.settledOn","category":"finance","vi":"Ngày tất toán","en":"Settlement date","zh":"结清日期","ja":"完済日"},
 {"key":"loans.field.dueOn","category":"finance","vi":"Ngày đến hạn","en":"Due date","zh":"到期日期","ja":"返済期日"},
 {"key":"loans.field.file","category":"finance","vi":"Tệp","en":"File","zh":"附件","ja":"ファイル"},
+{"key":"loans.field.drawdownNumber","category":"finance","vi":"Số khế ước","en":"Drawdown number","zh":"提款单号","ja":"借入実行番号"},
 {"key":"loans.field.drawdown","category":"finance","vi":"Khế ước","en":"Drawdown","zh":"提款单","ja":"借入実行"},
 {"key":"loans.field.lines","category":"finance","vi":"Các kỳ trả","en":"Instalments","zh":"还款期次","ja":"返済回"},
 {"key":"loans.field.reopenedFromSettledOn","category":"finance","vi":"Mở lại, ngày tất toán cũ","en":"Reopened, earlier settlement date","zh":"重新启用，原结清日期","ja":"再開、以前の完済日"},

@@ -181,8 +181,9 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
             if (grows && after > loan.Amount)
             {
                 var available = Math.Max(0, loan.Amount - used);
-                throw Refuse($"Vượt số tiền vay hoặc hạn mức. Còn dùng được {Money(available)}. Cập nhật hợp đồng vay kèm lý do và tệp phụ lục.",
-                    "LOAN_LIMIT_EXCEEDED", ("available", Money(available)));
+                var left = $"{Money(available)} {loan.Currency}";
+                throw Refuse($"Vượt số tiền vay hoặc hạn mức. Còn dùng được {left}. Cập nhật hợp đồng vay kèm lý do và tệp phụ lục.",
+                    "LOAN_LIMIT_EXCEEDED", ("available", left));
             }
 
             var reason = drawdownId is not null && drawdown.MaturesOn != matures

@@ -240,7 +240,12 @@ export function LoanDetailDialog({
         return (
           <LoanForm
             fields={[
-              { name: "number", required: true, maxLength: 100 },
+              {
+                name: "number",
+                labelKey: "loans.field.drawdownNumber",
+                required: true,
+                maxLength: 100,
+              },
               { name: "amount", type: "money", required: true },
               { name: "receivedOn", type: "date", required: true },
               { name: "maturesOn", type: "date", required: true },

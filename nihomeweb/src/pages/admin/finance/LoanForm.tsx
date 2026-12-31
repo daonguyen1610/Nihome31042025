@@ -12,6 +12,8 @@ import { useI18n } from "@/lib/i18n";
 import type { LoanScheduleLine } from "@/services/admin/financeApi";
 
 export type LoanField = {
+  /** Another label key, when the same field name means something else on this form. */
+  labelKey?: string;
   name: string;
   type?: "text" | "textarea" | "date" | "money" | "select";
   required?: boolean;
@@ -51,7 +53,10 @@ export function LoanForm({
     );
     if (missing)
       return setError(
-        t("loans.error.required").replace("{field}", t(`loans.field.${missing.name}`)),
+        t("loans.error.required").replace(
+          "{field}",
+          t(missing.labelKey ?? `loans.field.${missing.name}`),
+        ),
       );
     setBusy(true);
     setError(null);
@@ -76,7 +81,7 @@ export function LoanForm({
               className={`min-w-0 space-y-1.5 ${field.type === "textarea" ? "sm:col-span-2" : ""}`}
             >
               <Label htmlFor={id}>
-                {t(`loans.field.${field.name}`)}
+                {t(field.labelKey ?? `loans.field.${field.name}`)}
                 {field.required ? " *" : ""}
               </Label>
               {field.type === "textarea" ? (

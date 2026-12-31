@@ -234,10 +234,10 @@ const Vouchers = () => {
                       <th scope="row" className="px-3 py-2 text-left font-normal">
                         {t(`vouchers.part.${part.key}`)}
                       </th>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                         {vnd(sum(matching, true))}
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                         {vnd(sum(matching, false))}
                       </td>
                     </tr>
@@ -247,11 +247,11 @@ const Vouchers = () => {
             </table>
           </div>
           <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-            {lines.map((line) => {
+            {lines.map((line, index) => {
               const link = cashSourceLink(line, line.projectId, has);
               return (
                 <li
-                  key={`${line.kind}-${line.sourceId}-${line.date}-${line.amount}`}
+                  key={`${line.kind}-${line.sourceId}-${index}`}
                   className="flex flex-col gap-1 p-3 sm:flex-row sm:items-start sm:justify-between"
                 >
                   <div className="min-w-0">

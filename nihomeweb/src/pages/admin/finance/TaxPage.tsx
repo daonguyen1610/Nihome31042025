@@ -25,6 +25,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { formatDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
+import { taskStatusKey } from "@/pages/admin/work-packages/workPackageFormatting";
 import { taxTasksApi, type TaxTask } from "@/services/admin/financeApi";
 import { useAppSelector } from "@/store";
 
@@ -153,7 +154,7 @@ const Tax = () => {
               <SelectItem value={ALL}>{t("vouchers.filter.all")}</SelectItem>
               {STATUSES.map((value) => (
                 <SelectItem key={value} value={value}>
-                  {t(`workPackages.taskStatus.${value}`)}
+                  {t(taskStatusKey(value))}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -204,7 +205,7 @@ const Tax = () => {
                   {task.assigneeName}
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                  <Badge variant="outline">{t(`workPackages.taskStatus.${task.status}`)}</Badge>
+                  <Badge variant="outline">{t(taskStatusKey(task.status))}</Badge>
                   <DueBadge task={task} />
                   <TaskPriorityBadge priority={task.priority} />
                 </div>
