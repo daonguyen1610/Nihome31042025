@@ -4,6 +4,7 @@ import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { personOption } from "@/lib/people";
+import { FinanceTabs } from "@/components/admin/finance/FinanceTabs";
 import { ListPanelFrame, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import {
   DatePair,
@@ -611,7 +612,7 @@ const FinanceControlPage = () => {
     <AdminLayout>
       <div className="space-y-5">
         <PageHeader
-          title={t("finance.title")}
+          title={t("financeNav.tab.control")}
           description={t("finance.subtitle")}
           actions={
             <Button
@@ -626,6 +627,7 @@ const FinanceControlPage = () => {
             </Button>
           }
         />
+        <FinanceTabs section="cash" />
 
         {error ? (
           <PageError message={error} onRetry={() => void loadFinance()} />
@@ -810,7 +812,11 @@ const FinanceControlPage = () => {
                   : ""}
             </DialogTitle>
             <DialogDescription>
-              {dialog ? t(`finance.dialog.${dialog}.description`) : ""}
+              {dialog === "payment"
+                ? t("finance.dialog.payment.payableDescription")
+                : dialog
+                  ? t(`finance.dialog.${dialog}.description`)
+                  : ""}
             </DialogDescription>
           </DialogHeader>
           {dialog === "payment" &&
@@ -1201,7 +1207,7 @@ const PaymentsPanel = ({
                 </p>
               )}
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 lg:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
-                <Data label={t("finance.field.contract")}>
+                <Data label={t("finance.field.payableContract")}>
                   <span className="font-mono text-[13px]">{row.contractNumber}</span>
                 </Data>
                 <Data label={t("finance.field.invoiceDate")}>
@@ -1856,14 +1862,14 @@ const PaymentForm = ({
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <IdChoice
           id="finance-contract"
-          label={t("finance.field.contract")}
+          label={t("finance.field.payableContract")}
           value={form.contractId}
           available={true}
           options={contracts.map((contract) => ({
             id: contract.id,
             label: `${contract.contractNumber}${contract.vendorName ? ` · ${contract.vendorName}` : ""}`,
           }))}
-          placeholder={t("finance.lookup.contract")}
+          placeholder={t("finance.lookup.payableContract")}
           fallbackPlaceholder={t("finance.lookup.contractId")}
           onChange={(value) => {
             const contract = contracts.find((item) => item.id === value);

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Download, FileSpreadsheet, HandCoins, Wallet } from "lucide-react";
 import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { FinanceTabs } from "@/components/admin/finance/FinanceTabs";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -129,6 +130,7 @@ const CashFlowPage = () => {
             </div>
           }
         />
+        <FinanceTabs section="cash" />
         <p className="text-sm text-muted-foreground">{t("cashFlow.basis")}</p>
 
         {error ? (

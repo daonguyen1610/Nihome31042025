@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
+import { FinanceTabs } from "@/components/admin/finance/FinanceTabs";
 import { customerSelectOptions } from "@/lib/customerOptions";
 import { formatVnd, formatVndWithSymbol, groupNumber } from "@/lib/numberFormat";
 import { useToast } from "@/hooks/use-toast";
@@ -1259,9 +1260,9 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
         <PageHeader
           title={t(
             mode === "upstream"
-              ? "contracts.primary.title"
+              ? "financeNav.receivableTitle"
               : mode === "downstream"
-                ? "contracts.input.title"
+                ? "financeNav.payableTitle"
                 : "contracts.title",
           )}
           count={allCount}
@@ -1292,6 +1293,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
             </>
           }
         />
+
+        {isFinanceWorkspace && <FinanceTabs section="contracts" />}
 
         {isFinanceWorkspace && (
           <div className="flex flex-col gap-2 rounded-lg border border-info/40 bg-info-soft px-4 py-3 text-sm text-info-strong sm:flex-row sm:items-center sm:justify-between">

@@ -1,0 +1,16 @@
+[
+{"key":"financeNav.group","category":"finance","vi":"Tài chính kế toán","en":"Finance and accounting","zh":"财务会计","ja":"財務会計"},
+{"key":"financeNav.contracts","category":"finance","vi":"Quản lý hợp đồng","en":"Contract monitoring","zh":"合同管理","ja":"契約管理"},
+{"key":"financeNav.cash","category":"finance","vi":"Quản lý thu chi","en":"Receipts and payments","zh":"收支管理","ja":"入出金管理"},
+{"key":"financeNav.tab.receivable","category":"finance","vi":"Phải thu","en":"Receivables","zh":"应收","ja":"売掛金"},
+{"key":"financeNav.tab.payable","category":"finance","vi":"Phải trả","en":"Payables","zh":"应付","ja":"買掛金"},
+{"key":"financeNav.tab.cashFlow","category":"finance","vi":"Dòng tiền","en":"Cash flow","zh":"现金流","ja":"資金収支"},
+{"key":"financeNav.tab.profit","category":"finance","vi":"Lãi lỗ và Dự chi","en":"Profit and budget","zh":"损益与预算","ja":"損益と予算"},
+{"key":"financeNav.tab.control","category":"finance","vi":"Thanh toán và kỳ kế toán","en":"Payments and accounting periods","zh":"付款与会计期间","ja":"支払と会計期間"},
+{"key":"financeNav.receivableTitle","category":"finance","vi":"Hợp đồng với khách hàng (phải thu)","en":"Customer contracts (receivable)","zh":"客户合同（应收）","ja":"顧客との契約（売掛）"},
+{"key":"financeNav.payableTitle","category":"finance","vi":"Hợp đồng với thầu phụ, nhà cung cấp (phải trả)","en":"Subcontractor and supplier contracts (payable)","zh":"分包商与供应商合同（应付）","ja":"下請・仕入先との契約（買掛）"},
+{"key":"finance.field.payableContract","category":"finance","vi":"Hợp đồng phải trả","en":"Payable contract","zh":"应付合同","ja":"支払対象の契約"},
+{"key":"finance.lookup.payableContract","category":"finance","vi":"Chọn hợp đồng phải trả","en":"Choose a payable contract","zh":"选择应付合同","ja":"支払対象の契約を選択"},
+{"key":"finance.dialog.payment.payableDescription","category":"finance","vi":"Liên kết hóa đơn với hợp đồng phải trả, nhà cung cấp và kế toán phụ trách.","en":"Link the invoice to the payable contract, the supplier and the accountant in charge.","zh":"将发票关联到应付合同、供应商和负责会计。","ja":"請求書を支払対象の契約、仕入先、担当経理に紐づけます。"},
+{"key":"cashFlow.error.receiptContract","category":"finance","vi":"Chọn hợp đồng với khách hàng đã ký để ghi thu.","en":"Choose a signed customer contract to record the receipt.","zh":"请选择已签署的客户合同以登记收款。","ja":"入金を記録するには締結済みの顧客契約を選択してください。"}
+]

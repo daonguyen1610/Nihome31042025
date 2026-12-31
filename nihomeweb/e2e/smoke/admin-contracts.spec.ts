@@ -31,7 +31,7 @@ test("Finance primary-contract list is upstream-only and server-paginated", asyn
   expect((await listResponse).ok()).toBe(true);
   await expect(
     page.getByRole("heading", {
-      name: /Theo dõi phải thu|Receivables monitoring|应收跟踪|売掛金管理/i,
+      name: /Hợp đồng với khách hàng|Customer contracts|客户合同|顧客との契約/i,
     }),
   ).toBeVisible();
   await openFilters(page);
@@ -271,7 +271,7 @@ test("Finance input-contract workspace keeps scope and edits only the financial 
   expect((await listResponse).ok()).toBe(true);
   await expect(
     page.getByRole("heading", {
-      name: /Theo dõi phải trả|Payables monitoring|应付跟踪|買掛金管理/i,
+      name: /Hợp đồng với thầu phụ|Subcontractor and supplier contracts|分包商与供应商合同|下請・仕入先との契約/i,
     }),
   ).toBeVisible();
   await expect(page.locator("#c-direction")).toHaveCount(0);
