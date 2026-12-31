@@ -43,6 +43,11 @@ export const financeSections = {
         allowed: (has: Has) => has(ADMIN_PERMS.financeCashFlow),
       },
       {
+        to: "/admin/finance/cash-flow/vouchers",
+        labelKey: "financeNav.tab.vouchers",
+        allowed: (has: Has) => has(ADMIN_PERMS.financeCashFlow),
+      },
+      {
         to: "/admin/finance/project-profit",
         labelKey: "financeNav.tab.profit",
         allowed: (has: Has) => has(ADMIN_PERMS.financeProfit),

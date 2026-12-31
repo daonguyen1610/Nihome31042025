@@ -66,6 +66,7 @@ import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
+import { BudgetPosition } from "./BudgetPosition";
 import { PaymentBatchPanel } from "@/pages/admin/finance/PaymentBatchPanel";
 import {
   adminApi,
@@ -346,6 +347,23 @@ const FinanceControlPage = () => {
       cancelled = true;
     };
   }, [dialog, canManagePayments, paymentReferencesRetry, uiError]);
+
+  // The voucher tab hands over the contract the person chose there (007 FR-071).
+  const requestedContract = Number(searchParams.get("newRequestFor")) || 0;
+  useEffect(() => {
+    if (!requestedContract || !canManagePayments) return;
+    setFormError(null);
+    setEditingPayment(null);
+    setPaymentForm({ ...emptyPayment(), contractId: requestedContract });
+    setDialog("payment");
+    setSearchParams({ tab: "payments" }, { replace: true });
+  }, [requestedContract, canManagePayments, setSearchParams]);
+
+  useEffect(() => {
+    const chosen = paymentReferences?.contracts.find((x) => x.id === paymentForm.contractId);
+    if (chosen?.vendorId && !paymentForm.vendorId)
+      setPaymentForm((current) => ({ ...current, vendorId: chosen.vendorId ?? 0 }));
+  }, [paymentReferences, paymentForm.contractId, paymentForm.vendorId]);
 
   const status = (value: string) => (
     <Badge variant="outline" className={statusClass[value] ?? ""}>
@@ -841,6 +859,9 @@ const FinanceControlPage = () => {
                 t={t}
               />
             ))}
+          {dialog === "payment" && paymentForm.contractId > 0 && (
+            <BudgetPosition contractId={paymentForm.contractId} />
+          )}
           {dialog === "period" && <PeriodForm form={periodForm} setForm={setPeriodForm} t={t} />}
           {dialog === "correction" && (
             <CorrectionForm

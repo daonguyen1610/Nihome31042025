@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
@@ -34,6 +35,17 @@ public sealed class CashFlowController(ICashFlowService service, SiteSettingsSer
             ? File(CashFlowWorkbook.Build(report), CashFlowWorkbook.ContentType,
                 $"dong-tien-{report.Project.ProjectCode}-{year}.xlsx")
             : NotFound());
+
+    [HttpGet("vouchers")]
+    public Task<IActionResult> ListVouchers([FromQuery] DateOnly from, [FromQuery] DateOnly to,
+        [FromServices] IVoucherService vouchers, CancellationToken ct) =>
+        Execute(async userId => Ok(await vouchers.ListAsync(from, to, userId, ct)));
+
+    [HttpGet("entry-contracts")]
+    [RequirePermission("finance.payments", "manage")]
+    public Task<IActionResult> EntryContracts([FromQuery] ContractDirection direction,
+        [FromServices] IVoucherService vouchers, CancellationToken ct) =>
+        Execute(async userId => Ok(await vouchers.EntryContractsAsync(direction, userId, ct)));
 
     [HttpGet("vouchers/export")]
     public Task<IActionResult> ExportVouchers([FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>

@@ -157,7 +157,8 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   const returnTo =
     requestedReturnPath === "/admin/contracts" ||
     requestedReturnPath === "/admin/finance/contracts" ||
-    requestedReturnPath === "/admin/finance/input-contracts"
+    requestedReturnPath === "/admin/finance/input-contracts" ||
+    requestedReturnPath === "/admin/finance/cash-flow/vouchers"
       ? requestedReturnTo
       : defaultReturnTo;
   const scopedDirection: ContractDirection | undefined =

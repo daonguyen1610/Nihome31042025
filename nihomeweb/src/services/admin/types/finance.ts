@@ -281,6 +281,7 @@ export interface PaymentBatchItemResponse {
   vendorName: string;
   projectCode: string;
   projectName: string;
+  contractId: number;
   contractNumber: string;
   supplierInvoiceNumber: string;
   amount: number;

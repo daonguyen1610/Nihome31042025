@@ -36,6 +36,8 @@ import {
 } from "@/services/adminApi";
 
 // Staff read the cut-off to the minute, not to the second.
+import { BudgetPosition } from "./BudgetPosition";
+
 const TO_THE_MINUTE: Intl.DateTimeFormatOptions = {
   year: "numeric",
   month: "numeric",
@@ -232,6 +234,7 @@ export function PaymentBatchPanel({
 
 function BatchLine({ item }: { item: PaymentBatchItemResponse }) {
   const { t } = useI18n();
+  const [showBudget, setShowBudget] = useState(false);
   const { qs } = item;
   return (
     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -247,6 +250,13 @@ function BatchLine({ item }: { item: PaymentBatchItemResponse }) {
             invoice: item.supplierInvoiceNumber,
           })}
         </p>
+        {/* Loaded on demand: one batch can hold dozens of lines. */}
+        <details onToggle={(event) => setShowBudget(event.currentTarget.open)}>
+          <summary className="cursor-pointer py-1 text-sm font-medium pointer-coarse:min-h-11">
+            {t("budgetPosition.title")}
+          </summary>
+          {showBudget && <BudgetPosition contractId={item.contractId} />}
+        </details>
         {qs && (
           <div className="mt-2 space-y-1.5 text-sm [overflow-wrap:anywhere]">
             <p className="font-medium">

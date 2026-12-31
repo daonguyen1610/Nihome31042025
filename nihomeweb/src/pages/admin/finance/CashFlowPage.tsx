@@ -42,7 +42,7 @@ import {
   type CashFlowTransaction,
 } from "@/services/adminApi";
 import { AccountingExportDialog } from "./AccountingExportDialog";
-import { vnd } from "./cashFlowFormat";
+import { cashSourceLink, vnd } from "./cashFlowFormat";
 
 const ALL_MONTHS = 0;
 const FIGURES = ["opening", "in", "out", "closing"] as const;
@@ -368,21 +368,13 @@ const ProjectCashFlow = ({
 const DocumentLine = ({ line, projectId }: { line: CashFlowTransaction; projectId: number }) => {
   const { t, lang } = useI18n();
   const { has } = usePermissions();
-  const fine = line.kind.startsWith("ReceiptFine");
-  const canOpen = fine
-    ? has(ADMIN_PERMS.constructionHse)
-    : line.kind.startsWith("Receipt") || has(ADMIN_PERMS.financePayments);
-  const sourceLink = fine
-    ? `/admin/construction/hse?projectId=${projectId}&violationId=${line.sourceId}`
-    : line.kind.startsWith("Receipt")
-      ? `/admin/contracts/${line.contractId}?tab=schedule`
-      : `/admin/finance-control?tab=payments&request=${encodeURIComponent(line.sourceCode)}`;
+  const sourceLink = cashSourceLink(line, projectId, has);
   return (
     <li className="flex flex-col gap-1 p-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         <p className="break-words font-medium">
           {t(`cashFlow.kind.${line.kind}`)} ·{" "}
-          {canOpen ? (
+          {sourceLink ? (
             <Link className="text-primary underline-offset-2 hover:underline" to={sourceLink}>
               {line.sourceCode}
             </Link>

@@ -81,9 +81,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
 
     public async Task<List<AccountingVoucher>> VouchersAsync(DateOnly from, DateOnly to, int userId, CancellationToken ct)
     {
-        if (to < from || from.Year != to.Year)
-            throw new FinanceOperationException("Chọn khoảng ngày trong cùng một năm, ngày đầu không sau ngày cuối.",
-                "ACCOUNTING_RANGE_INVALID");
+        CashRules.EnsureVoucherRange(from, to);
         // A backfilled receipt is an estimate until someone verifies it, so the books never get it.
         var lines = (await ReportsAsync(null, from.Year, userId, ct))
             .SelectMany(report => report.Transactions.Select(line => (report.Project, Line: line)))

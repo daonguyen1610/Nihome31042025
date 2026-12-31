@@ -39,6 +39,7 @@ it("shows only the tabs the person may open", () => {
   );
   expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
     "financeNav.tab.cashFlow",
+    "financeNav.tab.vouchers",
     "financeNav.tab.control",
   ]);
 });

@@ -396,7 +396,7 @@ public sealed class PaymentBatchService(
         item.DecisionReason, item.DecidedBy is null ? null : Name(item.DecidedBy),
         // A newer revision's status says nothing about the amount this line was sent with.
         item.RevisionNumber == request.RevisionNumber ? request.Status.ToString() : "Superseded",
-        CrmConcurrency.Encode(request.RowVersion), false, false);
+        CrmConcurrency.Encode(request.RowVersion), false, false) { ContractId = request.ContractId };
 
     /// <summary>FR-052. Read from the request, so only for a line whose sent revision is still the current one.</summary>
     private async Task<List<PaymentBatchItemResponse>> WithQsAsync(IReadOnlyList<PaymentBatchItem> items,
