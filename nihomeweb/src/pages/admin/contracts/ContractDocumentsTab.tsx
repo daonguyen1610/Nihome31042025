@@ -174,7 +174,6 @@ export const DocumentsTab = ({
                 onChange={setPendingFiles}
                 accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
                 maxSizeMb={uploadLimitMb}
-                hint={t("contracts.documents.uploadHintMulti")}
                 disabled={uploading}
                 testId="contract-attachment-files"
               />
