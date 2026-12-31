@@ -21,6 +21,55 @@ public class CustomersControllerTests : IntegrationTestBase
     public CustomersControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
+    public async Task DirectQuoteGroupsCustomerAndBlocksArchiveUntilExpired()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var name = UniqueSlug("Direct quote customer");
+        var (customerId, quoteId) = await WithDbAsync(async db =>
+        {
+            var owner = UserIdOf(Client);
+            var customer = new Customer { Name = name, Type = CustomerType.Company, OwnerUserId = owner };
+            var quote = new Quote
+            {
+                Code = UniqueSlug("QT-DIRECT"),
+                Customer = customer,
+                OwnerUserId = owner,
+                Method = QuoteMethod.File,
+                Status = QuoteStatus.Approved,
+                ValidUntil = DateTime.UtcNow.AddDays(2),
+            };
+            db.Quotes.Add(quote);
+            await db.SaveChangesAsync();
+            return (customer.Id, quote.Id);
+        });
+        var list = await ReadJsonAsync(await Client.GetAsync($"/api/customers?search={Uri.EscapeDataString(name)}&group=Quoted"));
+        list.GetProperty("items").EnumerateArray().Should().ContainSingle(item =>
+            item.GetProperty("id").GetInt32() == customerId);
+        Task<HttpResponseMessage> ArchiveAsync() => Client.PostAsJsonAsync($"/api/customers/{customerId}/archive",
+            new { reason = "Customer no longer active" });
+        (await ArchiveAsync()).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        await WithDbAsync(async db =>
+        {
+            var quote = await db.Quotes.SingleAsync(item => item.Id == quoteId);
+            quote.ValidUntil = DateTime.UtcNow.AddDays(-2);
+            await db.SaveChangesAsync();
+        });
+        (await ArchiveAsync()).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await WithDbAsync(async db =>
+        {
+            var quote = await db.Quotes.SingleAsync(item => item.Id == quoteId);
+            quote.ArchivedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/customers/{customerId}/deletion-impact"));
+        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "customer.quotes" &&
+            item.GetProperty("action").GetString() == "Block");
+    }
+
+    [Fact]
     public async Task List_WithoutAuth_ReturnsUnauthorized()
     {
         (await Client.GetAsync("/api/customers")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -386,6 +435,8 @@ public class CustomersControllerTests : IntegrationTestBase
                 {
                     Code = UniqueSlug("group-quote"),
                     Opportunity = opportunity,
+                    Customer = opportunity.Customer,
+                    CustomerId = opportunity.CustomerId,
                     Status = status,
                     ArchivedAt = archived ? now : null,
                 });
@@ -1206,6 +1257,7 @@ public class CustomersControllerTests : IntegrationTestBase
             {
                 Code = UniqueSlug("QT-CUSTOMER-DELETE"),
                 OpportunityId = opportunity.Id,
+                CustomerId = opportunity.CustomerId,
                 AreaSqm = 1,
                 UnitPricePerSqm = 1,
                 Subtotal = 1,

@@ -485,7 +485,7 @@ export interface OperationalProjectResponse extends OperationalProjectListItemRe
     vatPercent: number;
     grandTotal: number;
     currency: string;
-    validUntil: string;
+    validUntil: string | null;
     isExpired: boolean;
     note?: string | null;
     customerName?: string | null;

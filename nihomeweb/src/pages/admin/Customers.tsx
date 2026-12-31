@@ -73,7 +73,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
-import { CUSTOMER_STATUS_STYLES } from "@/lib/crmStatusStyles";
+import { CUSTOMER_STATUS_STYLES, quoteStatusLabelKey } from "@/lib/crmStatusStyles";
 import {
   adminApi,
   type CreateCustomerRequest,
@@ -2160,7 +2160,7 @@ const AdminCustomers = () => {
                             <RelatedRow
                               key={quote.id}
                               title={quote.code}
-                              subtitle={`${t(`quotes.status.${quote.status}`)} · V${quote.version}`}
+                              subtitle={`${t(quoteStatusLabelKey(quote.status))} · V${quote.version}`}
                               value={formatMoney(quote.grandTotal, quote.currency)}
                               href={`/admin/quotes/${quote.id}`}
                             />

@@ -79,7 +79,11 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
-import { OPPORTUNITY_STAGE_DOT, OPPORTUNITY_STAGE_STYLES } from "@/lib/crmStatusStyles";
+import {
+  OPPORTUNITY_STAGE_DOT,
+  OPPORTUNITY_STAGE_STYLES,
+  quoteStatusLabelKey,
+} from "@/lib/crmStatusStyles";
 import {
   adminApi,
   OPPORTUNITY_STAGES,
@@ -2374,7 +2378,7 @@ const AdminOpportunities = ({
                               </div>
                               <div className="flex items-center gap-3">
                                 <Badge variant="outline">
-                                  {t(`quotes.status.${quote.status}`)}
+                                  {t(quoteStatusLabelKey(quote.status))}
                                 </Badge>
                                 <span className="tabular-nums">
                                   {formatMoney(quote.grandTotal, quote.currency)}

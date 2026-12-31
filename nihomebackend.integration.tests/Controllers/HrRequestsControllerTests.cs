@@ -696,6 +696,8 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
             {
                 Code = PendingApprovalFixture.Unique("QT-HR"),
                 Opportunity = opportunity,
+                Customer = opportunity.Customer,
+                CustomerId = opportunity.CustomerId,
                 Status = QuoteStatus.PendingApproval,
                 ValidUntil = DateTime.UtcNow.AddDays(30),
                 OwnerUserId = author,

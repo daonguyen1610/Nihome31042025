@@ -265,7 +265,7 @@ public partial class ContractsController(
         if (userId is null) return Unauthorized();
 
         if ((req.SourceContractId.HasValue || req.OpportunityId.HasValue && await db.Opportunities.AnyAsync(x => x.Id == req.OpportunityId && x.SourceContractId != null, ct) ||
-            req.QuoteId.HasValue && await db.Quotes.AnyAsync(x => x.Id == req.QuoteId && x.Opportunity.SourceContractId != null, ct)) &&
+            req.QuoteId.HasValue && await db.Quotes.AnyAsync(x => x.Id == req.QuoteId && x.Opportunity != null && x.Opportunity.SourceContractId != null, ct)) &&
             !IdempotencyService.IsValidKey(Request.Headers["Idempotency-Key"].FirstOrDefault()))
             return BadRequest(new { message = "Idempotency-Key is required for a continuation." });
         // Only manager-tier callers (crm.contracts.view.all) can pin the

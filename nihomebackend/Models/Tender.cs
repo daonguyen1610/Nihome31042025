@@ -37,14 +37,14 @@ public class Tender : IConcurrencyTracked, IReadOnlyWhenArchived
     public string InvitationSource { get; set; } = string.Empty;
 
     /// <summary>User who formally received and registered the invitation.</summary>
-    public int InvitationReceivedByUserId { get; set; }
-    public ApplicationUser InvitationReceivedByUser { get; set; } = null!;
+    public int? InvitationReceivedByUserId { get; set; }
+    public ApplicationUser? InvitationReceivedByUser { get; set; }
 
     /// <summary>Optional HTTP(S) tender-portal URL when the dossier is not stored locally.</summary>
     public string? InvitationPortalUrl { get; set; }
 
     /// <summary>Submission deadline (deadline nộp) — hard requirement, must be &gt; now on create.</summary>
-    public DateTime SubmissionDeadline { get; set; }
+    public DateTime? SubmissionDeadline { get; set; }
 
     /// <summary>How many days before <see cref="SubmissionDeadline"/> the preparer is reminded; 0 = on the day.</summary>
     public int DeadlineReminderDays { get; set; } = ReminderDefaults.DaysBefore;
@@ -131,6 +131,21 @@ public class Tender : IConcurrencyTracked, IReadOnlyWhenArchived
 /// </summary>
 public class TenderChecklistItem
 {
+    internal static TenderDocumentKind TemplateDocumentKind(string code) => code.ToLowerInvariant() switch
+    {
+        "capability" => TenderDocumentKind.Capability,
+        "legal" => TenderDocumentKind.Legal,
+        "bid-bond" or "bid-security" => TenderDocumentKind.BidSecurity,
+        "boq" => TenderDocumentKind.Boq,
+        "method" or "method-statement" => TenderDocumentKind.MethodStatement,
+        "drawings" => TenderDocumentKind.Drawings,
+        "schedule" => TenderDocumentKind.Schedule,
+        _ => TenderDocumentKind.Custom,
+    };
+
+    internal static string DefaultSection(TenderDocumentKind kind) =>
+        kind is TenderDocumentKind.BidSecurity or TenderDocumentKind.Boq ? "FINANCIAL" : "TECHNICAL";
+
     public int Id { get; set; }
     public int TenderId { get; set; }
     public Tender Tender { get; set; } = null!;
@@ -160,6 +175,8 @@ public class TenderChecklistItem
 
     /// <summary>Internal deadline for this item (deadline nội bộ), optional.</summary>
     public DateTime? InternalDeadline { get; set; }
+    public string SectionCode { get; set; } = string.Empty;
+    public string? Note { get; set; }
 
     /// <summary>Host-relative URL of the uploaded file, when the item is Done/Submitted.</summary>
     public string? FilePath { get; set; }

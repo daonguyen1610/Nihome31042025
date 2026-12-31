@@ -25,7 +25,6 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class TendersController(
     ITenderService svc,
-    ITenderPlanningService planning,
     IWebHostEnvironment env,
     IAuditLogger audit,
     IPermissionService permissions,
@@ -80,28 +79,31 @@ public class TendersController(
         return readiness is null ? NotFound() : Ok(readiness);
     }
 
+    [HttpGet("plan-sections")]
+    [RequirePermission("crm.tenders", "view")]
+    public async Task<ActionResult<List<MasterDataOptionResponse>>> GetPlanSections(
+        [FromServices] MasterDataService masterData, [FromQuery] string lang = "vi",
+        CancellationToken ct = default) =>
+        Ok(await masterData.GetByCategoryAsync(MasterDataOption.TenderPlanSectionCategory,
+            includeInactive: true, lang, ct));
+
     [HttpGet("assignee-options")]
     [RequirePermission("crm.tenders", "manage")]
     public async Task<ActionResult<IReadOnlyList<TenderAssigneeOptionResponse>>> AssigneeOptions(
         CancellationToken ct) => Ok(await svc.ListAssigneeOptionsAsync(ct));
 
-    [HttpGet("bid-plan-lead-options")]
-    [RequirePermission("crm.tenders", "manage")]
-    public async Task<ActionResult<IReadOnlyList<TenderBidPlanLeadOptionsResponse>>> BidPlanLeadOptions(
-        CancellationToken ct) => Ok(await planning.ListLeadOptionsAsync(ct));
-
     [HttpPost]
     [RequirePermission("crm.tenders", "manage")]
-    public async Task<ActionResult<TenderResponse>> Create([FromBody] CreateTenderRequest request, CancellationToken ct)
+    public async Task<ActionResult<TenderResponse>> Create([FromBody] CreateTenderRequest request,
+        [FromServices] IProjectAccessService projects, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (request.OperationalProjectId is int projectId &&
+            !await projects.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
-            // M-03: hand the bid preparation to the departments (QT-02); never undoes the tender.
-            response.AutoPlan = await planning.CreateDefaultPlanAsync(
-                response.Id, userId.Value, request.BidPlanLeadUserIds ?? new Dictionary<string, int>(), ct);
             audit.Log(new AuditEvent
             {
                 Action = "tender.create",
@@ -120,12 +122,16 @@ public class TendersController(
 
     [HttpPut("{id:int}")]
     [RequirePermission("crm.tenders", "manage")]
-    public async Task<ActionResult<TenderResponse>> Update(int id, [FromBody] UpdateTenderRequest request, CancellationToken ct)
+    public async Task<ActionResult<TenderResponse>> Update(int id, [FromBody] UpdateTenderRequest request,
+        [FromServices] IProjectAccessService projects, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (request.OperationalProjectId is int projectId &&
+            !await projects.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         try
         {
+            request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
             var response = await svc.UpdateAsync(id, request, userId.Value, ct);
             if (response is null) return NotFound();
             audit.Log(new AuditEvent
@@ -213,7 +219,9 @@ public class TendersController(
             Status = AuditStatus.Failure,
             FailureReason = ex.Message,
         });
-        return BadRequest(new { message = ex.Message });
+        return ex.Code is null
+            ? BadRequest(new { message = ex.Message })
+            : StatusCode(ex.Status, new { message = ex.Message, code = ex.Code, field = ex.Field });
     }
 
     private IActionResult AcceptedOperation(HardDeleteOperationResult result)
@@ -227,6 +235,8 @@ public class TendersController(
 
     // -------- NIH-97 detail-page workflow --------
 
+    private string ChecklistVersion() => Request.Headers.IfMatch.FirstOrDefault() ?? string.Empty;
+
     [HttpPost("{id:int}/checklist")]
     [RequirePermission("crm.tenders", "manage")]
     public async Task<ActionResult<TenderResponse>> CreateChecklistItem(
@@ -236,7 +246,7 @@ public class TendersController(
         if (userId is null) return Unauthorized();
         try
         {
-            var updated = await svc.CreateChecklistItemAsync(id, request, userId.Value, ct);
+            var updated = await svc.CreateChecklistItemAsync(id, request, userId.Value, ct, ChecklistVersion());
             if (updated is null) return NotFound();
             audit.Log(new AuditEvent
             {
@@ -245,6 +255,7 @@ public class TendersController(
                 ResourceId = id.ToString(),
                 Message = $"Tender #{id} custom checklist item created.",
             });
+            CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);
         }
         catch (TenderOperationException ex)
@@ -321,7 +332,7 @@ public class TendersController(
         if (userId is null) return Unauthorized();
         try
         {
-            var updated = await svc.DeleteChecklistItemAsync(id, itemId, userId.Value, ct);
+            var updated = await svc.DeleteChecklistItemAsync(id, itemId, userId.Value, ct, ChecklistVersion());
             if (updated is null) return NotFound();
             audit.Log(new AuditEvent
             {
@@ -330,6 +341,7 @@ public class TendersController(
                 ResourceId = id.ToString(),
                 Message = $"Tender #{id} custom checklist item #{itemId} deleted.",
             });
+            CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);
         }
         catch (TenderOperationException ex)
@@ -339,7 +351,7 @@ public class TendersController(
     }
 
     [HttpPatch("{id:int}/checklist/{itemId:int}")]
-    [RequirePermission("crm.tenders", "manage")]
+    [RequirePermission("crm.tenders", "view")]
     public async Task<ActionResult<TenderResponse>> UpdateChecklistItem(
         int id, int itemId, [FromBody] UpdateTenderChecklistItemRequest request, CancellationToken ct)
     {
@@ -347,7 +359,7 @@ public class TendersController(
         if (userId is null) return Unauthorized();
         try
         {
-            var updated = await svc.UpdateChecklistItemAsync(id, itemId, request, userId.Value, ct);
+            var updated = await svc.UpdateChecklistItemAsync(id, itemId, request, userId.Value, ct, ChecklistVersion());
             if (updated is null) return NotFound();
             audit.Log(new AuditEvent
             {
@@ -356,6 +368,7 @@ public class TendersController(
                 ResourceId = id.ToString(),
                 Message = $"Tender #{id} checklist item #{itemId} updated.",
             });
+            CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);
         }
         catch (TenderOperationException ex)
@@ -386,7 +399,7 @@ public class TendersController(
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MaxFileSize)]
-    [RequirePermission("crm.tenders", "manage")]
+    [RequirePermission("crm.tenders", "view")]
     public async Task<ActionResult<TenderResponse>> UploadChecklistFile(
         int id, int itemId, [FromForm] IFormFile? file, CancellationToken ct)
     {
@@ -403,7 +416,7 @@ public class TendersController(
             var updated = await svc.AttachChecklistFileAsync(id, itemId,
                 stored.Payload.filePath, stored.Payload.originalFileName,
                 stored.Payload.fileSize, stored.Payload.contentType,
-                await ComputeSha256Async(stored.Payload.fullPath, ct), userId.Value, ct);
+                await ComputeSha256Async(stored.Payload.fullPath, ct), userId.Value, ct, ChecklistVersion());
             if (updated is null)
             {
                 DeleteStoredFile(stored.Payload.fullPath);
@@ -417,6 +430,7 @@ public class TendersController(
                 ResourceId = id.ToString(),
                 Message = $"Tender #{id} checklist #{itemId} — {stored.Payload.originalFileName}",
             });
+            CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);
         }
         catch (TenderOperationException ex)
@@ -440,7 +454,8 @@ public class TendersController(
     }
 
     [HttpPost("{id:int}/checklist/attach-from-library")]
-    [RequirePermission("crm.tenders", "manage")]
+    [RequirePermission("crm.tenders", "view")]
+    [RequirePermission("crm.capability-docs", "view")]
     public async Task<ActionResult<TenderResponse>> AttachChecklistFromLibrary(
         int id, [FromBody] AttachTenderChecklistFromLibraryRequest request, CancellationToken ct)
     {
@@ -448,7 +463,7 @@ public class TendersController(
         if (userId is null) return Unauthorized();
         try
         {
-            var updated = await svc.AttachChecklistFromLibraryAsync(id, request, userId.Value, ct);
+            var updated = await svc.AttachChecklistFromLibraryAsync(id, request, userId.Value, ct, ChecklistVersion());
             if (updated is null) return NotFound();
             audit.Log(new AuditEvent
             {
@@ -457,6 +472,7 @@ public class TendersController(
                 ResourceId = id.ToString(),
                 Message = $"Tender #{id} attached {request.Items.Count} library documents.",
             });
+            CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);
         }
         catch (TenderOperationException ex)
@@ -630,7 +646,7 @@ public class TendersController(
         if (userId is null) return Unauthorized();
         try
         {
-            request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
+            request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
             var updated = await svc.SubmitAsync(id, request, userId.Value, ct);
             if (updated is null) return NotFound();
             CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);

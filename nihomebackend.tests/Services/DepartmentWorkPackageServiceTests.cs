@@ -74,6 +74,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
                 It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync((NihomeBackend.Models.DTOs.Responses.NotificationResponse?)null);
         _permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "work.packages.verify", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "crm.tenders.manage", It.IsAny<CancellationToken>())).ReturnsAsync(true);
         foreach (var lifecycle in new[] { "work.packages.archive", "work.packages.restore", "work.packages.purge" })
             _permissions.Setup(item => item.HasAsync(It.IsAny<int>(), lifecycle, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
@@ -212,6 +213,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         {
             Code = "QT-2026-PM-INPUT-01",
             Opportunity = opportunity,
+            Customer = opportunity.Customer,
+            CustomerId = opportunity.CustomerId,
             OperationalProjectId = _project.Id,
             OwnerUserId = _sales.Id,
             Status = QuoteStatus.Draft,
@@ -301,6 +304,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         {
             Code = "QT-2026-UNRELATED-01",
             Opportunity = opportunity,
+            Customer = opportunity.Customer,
+            CustomerId = opportunity.CustomerId,
             OperationalProjectId = _project.Id,
             OwnerUserId = _sales.Id,
             Status = QuoteStatus.Draft,
@@ -1813,7 +1818,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         request.Purpose = "TenderPlanning";
         request.SourceTenderId = tender.Id;
         var validEnd = request.PlannedEnd;
-        request.PlannedEnd = tender.SubmissionDeadline.AddDays(1);
+        request.PlannedEnd = tender.SubmissionDeadline!.Value.AddDays(1);
         await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
             _service.CreateAsync(request, _sales.Id));
         request.PlannedEnd = validEnd;
@@ -2197,6 +2202,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         {
             Code = "QT-2026-INPUT-01",
             Opportunity = opportunity,
+            Customer = opportunity.Customer,
+            CustomerId = opportunity.CustomerId,
             OperationalProjectId = _project.Id,
             OwnerUserId = _sales.Id,
             Status = QuoteStatus.Draft,
@@ -2253,6 +2260,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         {
             Code = "QT-2026-INPUT-02",
             Opportunity = sourceOpportunity,
+            Customer = sourceOpportunity.Customer,
+            CustomerId = sourceOpportunity.CustomerId,
             OperationalProjectId = _project.Id,
             OwnerUserId = _sales.Id,
             Status = QuoteStatus.Draft,
@@ -2547,7 +2556,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             Name = package.Name,
             Status = package.Status,
             PlannedStart = scenario == "clear-both-dates" ? null : package.PlannedStart,
-            PlannedEnd = scenario == "after-tender-deadline" ? tender.SubmissionDeadline.AddDays(1) : null,
+            PlannedEnd = scenario == "after-tender-deadline" ? tender.SubmissionDeadline!.Value.AddDays(1) : null,
             RowVersion = package.RowVersion,
         };
 

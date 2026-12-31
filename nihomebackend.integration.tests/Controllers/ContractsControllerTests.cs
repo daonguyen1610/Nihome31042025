@@ -73,6 +73,8 @@ public class ContractsControllerTests : IntegrationTestBase
             {
                 Code = $"QT-CONTRACT-{Guid.NewGuid():N}",
                 Opportunity = opportunity,
+                Customer = opportunity.Customer,
+                CustomerId = opportunity.CustomerId,
                 OperationalProjectId = await db.OperationalProjects
                     .Where(project => project.CustomerId == customerId)
                     .Select(project => (int?)project.Id).FirstOrDefaultAsync(),
@@ -3583,6 +3585,71 @@ public class ContractsControllerTests : IntegrationTestBase
         after.ContractExists.Should().BeFalse();
         after.Opportunity.Stage.Should().Be(OpportunityStage.Negotiation);
         after.Opportunity.WonQuoteId.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false, false, false, QuoteStatus.Approved)]
+    [InlineData(false, true, false, QuoteStatus.Expired)]
+    [InlineData(false, false, true, QuoteStatus.CustomerApproved)]
+    [InlineData(true, false, false, QuoteStatus.Approved)]
+    public async Task LosingLastSignedContractUpdatesStandaloneFileQuote(
+        bool delete, bool expired, bool otherSigned, QuoteStatus expected)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        var (contractId, quoteId) = await WithDbAsync(async db =>
+        {
+            var owner = UserIdOf(Client);
+            var customer = new Customer { Name = "Standalone signed quote customer", OwnerUserId = owner };
+            var quote = new Quote
+            {
+                Code = $"Q-REOPEN-{Guid.NewGuid():N}",
+                Customer = customer,
+                OwnerUserId = owner,
+                Method = QuoteMethod.File,
+                Status = QuoteStatus.CustomerApproved,
+                ClosedAt = DateTime.UtcNow,
+                ValidUntil = DateTime.UtcNow.AddDays(expired ? -10 : 10),
+            };
+            Contract Signed() => new()
+            {
+                ContractNumber = $"CT-REOPEN-{Guid.NewGuid():N}",
+                Customer = customer,
+                Quote = quote,
+                Direction = ContractDirection.Upstream,
+                Status = ContractStatus.Signed,
+                SignedDate = DateTime.UtcNow.Date,
+                OwnerUserId = owner,
+            };
+            var contract = Signed();
+            db.Contracts.Add(contract);
+            if (otherSigned) db.Contracts.Add(Signed());
+            await db.SaveChangesAsync();
+            return (contract.Id, quote.Id);
+        });
+        if (delete)
+        {
+            var impact = await GetDeletionImpactAsync(contractId);
+            impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+                item.GetProperty("key").GetString() == "contract.quoteReopens");
+            var result = await ConfirmDeleteAsync(contractId, impact);
+            result.IsSuccessStatusCode.Should().BeTrue(await result.Content.ReadAsStringAsync());
+        }
+        else
+        {
+            var result = await PostCancelSignedAsync(contractId, "Customer requested a replacement contract.");
+            result.IsSuccessStatusCode.Should().BeTrue(await result.Content.ReadAsStringAsync());
+        }
+
+        var quote = await WithDbAsync(db => db.Quotes.AsNoTracking().Include(row => row.ApprovalLogs)
+            .SingleAsync(row => row.Id == quoteId));
+        quote.Status.Should().Be(expected);
+        if (otherSigned)
+            quote.ClosedAt.Should().NotBeNull();
+        else
+        {
+            quote.ClosedAt.Should().BeNull();
+            quote.ApprovalLogs.Should().ContainSingle(log => log.Action == QuoteWorkflowAction.Reopen);
+        }
     }
 
     [Fact]

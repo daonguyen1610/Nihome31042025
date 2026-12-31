@@ -154,7 +154,6 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         }
         else
         {
-            quote = await MoveQuoteAsync(quote, "customer-approve");
             // No operationalProjectId: the contract inherits the project the
             // quote and opportunity already belong to.
             var contract = await WriteAsync(HttpMethod.Post, "/api/contracts", new
@@ -174,6 +173,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
             contract.GetProperty("customerId").GetInt32().Should().Be(customerId);
             contract.GetProperty("operationalProjectId").GetInt32().Should().Be(projectId);
             contract.GetProperty("quoteId").GetInt32().Should().Be(Id(quote));
+            (await ReadAsync($"/api/quotes/{Id(quote)}")).GetProperty("status").GetString().Should().Be("CustomerApproved");
             contract = await ReadAsync($"/api/contracts/{Id(contract)}");
             var executeKey = Guid.NewGuid().ToString();
             var legalUsers = await ConfigureLegalActivationTeamAsync(projectId);

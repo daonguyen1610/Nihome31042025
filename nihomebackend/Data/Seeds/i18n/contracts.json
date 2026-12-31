@@ -3700,5 +3700,7 @@
     "zh": "补充协议已永久删除",
     "ja": "契約付属書を完全に削除"
   },
-  {"key":"contracts.error.projectCancelled","category":"contracts","vi":"Dự án {{projectCode}} đã hủy. Chọn Dự án khác để tạo hoặc chuyển hợp đồng.","en":"Project {{projectCode}} was cancelled. Choose another project to create or move the contract.","zh":"项目 {{projectCode}} 已取消。请选择其他项目以创建或转入合同。","ja":"プロジェクト {{projectCode}} は取り消されています。契約を作成または移動するには、別のプロジェクトを選択してください。"}
+  {"key":"contracts.error.projectCancelled","category":"contracts","vi":"Dự án {{projectCode}} đã hủy. Chọn Dự án khác để tạo hoặc chuyển hợp đồng.","en":"Project {{projectCode}} was cancelled. Choose another project to create or move the contract.","zh":"项目 {{projectCode}} 已取消。请选择其他项目以创建或转入合同。","ja":"プロジェクト {{projectCode}} は取り消されています。契約を作成または移動するには、別のプロジェクトを選択してください。"},
+  {"key": "contracts.validation.quoteFinanceReviewRequired", "category": "contracts", "vi": "Cần duyệt rà soát Tài chính cho phiên bản báo giá hiện tại trước khi ký.", "en": "Approve the Finance review for the current quote version before signing.", "zh": "签署前须批准当前报价版本的财务审核。", "ja": "署名前に現在の見積版の財務審査を承認してください。"},
+  {"key": "contracts.validation.quoteOutOfScope", "category": "contracts", "vi": "Báo giá nằm ngoài phạm vi xem của bạn.", "en": "You do not have access to this quote.", "zh": "您无权查看此报价。", "ja": "この見積を閲覧する権限がありません。"}
 ]

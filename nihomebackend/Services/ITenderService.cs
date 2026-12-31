@@ -9,8 +9,11 @@ namespace NihomeBackend.Services;
 /// deadline in the past, editing locked fields on a submitted tender, etc.
 /// Controller converts to HTTP 400.
 /// </summary>
-public class TenderOperationException(string message) : Exception(message)
+public class TenderOperationException(string message, string? code = null, string? field = null, int status = 400) : Exception(message)
 {
+    public int Status { get; } = status;
+    public string? Code { get; } = code;
+    public string? Field { get; } = field;
 }
 
 public sealed record TenderChecklistFileReference(
@@ -61,13 +64,13 @@ public interface ITenderService
     /// missing (or does not belong to the tender).
     /// </summary>
     Task<TenderResponse?> UpdateChecklistItemAsync(int tenderId, int itemId,
-        UpdateTenderChecklistItemRequest request, int callerUserId, CancellationToken ct = default);
+        UpdateTenderChecklistItemRequest request, int callerUserId, CancellationToken ct = default, string? rowVersion = null);
 
     Task<TenderResponse?> CreateChecklistItemAsync(int tenderId,
-        CreateTenderChecklistItemRequest request, int callerUserId, CancellationToken ct = default);
+        CreateTenderChecklistItemRequest request, int callerUserId, CancellationToken ct = default, string? rowVersion = null);
 
     Task<TenderResponse?> DeleteChecklistItemAsync(int tenderId, int itemId,
-        int callerUserId, CancellationToken ct = default);
+        int callerUserId, CancellationToken ct = default, string? rowVersion = null);
 
     /// <summary>
     /// Attach an uploaded file to one checklist row. File writing is handled
@@ -78,10 +81,10 @@ public interface ITenderService
     /// </summary>
     Task<TenderResponse?> AttachChecklistFileAsync(int tenderId, int itemId,
         string filePath, string originalFileName, long fileSize, string contentType,
-        string sha256, int callerUserId, CancellationToken ct = default);
+        string sha256, int callerUserId, CancellationToken ct = default, string? rowVersion = null);
 
     Task<TenderResponse?> AttachChecklistFileAsync(int tenderId, int itemId,
-        string filePath, string originalFileName, int callerUserId, CancellationToken ct = default);
+        string filePath, string originalFileName, int callerUserId, CancellationToken ct = default, string? rowVersion = null);
 
     /// <summary>
     /// Returns the file metadata for one checklist row, or null when the
@@ -114,7 +117,7 @@ public interface ITenderService
     /// belong to the tender).
     /// </summary>
     Task<TenderResponse?> AttachChecklistFromLibraryAsync(int tenderId,
-        AttachTenderChecklistFromLibraryRequest request, int callerUserId, CancellationToken ct = default);
+        AttachTenderChecklistFromLibraryRequest request, int callerUserId, CancellationToken ct = default, string? rowVersion = null);
 
     /// <summary>
     /// Sales-Manager transition to <see cref="TenderStatus.Won"/>. Requires

@@ -10,6 +10,35 @@ namespace NihomeBackend.Models.DTOs.Requests;
 /// </summary>
 public class UpdateTenderChecklistItemRequest
 {
+    private string? _sectionCode;
+    private string? _note;
+
+    [StringLength(80)]
+    public string? SectionCode
+    {
+        get => _sectionCode;
+        set
+        {
+            _sectionCode = value;
+            SectionCodeSpecified = true;
+        }
+    }
+
+    public bool SectionCodeSpecified { get; private set; }
+
+    [StringLength(4000)]
+    public string? Note
+    {
+        get => _note;
+        set
+        {
+            _note = value;
+            NoteSpecified = true;
+        }
+    }
+
+    public bool NoteSpecified { get; private set; }
+
     /// <summary>New status name: NotStarted / Preparing / Done / Submitted.</summary>
     public string? Status { get; set; }
 
@@ -39,7 +68,13 @@ public class CreateTenderChecklistItemRequest
     [StringLength(300, MinimumLength = 1)]
     public string Title { get; set; } = string.Empty;
 
-    public bool IsRequired { get; set; } = true;
+    [StringLength(80)]
+    public string? SectionCode { get; set; }
+
+    [StringLength(4000)]
+    public string? Note { get; set; }
+
+    public bool IsRequired { get; set; }
     public string DocumentKind { get; set; } = "Custom";
     public int? OwnerUserId { get; set; }
     public int? WorkTaskId { get; set; }

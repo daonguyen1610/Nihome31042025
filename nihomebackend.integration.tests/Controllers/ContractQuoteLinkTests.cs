@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Models;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -84,6 +85,160 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
         (await ReadJsonAsync(response)).GetProperty("message").GetString().Should().Contain("chưa được duyệt");
         (await WithDbAsync(db => db.Contracts.CountAsync(item => item.CustomerId == deal.CustomerId))).Should().Be(before);
     }
+
+    [Fact]
+    public async Task StandaloneFileQuoteCanLinkOnceAndSourceAContractWithoutOpportunity()
+    {
+        await LoginAsync("SUPER_ADMIN");
+        var deal = await ConvertLeadAsync("Standalone file quote");
+        var quote = await SeedFileQuoteAsync(deal.CustomerId);
+        var foreign = await ConvertLeadAsync("Unrelated file quote project");
+        var link = $"/api/quotes/{quote.Id}/link-project";
+
+        (await SendAsync(HttpMethod.Post, link,
+            new { operationalProjectId = foreign.ProjectId, rowVersion = quote.Version })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await LoginAsync("ARCHITECT");
+        (await SendAsync(HttpMethod.Post, link,
+            new { operationalProjectId = deal.ProjectId, rowVersion = quote.Version })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await LoginAsync("SUPER_ADMIN");
+        var linked = await WriteAsync(HttpMethod.Post, link,
+            new { operationalProjectId = deal.ProjectId, rowVersion = quote.Version });
+        linked.GetProperty("version").GetInt32().Should().Be(1);
+        linked.GetProperty("status").GetString().Should().Be("Approved");
+        (await SendAsync(HttpMethod.Post, link,
+            new { operationalProjectId = deal.ProjectId, rowVersion = Version(linked) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var contract = await WriteAsync(HttpMethod.Post, "/api/contracts", new
+        {
+            customerId = deal.CustomerId,
+            operationalProjectId = deal.ProjectId,
+            quoteId = quote.Id,
+            direction = "Upstream",
+            type = "Construction",
+            value = linked.GetProperty("grandTotal").GetDecimal(),
+        });
+        contract.GetProperty("opportunityId").ValueKind.Should().Be(JsonValueKind.Null);
+        contract.GetProperty("quoteId").GetInt32().Should().Be(quote.Id);
+        contract.GetProperty("value").GetDecimal().Should().Be(1080m);
+    }
+
+    [Theory]
+    [InlineData(OperationalProjectStatus.Completed)]
+    [InlineData(OperationalProjectStatus.Cancelled)]
+    public async Task LinkFileQuoteRejectsClosedProjects(OperationalProjectStatus status)
+    {
+        await LoginAsync("SUPER_ADMIN");
+        var deal = await ConvertLeadAsync("Closed quote project");
+        var quote = await SeedFileQuoteAsync(deal.CustomerId);
+        await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(item => item.Id == deal.ProjectId);
+            project.Status = status;
+            await db.SaveChangesAsync();
+        });
+
+        using var response = await SendAsync(HttpMethod.Post, $"/api/quotes/{quote.Id}/link-project",
+            new { operationalProjectId = deal.ProjectId, rowVersion = quote.Version });
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("QUOTE_LINK_PROJECT_INVALID");
+    }
+
+    [Fact]
+    public async Task LinkFileQuoteRequiresProjectScopeAndUnexpiredApproval()
+    {
+        await LoginAsync("SUPER_ADMIN");
+        var deal = await ConvertLeadAsync("Restricted quote project");
+        var quote = await SeedFileQuoteAsync(deal.CustomerId);
+        var sale = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "SALE"));
+        await WithDbAsync(async db =>
+        {
+            var row = await db.Quotes.SingleAsync(item => item.Id == quote.Id);
+            row.OwnerUserId = sale;
+            await db.SaveChangesAsync();
+        });
+        var current = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quote.Id}"));
+
+        await LoginAsync("SALE");
+        (await SendAsync(HttpMethod.Post, $"/api/quotes/{quote.Id}/link-project", new
+        {
+            operationalProjectId = deal.ProjectId,
+            rowVersion = Version(current),
+        })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        await LoginAsync("SUPER_ADMIN");
+        await WithDbAsync(async db =>
+        {
+            var row = await db.Quotes.SingleAsync(item => item.Id == quote.Id);
+            row.ValidUntil = DateTime.UtcNow.AddDays(-1);
+            await db.SaveChangesAsync();
+        });
+        current = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quote.Id}"));
+        (await SendAsync(HttpMethod.Post, $"/api/quotes/{quote.Id}/link-project", new
+        {
+            operationalProjectId = deal.ProjectId,
+            rowVersion = Version(current),
+        })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CancellingSignedContractRestoresLegacyCustomerApprovedQuoteToSent()
+    {
+        await LoginAsync("SUPER_ADMIN");
+        var deal = await ConvertLeadAsync("Legacy customer-approved quote");
+        var quote = await SeedFileQuoteAsync(deal.CustomerId);
+        var contractId = await WithDbAsync(async db =>
+        {
+            var row = await db.Quotes.SingleAsync(item => item.Id == quote.Id);
+            row.Method = QuoteMethod.Boq;
+            row.OpportunityId = deal.OpportunityId;
+            row.OperationalProjectId = deal.ProjectId;
+            row.Status = QuoteStatus.CustomerApproved;
+            db.QuoteApprovalLogs.Add(new QuoteApprovalLog
+            {
+                QuoteId = row.Id,
+                Action = QuoteWorkflowAction.CustomerApprove,
+                FromStatus = QuoteStatus.CustomerApproved,
+                ToStatus = QuoteStatus.CustomerApproved,
+            });
+            var contract = new Contract
+            {
+                ContractNumber = "CT-LEGACY-" + Guid.NewGuid().ToString("N")[..8],
+                OpportunityId = deal.OpportunityId,
+                OperationalProjectId = deal.ProjectId,
+                CustomerId = deal.CustomerId,
+                QuoteId = row.Id,
+                Status = ContractStatus.Signed,
+                SignedDate = DateTime.UtcNow.Date,
+            };
+            db.Contracts.Add(contract);
+            await db.SaveChangesAsync();
+            return contract.Id;
+        });
+        var current = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}"));
+        await WriteAsync(HttpMethod.Post, $"/api/contracts/{contractId}/cancel-signed",
+            new { reason = "Replace the legacy signed contract.", rowVersion = Version(current) });
+        (await WithDbAsync(db => db.Quotes.Where(item => item.Id == quote.Id)
+            .Select(item => item.Status).SingleAsync())).Should().Be(QuoteStatus.SentToCustomer);
+    }
+
+    private Task<(int Id, string Version)> SeedFileQuoteAsync(int customerId) => WithDbAsync(async db =>
+    {
+        var quote = new Quote
+        {
+            Code = "FILE-" + Guid.NewGuid().ToString("N")[..12],
+            CustomerId = customerId,
+            OwnerUserId = UserIdOf(Client),
+            Method = QuoteMethod.File,
+            Status = QuoteStatus.Approved,
+            Subtotal = 1000m,
+            VatPercent = 8m,
+            GrandTotal = 1080m,
+            ValidUntil = DateTime.UtcNow.AddDays(7),
+        };
+        db.Quotes.Add(quote);
+        await db.SaveChangesAsync();
+        return (quote.Id, Convert.ToBase64String(quote.RowVersion));
+    });
 
     private sealed record Deal(int CustomerId, int OpportunityId, int ProjectId);
 

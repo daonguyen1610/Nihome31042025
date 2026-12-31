@@ -52,12 +52,13 @@ internal static class WonContractDeletion
 {
     public const string RequiredPermission = "crm.contracts.cancel-signed";
     private const string ImpactKey = "contract.wonOpportunityLosesContract";
+    private const string QuoteImpactKey = "contract.quoteReopens";
 
     public static async Task<bool> IsAllowedAsync(
         IBusinessRootHardDeletePlanService plans, IPermissionService permissions, int contractId, int userId, CancellationToken ct)
     {
         var plan = await plans.ForContractAsync(contractId, ct);
-        return plan is null || !plan.Impact.Items.Any(item => item.Key == ImpactKey) ||
+        return plan is null || !plan.Impact.Items.Any(item => item.Key is ImpactKey or QuoteImpactKey) ||
             await permissions.HasAsync(userId, RequiredPermission, ct);
     }
 }
@@ -370,6 +371,7 @@ public sealed class BusinessRootHardDeletePlanService(
                 item.ContractNumber,
                 item.RowVersion,
                 item.OpportunityId,
+                item.QuoteId,
                 item.CustomerId,
                 item.Status,
                 item.SignedDate,
@@ -554,6 +556,12 @@ public sealed class BusinessRootHardDeletePlanService(
                 wonOpportunities.Add((opportunity.Id, opportunity.Name));
         }
 
+        var reopenedQuote = root.QuoteId.HasValue && root.SignedDate.HasValue &&
+            root.Status is not (ContractStatus.Draft or ContractStatus.Cancelled)
+            ? await OpportunityClosureInvariantService.QuotesToReopen(db, id, root.QuoteId).AsNoTracking()
+                .Select(quote => new { quote.Id, quote.Code, quote.RowVersion }).SingleOrDefaultAsync(ct)
+            : null;
+
         var archivedCustomerReopen = wonOpportunities.Count > 0 && await db.Customers
             .AnyAsync(x => x.Id == root.CustomerId && x.ArchivedAt != null, ct);
         var detail = $"/admin/contracts/{id}";
@@ -610,6 +618,9 @@ public sealed class BusinessRootHardDeletePlanService(
             DeletionImpactActions.Block);
         Add(items, "contract.wonOpportunityLosesContract", wonOpportunities.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
             null, wonOpportunities.Select(item => Link(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
+        if (reopenedQuote is not null)
+            Add(items, "contract.quoteReopens", [Id(reopenedQuote.Id)], DeletionImpactActions.Unlink,
+                null, [Link(reopenedQuote.Code, $"/admin/quotes/{reopenedQuote.Id}")]);
         Add(items, "contract.workPackages", workPackages.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
             null, workPackages.Select(item => Link(item.Code, $"/admin/work-packages/{item.Id}")).ToList());
         Add(items, "contract.legalActivations", legalActivations.Select(Id).ToList(), DeletionImpactActions.Delete,
@@ -640,6 +651,8 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("construction-resources", constructionResources.Select(x => x.Id)),
         };
         if (hseFines.Count != 0) identities = [.. identities, Part("hse-fines", hseFines.Select(item => item.Id))];
+        if (reopenedQuote is not null)
+            identities = [.. identities, $"quote-reopen:{reopenedQuote.Id}:{CrmConcurrency.Encode(reopenedQuote.RowVersion)}"];
         if (archivedCustomerReopen) identities = [.. identities, "customer-archived"];
         var definitions = localPaths.Select((path, index) =>
                 new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index))
@@ -1147,8 +1160,9 @@ public sealed class ContractHardDeleteHandler(
             root.ContractNumber.StartsWith("HD-SAMPLE-", StringComparison.Ordinal), requestedBy, ct);
         try
         {
-            await closureInvariant.ReopenWonWithoutContractAsync(
-                root, $"hợp đồng {root.ContractNumber} bị xoá vĩnh viễn", requestedBy, now, ct);
+            var historyNote = $"Hợp đồng {root.ContractNumber} bị xóa vĩnh viễn";
+            await closureInvariant.ReopenQuoteWithoutContractAsync(root, historyNote, requestedBy, now, ct);
+            await closureInvariant.ReopenWonWithoutContractAsync(root, historyNote, requestedBy, now, ct);
         }
         catch (RecordArchiveException ex) when (ex.Code == CustomerArchivePolicy.ParentCode)
         {
@@ -1159,7 +1173,8 @@ public sealed class ContractHardDeleteHandler(
         // M-04: the project dates follow the signed sale contracts, so the frame is read after the delete.
         if (root.Direction == ContractDirection.Upstream)
         {
-            await Db.SaveChangesAsync(ct);
+            using (Db.AllowArchivedChanges())
+                await Db.SaveChangesAsync(ct);
             await OperationalProjectService.ApplyContractFrameAsync(Db, root.OperationalProjectId, ct);
         }
     }

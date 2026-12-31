@@ -24,6 +24,16 @@ public static class TenderStageFlow
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    public const string DeadlineRequiredCode = "TENDER_SUBMISSION_DEADLINE_REQUIRED";
+
+    public static bool GateTwoChecklistLocked(Tender tender) =>
+        tender.Status == TenderStatus.Preparing && AwaitsGateTwo(tender) &&
+        (tender.StageApproverUserId.HasValue || tender.GateTwoCheckedAt.HasValue);
+
+    public static bool IsAuthor(Tender tender, int userId) =>
+        tender.CreatedByUserId == userId ||
+        ApprovalDecisionRules.IsTenderStageAuthor(tender.StageRequestedByUserId, tender.PreparerUserId, userId);
+
     public static bool NeedsApproval(TenderStage stage) => stage <= TenderStage.Submission;
 
     /// <summary>Cổng 2 is waiting: the tender is at Nộp thầu and Ban Giám đốc has not approved yet.</summary>

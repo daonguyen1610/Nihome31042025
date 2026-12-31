@@ -51,8 +51,7 @@ export const getTenderReadiness = (
   const passedSubmission = ["Submitted", "Won", "Lost"].includes(tender.status);
   const activePackages = planPackages.filter((item) => item.status !== "Cancelled");
   const planningDone =
-    passedSubmission ||
-    (activePackages.length > 0 && activePackages.every((item) => item.status === "Completed"));
+    passedSubmission || activePackages.every((item) => item.status === "Completed");
   const dossierDone = passedSubmission || isTenderChecklistEvidenceReady(tender);
   const financeDone =
     passedSubmission ||

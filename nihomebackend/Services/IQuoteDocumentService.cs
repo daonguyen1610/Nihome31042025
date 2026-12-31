@@ -13,7 +13,9 @@ public interface IQuoteDocumentService
         string? label,
         int callerUserId,
         bool canSeeAll,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        bool isMain = false,
+        string? rowVersion = null);
 
     Task<QuoteDocumentContent?> GetContentAsync(
         int quoteId,
@@ -27,7 +29,10 @@ public interface IQuoteDocumentService
         int documentId,
         int callerUserId,
         bool canSeeAll,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        string? rowVersion = null);
+
+    Task StageProjectLinkAsync(int quoteId, int projectId, int customerId, int callerUserId, CancellationToken ct);
 
     void DeleteQuoteFiles(int quoteId);
 }
@@ -37,4 +42,10 @@ public sealed record QuoteDocumentContent(
     string OriginalFileName,
     string ContentType);
 
-public sealed class QuoteDocumentException(string message) : InvalidOperationException(message);
+public sealed class QuoteDocumentException(string message, string? code = null, int status = 400, string? field = null)
+    : InvalidOperationException(message)
+{
+    public string? Code { get; } = code;
+    public int Status { get; } = status;
+    public string? Field { get; } = field;
+}

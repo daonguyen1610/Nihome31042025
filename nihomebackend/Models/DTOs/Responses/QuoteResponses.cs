@@ -4,8 +4,9 @@ using NihomeBackend.Infrastructure.Serialization;
 namespace NihomeBackend.Models.DTOs.Responses;
 
 public sealed record QuotePickerOption(int Id, string Name, string? Code = null);
-public sealed record QuotePickerOpportunity(int Id, string Name, int ProjectId, string ProjectName, string ProjectCode);
+public sealed record QuotePickerOpportunity(int Id, string Name, int? ProjectId, string? ProjectName, string? ProjectCode);
 public sealed record QuotePickerBlocker(int Id, string Name);
+public sealed record QuoteCreationWarning(string Code, string Field);
 public sealed record QuoteCreationOptions(
     IReadOnlyList<QuotePickerOption> Customers,
     IReadOnlyList<QuotePickerOption> Projects,
@@ -13,7 +14,8 @@ public sealed record QuoteCreationOptions(
     QuotePickerOption? Customer = null,
     string? EmptyReason = null,
     IReadOnlyList<QuotePickerBlocker>? Blockers = null,
-    bool CanCreateOpportunity = false);
+    bool CanCreateOpportunity = false,
+    IReadOnlyList<QuoteCreationWarning>? Warnings = null);
 
 public class QuoteDocumentResponse
 {
@@ -24,6 +26,8 @@ public class QuoteDocumentResponse
     public long FileSize { get; set; }
     public string ContentType { get; set; } = string.Empty;
     public string? Label { get; set; }
+    public bool IsMain { get; set; }
+    public bool AddedAfterApproval { get; set; }
     public DateTime CreatedAt { get; set; }
     public int? UploadedByUserId { get; set; }
     public string? UploadedByName { get; set; }
@@ -46,6 +50,20 @@ public class QuoteItemResponse
     public bool PriceMissing { get; set; }
 }
 
+public sealed record QuoteEvidenceApprover(int Step, int UserId);
+public sealed record QuoteApprovalEvidence(
+    int SchemaVersion,
+    int QuoteVersion,
+    int? MainDocumentId,
+    IReadOnlyList<int> AttachmentDocumentIds,
+    decimal SubtotalBeforeTax,
+    decimal GrandTotal,
+    decimal? ExpectedCost,
+    int? SubmittedByUserId,
+    DateTime SubmittedAt,
+    IReadOnlyList<QuoteEvidenceApprover> SelectedApprovers,
+    ContractType? QuoteType = null);
+
 public class QuoteApprovalLogResponse
 {
     public int Id { get; set; }
@@ -55,6 +73,8 @@ public class QuoteApprovalLogResponse
     public int? ByUserId { get; set; }
     public string? ByUserName { get; set; }
     public string? Note { get; set; }
+    public QuoteApprovalEvidence? Evidence { get; set; }
+    public int? SubmitLogId { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
@@ -101,12 +121,13 @@ public class QuoteResponse
     public int? CreatedByUserId { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
-    public int OpportunityId { get; set; }
+    public int? OpportunityId { get; set; }
     public string? OpportunityName { get; set; }
-    public int? CustomerId { get; set; }
+    public int CustomerId { get; set; }
     public string? CustomerName { get; set; }
     public bool CustomerArchived { get; set; }
     public int? OperationalProjectId { get; set; }
+    public string? ProjectNameText { get; set; }
     public int? OwnerUserId { get; set; }
     public string? OwnerName { get; set; }
 
@@ -147,7 +168,7 @@ public class QuoteResponse
     public string GrandTotalInWords { get; set; } = string.Empty;
 
     public string Status { get; set; } = string.Empty;
-    public DateTime ValidUntil { get; set; }
+    public DateTime? ValidUntil { get; set; }
     public int ExpiryReminderDays { get; set; }
     /// <summary>Effective flag — true when Status non-terminal and ValidUntil &lt; now.</summary>
     public bool IsExpired { get; set; }
@@ -227,11 +248,13 @@ public class QuoteListItemResponse
     public DateTime? RestoreUntil { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
-    public int OpportunityId { get; set; }
+    public int? OpportunityId { get; set; }
     public string? OpportunityName { get; set; }
+    public int CustomerId { get; set; }
     public string? CustomerName { get; set; }
     public bool CustomerArchived { get; set; }
     public int? OperationalProjectId { get; set; }
+    public string? ProjectNameText { get; set; }
     public int? OwnerUserId { get; set; }
     public string? OwnerName { get; set; }
     public int? ApprovalApproverUserId { get; set; }
@@ -241,7 +264,7 @@ public class QuoteListItemResponse
     public string Currency { get; set; } = string.Empty;
     public decimal GrandTotal { get; set; }
     public string Status { get; set; } = string.Empty;
-    public DateTime ValidUntil { get; set; }
+    public DateTime? ValidUntil { get; set; }
     public int ExpiryReminderDays { get; set; }
     public bool IsExpiringSoon { get; set; }
     public DateTime UpdatedAt { get; set; }

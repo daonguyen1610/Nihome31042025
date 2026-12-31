@@ -239,7 +239,7 @@ internal sealed class QuoteArchivePolicy(AppDbContext db, QuoteSendGate sendGate
     {
         await base.EnsureRestorableAsync(row, ct);
         await EnsureOpportunityActiveAsync(row.OpportunityId, ct);
-        await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(Db, row.OpportunityId, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(Db, row.CustomerId, ct);
     }
 }
 

@@ -853,6 +853,7 @@ public class CustomerServiceTests : IDisposable
         {
             Code = "QT-DELETE-CUSTOMER",
             OpportunityId = opportunity.Id,
+            CustomerId = opportunity.CustomerId,
             OwnerUserId = user.Id,
             AreaSqm = 1,
             UnitPricePerSqm = 1,

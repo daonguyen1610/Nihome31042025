@@ -22,7 +22,7 @@ public class TendersControllerTests
         var service = new Mock<ITenderService>();
         service.Setup(item => item.AttachChecklistFileAsync(
                 10, 20, It.IsAny<string>(), "checklist.pdf", It.IsAny<long>(),
-                "application/pdf", It.IsAny<string>(), 30, It.IsAny<CancellationToken>()))
+                "application/pdf", It.IsAny<string>(), 30, It.IsAny<CancellationToken>(), It.IsAny<string?>()))
             .ThrowsAsync(new InvalidOperationException("Injected attachment failure"));
         service.Setup(item => item.IsChecklistFileAttachedAsync(
                 10, 20, It.IsAny<string>(), CancellationToken.None))
@@ -31,7 +31,6 @@ public class TendersControllerTests
         environment.SetupGet(item => item.ContentRootPath).Returns(contentRoot);
         var controller = new TendersController(
             service.Object,
-            Mock.Of<ITenderPlanningService>(),
             environment.Object,
             Mock.Of<IAuditLogger>(),
             Mock.Of<IPermissionService>(),

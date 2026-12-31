@@ -139,8 +139,7 @@ public class OperationalProjectService(
             .Include(item => item.Quotes)
                 .ThenInclude(q => q.Owner)
             .Include(item => item.Quotes)
-                .ThenInclude(q => q.Opportunity)
-                .ThenInclude(o => o!.Customer)
+                .ThenInclude(q => q.Customer)
             .Include(item => item.Quotes)
                 .ThenInclude(q => q.Items)
             .Include(item => item.Contracts)
@@ -1230,9 +1229,10 @@ public class OperationalProjectService(
                 GrandTotal = item.GrandTotal,
                 Currency = item.Currency,
                 ValidUntil = item.ValidUntil,
-                IsExpired = item.ValidUntil < today && item.Status != QuoteStatus.CustomerApproved && item.Status != QuoteStatus.Cancelled,
+                IsExpired = item.ValidUntil < today && item.Status is not
+                    (QuoteStatus.CustomerApproved or QuoteStatus.Cancelled or QuoteStatus.Rejected),
                 Note = item.Note,
-                CustomerName = item.Opportunity?.Customer?.Name,
+                CustomerName = item.Customer?.Name,
                 OwnerName = item.Owner?.FullName,
                 SubmittedAt = item.SubmittedAt,
                 ApprovedAt = item.ApprovedAt,

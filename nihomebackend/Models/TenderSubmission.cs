@@ -33,6 +33,10 @@ public class TenderSubmissionItem
     public int TenderSubmissionId { get; set; }
     public TenderSubmission TenderSubmission { get; set; } = null!;
     public int ChecklistItemId { get; set; }
+    public string? SectionCode { get; set; }
+    public int? OwnerUserId { get; set; }
+    public DateTime? InternalDeadline { get; set; }
+    public string? Note { get; set; }
     public int? EvidenceId { get; set; }
     public TenderChecklistEvidence? Evidence { get; set; }
     public string? TemplateCode { get; set; }

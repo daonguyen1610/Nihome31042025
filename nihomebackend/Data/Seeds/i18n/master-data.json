@@ -64,6 +64,46 @@
     "ja": "見積ステータス"
   },
   {
+    "key": "masterData.category.tender_plan_section.title",
+    "category": "masterData",
+    "vi": "Phần kế hoạch đấu thầu",
+    "en": "Tender plan sections",
+    "zh": "投标计划分区",
+    "ja": "入札計画の区分"
+  },
+  {
+    "key": "masterData.tender_plan_section.INTAKE_CLARIFICATION.label",
+    "category": "masterData",
+    "vi": "Tiếp nhận và làm rõ",
+    "en": "Intake and clarification",
+    "zh": "接收与澄清",
+    "ja": "受付と確認"
+  },
+  {
+    "key": "masterData.tender_plan_section.TECHNICAL.label",
+    "category": "masterData",
+    "vi": "Hồ sơ kỹ thuật",
+    "en": "Technical documents",
+    "zh": "技术文件",
+    "ja": "技術書類"
+  },
+  {
+    "key": "masterData.tender_plan_section.FINANCIAL.label",
+    "category": "masterData",
+    "vi": "Hồ sơ tài chính",
+    "en": "Financial documents",
+    "zh": "财务文件",
+    "ja": "財務書類"
+  },
+  {
+    "key": "masterData.tender_plan_section.FINAL_REVIEW_SUBMISSION.label",
+    "category": "masterData",
+    "vi": "Tổng hợp, kiểm tra và nộp",
+    "en": "Compilation, review and submission",
+    "zh": "汇总、审查与提交",
+    "ja": "取りまとめ・確認・提出"
+  },
+  {
     "key": "masterData.category.tender_status.title",
     "category": "masterData",
     "vi": "Trạng thái gói thầu",

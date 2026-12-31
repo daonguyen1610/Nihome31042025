@@ -131,7 +131,7 @@ public class OperationalProjectQuoteResponse
     public decimal VatPercent { get; set; }
     public decimal GrandTotal { get; set; }
     public string Currency { get; set; } = string.Empty;
-    public DateTime ValidUntil { get; set; }
+    public DateTime? ValidUntil { get; set; }
     public bool IsExpired { get; set; }
     public string? Note { get; set; }
     public string? CustomerName { get; set; }

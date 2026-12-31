@@ -74,7 +74,7 @@ public static class MasterDataSeeder
             foreach (var optEl in optionsEl.EnumerateArray())
             {
                 var code = optEl.TryGetProperty("code", out var codeProp)
-                    ? (codeProp.GetString() ?? string.Empty).Trim().ToLowerInvariant()
+                    ? MasterDataOption.NormalizeCode(category, codeProp.GetString())
                     : string.Empty;
                 var name = optEl.TryGetProperty("name", out var nameProp)
                     ? (nameProp.GetString() ?? string.Empty).Trim()

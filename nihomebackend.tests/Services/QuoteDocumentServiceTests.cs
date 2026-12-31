@@ -32,6 +32,8 @@ public class QuoteDocumentServiceTests : IDisposable
         {
             Code = "QT-TEST",
             Opportunity = opportunity,
+            Customer = opportunity.Customer,
+            CustomerId = opportunity.CustomerId,
             OperationalProject = project,
             OwnerUserId = 100,
         };
@@ -171,6 +173,107 @@ public class QuoteDocumentServiceTests : IDisposable
         _sut.DeleteQuoteFiles(_quoteId);
 
         Assert.False(Directory.Exists(quoteDirectory));
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task Delete_RespectsMostRecentSubmitTimestamp(int offsetSeconds, bool locked)
+    {
+        var submitAt = DateTime.UtcNow;
+        var file = (await _sut.UploadAsync(_quoteId, CreateFile("file.pdf"), null, 100, false))!;
+        (await _db.QuoteDocuments.FindAsync(file.Id))!.CreatedAt = submitAt.AddSeconds(offsetSeconds);
+        _db.QuoteApprovalLogs.Add(new QuoteApprovalLog
+        {
+            QuoteId = _quoteId,
+            Action = QuoteWorkflowAction.Submit,
+            CreatedAt = submitAt,
+        });
+        await _db.SaveChangesAsync();
+
+        if (locked)
+        {
+            var error = await Assert.ThrowsAsync<QuoteDocumentException>(() =>
+                _sut.DeleteAsync(_quoteId, file.Id, 100, false));
+            Assert.Equal("QUOTE_DOCUMENT_SUBMITTED_LOCKED", error.Code);
+            Assert.NotNull(await _sut.GetContentAsync(_quoteId, file.Id, 100, false));
+        }
+        else
+        {
+            Assert.True(await _sut.DeleteAsync(_quoteId, file.Id, 100, false));
+        }
+    }
+
+    [Theory]
+    [InlineData(-1, QuoteWorkflowAction.Approve, false, false)]
+    [InlineData(0, QuoteWorkflowAction.Approve, false, false)]
+    [InlineData(1, QuoteWorkflowAction.Approve, false, true)]
+    [InlineData(1, QuoteWorkflowAction.ApproveStep, false, false)]
+    [InlineData(1, QuoteWorkflowAction.Approve, true, false)]
+    public async Task List_LabelsOnlyAttachmentsAfterFinalApprovalOfLatestSubmit(int offsetSeconds,
+        QuoteWorkflowAction decision, bool resubmitted, bool expected)
+    {
+        var decidedAt = DateTime.UtcNow.AddMinutes(-1);
+        var file = (await _sut.UploadAsync(_quoteId, CreateFile("appendix.pdf"), null, 100, false))!;
+        (await _db.QuoteDocuments.FindAsync(file.Id))!.CreatedAt = decidedAt.AddSeconds(offsetSeconds);
+        _db.QuoteApprovalLogs.AddRange(
+            new QuoteApprovalLog { QuoteId = _quoteId, Action = QuoteWorkflowAction.Submit, CreatedAt = decidedAt.AddMinutes(-1) },
+            new QuoteApprovalLog { QuoteId = _quoteId, Action = decision, CreatedAt = decidedAt });
+        if (resubmitted)
+            _db.QuoteApprovalLogs.Add(new QuoteApprovalLog
+            {
+                QuoteId = _quoteId,
+                Action = QuoteWorkflowAction.Submit,
+                CreatedAt = decidedAt.AddMinutes(1),
+            });
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(expected, Assert.Single((await _sut.ListAsync(_quoteId, 100, false))!).AddedAfterApproval);
+    }
+
+    [Fact]
+    public async Task ReplaceMain_ExpiredQuoteOpensDraftAndKeepsPriorFile()
+    {
+        var quote = (await _db.Quotes.FindAsync(_quoteId))!;
+        quote.Method = QuoteMethod.File;
+        await _db.SaveChangesAsync();
+        var first = (await _sut.UploadAsync(_quoteId, CreateFile("first.pdf"), null, 100, false, isMain: true))!;
+        quote.Status = QuoteStatus.Expired;
+        _db.QuoteApprovalLogs.Add(new QuoteApprovalLog
+        {
+            QuoteId = _quoteId,
+            Action = QuoteWorkflowAction.Submit,
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _db.SaveChangesAsync();
+
+        var latest = (await _sut.UploadAsync(_quoteId, CreateFile("latest.pdf"), null, 100, false, isMain: true))!;
+
+        Assert.True(latest.IsMain);
+        Assert.False((await _db.QuoteDocuments.FindAsync(first.Id))!.IsMain);
+        Assert.NotNull(await _sut.GetContentAsync(_quoteId, first.Id, 100, false));
+        Assert.Equal(QuoteStatus.Draft, quote.Status);
+        Assert.Equal(2, quote.Version);
+    }
+
+    [Theory]
+    [InlineData(QuoteStatus.PendingApproval, true)]
+    [InlineData(QuoteStatus.PendingApproval, false)]
+    [InlineData(QuoteStatus.CustomerApproved, true)]
+    [InlineData(QuoteStatus.Rejected, true)]
+    [InlineData(QuoteStatus.Cancelled, true)]
+    public async Task Upload_RejectsLockedFiles(QuoteStatus status, bool isMain)
+    {
+        var quote = (await _db.Quotes.FindAsync(_quoteId))!;
+        quote.Method = QuoteMethod.File;
+        quote.Status = status;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<QuoteDocumentException>(() =>
+            _sut.UploadAsync(_quoteId, CreateFile("locked.pdf"), null, 100, false, isMain: isMain));
+        Assert.Equal(status == QuoteStatus.PendingApproval ? "QUOTE_PENDING_LOCKED" : "QUOTE_FILE_EDIT_LOCKED", error.Code);
+        Assert.Empty(_db.QuoteDocuments);
     }
 
     private static FormFile CreateFile(string fileName)

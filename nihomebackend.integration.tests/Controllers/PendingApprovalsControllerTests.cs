@@ -650,6 +650,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             {
                 Code = PendingApprovalFixture.Unique("QT-PA"),
                 OpportunityId = opportunity.Id,
+                CustomerId = opportunity.CustomerId,
                 Status = QuoteStatus.PendingApproval,
                 ValidUntil = DateTime.UtcNow.AddDays(30),
                 GrandTotal = 750_000_000m,

@@ -21,8 +21,9 @@ public class QuoteDocumentService(
     public async Task<List<QuoteDocumentResponse>?> ListAsync(
         int quoteId, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
-        if (!await QuoteExistsForCallerAsync(quoteId, callerUserId, canSeeAll, ct, forRead: true)) return null;
+        if (!await QuoteExistsForCallerAsync(quoteId, callerUserId, canSeeAll, ct)) return null;
 
+        var approvedAt = await GetLatestFinalApprovalAsync(quoteId, ct);
         return await db.QuoteDocuments
             .AsNoTracking()
             .Where(document => document.QuoteId == quoteId)
@@ -31,6 +32,8 @@ public class QuoteDocumentService(
             .Select(document => new QuoteDocumentResponse
             {
                 Id = document.Id,
+                IsMain = document.IsMain,
+                AddedAfterApproval = !document.IsMain && approvedAt.HasValue && document.CreatedAt > approvedAt,
                 QuoteId = document.QuoteId,
                 FilePath = document.FilePath,
                 OriginalFileName = document.OriginalFileName,
@@ -50,9 +53,16 @@ public class QuoteDocumentService(
         string? label,
         int callerUserId,
         bool canSeeAll,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool isMain = false,
+        string? rowVersion = null)
     {
-        if (!await QuoteExistsForCallerAsync(quoteId, callerUserId, canSeeAll, ct)) return null;
+        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await RecordArchiving.BeginSerializableAsync(db, ct)
+            : null;
+        var quote = await LoadForWriteAsync(quoteId, callerUserId, canSeeAll, rowVersion, ct);
+        if (quote is null) return null;
+        EnsureMainDocumentMutable(quote, isMain, deleting: false);
         ValidateFile(file, label);
 
         var extension = Path.GetExtension(file!.FileName).ToLowerInvariant();
@@ -62,11 +72,22 @@ public class QuoteDocumentService(
         var fullPath = Path.Combine(storageRoot, storedName);
 
         QuoteDocument? entity = null;
-        await using var transaction = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(ct)
-            : null;
         try
         {
+            var now = DateTime.UtcNow;
+            if (isMain)
+            {
+                if (quote.Status != QuoteStatus.Draft)
+                    await QuoteService.OpenDraftVersionAsync(db, quote, callerUserId, now, ct);
+                var previousMain = await db.QuoteDocuments
+                    .SingleOrDefaultAsync(document => document.QuoteId == quoteId && document.IsMain, ct);
+                if (previousMain is not null)
+                {
+                    previousMain.IsMain = false;
+                    await CrmConcurrency.SaveChangesAsync(db, ct);
+                }
+            }
+
             await using (var stream = new FileStream(fullPath, FileMode.CreateNew))
             {
                 await file.CopyToAsync(stream, ct);
@@ -75,6 +96,7 @@ public class QuoteDocumentService(
             entity = new QuoteDocument
             {
                 QuoteId = quoteId,
+                IsMain = isMain,
                 FilePath = $"/files/quotes/{quoteId}/{storedName}",
                 OriginalFileName = Path.GetFileName(file.FileName),
                 FileSize = file.Length,
@@ -82,42 +104,42 @@ public class QuoteDocumentService(
                     ? "application/octet-stream"
                     : file.ContentType.Trim(),
                 Label = string.IsNullOrWhiteSpace(label) ? null : label.Trim(),
+                CreatedAt = now,
                 UploadedByUserId = callerUserId,
             };
+            quote.UpdatedAt = now;
+            quote.UpdatedByUserId = callerUserId;
             db.QuoteDocuments.Add(entity);
-            await db.SaveChangesAsync(ct);
-            var project = await db.Quotes.AsNoTracking()
-                .Where(quote => quote.Id == quoteId)
-                .Select(quote => new { quote.OperationalProjectId, quote.Opportunity.CustomerId })
-                .SingleAsync(ct);
-            if (project.OperationalProjectId.HasValue)
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+            if (quote.OperationalProjectId is int projectId)
             {
                 await projectDocuments.StageExistingManagedFileAsync(
-                    project.OperationalProjectId.Value, ProjectDocumentCategory.CrmPreDesign,
+                    projectId, ProjectDocumentCategory.CrmPreDesign,
                     ProjectDocumentSourceModule.Crm, nameof(QuoteDocument), "file", entity.Id,
-                    entity.FilePath, entity.OriginalFileName, project.CustomerId, null, callerUserId, ct);
+                    entity.FilePath, entity.OriginalFileName, quote.CustomerId, null, callerUserId, ct);
                 await db.SaveChangesAsync(ct);
             }
+            var uploaderName = await db.Users.AsNoTracking()
+                .Where(user => user.Id == callerUserId)
+                .Select(user => user.FullName)
+                .FirstOrDefaultAsync(ct);
+            var approvedAt = isMain ? null : await GetLatestFinalApprovalAsync(quoteId, ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
+            logger.LogInformation("Uploaded quote document {DocumentId} for quote {QuoteId}", entity.Id, quoteId);
+            return Map(entity, uploaderName, approvedAt);
         }
         catch
         {
+            DeleteManagedFile(fullPath);
             if (transaction is not null) await transaction.RollbackAsync(CancellationToken.None);
-            else if (entity?.Id > 0)
+            else if (db.Database.CurrentTransaction is null && entity?.Id > 0)
             {
                 db.QuoteDocuments.Remove(entity);
                 await db.SaveChangesAsync(CancellationToken.None);
             }
-            DeleteManagedFile(fullPath);
             throw;
         }
 
-        var uploaderName = await db.Users.AsNoTracking()
-            .Where(user => user.Id == callerUserId)
-            .Select(user => user.FullName)
-            .FirstOrDefaultAsync(ct);
-        logger.LogInformation("Uploaded quote document {DocumentId} for quote {QuoteId}", entity.Id, quoteId);
-        return Map(entity!, uploaderName);
     }
 
     public async Task<QuoteDocumentContent?> GetContentAsync(
@@ -127,7 +149,7 @@ public class QuoteDocumentService(
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!await QuoteExistsForCallerAsync(quoteId, callerUserId, canSeeAll, ct, forRead: true)) return null;
+        if (!await QuoteExistsForCallerAsync(quoteId, callerUserId, canSeeAll, ct)) return null;
 
         var document = await db.QuoteDocuments.AsNoTracking()
             .Where(item => item.Id == documentId && item.QuoteId == quoteId)
@@ -146,29 +168,46 @@ public class QuoteDocumentService(
         int documentId,
         int callerUserId,
         bool canSeeAll,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? rowVersion = null)
     {
-        if (!await QuoteExistsForCallerAsync(quoteId, callerUserId, canSeeAll, ct)) return false;
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
+        var quote = await LoadForWriteAsync(quoteId, callerUserId, canSeeAll, rowVersion, ct);
+        if (quote is null) return false;
 
         var entity = await db.QuoteDocuments
             .FirstOrDefaultAsync(document => document.Id == documentId && document.QuoteId == quoteId, ct);
         if (entity is null) return false;
 
-        var projectId = await db.Quotes.AsNoTracking()
-            .Where(quote => quote.Id == quoteId)
-            .Select(quote => quote.OperationalProjectId)
-            .SingleAsync(ct);
-        if (projectId.HasValue)
+        EnsureMainDocumentMutable(quote, entity.IsMain, deleting: true);
+        var submit = await GetLatestSubmitAsync(quoteId, ct);
+        if (submit is not null && entity.CreatedAt <= submit.CreatedAt)
+            throw new QuoteDocumentException("QUOTE_DOCUMENT_SUBMITTED_LOCKED",
+                "QUOTE_DOCUMENT_SUBMITTED_LOCKED", 409, "documentId");
+
+        if (quote.OperationalProjectId is int projectId)
         {
             await projectDocuments.StageExistingManagedFileDeleteAsync(
-                projectId.Value, ProjectDocumentSourceModule.Crm, nameof(QuoteDocument), "file",
+                projectId, ProjectDocumentSourceModule.Crm, nameof(QuoteDocument), "file",
                 entity.Id, entity.FilePath, callerUserId, ct);
         }
+        quote.UpdatedAt = DateTime.UtcNow;
+        quote.UpdatedByUserId = callerUserId;
         db.QuoteDocuments.Remove(entity);
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         DeleteManagedFile(ToManagedFullPath(entity.FilePath, quoteId));
         logger.LogInformation("Deleted quote document {DocumentId} for quote {QuoteId}", documentId, quoteId);
         return true;
+    }
+
+    public async Task StageProjectLinkAsync(int quoteId, int projectId, int customerId, int callerUserId, CancellationToken ct)
+    {
+        var files = await db.QuoteDocuments.AsNoTracking().Where(document => document.QuoteId == quoteId)
+            .Select(document => new ProjectDocumentMoveDescriptor(ProjectDocumentCategory.CrmPreDesign,
+                ProjectDocumentSourceModule.Crm, nameof(QuoteDocument), "file", document.Id,
+                document.FilePath, document.OriginalFileName, customerId, null)).ToListAsync(ct);
+        await projectDocuments.StageExistingManagedFilesMoveAsync(null, projectId, files, callerUserId, ct);
     }
 
     public void DeleteQuoteFiles(int quoteId)
@@ -188,22 +227,52 @@ public class QuoteDocumentService(
         }
     }
 
-    // Reading a quote's documents follows reading the quote (its approvers need them to
-    // decide); adding or deleting them stays with the owner.
+    private async Task<Quote?> LoadForWriteAsync(int quoteId, int caller, bool canSeeAll, string? rowVersion,
+        CancellationToken ct)
+    {
+        var quote = await ArchivedRecordGuard.Locked<Quote>(db).SingleOrDefaultAsync(item => item.Id == quoteId, ct);
+        if (quote is null || !canSeeAll && quote.OwnerUserId != caller) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
+        if (quote.Status == QuoteStatus.PendingApproval)
+            throw new QuoteDocumentException("QUOTE_PENDING_LOCKED", "QUOTE_PENDING_LOCKED", field: "status");
+        CrmConcurrency.Apply(db, quote, rowVersion);
+        return quote;
+    }
+
+    private static void EnsureMainDocumentMutable(Quote quote, bool isMain, bool deleting)
+    {
+        if (!isMain) return;
+        if (quote.Method != QuoteMethod.File || (deleting
+            ? quote.Status != QuoteStatus.Draft
+            : quote.Status is not (QuoteStatus.Draft or QuoteStatus.Approved or QuoteStatus.SentToCustomer or QuoteStatus.Expired)))
+            throw new QuoteDocumentException("QUOTE_FILE_EDIT_LOCKED", "QUOTE_FILE_EDIT_LOCKED", field: "status");
+    }
+
+    private Task<QuoteApprovalLog?> GetLatestSubmitAsync(int quoteId, CancellationToken ct) =>
+        db.QuoteApprovalLogs.AsNoTracking().Where(log => log.QuoteId == quoteId && log.Action == QuoteWorkflowAction.Submit)
+            .OrderByDescending(log => log.CreatedAt).ThenByDescending(log => log.Id).FirstOrDefaultAsync(ct);
+
+    private async Task<DateTime?> GetLatestFinalApprovalAsync(int quoteId, CancellationToken ct)
+    {
+        var submit = await GetLatestSubmitAsync(quoteId, ct);
+        if (submit is null) return null;
+        return await db.QuoteApprovalLogs.AsNoTracking()
+            .Where(log => log.QuoteId == quoteId && log.Action == QuoteWorkflowAction.Approve &&
+                (log.CreatedAt > submit.CreatedAt || log.CreatedAt == submit.CreatedAt && log.Id > submit.Id))
+            .OrderByDescending(log => log.CreatedAt).ThenByDescending(log => log.Id)
+            .Select(log => (DateTime?)log.CreatedAt).FirstOrDefaultAsync(ct);
+    }
+
     private async Task<bool> QuoteExistsForCallerAsync(
-        int quoteId, int callerUserId, bool canSeeAll, CancellationToken ct, bool forRead = false)
+        int quoteId, int callerUserId, bool canSeeAll, CancellationToken ct)
     {
         var quote = await db.Quotes.AsNoTracking()
             .Where(item => item.Id == quoteId)
-            .Select(item => new { item.OwnerUserId, item.ApprovalApproverUserId, item.ArchivedAt })
+            .Select(item => new { item.OwnerUserId, item.ApprovalApproverUserId })
             .SingleOrDefaultAsync(ct);
-        var allowed = quote is not null && (canSeeAll || (forRead
-            ? await QuoteApprovalChain.CanReadAsync(db, quoteId, quote.OwnerUserId, quote.ApprovalApproverUserId,
-                callerUserId, ct)
-            : quote.OwnerUserId == callerUserId));
-        // Refused before a file is written or removed, not only when the row is saved.
-        if (allowed && !forRead) RecordArchiving.EnsureActive(quote!.ArchivedAt);
-        return allowed;
+        return quote is not null && (canSeeAll ||
+            await QuoteApprovalChain.CanReadAsync(db, quoteId, quote.OwnerUserId, quote.ApprovalApproverUserId,
+                callerUserId, ct));
     }
 
     private static void ValidateFile(IFormFile? file, string? label)
@@ -246,9 +315,11 @@ public class QuoteDocumentService(
         }
     }
 
-    private static QuoteDocumentResponse Map(QuoteDocument document, string? uploaderName) => new()
+    private static QuoteDocumentResponse Map(QuoteDocument document, string? uploaderName, DateTime? approvedAt) => new()
     {
         Id = document.Id,
+        IsMain = document.IsMain,
+        AddedAfterApproval = !document.IsMain && approvedAt.HasValue && document.CreatedAt > approvedAt,
         QuoteId = document.QuoteId,
         FilePath = document.FilePath,
         OriginalFileName = document.OriginalFileName,

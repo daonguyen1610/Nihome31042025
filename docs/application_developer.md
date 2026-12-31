@@ -1330,8 +1330,8 @@ Tạo hồ sơ năng lực, tải nhanh và thay tệp đều đọc `GET /api/s
 ### 8.2 Báo giá
 
 Tài liệu báo giá lưu ở `quote_documents`, file ở
-`nihomebackend/wwwroot/files/quotes/{quoteId}/`, cùng giới hạn 20 MB và đuôi file
-như Customer. Truy cập theo owner, `crm.quotes.view.all` cho xem chéo owner.
+`nihomebackend/wwwroot/files/quotes/{quoteId}/`. API kiểm giới hạn tải của Báo giá
+trong Cài đặt và quyền xem hồ sơ hiện tại, kể cả người được chọn duyệt.
 
 | Method | Route | Permission | Mục đích |
 |---|---|---|---|
@@ -1340,15 +1340,18 @@ như Customer. Truy cập theo owner, `crm.quotes.view.all` cho xem chéo owner.
 | `POST` | `/api/quotes/{id}/documents` | `crm.quotes.manage` | Upload; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/quotes` (mặc định 20 MB, 1–100 MB) |
 | `DELETE` | `/api/quotes/{id}/documents/{documentId}` | `crm.quotes.manage` | Xoá |
 | `GET` | `/api/quotes/creation-options` | `crm.quotes.manage` | Khách hàng, bộ lọc dự án và Cơ hội đủ điều kiện |
+| `POST` | `/api/quotes` | `crm.quotes.manage` | JSON để lập giá hoặc multipart để tạo báo giá Tệp |
+| `POST` | `/api/quotes/{id}/link-project` | `crm.quotes.manage`, `crm.quotes.link-project` | Gắn Dự án cho báo giá Tệp Nháp hoặc Đã duyệt còn hạn |
+| `POST` | `/api/quotes/{id}/customer-reject` | `crm.quotes.manage` | Ghi Không thành công từ Đã duyệt, Đã gửi khách hoặc Hết hạn |
 | `GET` | `/api/opportunities?quoteEligibleOnly=true&search=...` | `crm.opportunities.view` | Bộ lọc Cơ hội cho bên gọi cũ |
-| `GET` | `/api/quotes/{id}/email-preview` | `crm.quotes.send` | Điền sẵn email liên hệ chính, subject, body |
-| `POST` | `/api/quotes/{id}/send` | `crm.quotes.send` | Gửi kèm file `.xlsx` |
+| `GET` | `/api/quotes/{id}/email-preview` | `crm.quotes.send` | Xem trước email Suất đầu tư hoặc BOQ |
+| `POST` | `/api/quotes/{id}/send` | `crm.quotes.send` | Gửi Suất đầu tư hoặc BOQ kèm tệp `.xlsx` |
 | `GET` | `/api/quotes/{id}/export.xlsx?lang=vi` | `crm.quotes.view` | Workbook báo giá `vi`/`en`/`zh`/`ja` |
 | `GET` | `/api/quotes/{id}/approval-chain` | `crm.quotes.manage` | Các bước của luồng `quotes|approve` kèm người duyệt hợp lệ mỗi bước |
-| `POST` | `/api/quotes/{id}/withdraw-approval` | `crm.quotes.manage` | PendingApproval → Draft, chỉ khi người duyệt hiện tại không còn đủ điều kiện |
+| `POST` | `/api/quotes/{id}/withdraw-approval` | `crm.quotes.manage` | PendingApproval → Draft, kèm phiên bản báo giá |
 | `GET` | `/api/quotes/{id}/approval-candidates` | — | Người duyệt hợp lệ của bước 1 (client một bước) |
-| `POST` | `/api/quotes/{id}/approval-email-preview` | — | Preview email duyệt |
-| `POST` | `/api/quotes/{id}/submit` | — | Draft → PendingApproval |
+| `POST` | `/api/quotes/{id}/approval-email-preview` | `crm.quotes.manage` | Xem trước email duyệt |
+| `POST` | `/api/quotes/{id}/submit` | `crm.quotes.manage` | Draft → PendingApproval |
 | `POST` | `/api/quotes/{id}/approve`, `/reject-internal` | `crm.quotes.approve` | Chỉ người duyệt được chọn; người lập, người gửi và người phụ trách bị `QUOTE_APPROVAL_AUTHOR`. `reject-internal` bắt buộc `note` (lý do) |
 | `GET` | `/api/quotes/{id}/project-boq` | `crm.quotes.view` + scope | BOQ dự án đã duyệt mới nhất cho Sales |
 
@@ -1364,7 +1367,7 @@ Máy chủ dùng `crm.quotes.view.all` để xét Cơ hội ngoài phạm vi ph�
 Khi danh sách trống, `emptyReason` có thể là `gateRequired`, `projectRequired`, `noOpportunity` hoặc `scope`. `blockers` chỉ nêu hồ sơ
 mở được theo `crm.opportunities.view` và phạm vi chi tiết Cơ hội.
 
-`POST /api/quotes` nhận `customerId` và `operationalProjectId` tùy chọn. Máy chủ khóa ghi
+Với JSON, `POST /api/quotes` nhận `customerId` và `operationalProjectId` tùy chọn. Máy chủ khóa ghi
 và đọc lại phạm vi, khách, dự án, lưu trữ, giai đoạn và Cổng 1 trong cùng giao dịch.
 Cơ hội phải thuộc một dự án của khách. Máy chủ từ chối nếu mã khách hoặc mã dự án
 đã gửi khác hồ sơ hiện tại. Cơ hội Thắng được lập một báo giá khi chưa có báo giá thắng.
@@ -1375,6 +1378,21 @@ Lần cập nhật giá đầu tiên qua
 `PUT /api/quotes/{id}` bắt buộc chọn `method` và một input price offer đã duyệt,
 còn hạn, cùng dự án (riêng phương thức BOQ xem [10.6](#106-báo-giá-boq)). Hợp đồng
 tạo kèm giá cũ vẫn dùng được. Gửi lại `Idempotency-Key` trả kết quả tạo ban đầu.
+
+Với multipart, gửi `Idempotency-Key`, `customerId` và `file`. `operationalProjectId`,
+`projectNameText` và `opportunityId` tùy chọn. `GET /api/quotes/creation-options?method=File`
+trả lựa chọn theo phạm vi và cảnh báo cơ hội đang mở chưa chọn. `PUT` báo giá Tệp giữ
+giá trị khi trường vắng mặt. Null xóa trường tùy chọn, đặt VAT và giá trước thuế về 0.
+Gửi duyệt cần một tệp chính, loại báo giá, giá trước VAT dương, chi phí dự kiến và hạn còn hiệu lực.
+
+Khi chờ duyệt, mọi thay đổi tệp bị khóa. Mỗi lượt gửi lưu phiên bản báo giá, danh sách tệp,
+số tiền và người duyệt trong `EvidenceJson`. Tệp đã vào lượt gửi được giữ để tải lại.
+Thay tệp chính sau duyệt mở Nháp mới. Phiên bản đổi giá hoặc loại phải có tệp chính mới
+trước khi gửi lại. Thêm tệp đính kèm sau duyệt giữ trạng thái và phiên bản.
+
+Hợp đồng có thể dùng báo giá Tệp đã duyệt còn hạn trên cùng khách hàng, dự án và Cơ hội
+nếu có. Khi ký, máy chủ kiểm lại báo giá, bản scan hợp đồng và rà soát Tài chính đúng phiên bản.
+Ký hợp đồng ghi trạng thái Đã chốt. Hủy hoặc xóa hợp đồng đã ký cuối cùng mở lại theo FR-045.
 
 Duyệt nội bộ theo luồng `quotes|approve` ở `/admin/workflows` (`QuoteApprovalChain`; không
 có luồng đang bật thì chuỗi dự phòng `QuoteApprovalChain.Default` gồm hai bước Trưởng bộ phận Kinh doanh (24 giờ) và Ban Giám đốc (48 giờ), bằng
@@ -1495,10 +1513,11 @@ kiểu; báo giá Draft hoặc Pending ghi là sơ bộ.
 
 ### 8.3 Đấu thầu
 
-Mỗi Tender mới bắt buộc có `OperationalProjectId` cùng Customer. Tender ghi thời
-điểm nhận thư mời (bắt buộc, trước hạn nộp), nguồn, người nhận, mã tham chiếu
-khách (tuỳ chọn), và URL cổng mời thầu hoặc tài liệu mời thầu upload. Mỗi file
-upload lưu kích thước, media type, SHA-256.
+`POST /api/tenders` yêu cầu `customerId` và `name`. Dự án, ngày nhận hồ sơ mời thầu,
+ngày mở thầu, hạn nộp và ghi chú là tùy chọn khi tạo. `PUT` giữ trường vắng mặt.
+Null xóa trường tùy chọn còn sửa được, gồm người phụ trách. Hạn đã nhập không được xóa.
+Tham chiếu, nguồn, người tiếp nhận và URL từ gói cũ chỉ đọc. Tệp tải lên lưu kích thước,
+loại nội dung và SHA-256. Khi có hạn, nhắc người phụ trách hoặc người tạo nếu chưa giao.
 
 Checklist hồ sơ:
 
@@ -1510,13 +1529,11 @@ Checklist hồ sơ:
   trực tiếp vào `wwwroot/files/tenders/`. Lúc nộp kiểm lại bất biến này.
 - Mỗi dòng trỏ tới revision bằng chứng hiện tại và giữ mọi revision cũ. Thêm bằng
   chứng mới reset xác minh của dòng.
-- `crm.tenders.manage` giao việc cho user đang hoạt động có role cũng có quyền
-  đó; đổi người nhận phát một notification `tender.checklist.assigned` (giữ
-  nguyên thì không phát). Hạn nội bộ theo ngày, không trước hôm nay, không sau hạn
-  nộp thầu (service kiểm, không chỉ form).
-- Dòng chỉ sang `Done`/`Submitted` khi có bằng chứng. `Done` ghi người chuẩn bị;
-  một người khác chuyển từng dòng bắt buộc sang `Submitted` như bước xác minh độc
-  lập. Gate nộp thầu kiểm lại xác minh, loại bằng chứng và metadata file.
+- Dòng mới chọn `sectionCode` đang bật trong `tender_plan_section`. `crm.tenders.manage`
+  giao cho người đang hoạt động có `crm.tenders.view` và `work.packages.progress`.
+  Người được giao dùng hai quyền đó để cập nhật tới `Done` và tải tệp của dòng mình.
+- Dòng bắt buộc cần tệp hợp lệ và xác nhận. Người xác nhận khác người hoàn thành và
+  người tải tệp hiện tại. Thay tệp giữ lịch sử và ngày hoàn thành, đưa dòng về `Done`.
 - Capability Document hoặc version còn được dòng hiện tại hay lịch sử bằng chứng
   tham chiếu thì không xoá được.
 - Upload trực tiếp thất bại (Tender/dòng không còn, terminal, lỗi lưu, copy dở)
@@ -1527,23 +1544,23 @@ Checklist hồ sơ:
 Kế hoạch dự thầu dùng `DepartmentWorkPackage` với `SourceTenderId`,
 `Purpose=TenderPlanning`, mỗi phòng chủ trì một gói (quy tắc ở
 [9.3](#93-kiểm-soát-liên-phòng-trước-hợp-đồng)). Gói chỉ `Completed` khi mọi task
-`Verified`; Tender chỉ `Submitted` khi có ít nhất một gói không huỷ và mọi gói như
-vậy đã hoàn thành. Đây là gate server cho lập kế hoạch, chuẩn bị hồ sơ và rà
-soát nội bộ; checklist vẫn là danh mục file/hồ sơ chuẩn. Cập nhật kế hoạch giữ
+`Verified`. Cổng 2 và nộp thầu kiểm tất cả nhóm đã giao và chưa hủy đều đã hoàn thành.
+Gói chưa giao nhóm nào qua điều kiện nhóm. Mốc kế hoạch sẵn sàng theo dõi thêm
+người làm và hạn của dòng bắt buộc. Cập nhật kế hoạch giữ
 ngày bắt đầu/kết thúc, hạn nộp và khoảng ngày của task không huỷ. Kết quả `Won`,
 `Lost`, `Cancelled` khoá sửa/mở lại gói, giao task, tiến độ và xác minh qua API
 work-package chung; capability flag trả read-only. Dữ liệu cũ `Purpose=General`
 có `SourceTenderId` vẫn đọc và qua gate được, ghi mới phải dùng `TenderPlanning`.
 
-Tạo Tender có dự án (POST `/api/tenders`) gọi `ITenderPlanningService.CreateDefaultPlanAsync`
-(M-03, QT-02) sau khi Tender đã lưu: một gói `TenderPlanning` cho CRM, DESIGN,
-CONSTRUCTION, PROCUREMENT qua `IDepartmentWorkPackageService.CreateAsync` (đủ rule
-thường), bắt đầu hôm nay (múi giờ ADMIN), kết thúc đúng ngày hạn nộp đã lưu. Lead do người tạo
-chọn: `GET /api/tenders/bid-plan-lead-options` (quyền `crm.tenders manage`) trả, theo từng phòng, các user
-active giữ `work.packages.lead-department`; `CreateTenderRequest.bidPlanLeadUserIds` (mã phòng → user id)
-mang lựa chọn. Hệ thống không tự chọn ai. Phòng không có lựa chọn hoặc bị bỏ qua trả mã `DepartmentInactive`,
-`AlreadyPlanned`, `NoLeadPicked` hoặc `Rejected` (lead không nằm trong danh sách) trong `TenderResponse.AutoPlan`;
-Tender không bao giờ bị rollback.
+Khi gói đang chuẩn bị và có dự án, người có `crm.tenders.manage` và `work.packages.manage`
+trong phạm vi có thể tạo nhóm `TenderPlanning`. Nếu gói có hạn nộp, ngày kết thúc
+nhóm phải nằm trong hạn đó.
+
+Năm API ghi checklist nhận `If-Match` chứa `Tender.RowVersion` và trả `ETag` mới.
+Token thiếu hoặc sai định dạng trả 400. Token cũ trả 409. Cổng 2 khóa thay đổi dòng
+bắt buộc từ lúc gửi bước đầu đến khi duyệt cuối hoặc trả lại, kể cả giữa hai bước.
+Nếu dòng bắt buộc đổi sau duyệt và trước nộp, giao dịch xóa cả hai quyết định Cổng 2
+và ghi `tender.gate-two.reset`. Quy tắc xét cờ bắt buộc cả trước và sau thay đổi.
 
 Nộp thầu tạo snapshot `TenderSubmission` đánh số, bất biến: revision và checksum
 bằng chứng, nội dung dự toán đã duyệt, kế hoạch đã hoàn thành (metadata, task
@@ -1555,15 +1572,16 @@ nguồn bị xoá hẳn thì tăng `SchemaVersion`; snapshot cũ
 thưa không backfill từ dữ liệu hiện tại. `SubmittedAt` đầu tiên bất biến. Backfill
 chỉ tạo snapshot `LegacyUnknown` khi có audit `tender.transition` thành công
 chứng minh lần Submitted (dùng thời điểm audit); không suy từ `UpdatedAt`.
+Lần nộp mới lưu cả dòng tùy chọn, kèm phần, người làm, hạn và ghi chú ở từng dòng.
 
 | Method | Route | Permission | Mục đích |
 |---|---|---|---|
 | `GET` | `/api/tenders/assignee-options` | `crm.tenders.manage` | User có thể nhận việc checklist |
 | `POST` | `/api/tenders/{id}/checklist` | `crm.tenders.manage` | Thêm dòng riêng khi Preparing |
 | `DELETE` | `/api/tenders/{id}/checklist/{itemId}` | `crm.tenders.manage` | Xoá dòng riêng còn trống |
-| `PATCH` | `/api/tenders/{id}/checklist/{itemId}` | `crm.tenders.manage` | Trạng thái, người làm, hạn nội bộ |
-| `POST` | `/api/tenders/{id}/checklist/{itemId}/upload` | `crm.tenders.manage` | Upload thay file hiện tại |
-| `POST` | `/api/tenders/{id}/checklist/attach-from-library` | `crm.tenders.manage` | Gắn Capability Document |
+| `PATCH` | `/api/tenders/{id}/checklist/{itemId}` | Quản lý gói hoặc người được giao có quyền tiến độ | Sửa dòng hoặc cập nhật tiến độ theo quyền |
+| `POST` | `/api/tenders/{id}/checklist/{itemId}/upload` | Quản lý gói hoặc người được giao có quyền tiến độ | Tải tệp mới |
+| `POST` | `/api/tenders/{id}/checklist/attach-from-library` | Quyền ghi dòng và `crm.capability-docs.view` | Gắn tài liệu năng lực đang dùng |
 | `GET` | `/api/tenders/{id}/checklist/{itemId}/content` | `crm.tenders.view` | Xem/tải file của dòng |
 | `POST` | `/api/tenders/{id}/invitation-documents` | `crm.tenders.manage` | Upload tài liệu mời thầu có checksum |
 | `GET` | `/api/tenders/{id}/readiness` | `crm.tenders.view` | Blocker kế hoạch, hồ sơ, dự toán, Finance; ghi mốc đạt lần đầu |

@@ -1,3 +1,9 @@
+import { Fragment } from "react";
+import { useConfirm } from "@/components/ui/confirmation";
+import { isAxiosError } from "axios";
+import { useAppSelector } from "@/store";
+import { ReminderDaysField } from "@/components/admin/ReminderDaysField";
+import { useResponsibleOptions, withCurrentPerson } from "@/hooks/useResponsibleOptions";
 import {
   ArchivedBadge,
   RecordArchiveActions,
@@ -161,7 +167,7 @@ interface HeaderProps {
 
 const HeaderCard = ({ tender, canRequestFinance, nextStep, archiveActions }: HeaderProps) => {
   const { t, lang } = useI18n();
-  const days = daysUntil(tender.submissionDeadline);
+  const days = daysUntil(tender.submissionDeadline ?? "");
   const isTerminal =
     tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
   // The deadline only counts until the file is submitted.
@@ -248,7 +254,7 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep, archiveActions }: Hea
             {t("tenders.field.deadline")}
           </div>
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
-            {formatDateTimeInZone(toDate(tender.submissionDeadline), lang)}
+            {formatDateTimeInZone(toDate(tender.submissionDeadline ?? ""), lang)}
           </div>
           {awaitsSubmission ? (
             <div
@@ -313,12 +319,39 @@ const InfoTab = ({
   tender,
   canManage,
   onUploadInvitation,
+  onSaved,
 }: {
   tender: TenderResponse;
   canManage: boolean;
   onUploadInvitation: (files: File[]) => Promise<void>;
+  onSaved: (tender: TenderResponse) => void;
 }) => {
   const { t, lang } = useI18n();
+  const uiError = useUiError();
+  const { toast } = useToast();
+  const editable = canManage && tender.status === "Preparing";
+  const personOptions = useResponsibleOptions(editable);
+  const [preparer, setPreparer] = useState(tender.preparerUserId?.toString() ?? "none");
+  const [reminder, setReminder] = useState(tender.deadlineReminderDays);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const save = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const { data } = await adminApi.updateTender(tender.id, {
+        rowVersion: tender.rowVersion,
+        preparerUserId: preparer === "none" ? null : Number(preparer),
+        deadlineReminderDays: reminder,
+      });
+      onSaved(data);
+      toast({ title: t("tenders.detail.saved") });
+    } catch (err) {
+      setSaveError(uiError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
   const invitationFileRef = useRef<HTMLInputElement>(null);
   // The page heading already shows the code, customer, preparer, status and key dates.
   const rows: [string, string][] = [
@@ -341,6 +374,50 @@ const InfoTab = ({
           </div>
         ))}
       </dl>
+      <div className="grid gap-3 p-5 sm:grid-cols-2 sm:items-end">
+        <FieldScope className="space-y-1">
+          <Label>{t("tenders.field.preparer")}</Label>
+          <SearchableSelect
+            value={preparer}
+            onChange={setPreparer}
+            disabled={!editable || saving}
+            options={[
+              { value: "none", label: t("tenders.detail.checklist.clearOwner") },
+              ...withCurrentPerson(personOptions, tender.preparerUserId, tender.preparerName),
+            ]}
+          />
+        </FieldScope>
+        <ReminderDaysField
+          id="tender-info-reminder-days"
+          value={reminder}
+          onChange={setReminder}
+          disabled={!editable || saving}
+        />
+        {!tender.preparerUserId && tender.status === "Preparing" && (
+          <p className="text-sm text-muted-foreground sm:col-span-2">
+            {t("tenders.preparer.unassignedHint")}
+          </p>
+        )}
+        {saveError && (
+          <p className="text-sm text-destructive" role="alert">
+            {saveError}
+          </p>
+        )}
+        {editable && (
+          <div className="sm:col-span-2">
+            <Button
+              disabled={
+                saving ||
+                (preparer === (tender.preparerUserId?.toString() ?? "none") &&
+                  reminder === tender.deadlineReminderDays)
+              }
+              onClick={() => void save()}
+            >
+              {t("common.save")}
+            </Button>
+          </div>
+        )}
+      </div>
       <div className="p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -388,6 +465,15 @@ const InfoTab = ({
                 <span className="ml-2 text-xs text-muted-foreground">
                   {formatDateTime(document.createdAt, lang)}
                 </span>
+                {document.originalFileName && (
+                  <AdminFilePreview
+                    fileName={document.originalFileName}
+                    fetchFile={async () =>
+                      (await adminApi.getTenderInvitationDocumentContent(tender.id, document.id))
+                        .data
+                    }
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -415,9 +501,9 @@ interface ChecklistTabProps {
   onPatch: (
     itemId: number,
     body: Parameters<typeof adminApi.updateTenderChecklistItem>[2],
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onUpload: (itemId: number, file: File) => Promise<void>;
-  onCreate: (body: Parameters<typeof adminApi.createTenderChecklistItem>[1]) => Promise<void>;
+  onCreate: (body: Parameters<typeof adminApi.createTenderChecklistItem>[1]) => Promise<boolean>;
   onDelete: (itemId: number) => Promise<void>;
   onOpenLibrary: (itemId: number) => void;
   isTerminal: boolean;
@@ -437,12 +523,63 @@ const ChecklistTab = ({
 }: ChecklistTabProps) => {
   const { t, lang } = useI18n();
   const { toast } = useToast();
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
+  const { has } = usePermissions();
+  const canReadLibrary = has(ADMIN_PERMS.capabilityDocs);
   const disabled = !canManage || isTerminal;
+  const gateLocked =
+    tender.status === "Preparing" &&
+    tender.stage === "Submission" &&
+    !tender.gateTwoApprovedAt &&
+    Boolean(tender.stageApproverUserId || tender.gateTwoCheckedAt);
+  const canEdit = (item: TenderChecklistItemResponse) =>
+    !disabled && !(gateLocked && item.isRequired);
+  const canProgress = (item: TenderChecklistItemResponse) =>
+    !isTerminal &&
+    !tender.archivedAt &&
+    !(gateLocked && item.isRequired) &&
+    (canManage || (item.ownerUserId === currentUserId && has(ADMIN_PERMS.workPackagesProgress)));
+  const statusChoices = (item: TenderChecklistItemResponse) => {
+    const uploadedBy = item.evidenceRevisions?.find(
+      (evidence) => evidence.id === item.currentEvidenceId,
+    )?.createdByUserId;
+    return CHECKLIST_STATUSES.filter(
+      (status) =>
+        status === item.status ||
+        (canManage
+          ? (status !== "NotApplicable" || !item.isRequired) &&
+            (status !== "Submitted" ||
+              (currentUserId !== uploadedBy && currentUserId !== item.completedByUserId))
+          : status === "Preparing" || status === "Done"),
+    );
+  };
+  const [sections, setSections] = useState<
+    Awaited<ReturnType<typeof adminApi.listTenderPlanSections>>["data"]
+  >([]);
+  useEffect(() => {
+    let ignore = false;
+    void adminApi
+      .listTenderPlanSections(lang)
+      .then(({ data }) => {
+        if (!ignore) setSections(data);
+      })
+      .catch(() => {
+        if (!ignore) setSections([]);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [lang]);
+  const activeSections = sections.filter((section) => section.isActive);
+  const sectionName = (code: string) =>
+    sections.find((section) => section.code === code)?.name ?? code;
   const submissionDay = toDateTimeLocalValue(tender.submissionDeadline).slice(0, 10);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [fileInputTarget, setFileInputTarget] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [onlyOpen, setOnlyOpen] = useState(false);
+  const [newSection, setNewSection] = useState("");
+  const [newNote, setNewNote] = useState("");
   const [newTitle, setNewTitle] = useState("");
   const [newRequired, setNewRequired] = useState(true);
   const [newDocumentKind, setNewDocumentKind] = useState("Custom");
@@ -473,14 +610,18 @@ const ChecklistTab = ({
 
   const createItem = async () => {
     const title = newTitle.trim();
-    if (!title) return;
+    if (!title || !newSection) return;
     try {
-      await onCreate({
+      const saved = await onCreate({
         title,
+        sectionCode: newSection,
+        note: newNote.trim() || null,
         isRequired: newRequired,
         documentKind: newDocumentKind,
         workTaskId: newWorkTaskId === "unlinked" ? null : Number(newWorkTaskId),
       });
+      if (!saved) return;
+      setNewNote("");
       setNewTitle("");
       setNewRequired(true);
       setNewDocumentKind("Custom");
@@ -494,11 +635,12 @@ const ChecklistTab = ({
   const markNotApplicable = async () => {
     if (!notApplicableItem || !notApplicableReason.trim()) return;
     try {
-      await onPatch(notApplicableItem.id, {
+      const saved = await onPatch(notApplicableItem.id, {
         status: "NotApplicable",
         isRequired: false,
         notApplicableReason: notApplicableReason.trim(),
       });
+      if (!saved) return;
       setNotApplicableItem(null);
       setNotApplicableReason("");
     } catch {
@@ -516,7 +658,7 @@ const ChecklistTab = ({
       });
       return;
     }
-    if (iso && iso > submissionDay) {
+    if (iso && submissionDay && iso > submissionDay) {
       toast({
         title: t("common.error"),
         description: t("tenders.detail.checklist.deadlineAfterSubmission"),
@@ -597,8 +739,77 @@ const ChecklistTab = ({
     ? tender.checklistItems.filter(isChecklistItemOpen)
     : tender.checklistItems;
 
+  const sectionCodes = [
+    ...new Set([
+      ...sections.map((section) => section.code),
+      ...visibleItems.map((item) => item.sectionCode),
+    ]),
+  ];
+  const groups = sectionCodes
+    .map((code) => ({
+      code,
+      items: visibleItems.filter((item) => item.sectionCode === code),
+    }))
+    .filter(({ items }) => items.length > 0);
+  const rowDetails = (item: TenderChecklistItemResponse) => (
+    <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+      <div>{t(`tenders.detail.checklist.documentKind.${item.documentKind}`)}</div>
+      {canEdit(item) && activeSections.length > 0 && (
+        <Select
+          value={item.sectionCode}
+          disabled={savingId === item.id}
+          onValueChange={(sectionCode) => void onPatch(item.id, { sectionCode })}
+        >
+          <SelectTrigger aria-label={t("tenders.plan.section")} className="h-8">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {!activeSections.some((section) => section.code === item.sectionCode) &&
+              item.sectionCode && (
+                <SelectItem value={item.sectionCode} disabled>
+                  {sectionName(item.sectionCode)}
+                </SelectItem>
+              )}
+            {activeSections.map((section) => (
+              <SelectItem key={section.code} value={section.code}>
+                {section.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {canEdit(item) ? (
+        <Input
+          key={item.note ?? ""}
+          defaultValue={item.note ?? ""}
+          maxLength={4000}
+          aria-label={t("tenders.field.note")}
+          placeholder={t("tenders.field.note")}
+          onBlur={(event) => {
+            const value = event.currentTarget.value.trim();
+            if (value !== (item.note ?? "")) {
+              const input = event.currentTarget;
+              void onPatch(item.id, { note: value || null }).then((saved) => {
+                if (!saved && input.value.trim() === value) input.value = item.note ?? "";
+              });
+            }
+          }}
+        />
+      ) : (
+        item.note && <div>{item.note}</div>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-3">
+      {gateLocked && (
+        <p className="text-sm text-muted-foreground">{t("tenders.plan.gateTwoLocked")}</p>
+      )}
+      {tender.status === "Preparing" &&
+        tender.checklistItems.some(
+          (item) => item.isRequired && (item.ownerUserId == null || item.internalDeadline == null),
+        ) && <p className="text-sm text-muted-foreground">{t("tenders.plan.assignRequired")}</p>}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-base font-semibold text-foreground">
@@ -687,186 +898,199 @@ const ChecklistTab = ({
             </tr>
           </thead>
           <tbody>
-            {visibleItems.map((item) => (
-              <tr
-                key={item.id}
-                className="border-t align-top"
-                data-testid={`tender-checklist-row-${item.templateCode ?? item.id}-desktop`}
-              >
-                <td className="px-2 py-2 font-medium text-foreground">
-                  <div>{item.title}</div>
-                  <label className="mt-1 flex items-center gap-1 text-xs font-normal text-muted-foreground">
-                    <input
-                      type="checkbox"
-                      checked={item.isRequired}
-                      disabled={disabled || savingId === item.id}
-                      onChange={(event) =>
-                        void onPatch(item.id, { isRequired: event.target.checked })
-                      }
-                    />
-                    {t("tenders.detail.checklist.required")}
-                  </label>
-                  <Badge variant="outline" className="mt-1 text-xs font-normal">
-                    {t(
-                      item.templateCode === "capability" && !item.capabilityDocumentId
-                        ? "tenders.detail.checklist.sharedDocumentRequired"
-                        : item.capabilityDocumentId
-                          ? "tenders.detail.checklist.sharedDocument"
-                          : "tenders.detail.checklist.packageDocument",
-                    )}
-                  </Badge>
-                  <ArchivedBadge archived={item.capabilityDocumentArchived} />
-                </td>
-                <td className="px-2 py-2">
-                  <Select
-                    value={item.status}
-                    disabled={disabled || savingId === item.id}
-                    onValueChange={(v) => void handleStatus(item, v as TenderChecklistItemStatus)}
+            {groups.map(({ code, items }) => (
+              <Fragment key={code}>
+                <tr className="border-t bg-muted/40">
+                  <th scope="rowgroup" colSpan={6} className="px-2 py-2 text-left">
+                    {sectionName(code)}
+                  </th>
+                </tr>
+                {items.map((item) => (
+                  <tr
+                    key={item.id}
+                    className="border-t align-top"
+                    data-testid={`tender-checklist-row-${item.templateCode ?? item.id}-desktop`}
                   >
-                    <SelectTrigger
-                      aria-label={t("tenders.detail.checklist.header.status")}
-                      className={cn(
-                        "h-8 w-36 justify-start [&>svg]:ml-auto",
-                        CHECKLIST_STATUS_STYLES[item.status],
-                        // It is a field, so it keeps its box.
-                        "border-input bg-card px-3 text-xs",
-                      )}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CHECKLIST_STATUSES.filter(
-                        (s) => s !== "NotApplicable" || !item.isRequired,
-                      ).map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {t(`tenders.detail.checklist.itemStatus.${s}`)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </td>
-                <td className="w-56 max-w-56 px-2 py-2 text-xs text-foreground">
-                  {!disabled && assignees ? (
-                    <SearchableSelect
-                      value={item.ownerUserId == null ? "unassigned" : String(item.ownerUserId)}
-                      disabled={savingId === item.id}
-                      onChange={(value) => void handleOwner(item, value)}
-                      ariaLabel={t("tenders.detail.checklist.assign")}
-                      data-testid={`tender-checklist-owner-${item.templateCode ?? item.id}-desktop`}
-                      options={[
-                        { value: "unassigned", label: t("tenders.detail.checklist.clearOwner") },
-                        ...assignees.map((person) => personOption(person, t)),
-                      ]}
-                    />
-                  ) : (
-                    (item.ownerName ?? <span className="text-muted-foreground">—</span>)
-                  )}
-                  <Select
-                    value={item.workTaskId == null ? "unlinked" : String(item.workTaskId)}
-                    disabled={disabled || savingId === item.id}
-                    onValueChange={(value) => void handleWorkTask(item, value)}
-                  >
-                    <SelectTrigger
-                      className="mt-1 h-8 w-full text-xs"
-                      aria-label={t("tenders.detail.checklist.workTask")}
-                    >
-                      <SelectValue placeholder={t("tenders.detail.checklist.workTask")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="unlinked">
-                        {t("tenders.detail.checklist.noWorkTask")}
-                      </SelectItem>
-                      {planTasks.map((task) => (
-                        <SelectItem key={task.id} value={String(task.id)}>
-                          {task.departmentCode} · {task.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </td>
-                <td className="px-2 py-2">
-                  <Input
-                    type="date"
-                    value={toDateInputValue(item.internalDeadline)}
-                    min={todayDateInputValue()}
-                    max={submissionDay}
-                    aria-label={t("tenders.detail.checklist.setDeadline")}
-                    className="h-8 w-36 text-xs"
-                    disabled={disabled || savingId === item.id}
-                    onChange={(e) => void handleDeadline(item, e.target.value)}
-                  />
-                </td>
-                <td className="px-2 py-2">
-                  {item.filePath ? (
-                    <AdminFilePreview
-                      url={item.filePath}
-                      fileName={item.originalFileName}
-                      showLabel
-                      label={item.originalFileName ?? t("common.previewFile")}
-                      variant="ghost"
-                      testId={`tender-checklist-preview-${item.templateCode ?? item.id}-desktop`}
-                      fetchFile={async () =>
-                        (await adminApi.getTenderChecklistFileContent(tender.id, item.id)).data
-                      }
-                    />
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      {t("tenders.detail.checklist.noFile")}
-                    </span>
-                  )}
-                </td>
-                <td className="px-2 py-2 text-right">
-                  {!disabled ? (
-                    <div className="flex flex-col items-end gap-1">
-                      {item.templateCode === "capability" ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={savingId === item.id}
-                          onClick={() => onOpenLibrary(item.id)}
-                          data-testid={`tender-checklist-library-${item.templateCode ?? item.id}-desktop`}
-                        >
-                          <Library className="h-3.5 w-3.5" />
-                          <span className="ml-1 text-xs">
-                            {t("tenders.detail.checklist.pickFromLibrary")}
-                          </span>
-                        </Button>
-                      ) : null}
-                      {item.templateCode !== "capability" ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={savingId === item.id}
-                          onClick={() => triggerUpload(item.id)}
-                          data-testid={`tender-checklist-upload-${item.templateCode ?? item.id}-desktop`}
-                        >
-                          {savingId === item.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Upload className="h-3.5 w-3.5" />
+                    <td className="px-2 py-2 font-medium text-foreground">
+                      <div>{item.title}</div>
+                      {rowDetails(item)}
+                      <label className="mt-1 flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          checked={item.isRequired}
+                          disabled={!canEdit(item) || gateLocked || savingId === item.id}
+                          onChange={(event) =>
+                            void onPatch(item.id, { isRequired: event.target.checked })
+                          }
+                        />
+                        {t("tenders.detail.checklist.required")}
+                      </label>
+                      <Badge variant="outline" className="mt-1 text-xs font-normal">
+                        {t(
+                          item.templateCode === "capability" && !item.capabilityDocumentId
+                            ? "tenders.detail.checklist.sharedDocumentRequired"
+                            : item.capabilityDocumentId
+                              ? "tenders.detail.checklist.sharedDocument"
+                              : "tenders.detail.checklist.packageDocument",
+                        )}
+                      </Badge>
+                      <ArchivedBadge archived={item.capabilityDocumentArchived} />
+                    </td>
+                    <td className="px-2 py-2">
+                      <Select
+                        value={item.status}
+                        disabled={!canProgress(item) || savingId === item.id}
+                        onValueChange={(v) =>
+                          void handleStatus(item, v as TenderChecklistItemStatus)
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label={t("tenders.detail.checklist.header.status")}
+                          className={cn(
+                            "h-8 w-36 justify-start [&>svg]:ml-auto",
+                            CHECKLIST_STATUS_STYLES[item.status],
+                            // It is a field, so it keeps its box.
+                            "border-input bg-card px-3 text-xs",
                           )}
-                          <span className="ml-1 text-xs">
-                            {item.filePath
-                              ? t("tenders.detail.checklist.replace")
-                              : t("tenders.detail.checklist.upload")}
-                          </span>
-                        </Button>
-                      ) : null}
-                      {!item.templateCode && !item.filePath ? (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={savingId === item.id}
-                          aria-label={t("tenders.detail.checklist.delete")}
-                          onClick={() => void onDelete(item.id).catch(() => undefined)}
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                        </Button>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {statusChoices(item).map((s) => (
+                            <SelectItem key={s} value={s}>
+                              {t(`tenders.detail.checklist.itemStatus.${s}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </td>
+                    <td className="w-56 max-w-56 px-2 py-2 text-xs text-foreground">
+                      {canEdit(item) && assignees ? (
+                        <SearchableSelect
+                          value={item.ownerUserId == null ? "unassigned" : String(item.ownerUserId)}
+                          disabled={savingId === item.id}
+                          onChange={(value) => void handleOwner(item, value)}
+                          ariaLabel={t("tenders.detail.checklist.assign")}
+                          data-testid={`tender-checklist-owner-${item.templateCode ?? item.id}-desktop`}
+                          options={[
+                            {
+                              value: "unassigned",
+                              label: t("tenders.detail.checklist.clearOwner"),
+                            },
+                            ...assignees.map((person) => personOption(person, t)),
+                          ]}
+                        />
+                      ) : (
+                        (item.ownerName ?? <span className="text-muted-foreground">—</span>)
+                      )}
+                      <Select
+                        value={item.workTaskId == null ? "unlinked" : String(item.workTaskId)}
+                        disabled={!canEdit(item) || savingId === item.id}
+                        onValueChange={(value) => void handleWorkTask(item, value)}
+                      >
+                        <SelectTrigger
+                          className="mt-1 h-8 w-full text-xs"
+                          aria-label={t("tenders.detail.checklist.workTask")}
+                        >
+                          <SelectValue placeholder={t("tenders.detail.checklist.workTask")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="unlinked">
+                            {t("tenders.detail.checklist.noWorkTask")}
+                          </SelectItem>
+                          {planTasks.map((task) => (
+                            <SelectItem key={task.id} value={String(task.id)}>
+                              {task.departmentCode} · {task.title}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </td>
+                    <td className="px-2 py-2">
+                      <Input
+                        type="date"
+                        value={toDateInputValue(item.internalDeadline)}
+                        min={todayDateInputValue()}
+                        max={submissionDay || undefined}
+                        aria-label={t("tenders.detail.checklist.setDeadline")}
+                        className="h-8 w-36 text-xs"
+                        disabled={!canEdit(item) || savingId === item.id}
+                        onChange={(e) => void handleDeadline(item, e.target.value)}
+                      />
+                    </td>
+                    <td className="px-2 py-2">
+                      {item.filePath ? (
+                        <AdminFilePreview
+                          url={item.filePath}
+                          fileName={item.originalFileName}
+                          showLabel
+                          label={item.originalFileName ?? t("common.previewFile")}
+                          variant="ghost"
+                          testId={`tender-checklist-preview-${item.templateCode ?? item.id}-desktop`}
+                          fetchFile={async () =>
+                            (await adminApi.getTenderChecklistFileContent(tender.id, item.id)).data
+                          }
+                        />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {t("tenders.detail.checklist.noFile")}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2 text-right">
+                      {canProgress(item) ? (
+                        <div className="flex flex-col items-end gap-1">
+                          {item.templateCode === "capability" && canReadLibrary ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={savingId === item.id}
+                              onClick={() => onOpenLibrary(item.id)}
+                              data-testid={`tender-checklist-library-${item.templateCode ?? item.id}-desktop`}
+                            >
+                              <Library className="h-3.5 w-3.5" />
+                              <span className="ml-1 text-xs">
+                                {t("tenders.detail.checklist.pickFromLibrary")}
+                              </span>
+                            </Button>
+                          ) : null}
+                          {item.templateCode !== "capability" ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={savingId === item.id}
+                              onClick={() => triggerUpload(item.id)}
+                              data-testid={`tender-checklist-upload-${item.templateCode ?? item.id}-desktop`}
+                            >
+                              {savingId === item.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Upload className="h-3.5 w-3.5" />
+                              )}
+                              <span className="ml-1 text-xs">
+                                {item.filePath
+                                  ? t("tenders.detail.checklist.replace")
+                                  : t("tenders.detail.checklist.upload")}
+                              </span>
+                            </Button>
+                          ) : null}
+                          {canEdit(item) && !item.templateCode && !item.filePath ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={savingId === item.id}
+                              aria-label={t("tenders.detail.checklist.delete")}
+                              onClick={() => void onDelete(item.id).catch(() => undefined)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                            </Button>
+                          ) : null}
+                        </div>
                       ) : null}
-                    </div>
-                  ) : null}
-                </td>
-              </tr>
+                    </td>
+                  </tr>
+                ))}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -874,185 +1098,193 @@ const ChecklistTab = ({
 
       {/* Mobile cards */}
       <div className="grid min-w-0 gap-2 xl:hidden">
-        {visibleItems.map((item) => (
-          <div
-            key={item.id}
-            className="rounded-lg border border-border bg-card p-3"
-            data-testid={`tender-checklist-row-${item.templateCode ?? item.id}-mobile`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="break-words text-sm font-medium text-foreground">{item.title}</div>
-                <label className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={item.isRequired}
-                    disabled={disabled || savingId === item.id}
-                    onChange={(event) =>
-                      void onPatch(item.id, { isRequired: event.target.checked })
-                    }
-                  />
-                  {t("tenders.detail.checklist.required")}
-                </label>
-                <Badge variant="outline" className="mt-1 text-xs font-normal">
-                  {t(
-                    item.templateCode === "capability" && !item.capabilityDocumentId
-                      ? "tenders.detail.checklist.sharedDocumentRequired"
-                      : item.capabilityDocumentId
-                        ? "tenders.detail.checklist.sharedDocument"
-                        : "tenders.detail.checklist.packageDocument",
-                  )}
-                </Badge>
-                <ArchivedBadge archived={item.capabilityDocumentArchived} />
-                {!disabled && assignees ? (
-                  <SearchableSelect
-                    value={item.ownerUserId == null ? "unassigned" : String(item.ownerUserId)}
-                    disabled={savingId === item.id}
-                    onChange={(value) => void handleOwner(item, value)}
-                    ariaLabel={t("tenders.detail.checklist.assign")}
-                    data-testid={`tender-checklist-owner-${item.templateCode ?? item.id}-mobile`}
-                    options={[
-                      { value: "unassigned", label: t("tenders.detail.checklist.clearOwner") },
-                      ...assignees.map((person) => personOption(person, t)),
-                    ]}
-                  />
-                ) : (
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    {item.ownerName ?? "—"}
-                  </div>
-                )}
-                <Select
-                  value={item.workTaskId == null ? "unlinked" : String(item.workTaskId)}
-                  disabled={disabled || savingId === item.id}
-                  onValueChange={(value) => void handleWorkTask(item, value)}
-                >
-                  <SelectTrigger
-                    className="mt-2 h-9 w-full text-xs"
-                    aria-label={t("tenders.detail.checklist.workTask")}
-                  >
-                    <SelectValue placeholder={t("tenders.detail.checklist.workTask")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unlinked">
-                      {t("tenders.detail.checklist.noWorkTask")}
-                    </SelectItem>
-                    {planTasks.map((task) => (
-                      <SelectItem key={task.id} value={String(task.id)}>
-                        {task.departmentCode} · {task.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "max-w-[45%] shrink-0 whitespace-normal text-right text-xs leading-tight",
-                  CHECKLIST_STATUS_STYLES[item.status],
-                )}
+        {groups.map(({ code, items }) => (
+          <Fragment key={code}>
+            <h3 className="px-1 pt-2 text-sm font-semibold">{sectionName(code)}</h3>
+            {items.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-lg border border-border bg-card p-3"
+                data-testid={`tender-checklist-row-${item.templateCode ?? item.id}-mobile`}
               >
-                {t(`tenders.detail.checklist.itemStatus.${item.status}`)}
-              </Badge>
-            </div>
-            <div className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-              <Select
-                value={item.status}
-                disabled={disabled || savingId === item.id}
-                onValueChange={(v) => void handleStatus(item, v as TenderChecklistItemStatus)}
-              >
-                <SelectTrigger
-                  aria-label={t("tenders.detail.checklist.header.status")}
-                  className="h-8 text-xs"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CHECKLIST_STATUSES.filter((s) => s !== "NotApplicable" || !item.isRequired).map(
-                    (s) => (
-                      <SelectItem key={s} value={s}>
-                        {t(`tenders.detail.checklist.itemStatus.${s}`)}
-                      </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
-              <Input
-                type="date"
-                value={toDateInputValue(item.internalDeadline)}
-                min={todayDateInputValue()}
-                max={submissionDay}
-                aria-label={t("tenders.detail.checklist.setDeadline")}
-                className="h-8 text-xs"
-                disabled={disabled || savingId === item.id}
-                onChange={(e) => void handleDeadline(item, e.target.value)}
-              />
-            </div>
-            <div className="mt-2 text-xs">
-              {item.filePath ? (
-                <AdminFilePreview
-                  url={item.filePath}
-                  fileName={item.originalFileName}
-                  showLabel
-                  label={item.originalFileName ?? t("common.previewFile")}
-                  variant="ghost"
-                  testId={`tender-checklist-preview-${item.templateCode ?? item.id}-mobile`}
-                  fetchFile={async () =>
-                    (await adminApi.getTenderChecklistFileContent(tender.id, item.id)).data
-                  }
-                />
-              ) : (
-                <span className="text-muted-foreground">
-                  {t("tenders.detail.checklist.noFile")}
-                </span>
-              )}
-              {!disabled ? (
-                <div className="mt-2 grid grid-cols-1 gap-2">
-                  {item.templateCode === "capability" ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={savingId === item.id}
-                      onClick={() => onOpenLibrary(item.id)}
-                      data-testid={`tender-checklist-library-${item.templateCode ?? item.id}-mobile`}
-                    >
-                      <Library className="h-3.5 w-3.5" />
-                      <span className="ml-1">{t("tenders.detail.checklist.pickFromLibrary")}</span>
-                    </Button>
-                  ) : null}
-                  {item.templateCode !== "capability" ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={savingId === item.id}
-                      onClick={() => triggerUpload(item.id)}
-                      data-testid={`tender-checklist-upload-${item.templateCode ?? item.id}-mobile`}
-                    >
-                      {savingId === item.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="break-words text-sm font-medium text-foreground">
+                      {item.title}
+                    </div>
+                    <label className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={item.isRequired}
+                        disabled={!canEdit(item) || gateLocked || savingId === item.id}
+                        onChange={(event) =>
+                          void onPatch(item.id, { isRequired: event.target.checked })
+                        }
+                      />
+                      {t("tenders.detail.checklist.required")}
+                    </label>
+                    <Badge variant="outline" className="mt-1 text-xs font-normal">
+                      {t(
+                        item.templateCode === "capability" && !item.capabilityDocumentId
+                          ? "tenders.detail.checklist.sharedDocumentRequired"
+                          : item.capabilityDocumentId
+                            ? "tenders.detail.checklist.sharedDocument"
+                            : "tenders.detail.checklist.packageDocument",
                       )}
-                      <span className="ml-1">
-                        {item.filePath
-                          ? t("tenders.detail.checklist.replace")
-                          : t("tenders.detail.checklist.upload")}
-                      </span>
-                    </Button>
-                  ) : null}
-                  {!item.templateCode && !item.filePath ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void onDelete(item.id).catch(() => undefined)}
+                    </Badge>
+                    <ArchivedBadge archived={item.capabilityDocumentArchived} />
+                    {canEdit(item) && assignees ? (
+                      <SearchableSelect
+                        value={item.ownerUserId == null ? "unassigned" : String(item.ownerUserId)}
+                        disabled={savingId === item.id}
+                        onChange={(value) => void handleOwner(item, value)}
+                        ariaLabel={t("tenders.detail.checklist.assign")}
+                        data-testid={`tender-checklist-owner-${item.templateCode ?? item.id}-mobile`}
+                        options={[
+                          { value: "unassigned", label: t("tenders.detail.checklist.clearOwner") },
+                          ...assignees.map((person) => personOption(person, t)),
+                        ]}
+                      />
+                    ) : (
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {item.ownerName ?? "—"}
+                      </div>
+                    )}
+                    <Select
+                      value={item.workTaskId == null ? "unlinked" : String(item.workTaskId)}
+                      disabled={!canEdit(item) || savingId === item.id}
+                      onValueChange={(value) => void handleWorkTask(item, value)}
                     >
-                      <Trash2 className="mr-1 h-3.5 w-3.5" />
-                      {t("tenders.detail.checklist.delete")}
-                    </Button>
+                      <SelectTrigger
+                        className="mt-2 h-9 w-full text-xs"
+                        aria-label={t("tenders.detail.checklist.workTask")}
+                      >
+                        <SelectValue placeholder={t("tenders.detail.checklist.workTask")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="unlinked">
+                          {t("tenders.detail.checklist.noWorkTask")}
+                        </SelectItem>
+                        {planTasks.map((task) => (
+                          <SelectItem key={task.id} value={String(task.id)}>
+                            {task.departmentCode} · {task.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "max-w-[45%] shrink-0 whitespace-normal text-right text-xs leading-tight",
+                      CHECKLIST_STATUS_STYLES[item.status],
+                    )}
+                  >
+                    {t(`tenders.detail.checklist.itemStatus.${item.status}`)}
+                  </Badge>
+                </div>
+                {rowDetails(item)}
+                <div className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Select
+                    value={item.status}
+                    disabled={!canProgress(item) || savingId === item.id}
+                    onValueChange={(v) => void handleStatus(item, v as TenderChecklistItemStatus)}
+                  >
+                    <SelectTrigger
+                      aria-label={t("tenders.detail.checklist.header.status")}
+                      className="h-8 text-xs"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {statusChoices(item).map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {t(`tenders.detail.checklist.itemStatus.${s}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    type="date"
+                    value={toDateInputValue(item.internalDeadline)}
+                    min={todayDateInputValue()}
+                    max={submissionDay || undefined}
+                    aria-label={t("tenders.detail.checklist.setDeadline")}
+                    className="h-8 text-xs"
+                    disabled={!canEdit(item) || savingId === item.id}
+                    onChange={(e) => void handleDeadline(item, e.target.value)}
+                  />
+                </div>
+                <div className="mt-2 text-xs">
+                  {item.filePath ? (
+                    <AdminFilePreview
+                      url={item.filePath}
+                      fileName={item.originalFileName}
+                      showLabel
+                      label={item.originalFileName ?? t("common.previewFile")}
+                      variant="ghost"
+                      testId={`tender-checklist-preview-${item.templateCode ?? item.id}-mobile`}
+                      fetchFile={async () =>
+                        (await adminApi.getTenderChecklistFileContent(tender.id, item.id)).data
+                      }
+                    />
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {t("tenders.detail.checklist.noFile")}
+                    </span>
+                  )}
+                  {canProgress(item) ? (
+                    <div className="mt-2 grid grid-cols-1 gap-2">
+                      {item.templateCode === "capability" && canReadLibrary ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={savingId === item.id}
+                          onClick={() => onOpenLibrary(item.id)}
+                          data-testid={`tender-checklist-library-${item.templateCode ?? item.id}-mobile`}
+                        >
+                          <Library className="h-3.5 w-3.5" />
+                          <span className="ml-1">
+                            {t("tenders.detail.checklist.pickFromLibrary")}
+                          </span>
+                        </Button>
+                      ) : null}
+                      {item.templateCode !== "capability" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={savingId === item.id}
+                          onClick={() => triggerUpload(item.id)}
+                          data-testid={`tender-checklist-upload-${item.templateCode ?? item.id}-mobile`}
+                        >
+                          {savingId === item.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5" />
+                          )}
+                          <span className="ml-1">
+                            {item.filePath
+                              ? t("tenders.detail.checklist.replace")
+                              : t("tenders.detail.checklist.upload")}
+                          </span>
+                        </Button>
+                      ) : null}
+                      {canEdit(item) && !item.templateCode && !item.filePath ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void onDelete(item.id).catch(() => undefined)}
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" />
+                          {t("tenders.detail.checklist.delete")}
+                        </Button>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
-              ) : null}
-            </div>
-          </div>
+              </div>
+            ))}
+          </Fragment>
         ))}
       </div>
 
@@ -1086,6 +1318,16 @@ const ChecklistTab = ({
                     className="min-w-0 rounded bg-muted/30 px-2 py-1.5 text-xs text-foreground"
                   >
                     <div className="break-words font-medium">{item.title}</div>
+                    {item.sectionCode && <div>{sectionName(item.sectionCode)}</div>}
+                    {item.ownerUserId != null && (
+                      <div>
+                        {t("tenders.detail.checklist.header.owner")} #{item.ownerUserId}
+                      </div>
+                    )}
+                    {item.internalDeadline && (
+                      <div>{formatDateTime(item.internalDeadline, lang)}</div>
+                    )}
+                    {item.note && <div className="break-words">{item.note}</div>}
                     <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
                       <span>{t(`tenders.detail.checklist.itemStatus.${item.status}`)}</span>
                       <span>
@@ -1111,6 +1353,29 @@ const ChecklistTab = ({
             <DialogTitle>{t("tenders.detail.checklist.add")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
+            <FieldScope className="space-y-1">
+              <Label>{t("tenders.plan.section")}</Label>
+              <Select value={newSection} onValueChange={setNewSection}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {activeSections.map((section) => (
+                    <SelectItem key={section.code} value={section.code}>
+                      {section.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <FieldScope className="space-y-1">
+              <Label>{t("tenders.field.note")}</Label>
+              <Input
+                value={newNote}
+                maxLength={4000}
+                onChange={(event) => setNewNote(event.target.value)}
+              />
+            </FieldScope>
             <FieldScope className="space-y-1">
               <Label>{t("tenders.detail.checklist.customTitle")}</Label>
               <Input
@@ -1177,7 +1442,7 @@ const ChecklistTab = ({
             </Button>
             <Button
               data-testid="tender-checklist-custom-save"
-              disabled={!newTitle.trim()}
+              disabled={!newTitle.trim() || !newSection || (gateLocked && newRequired)}
               onClick={() => void createItem()}
             >
               {t("common.save")}
@@ -1419,7 +1684,7 @@ const TenderPlanTab = ({
           )}
         >
           {active.length === 0
-            ? t("tenders.plan.required")
+            ? t("tenders.plan.noDepartmentPackages")
             : complete
               ? t("tenders.plan.ready")
               : t("tenders.plan.inProgress")}
@@ -1554,7 +1819,7 @@ interface LibraryPickerProps {
   targetItemId: number | null;
   onSubmit: (
     assignments: { checklistItemId: number; capabilityDocumentId: number }[],
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 }
 
 const LibraryPicker = ({ open, onClose, tender, targetItemId, onSubmit }: LibraryPickerProps) => {
@@ -1601,8 +1866,8 @@ const LibraryPicker = ({ open, onClose, tender, targetItemId, onSubmit }: Librar
     if (selectedDocId == null) return;
     setSubmitting(true);
     try {
-      await onSubmit([{ checklistItemId: targetItemId, capabilityDocumentId: selectedDocId }]);
-      onClose();
+      if (await onSubmit([{ checklistItemId: targetItemId, capabilityDocumentId: selectedDocId }]))
+        onClose();
     } catch (err) {
       toast({
         title: t("common.error"),
@@ -2211,6 +2476,8 @@ const AdminTenderDetail = () => {
   const uiError = useUiError();
   const { id } = useParams<{ id: string }>();
   const tenderId = Number(id);
+  const confirmAction = useConfirm();
+  const checklistWritePending = useRef(false);
   const { t } = useI18n();
   const { toast } = useToast();
   const fileCheck = useBusinessFileCheck("tenders");
@@ -2223,6 +2490,7 @@ const AdminTenderDetail = () => {
   const [tender, setTender] = useState<TenderResponse | null>(null);
   const readOnly = Boolean(tender?.archivedAt);
   const canManage = !readOnly && has(ADMIN_PERMS.tendersManage);
+  const canAssignDepartment = canManage && has(ADMIN_PERMS.workPackagesManage);
   const [activeTab, setActiveTab] = useState("checklist");
   const [estimateApproved, setEstimateApproved] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -2331,7 +2599,8 @@ const AdminTenderDetail = () => {
   const stepDone = (key: string) => readinessSteps.find((step) => step.key === key)?.done ?? false;
 
   // Not memoised: the deadline can pass while the page stays open.
-  const deadlineDays = tender?.status === "Preparing" ? daysUntil(tender.submissionDeadline) : -1;
+  const deadlineDays =
+    tender?.status === "Preparing" ? daysUntil(tender.submissionDeadline ?? "") : -1;
   // A passed deadline is shown as overdue in the header, not as "near".
   const showDeadlineAlert =
     deadlineDays >= 0 &&
@@ -2340,24 +2609,48 @@ const AdminTenderDetail = () => {
 
   // ----- action handlers -----
 
-  const handleChecklistPatch = async (
-    itemId: number,
-    body: Parameters<typeof adminApi.updateTenderChecklistItem>[2],
+  const runChecklistWrite = async (
+    required: boolean,
+    send: (version: string) => ReturnType<typeof adminApi.updateTenderChecklistItem>,
   ) => {
+    if (!tender || checklistWritePending.current) return false;
+    checklistWritePending.current = true;
     try {
-      const { data } = await adminApi.updateTenderChecklistItem(tenderId, itemId, body);
-      setTender(data);
+      if (
+        required &&
+        tender.status === "Preparing" &&
+        tender.gateTwoApprovedAt &&
+        !(await confirmAction(t("tenders.plan.confirmGateTwoReset"), {
+          confirmLabel: t("common.save"),
+        }))
+      )
+        return false;
+      const { data, headers } = await send(tender.rowVersion);
+      const rowVersion =
+        typeof headers.etag === "string" ? headers.etag.replace(/^"|"$/g, "") : data.rowVersion;
+      setTender({ ...data, rowVersion });
       toast({ title: t("tenders.detail.saved") });
       void fetchTimeline();
+      return true;
     } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-      throw err;
+      toast({ title: t("common.error"), description: uiError(err), variant: "destructive" });
+      if (isAxiosError(err) && err.response?.status === 409) await fetchTender();
+      return false;
+    } finally {
+      checklistWritePending.current = false;
     }
   };
+
+  const handleChecklistPatch = (
+    itemId: number,
+    body: Parameters<typeof adminApi.updateTenderChecklistItem>[2],
+  ) =>
+    runChecklistWrite(
+      Boolean(
+        body.isRequired || tender?.checklistItems.find((item) => item.id === itemId)?.isRequired,
+      ),
+      (version) => adminApi.updateTenderChecklistItem(tenderId, itemId, body, version),
+    );
 
   const handleUpload = async (itemId: number, file: File) => {
     const problem = fileCheck.problemFor(file);
@@ -2365,19 +2658,10 @@ const AdminTenderDetail = () => {
       toast({ title: t("designFiles.refusedTitle"), description: problem, variant: "destructive" });
       return;
     }
-    try {
-      const { data } = await adminApi.uploadTenderChecklistFile(tenderId, itemId, file);
-      setTender(data);
-      toast({ title: t("tenders.detail.saved") });
-      void fetchTimeline();
-    } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err) ?? t("tenders.detail.uploadFailed"),
-        variant: "destructive",
-      });
-      throw err;
-    }
+    await runChecklistWrite(
+      Boolean(tender?.checklistItems.find((item) => item.id === itemId)?.isRequired),
+      (version) => adminApi.uploadTenderChecklistFile(tenderId, itemId, file, version),
+    );
   };
 
   const handleInvitationUpload = async (files: File[]) => {
@@ -2407,48 +2691,32 @@ const AdminTenderDetail = () => {
     }
   };
 
-  const handleChecklistCreate = async (
-    body: Parameters<typeof adminApi.createTenderChecklistItem>[1],
-  ) => {
-    try {
-      const { data } = await adminApi.createTenderChecklistItem(tenderId, body);
-      setTender(data);
-      toast({ title: t("tenders.detail.saved") });
-    } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-      throw err;
-    }
-  };
+  const handleChecklistCreate = (body: Parameters<typeof adminApi.createTenderChecklistItem>[1]) =>
+    runChecklistWrite(body.isRequired, (version) =>
+      adminApi.createTenderChecklistItem(tenderId, body, version),
+    );
 
   const handleChecklistDelete = async (itemId: number) => {
-    try {
-      const { data } = await adminApi.deleteTenderChecklistItem(tenderId, itemId);
-      setTender(data);
-      toast({ title: t("tenders.detail.saved") });
-    } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-      throw err;
-    }
+    await runChecklistWrite(
+      Boolean(tender?.checklistItems.find((item) => item.id === itemId)?.isRequired),
+      (version) => adminApi.deleteTenderChecklistItem(tenderId, itemId, version),
+    );
   };
 
-  const handleAttachFromLibrary = async (
+  const handleAttachFromLibrary = (
     assignments: { checklistItemId: number; capabilityDocumentId: number }[],
-  ) => {
-    const { data } = await adminApi.attachTenderChecklistFromLibrary(tenderId, {
-      items: assignments,
-    });
-    setTender(data);
-    toast({ title: t("tenders.detail.saved") });
-    void fetchTimeline();
-  };
+  ) =>
+    runChecklistWrite(
+      Boolean(
+        tender?.checklistItems.some(
+          (item) =>
+            item.isRequired &&
+            assignments.some((assignment) => assignment.checklistItemId === item.id),
+        ),
+      ),
+      (version) =>
+        adminApi.attachTenderChecklistFromLibrary(tenderId, { items: assignments }, version),
+    );
 
   const handleMarkWon = async (continuation: WonContinuation, note: string | null) => {
     const { data } = await adminApi.markTenderWon(tenderId, { ...continuation, note });
@@ -2597,7 +2865,9 @@ const AdminTenderDetail = () => {
 
               <TabsContent value="info" className="mt-3">
                 <InfoTab
+                  key={tender.rowVersion}
                   tender={tender}
+                  onSaved={setTender}
                   canManage={canManage && !isTerminal}
                   onUploadInvitation={handleInvitationUpload}
                 />
@@ -2623,7 +2893,7 @@ const AdminTenderDetail = () => {
                   tender={tender}
                   packages={planPackages}
                   readiness={readinessSteps}
-                  canManage={canManage}
+                  canManage={canAssignDepartment}
                   loadError={planError}
                   onRetry={() => void fetchPlan()}
                 />

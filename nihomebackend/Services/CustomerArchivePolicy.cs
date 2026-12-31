@@ -79,7 +79,7 @@ internal sealed class CustomerArchivePolicy(
 
         var opportunities = Db.Opportunities.Where(x => x.CustomerId == row.Id);
         var tenders = Db.Tenders.Where(x => x.CustomerId == row.Id);
-        var quotes = Db.Quotes.Where(x => opportunities.Any(o => o.Id == x.OpportunityId));
+        var quotes = Db.Quotes.Where(x => x.CustomerId == row.Id);
         var projects = Db.OperationalProjects.Where(x => x.CustomerId == row.Id);
         var contracts = Db.Contracts.Where(x => x.CustomerId == row.Id || opportunities.Any(o => o.Id == x.OpportunityId));
         var designProjects = Db.DesignProjects.Where(x => x.CustomerId == row.Id);
@@ -103,10 +103,16 @@ internal sealed class CustomerArchivePolicy(
             && x.Stage != OpportunityStage.Won && x.Stage != OpportunityStage.Lost, ct);
         var openTenders = await tenders.CountAsync(x => x.ArchivedAt == null
             && (x.Status == TenderStatus.Preparing || x.Status == TenderStatus.Submitted || x.StageApproverUserId != null), ct);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(Db, ct));
+        var validStandaloneQuotes = quotes.Where(x => x.OpportunityId == null && x.Status == QuoteStatus.Approved
+            && x.ValidUntil >= today);
         var openQuotes = await quotes.CountAsync(x => x.ArchivedAt == null
             && (x.Status == QuoteStatus.PendingApproval
                 || (x.Status == QuoteStatus.Draft || x.Status == QuoteStatus.Approved || x.Status == QuoteStatus.SentToCustomer)
-                    && opportunities.Any(o => o.WonQuoteId == x.Id)), ct);
+                    && opportunities.Any(o => o.WonQuoteId == x.Id)
+                || validStandaloneQuotes.Any(standalone => standalone.Id == x.Id)), ct);
+        var hasValidStandaloneQuotes = openQuotes > 0 &&
+            await validStandaloneQuotes.AnyAsync(x => x.ArchivedAt == null, ct);
         var openContracts = await Db.Contracts.CountAsync(x => x.CustomerId == row.Id
             && x.Status != ContractStatus.Cancelled && x.Status != ContractStatus.Liquidated, ct);
         var openDesignProjects = await designProjects.CountAsync(x => x.Status != DesignProjectStatus.Completed
@@ -133,6 +139,7 @@ internal sealed class CustomerArchivePolicy(
                 opportunities = openOpportunities,
                 tenders = openTenders,
                 quotes = openQuotes,
+                hasValidStandaloneQuotes,
                 contracts = openContracts,
                 designProjects = openDesignProjects,
                 projects = openProjects,

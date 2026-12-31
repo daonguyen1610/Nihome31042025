@@ -108,11 +108,12 @@ public sealed class CrmDueReminderService(
                 tender.Id,
                 tender.Code,
                 tender.Name,
-                tender.SubmissionDeadline,
+                SubmissionDeadline = tender.SubmissionDeadline!.Value,
                 tender.DeadlineReminderDays,
                 Recipient = tender.Preparer != null && tender.Preparer.IsActive
                     ? tender.PreparerUserId
-                    : tender.InvitationReceivedByUser.IsActive ? tender.InvitationReceivedByUserId : (int?)null,
+                    : db.Users.Any(user => user.Id == tender.CreatedByUserId && user.IsActive)
+                        ? tender.CreatedByUserId : null,
             })
             .ToListAsync(ct);
         var due = tenders
@@ -175,11 +176,11 @@ public sealed class CrmDueReminderService(
         var today = DateOnly.FromDateTime(DisplaySettings.TodayIn(zone));
         var horizon = DateTime.UtcNow.AddDays(ReminderDefaults.MaxDaysBefore + 1);
         var quotes = await db.Quotes.AsNoTracking()
-            .Where(quote => quote.ArchivedAt == null && quote.Opportunity.Customer.ArchivedAt == null &&
+            .Where(quote => quote.ArchivedAt == null && quote.Customer.ArchivedAt == null &&
                 (quote.Status == QuoteStatus.Approved || quote.Status == QuoteStatus.SentToCustomer) &&
                 quote.ValidUntil >= DateTime.UtcNow.AddDays(-2) && quote.ValidUntil <= horizon &&
                 quote.OwnerUserId != null && quote.Owner!.IsActive)
-            .Select(quote => new { quote.Id, quote.Code, quote.ValidUntil, quote.ExpiryReminderDays, quote.Opportunity.CustomerId, Owner = quote.OwnerUserId!.Value })
+            .Select(quote => new { quote.Id, quote.Code, ValidUntil = quote.ValidUntil!.Value, quote.ExpiryReminderDays, quote.CustomerId, Owner = quote.OwnerUserId!.Value })
             .ToListAsync(ct);
         var due = quotes
             .Select(quote => new { Quote = quote, DueDate = DateOnly.FromDateTime(quote.ValidUntil) })

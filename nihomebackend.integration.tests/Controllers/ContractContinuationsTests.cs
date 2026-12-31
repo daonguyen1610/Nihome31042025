@@ -311,6 +311,7 @@ public sealed class ContractContinuationsTests(NihomeWebApplicationFactory facto
             {
                 Code = "QT-" + Guid.NewGuid().ToString("N"),
                 OpportunityId = opId,
+                CustomerId = opportunity.CustomerId,
                 OperationalProjectId = source.OperationalProjectId,
                 Status = QuoteStatus.Approved,
                 ValidUntil = DateTime.UtcNow.AddDays(30),
@@ -345,6 +346,7 @@ public sealed class ContractContinuationsTests(NihomeWebApplicationFactory facto
             {
                 Code = "QT-" + Guid.NewGuid().ToString("N"),
                 OpportunityId = pursuit.GetProperty("id").GetInt32(),
+                CustomerId = source.CustomerId,
                 OperationalProjectId = source.OperationalProjectId,
                 Status = QuoteStatus.Draft,
                 ValidUntil = DateTime.UtcNow.AddDays(30),

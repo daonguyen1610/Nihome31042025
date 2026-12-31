@@ -24,13 +24,15 @@ public class QuoteOperationException : Exception
 
     /// <param name="code">Stable code the client maps to a localized message.</param>
     /// <param name="parameters">Values the localized message needs (names, step numbers).</param>
-    public QuoteOperationException(string message, string code, IReadOnlyDictionary<string, object> parameters)
+    public QuoteOperationException(string message, string code, IReadOnlyDictionary<string, object> parameters, int status = 400)
         : base(message)
     {
         Code = code;
         Parameters = parameters;
+        Status = status;
     }
 
+    public int Status { get; } = 400;
     public string? Code { get; }
     public IReadOnlyDictionary<string, object>? Parameters { get; }
 
@@ -68,6 +70,7 @@ public class QuoteService(
     private const int DefaultValidityDays = 30;
     private const int ExpiringSoonDays = 3;
     private const decimal MaxMoney = 9_999_999_999_999_999.99m;
+    private static readonly JsonSerializerOptions EvidenceJsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly SemaphoreSlim QuoteCodeGate = new(1, 1);
 
     // ------------------------------ List / Get ------------------------------
@@ -107,16 +110,16 @@ public class QuoteService(
 
         // Spec NIH-92: default sort ValidUntil ASC so soon-to-expire quotes surface first.
         var rows = await q
-            .OrderBy(x => x.ValidUntil)
+            .OrderBy(x => x.ValidUntil == null).ThenBy(x => x.ValidUntil)
             .ThenByDescending(x => x.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(x => new
             {
                 Quote = x,
-                OpportunityName = x.Opportunity.Name,
-                CustomerName = x.Opportunity.Customer.Name,
-                CustomerArchived = x.Opportunity.Customer.ArchivedAt != null,
+                OpportunityName = x.Opportunity == null ? null : x.Opportunity.Name,
+                CustomerName = x.Customer.Name,
+                CustomerArchived = x.Customer.ArchivedAt != null,
                 OwnerName = x.Owner != null ? x.Owner.FullName : null,
             })
             .ToListAsync(ct);
@@ -136,6 +139,8 @@ public class QuoteService(
                 RestoreUntil = r.Quote.RestoreUntil,
                 Code = r.Quote.Code,
                 OpportunityId = r.Quote.OpportunityId,
+                CustomerId = r.Quote.CustomerId,
+                ProjectNameText = r.Quote.ProjectNameText,
                 OpportunityName = r.OpportunityName,
                 CustomerName = r.CustomerName,
                 CustomerArchived = r.CustomerArchived,
@@ -165,7 +170,8 @@ public class QuoteService(
         var quote = await db.Quotes
             .AsNoTracking()
             .AsSplitQuery()
-            .Include(q => q.Opportunity).ThenInclude(o => o.Customer)
+            .Include(q => q.Opportunity)
+            .Include(q => q.Customer)
             .Include(q => q.Owner)
             .Include(q => q.MaterialRateRevision).ThenInclude(revision => revision!.Catalog)
             .Include(q => q.ProjectBoqRevision)
@@ -212,7 +218,7 @@ public class QuoteService(
                 quote.ApprovalApproverUserId, callerUserId, ct))
             return null;
         if (!quote.OperationalProjectId.HasValue) return new QuoteProjectBoqLookupResponse();
-        var latest = await ApprovedProjectBoqs(quote.OperationalProjectId.Value)
+        var latest = await ApprovedProjectBoqs(db, quote.OperationalProjectId.Value)
             .OrderByDescending(revision => revision.RevisionNumber)
             .Select(revision => new QuoteProjectBoqResponse
             {
@@ -273,11 +279,20 @@ public class QuoteService(
 
     private const int CustomerPickerSize = 50;
 
+    private IQueryable<Customer> ReadableCustomers(int caller, bool canView, bool canSeeAll) =>
+        db.Customers.AsNoTracking().Where(customer => customer.ArchivedAt == null && canView &&
+            (canSeeAll || customer.OwnerUserId == caller));
+
     public async Task<QuoteCreationOptions> GetCreationOptionsAsync(
         int callerUserId, bool canSeeAll, bool canViewCustomers, bool canSeeAllCustomers,
         bool canManageOpportunities, int? customerId, int? projectId, int? opportunityId,
-        Func<int, int?, Task<bool>> canOpenOpportunity, string? customerSearch, CancellationToken ct)
+        Func<int, int?, Task<bool>> canOpenOpportunity, string? customerSearch, CancellationToken ct,
+        QuoteMethod? method = null, IProjectAccessService? projectAccess = null)
     {
+        if (method == QuoteMethod.File && projectAccess is not null)
+            return await GetFileCreationOptionsAsync(callerUserId, canViewCustomers, canSeeAllCustomers,
+                customerId, projectId, opportunityId, canOpenOpportunity, customerSearch, projectAccess, ct);
+
         var scoped = db.Opportunities.AsNoTracking()
             .Where(o => canSeeAll || o.OwnerUserId == callerUserId);
         var customers = db.Customers.AsNoTracking().Where(c => c.ArchivedAt == null &&
@@ -341,6 +356,60 @@ public class QuoteService(
         return new(customerOptions, projects, [], customer, "scope", []);
     }
 
+    private async Task<QuoteCreationOptions> GetFileCreationOptionsAsync(int caller, bool canViewCustomers,
+        bool canSeeAllCustomers, int? customerId, int? projectId, int? opportunityId,
+        Func<int, int?, Task<bool>> canOpenOpportunity, string? search, IProjectAccessService projectAccess, CancellationToken ct)
+    {
+        var customers = ReadableCustomers(caller, canViewCustomers, canSeeAllCustomers);
+        if (!customerId.HasValue && opportunityId.HasValue)
+        {
+            var seed = await db.Opportunities.AsNoTracking().Where(item => item.Id == opportunityId && item.ArchivedAt == null)
+                .Select(item => new { item.Id, item.CustomerId, item.OwnerUserId }).SingleOrDefaultAsync(ct);
+            if (seed is not null && await canOpenOpportunity(seed.Id, seed.OwnerUserId))
+                customerId = seed.CustomerId;
+        }
+
+        IReadOnlyList<QuotePickerOption> options = !customerId.HasValue || opportunityId.HasValue
+            ? await customers.Where(item => string.IsNullOrWhiteSpace(search) || item.Name.Contains(search.Trim()))
+                .OrderBy(item => item.Name).ThenBy(item => item.Id).Take(CustomerPickerSize)
+                .Select(item => new QuotePickerOption(item.Id, item.Name, null)).ToListAsync(ct)
+            : [];
+        if (!customerId.HasValue) return new(options, [], [], Warnings: []);
+
+        var customer = await customers.Where(item => item.Id == customerId)
+            .Select(item => new QuotePickerOption(item.Id, item.Name, null)).SingleOrDefaultAsync(ct);
+        if (customer is null) return new(options, [], [], EmptyReason: "scope", Warnings: []);
+
+        var candidates = await db.OperationalProjects.AsNoTracking().Where(item => item.CustomerId == customer.Id)
+            .OrderBy(item => item.Name).ThenBy(item => item.Id)
+            .Select(item => new QuotePickerOption(item.Id, item.Name, item.Code)).ToListAsync(ct);
+        var projects = new List<QuotePickerOption>();
+        foreach (var candidate in candidates)
+            if (await projectAccess.CanViewOperationalProjectAsync(caller, candidate.Id, ct))
+                projects.Add(candidate);
+
+        var opportunities = await db.Opportunities.AsNoTracking()
+            .Where(item => item.CustomerId == customer.Id && item.ArchivedAt == null)
+            .OrderBy(item => item.Name).ThenBy(item => item.Id)
+            .Select(item => new { item.Id, item.Name, item.OwnerUserId, item.OperationalProjectId, item.Stage })
+            .ToListAsync(ct);
+        var eligible = new List<QuotePickerOpportunity>();
+        foreach (var opportunity in opportunities)
+        {
+            var project = projects.Find(item => item.Id == opportunity.OperationalProjectId);
+            if (opportunity.OperationalProjectId.HasValue && (project is null || projectId.HasValue && project.Id != projectId))
+                continue;
+            if (await canOpenOpportunity(opportunity.Id, opportunity.OwnerUserId) &&
+                await OpportunityAssessmentService.PassedAsync(db, opportunity.Id, ct))
+                eligible.Add(new(opportunity.Id, opportunity.Name, project?.Id, project?.Name, project?.Code));
+        }
+
+        var hasOpenOpportunity = opportunities.Any(item => item.Stage is not (OpportunityStage.Lost or OpportunityStage.Won));
+        IReadOnlyList<QuoteCreationWarning> warnings = hasOpenOpportunity && !eligible.Any(item => item.Id == opportunityId)
+            ? [new("QUOTE_OPEN_OPPORTUNITY_NOT_SELECTED", "opportunityId")] : [];
+        return new(options, projects, eligible, customer, Warnings: warnings);
+    }
+
     public async Task<QuoteResponse> CreateAsync(
         CreateQuoteRequest request,
         int callerUserId,
@@ -351,14 +420,14 @@ public class QuoteService(
     {
         if (!canManage) throw new QuoteOperationException("Không có quyền tạo báo giá.");
         request.Items ??= new List<QuoteItemInput>();
-        if (request.Method.HasValue && !Enum.IsDefined(request.Method.Value))
+        if (request.Method.HasValue && (!Enum.IsDefined(request.Method.Value) || request.Method == QuoteMethod.File))
             throw new QuoteOperationException("Phương thức báo giá không hợp lệ.");
         EnsureQuoteType(request.Type);
         if (request.DraftOnly && (request.Method.HasValue || request.AreaSqm.HasValue || request.UnitPricePerSqm.HasValue ||
             request.MaterialRateCatalogId.HasValue || request.InputPriceOfferId.HasValue ||
             request.PricingEffectiveDate.HasValue || !string.IsNullOrWhiteSpace(request.RateOverrideReason) ||
             !string.IsNullOrWhiteSpace(request.PackageDescription) || request.Items.Count > 0 ||
-            request.DiscountPercent != 0 || request.VatPercent != 8))
+            request.DiscountPercent != 0 || (request.VatPercent ?? 8m) != 8m))
             throw new QuoteOperationException("Báo giá mới chỉ nhận thông tin cơ bản; hãy yêu cầu giá đầu vào trước khi lập giá đầu ra.");
 
         var today = await TodayAsync(ct);
@@ -372,13 +441,7 @@ public class QuoteService(
             : null;
         if (customerId is int lockedCustomerId)
             await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, lockedCustomerId, ct);
-        if (transaction is not null && db.Database.IsSqlServer())
-        {
-            var codeLockResource = $"QuoteCode:{today.Year}";
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"DECLARE @lockResult int; EXEC @lockResult = sp_getapplock @Resource={codeLockResource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @lockResult < 0 THROW 51000, 'Unable to acquire Quote code lock.', 1;",
-                ct);
-        }
+        await LockQuoteCodeAsync(today.Year, ct);
         var candidate = await CreationCandidates(db, ArchivedRecordGuard.Locked<Opportunity>(db)
             .Where(o => o.Id == request.OpportunityId && (canSeeAll || o.OwnerUserId == callerUserId)))
             .SingleOrDefaultAsync(ct)
@@ -429,7 +492,7 @@ public class QuoteService(
         var appliedUnitPrice = rate?.AppliedUnitPrice ?? request.UnitPricePerSqm;
         if (!request.DraftOnly)
             ValidateMethodPayload(method, request.AreaSqm, appliedUnitPrice,
-                request.DiscountPercent, request.VatPercent);
+                request.DiscountPercent, request.VatPercent ?? 8m);
 
         var ownerId = request.OwnerUserId ?? opportunity.OwnerUserId ?? callerUserId;
         var validUntil = request.ValidUntil ?? today.AddDays(DefaultValidityDays);
@@ -441,7 +504,8 @@ public class QuoteService(
         var quote = new Quote
         {
             Code = await GenerateCodeAsync(today.Year, ct),
-            OpportunityId = request.OpportunityId,
+            OpportunityId = opportunity.Id,
+            CustomerId = opportunity.CustomerId,
             OperationalProjectId = opportunity.OperationalProjectId,
             OwnerUserId = ownerId,
             Method = method,
@@ -466,7 +530,7 @@ public class QuoteService(
             RateOverrideByUserId = rate?.OverrideByUserId,
             RateOverrideAt = rate?.OverrideAt,
             DiscountPercent = request.DiscountPercent,
-            VatPercent = request.VatPercent,
+            VatPercent = request.VatPercent ?? 8m,
             ValidUntil = validUntil,
             ExpiryReminderDays = request.ExpiryReminderDays ?? ReminderDefaults.DaysBefore,
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
@@ -508,6 +572,154 @@ public class QuoteService(
         return (await GetAsync(quote.Id, callerUserId, canSeeAll: true, ct))!;
     }
 
+    public async Task<QuoteResponse> CreateFileAsync(CreateFileQuoteRequest request, int callerUserId,
+        bool canViewCustomers, bool canSeeAllCustomers, Func<int, int?, Task<bool>> canOpenOpportunity,
+        IProjectAccessService projectAccess, IQuoteDocumentService documents, CancellationToken ct)
+    {
+        if (request.File is null || request.File.Length == 0)
+            throw FileQuoteError("QUOTE_FILE_MAIN_REQUIRED", "file");
+
+        var today = await TodayAsync(ct);
+        using var codeGateLease = await AcquireQuoteCodeGateAsync(ct);
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, request.CustomerId, ct);
+        if (!await ReadableCustomers(callerUserId, canViewCustomers, canSeeAllCustomers)
+            .AnyAsync(customer => customer.Id == request.CustomerId, ct))
+            throw FileQuoteError(PickerMismatch, "customerId");
+
+        await LockQuoteCodeAsync(today.Year, ct);
+        int? projectId = request.OperationalProjectId;
+        if (request.OpportunityId is int opportunityId)
+        {
+            var opportunity = await ArchivedRecordGuard.Locked<Opportunity>(db)
+                .SingleOrDefaultAsync(item => item.Id == opportunityId, ct);
+            if (opportunity is null || opportunity.CustomerId != request.CustomerId ||
+                !await canOpenOpportunity(opportunity.Id, opportunity.OwnerUserId))
+                throw FileQuoteError(PickerMismatch, "opportunityId");
+            RecordArchiving.EnsureActive(opportunity.ArchivedAt);
+            if (!await OpportunityAssessmentService.PassedAsync(db, opportunityId, ct))
+                throw new QuoteOperationException(OpportunityAssessmentService.GateRequiredMessage,
+                    OpportunityAssessmentService.GateRequiredCode, new Dictionary<string, object>());
+            if (opportunity.OperationalProjectId is int opportunityProjectId)
+            {
+                if (projectId.HasValue && projectId.Value != opportunityProjectId)
+                    throw FileQuoteError(PickerMismatch, "operationalProjectId");
+                projectId = opportunityProjectId;
+            }
+        }
+
+        if (projectId is int selectedProjectId &&
+            (!await db.OperationalProjects.AnyAsync(project => project.Id == selectedProjectId &&
+                project.CustomerId == request.CustomerId, ct) ||
+             !await projectAccess.CanViewOperationalProjectAsync(callerUserId, selectedProjectId, ct)))
+            throw FileQuoteError(PickerMismatch, "operationalProjectId");
+
+        EnsureQuoteType(request.Type);
+        ValidateMethodPayload(QuoteMethod.File, null, null, 0m, request.VatPercent ?? 0m);
+        var offer = await ResolveInputPriceOfferAsync(request.InputPriceOfferId, projectId, null, ct);
+
+        var now = DateTime.UtcNow;
+        var quote = new Quote
+        {
+            Code = await GenerateCodeAsync(today.Year, ct),
+            CustomerId = request.CustomerId,
+            OpportunityId = request.OpportunityId,
+            OperationalProjectId = projectId,
+            ProjectNameText = projectId is null && !string.IsNullOrWhiteSpace(request.ProjectNameText)
+                ? request.ProjectNameText.Trim() : null,
+            OwnerUserId = callerUserId,
+            Method = QuoteMethod.File,
+            Currency = await SystemCurrency.ResolveAsync(db, ct),
+            Type = request.Type,
+            Subtotal = RoundMoney(request.SubtotalBeforeTax ?? 0m),
+            ExpectedCost = request.ExpectedCost is decimal cost ? RoundMoney(cost) : null,
+            VatPercent = request.VatPercent ?? 0m,
+            ValidUntil = request.ValidUntil?.Date,
+            InputPriceOfferId = offer?.Id,
+            InputPriceSnapshotJson = offer is null ? null : SerializeInputPriceOffer(offer),
+            CreatedAt = now,
+            UpdatedAt = now,
+            CreatedByUserId = callerUserId,
+            UpdatedByUserId = callerUserId,
+        };
+        RecomputeTotals(quote);
+        var creation = new QuoteApprovalLog
+        {
+            Quote = quote,
+            Action = QuoteWorkflowAction.Create,
+            ToStatus = QuoteStatus.Draft,
+            ByUserId = callerUserId,
+            CreatedAt = now,
+        };
+        db.Quotes.Add(quote);
+        db.QuoteApprovalLogs.Add(creation);
+        QuoteDocumentResponse? uploaded = null;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            uploaded = await documents.UploadAsync(quote.Id, request.File, null, callerUserId,
+                canSeeAll: false, ct, isMain: true);
+            if (uploaded is null)
+                throw FileQuoteError("QUOTE_FILE_MAIN_REQUIRED", "file");
+            if (transaction is not null) await transaction.CommitAsync(ct);
+        }
+        catch
+        {
+            if (uploaded is not null) documents.DeleteQuoteFiles(quote.Id);
+            if (transaction is null && !db.Database.IsRelational() && quote.Id != 0)
+            {
+                db.Remove(creation);
+                db.Remove(quote);
+                await db.SaveChangesAsync(CancellationToken.None);
+            }
+            throw;
+        }
+        return (await GetAsync(quote.Id, callerUserId, canSeeAll: false, ct))!;
+    }
+
+    public async Task<QuoteResponse?> LinkProjectAsync(int quoteId, LinkQuoteProjectRequest request, int callerUserId,
+        bool canSeeAll, IProjectAccessService projectAccess, IQuoteDocumentService documents, CancellationToken ct)
+    {
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+        var quote = await ArchivedRecordGuard.Locked<Quote>(db).Include(item => item.Opportunity)
+            .SingleOrDefaultAsync(item => item.Id == quoteId, ct);
+        if (quote is null || !canSeeAll && quote.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
+        CrmConcurrency.EnsureMatches(quote.RowVersion, request.RowVersion);
+        var today = await TodayAsync(ct);
+        if (quote.Method != QuoteMethod.File || quote.OperationalProjectId.HasValue ||
+            (quote.Status != QuoteStatus.Draft && (quote.Status != QuoteStatus.Approved || !(quote.ValidUntil >= today))) ||
+            (quote.Opportunity?.OperationalProjectId is int opportunityProjectId && opportunityProjectId != request.OperationalProjectId))
+            throw FileQuoteError("QUOTE_LINK_PROJECT_INVALID", "operationalProjectId");
+
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.CustomerId, ct);
+        var projectId = request.OperationalProjectId;
+        if (!await ArchivedRecordGuard.Locked<OperationalProject>(db).AnyAsync(project => project.Id == projectId &&
+                project.CustomerId == quote.CustomerId && project.Status != OperationalProjectStatus.Completed &&
+                project.Status != OperationalProjectStatus.Cancelled, ct) ||
+            !await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct))
+            throw FileQuoteError("QUOTE_LINK_PROJECT_INVALID", "operationalProjectId");
+
+        var now = DateTime.UtcNow;
+        quote.OperationalProjectId = projectId;
+        quote.ProjectNameText = null;
+        quote.UpdatedAt = now;
+        quote.UpdatedByUserId = callerUserId;
+        db.QuoteApprovalLogs.Add(new QuoteApprovalLog
+        {
+            QuoteId = quoteId,
+            Action = QuoteWorkflowAction.LinkProject,
+            FromStatus = quote.Status,
+            ToStatus = quote.Status,
+            ByUserId = callerUserId,
+            CreatedAt = now,
+        });
+        await documents.StageProjectLinkAsync(quoteId, projectId, quote.CustomerId, callerUserId, ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return await GetAsync(quoteId, callerUserId, canSeeAll: true, ct);
+    }
+
     public async Task<QuoteResponse?> UpdateAsync(
         int id,
         UpdateQuoteRequest request,
@@ -521,11 +733,18 @@ public class QuoteService(
         request.Items ??= new List<QuoteItemInput>();
 
         await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
-        var quote = await db.Quotes.Include(q => q.Items).FirstOrDefaultAsync(q => q.Id == id, ct);
+        var quote = await ArchivedRecordGuard.Locked<Quote>(db).Include(q => q.Items).FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
         if (!canSeeAll && quote.OwnerUserId != callerUserId) return null;
-        RecordArchiving.EnsureActive(quote.ArchivedAt);
+        if (quote.Method == QuoteMethod.File)
+        {
+            if (await ApplyFileEditAsync(quote, request, callerUserId, ct))
+                await CrmConcurrency.SaveChangesAsync(db, ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+            return await GetAsync(id, callerUserId, canSeeAll: true, ct);
+        }
 
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
         CrmConcurrency.Apply(db, quote, request.RowVersion);
 
         if (quote.Status is QuoteStatus.Cancelled
@@ -554,24 +773,24 @@ public class QuoteService(
         // approved input pricing; ResolveProjectBoqAsync below accepts only the latest approved revision.
         var hasApprovedInput = inputPriceOffer is not null ||
             request.Method == QuoteMethod.Boq && request.ProjectBoqRevisionId.HasValue;
-        if (request.Method.HasValue && !Enum.IsDefined(request.Method.Value))
+        if (request.Method.HasValue && (!Enum.IsDefined(request.Method.Value) || request.Method == QuoteMethod.File))
             throw new QuoteOperationException("Phương thức báo giá không hợp lệ.");
         EnsureQuoteType(request.Type);
         if (!isBasicDraft && request.Method.HasValue && request.Method.Value != quote.Method)
             throw new QuoteOperationException("Không thể đổi phương thức của báo giá đã lập giá đầu ra.");
-        if (isBasicDraft && request.Method.HasValue && !hasApprovedInput)
+        if (isBasicDraft && request.Method == QuoteMethod.Boq && !hasApprovedInput)
             throw new QuoteOperationException("Cần báo giá đầu vào hoặc BOQ dự án đã duyệt trước khi chọn phương thức báo giá đầu ra.");
         if (isBasicDraft && inputPriceOffer is not null && !request.Method.HasValue)
             throw new QuoteOperationException("Hãy chọn phương thức báo giá đầu ra.");
         var method = request.Method ?? quote.Method;
-        if (isBasicDraft && !hasApprovedInput &&
+        if (isBasicDraft && !hasApprovedInput && request.Method != QuoteMethod.UnitCost &&
             (request.AreaSqm.HasValue || request.UnitPricePerSqm.HasValue ||
              request.MaterialRateCatalogId.HasValue || request.PricingEffectiveDate.HasValue ||
              !string.IsNullOrWhiteSpace(request.PackageDescription) ||
              !string.IsNullOrWhiteSpace(request.RateOverrideReason) ||
-             request.Items.Count > 0 || request.DiscountPercent != 0 || request.VatPercent != 8))
+             request.Items.Count > 0 || request.DiscountPercent != 0 || (request.VatPercent ?? 8m) != 8m))
             throw new QuoteOperationException("Cần chọn báo giá đầu vào đã duyệt trước khi nhập giá đầu ra.");
-        var rate = method == QuoteMethod.UnitCost && (!isBasicDraft || hasApprovedInput)
+        var rate = method == QuoteMethod.UnitCost && (!isBasicDraft || hasApprovedInput || request.Method == QuoteMethod.UnitCost)
             ? await ResolveUpdatedRateAsync(quote, request, callerUserId, canOverrideRate, ct)
             : null;
         if (method == QuoteMethod.Boq) RejectBoqLineSources(request.MaterialRateCatalogId, request.Items);
@@ -591,9 +810,9 @@ public class QuoteService(
             projectBoq = await ResolveProjectBoqAsync(quote.OperationalProjectId, request.ProjectBoqRevisionId, null, ct);
         var appliedUnitPrice = rate?.AppliedUnitPrice ?? request.UnitPricePerSqm;
         var pricingCurrency = rate?.Currency ?? projectBoq?.Currency;
-        if (!isBasicDraft || hasApprovedInput)
+        if (!isBasicDraft || hasApprovedInput || request.Method == QuoteMethod.UnitCost)
             ValidateMethodPayload(method, request.AreaSqm, appliedUnitPrice,
-                request.DiscountPercent, request.VatPercent);
+                request.DiscountPercent, request.VatPercent ?? 8m);
         if (method == QuoteMethod.UnitCost) request.UnitPricePerSqm = appliedUnitPrice;
 
         var changes = DetectChanges(quote, request, method, keptFileRepriced);
@@ -628,32 +847,7 @@ public class QuoteService(
         var isPostApproval = changes.Material &&
             quote.Status is (QuoteStatus.Approved or QuoteStatus.SentToCustomer or QuoteStatus.Expired);
         if (isPostApproval)
-        {
-            await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, quote.OpportunityId, ct);
-            var previousStatus = quote.Status;
-            db.QuoteVersionSnapshots.Add(SnapshotOf(quote, now, callerUserId));
-            quote.Version += 1;
-            quote.Status = QuoteStatus.Draft;
-            quote.SubmittedAt = null;
-            quote.SubmittedByUserId = null;
-            ClearApprovalChain(quote);
-            await QuoteApprovalChain.ClearApproversAsync(db, quote.Id, ct);
-            quote.ApprovedAt = null;
-            quote.ApprovedByUserId = null;
-            quote.SentAt = null;
-            quote.SentByUserId = null;
-            quote.ClosedAt = null;
-            db.QuoteApprovalLogs.Add(new QuoteApprovalLog
-            {
-                QuoteId = quote.Id,
-                Action = QuoteWorkflowAction.NewVersion,
-                FromStatus = previousStatus,
-                ToStatus = QuoteStatus.Draft,
-                ByUserId = callerUserId,
-                Note = $"Bumped to V{quote.Version} on edit-after-approval.",
-                CreatedAt = now,
-            });
-        }
+            await OpenDraftVersionAsync(db, quote, callerUserId, now, ct);
 
         quote.OwnerUserId = request.OwnerUserId ?? quote.OwnerUserId;
         quote.Method = method;
@@ -691,7 +885,7 @@ public class QuoteService(
             ApplyProjectBoq(quote, projectBoq, request.BoqManualSubtotal);
         }
         quote.DiscountPercent = request.DiscountPercent;
-        quote.VatPercent = request.VatPercent;
+        quote.VatPercent = request.VatPercent ?? 8m;
         if (request.ValidUntil.HasValue) quote.ValidUntil = request.ValidUntil.Value;
         if (request.ExpiryReminderDays.HasValue) quote.ExpiryReminderDays = request.ExpiryReminderDays.Value;
         quote.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
@@ -716,18 +910,112 @@ public class QuoteService(
         return await GetAsync(quote.Id, callerUserId, canSeeAll: true, ct);
     }
 
+    private async Task<bool> ApplyFileEditAsync(Quote quote, UpdateQuoteRequest request, int callerUserId, CancellationToken ct)
+    {
+        if (quote.Status == QuoteStatus.PendingApproval && quote.ArchivedAt is null)
+            throw FileQuoteError("QUOTE_PENDING_LOCKED", "status");
+        if (quote.ArchivedAt is not null || quote.Status is not
+            (QuoteStatus.Draft or QuoteStatus.Approved or QuoteStatus.SentToCustomer or QuoteStatus.Expired))
+            throw FileQuoteError("QUOTE_FILE_EDIT_LOCKED", "status");
+
+        if (request.IsSpecified(nameof(request.CustomerId)) && request.CustomerId != quote.CustomerId)
+            throw FileQuoteError("QUOTE_FILE_LINK_FIELDS_IMMUTABLE", "customerId");
+        if (request.IsSpecified(nameof(request.OpportunityId)) && request.OpportunityId != quote.OpportunityId)
+            throw FileQuoteError("QUOTE_FILE_LINK_FIELDS_IMMUTABLE", "opportunityId");
+        if (request.IsSpecified(nameof(request.OperationalProjectId)) && request.OperationalProjectId != quote.OperationalProjectId)
+            throw FileQuoteError("QUOTE_FILE_LINK_FIELDS_IMMUTABLE", "operationalProjectId");
+        if (request.Method is not (null or QuoteMethod.File))
+            throw FileQuoteError("QUOTE_FILE_LINK_FIELDS_IMMUTABLE", "method");
+
+        CrmConcurrency.Apply(db, quote, request.RowVersion);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.CustomerId, ct);
+        var type = request.IsSpecified(nameof(request.Type)) ? request.Type : quote.Type;
+        decimal? cost = request.IsSpecified(nameof(request.ExpectedCost))
+            ? request.ExpectedCost is decimal expectedCost ? RoundMoney(expectedCost) : null
+            : quote.ExpectedCost;
+        var subtotal = request.IsSpecified(nameof(request.SubtotalBeforeTax))
+            ? RoundMoney(request.SubtotalBeforeTax ?? 0m) : quote.Subtotal;
+        var vat = request.IsSpecified(nameof(request.VatPercent)) ? request.VatPercent ?? 0m : quote.VatPercent;
+        var validity = request.IsSpecified(nameof(request.ValidUntil)) ? request.ValidUntil?.Date : quote.ValidUntil;
+        var projectName = quote.OperationalProjectId is null && request.IsSpecified(nameof(request.ProjectNameText))
+            ? (string.IsNullOrWhiteSpace(request.ProjectNameText) ? null : request.ProjectNameText.Trim())
+            : quote.ProjectNameText;
+        var offerId = request.IsSpecified(nameof(request.InputPriceOfferId)) ? request.InputPriceOfferId : quote.InputPriceOfferId;
+
+        EnsureQuoteType(type);
+        ValidateMethodPayload(QuoteMethod.File, null, null, 0m, vat);
+        if (type == quote.Type && cost == quote.ExpectedCost && subtotal == quote.Subtotal &&
+            vat == quote.VatPercent && validity == quote.ValidUntil && projectName == quote.ProjectNameText &&
+            offerId == quote.InputPriceOfferId)
+            return false;
+
+        var now = DateTime.UtcNow;
+        if (quote.Status != QuoteStatus.Draft)
+            await OpenDraftVersionAsync(db, quote, callerUserId, now, ct);
+        if (request.IsSpecified(nameof(request.InputPriceOfferId)))
+        {
+            var offer = await ResolveInputPriceOfferAsync(offerId, quote.OperationalProjectId, quote.Id, ct);
+            quote.InputPriceOfferId = offer?.Id;
+            quote.InputPriceSnapshotJson = offer is null ? null : SerializeInputPriceOffer(offer);
+        }
+
+        quote.Type = type;
+        quote.ExpectedCost = cost;
+        quote.Subtotal = subtotal;
+        quote.VatPercent = vat;
+        quote.ValidUntil = validity;
+        quote.ProjectNameText = projectName;
+        quote.UpdatedAt = now;
+        quote.UpdatedByUserId = callerUserId;
+        RecomputeTotals(quote);
+        db.QuoteApprovalLogs.Add(new QuoteApprovalLog
+        {
+            QuoteId = quote.Id,
+            Action = QuoteWorkflowAction.Update,
+            FromStatus = quote.Status,
+            ToStatus = quote.Status,
+            ByUserId = callerUserId,
+            CreatedAt = now,
+        });
+        return true;
+    }
+
+    private static QuoteOperationException FileQuoteError(string code, string field) =>
+        new(code, code, new Dictionary<string, object> { ["field"] = field });
+
+    internal static async Task OpenDraftVersionAsync(AppDbContext db, Quote quote, int callerUserId, DateTime now, CancellationToken ct)
+    {
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.CustomerId, ct);
+        var previousStatus = quote.Status;
+        db.QuoteVersionSnapshots.Add(SnapshotOf(quote, now, callerUserId));
+        quote.Version += 1;
+        quote.Status = QuoteStatus.Draft;
+        quote.SubmittedAt = null;
+        quote.SubmittedByUserId = null;
+        ClearApprovalChain(quote);
+        await QuoteApprovalChain.ClearApproversAsync(db, quote.Id, ct);
+        quote.ApprovedAt = null;
+        quote.ApprovedByUserId = null;
+        quote.SentAt = null;
+        quote.SentByUserId = null;
+        quote.ClosedAt = null;
+        db.QuoteApprovalLogs.Add(new QuoteApprovalLog
+        {
+            QuoteId = quote.Id,
+            Action = QuoteWorkflowAction.NewVersion,
+            FromStatus = previousStatus,
+            ToStatus = QuoteStatus.Draft,
+            ByUserId = callerUserId,
+            Note = $"Bumped to V{quote.Version} on edit-after-approval.",
+            CreatedAt = now,
+        });
+    }
+
     // ------------------------------ Workflow transitions ------------------------------
 
     public async Task<QuoteResponse?> SubmitAsync(int id, QuoteWorkflowRequest req, int caller, bool canManage, bool canSeeAll, CancellationToken ct = default)
     {
         if (!canManage) throw new QuoteOperationException("Không có quyền gửi duyệt báo giá.");
-        RecordArchiving.EnsureActive(await db.Quotes.Where(q => q.Id == id && (canSeeAll || q.OwnerUserId == caller))
-            .Select(q => q.ArchivedAt).SingleOrDefaultAsync(ct));
-        await EnsureProjectBoqCurrentAsync(id, ct);
-        await EnsureCommercialReadyAsync(id, ct);
-        await approvalEmails.QueueAsync(id, req.ChosenApprovers(), req.RowVersion,
-            req.PreviewToken, caller, canSeeAll, ct);
-        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         return await TransitionAsync(id, caller, canSeeAll,
             allowedFrom: [QuoteStatus.Draft],
             to: QuoteStatus.PendingApproval,
@@ -735,17 +1023,27 @@ public class QuoteService(
             permitted: canManage,
             note: req.Note,
             rowVersion: req.RowVersion,
-            beforeSave: q =>
+            beforeSave: _ => { },
+            ct, requireOpenOpportunity: true,
+            prepareLog: async quote =>
             {
-                if (q.Items.Count == 0 && q.Method == QuoteMethod.Boq)
-                    throw new QuoteOperationException("Báo giá BOQ phải có ít nhất 1 dòng hạng mục.");
-                if (q.GrandTotal <= 0)
-                    throw new QuoteOperationException("Báo giá phải có tổng > 0.");
-                if (q.ValidUntil < today)
-                    throw new QuoteOperationException("Hạn hiệu lực đã qua — cập nhật trước khi submit.");
-                q.SubmittedAt = DateTime.UtcNow;
-                q.SubmittedByUserId = caller;
-            }, ct, requireOpenOpportunity: true);
+                await EnsureReadyForApprovalAsync(db, quote, ct);
+                await approvalEmails.QueueAsync(id, req.ChosenApprovers(), req.RowVersion,
+                    req.PreviewToken, caller, canSeeAll, ct);
+                var submittedAt = DateTime.UtcNow;
+                quote.SubmittedAt = submittedAt;
+                quote.SubmittedByUserId = caller;
+
+                var documents = await db.QuoteDocuments.AsNoTracking().Where(document => document.QuoteId == id)
+                    .OrderBy(document => document.Id).Select(document => new { document.Id, document.IsMain }).ToListAsync(ct);
+                var evidence = new QuoteApprovalEvidence(1, quote.Version,
+                    documents.Where(document => document.IsMain).Select(document => (int?)document.Id).SingleOrDefault(),
+                    documents.Where(document => !document.IsMain).Select(document => document.Id).ToList(),
+                    RoundMoney(quote.Subtotal * (1m - quote.DiscountPercent / 100m)), quote.GrandTotal, quote.ExpectedCost,
+                    caller, submittedAt, QuoteApprovalChain.Read(quote.ApprovalStepsJson)
+                        .Select(step => new QuoteEvidenceApprover(step.Order, step.ApproverUserId)).ToList(), quote.Type);
+                return JsonSerializer.Serialize(evidence, EvidenceJsonOptions);
+            });
     }
 
     /// <summary>
@@ -796,7 +1094,7 @@ public class QuoteService(
                     q.ApprovalStepIndex = index + 1;
                     q.ApprovalApproverUserId = next.ApproverUserId;
                 },
-                ct: ct);
+                ct: ct, decisionByUserId: actedByUserId);
         }
         // Queued before the transition: the outbox row is saved together with it,
         // and the author's address must be read while the workflow still holds it.
@@ -819,7 +1117,7 @@ public class QuoteService(
                 q.ApprovedAt = DateTime.UtcNow;
                 q.ApprovedByUserId = caller;
             },
-            ct: ct);
+            ct: ct, decisionByUserId: actedByUserId);
     }
 
     /// <summary>
@@ -853,7 +1151,7 @@ public class QuoteService(
                 q.SubmittedAt = null;
                 q.SubmittedByUserId = null;
                 ClearApprovalChain(q);
-            }, ct);
+            }, ct, decisionByUserId: actedByUserId);
         // After the save, like the other status notices: a failed notice never undoes the return.
         if (returned is not null && submitterId is int sender)
         {
@@ -991,9 +1289,12 @@ public class QuoteService(
     {
         var quote = await db.Quotes.AsNoTracking()
             .Include(q => q.Items)
-            .Include(q => q.Opportunity).ThenInclude(o => o.Customer).ThenInclude(c => c.Contacts)
+            .Include(q => q.Opportunity)
+            .Include(q => q.Customer).ThenInclude(c => c.Contacts)
             .FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null || (!canSeeAll && quote.OwnerUserId != caller)) return null;
+        if (quote.Method == QuoteMethod.File)
+            throw FileQuoteError("QUOTE_FILE_CUSTOMER_EMAIL_DISABLED", "method");
         var settings = await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(ct);
         return BuildEmailPreview(quote, canEdit, settings);
     }
@@ -1007,16 +1308,19 @@ public class QuoteService(
             ?? throw new QuoteOperationException("Báo giá đang được gửi hoặc lưu trữ. Đợi vài giây rồi tải lại trang.");
         var quote = await db.Quotes.AsNoTracking()
             .Include(q => q.Items)
-            .Include(q => q.Opportunity).ThenInclude(o => o.Customer).ThenInclude(c => c.Contacts)
+            .Include(q => q.Opportunity)
+            .Include(q => q.Customer).ThenInclude(c => c.Contacts)
             .FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null || (!canSeeAll && quote.OwnerUserId != caller)) return null;
+        if (quote.Method == QuoteMethod.File)
+            throw FileQuoteError("QUOTE_FILE_CUSTOMER_EMAIL_DISABLED", "method");
         // The email leaves before anything is saved, so the save guard would be too late.
         RecordArchiving.EnsureActive(quote.ArchivedAt);
         if (ClosedOpportunityReason(quote) is { } closed)
             throw new QuoteOperationException(closed);
         // One day for the whole send: an email that crosses midnight must not fail the transition.
         var today = await TodayAsync(ct);
-        if (quote.Status != QuoteStatus.Approved || quote.ValidUntil < today)
+        if (quote.Status != QuoteStatus.Approved || !quote.ValidUntil.HasValue || quote.ValidUntil < today)
             throw new QuoteOperationException("Chỉ gửi báo giá đã duyệt và còn hiệu lực.");
         // §5 pre-contract control: Finance – Accounting reviews contract
         // conditions, guarantees and payment terms after the quote is approved.
@@ -1055,7 +1359,7 @@ public class QuoteService(
             ?? throw new QuoteOperationException("Không tìm thấy báo giá để tạo file Excel đính kèm.");
         var workbook = await quoteSpreadsheet.CreateAsync(export, req.LanguageCode, ct);
         // Archiving this customer waits on the lease, so no database lock is held while the mail server answers.
-        lease.ForCustomer(quote.Opportunity.CustomerId);
+        lease.ForCustomer(quote.CustomerId);
         await EnsureStillSendableAsync(quote, today, ct);
         await emailService.SendEmailWithAttachmentAsync(
             toEmail,
@@ -1081,17 +1385,20 @@ public class QuoteService(
     private async Task EnsureStillSendableAsync(Quote quote, DateTime today, CancellationToken ct)
     {
         await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
-        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.Opportunity.CustomerId, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.CustomerId, ct);
         var current = await db.Quotes.AsNoTracking().Where(x => x.Id == quote.Id)
             .Select(x => new { x.Status, x.ValidUntil, x.Version, x.RowVersion }).SingleOrDefaultAsync(ct);
-        if (current is null || current.Status != QuoteStatus.Approved || current.ValidUntil < today
+        if (current is null || current.Status != QuoteStatus.Approved || !current.ValidUntil.HasValue || current.ValidUntil < today
             || current.Version != quote.Version
             || !(current.RowVersion ?? []).SequenceEqual(quote.RowVersion ?? []))
             throw new CrmConcurrencyException("Báo giá vừa được thay đổi. Tải lại trang rồi gửi lại.");
-        var opportunity = await db.Opportunities.AsNoTracking().Where(x => x.Id == quote.OpportunityId)
-            .Select(x => new { x.Stage, x.WonQuoteId }).SingleAsync(ct);
-        quote.Opportunity.Stage = opportunity.Stage;
-        quote.Opportunity.WonQuoteId = opportunity.WonQuoteId;
+        if (quote.Opportunity is { } linkedOpportunity)
+        {
+            var opportunity = await db.Opportunities.AsNoTracking().Where(x => x.Id == linkedOpportunity.Id)
+                .Select(x => new { x.Stage, x.WonQuoteId }).SingleAsync(ct);
+            linkedOpportunity.Stage = opportunity.Stage;
+            linkedOpportunity.WonQuoteId = opportunity.WonQuoteId;
+        }
         if (ClosedOpportunityReason(quote) is { } closed) throw new QuoteOperationException(closed);
         var review = await LatestFinanceReviewAsync(quote.Id, quote.OperationalProjectId, ct);
         if (review is null || review.PackageStatus == WorkPackageStatus.Cancelled
@@ -1106,7 +1413,7 @@ public class QuoteService(
 
     private static QuoteEmailPreviewResponse BuildEmailPreview(Quote quote, bool canEdit, SiteSettings? settings)
     {
-        var customer = quote.Opportunity.Customer;
+        var customer = quote.Customer;
         var recipient = customer.Contacts
             .OrderByDescending(contact => contact.IsPrimary)
             .FirstOrDefault(contact => !string.IsNullOrWhiteSpace(contact.Email));
@@ -1131,13 +1438,13 @@ public class QuoteService(
         {
             ["customerName"] = customer.Name,
             ["quoteCode"] = quote.Code,
-            ["opportunityName"] = quote.Opportunity.Name,
+            ["opportunityName"] = quote.Opportunity?.Name ?? string.Empty,
             ["quoteLines"] = details,
             ["discountPercent"] = quote.DiscountPercent.ToString(culture),
             ["vatPercent"] = quote.VatPercent.ToString(culture),
             ["grandTotal"] = amount,
             ["currency"] = currency,
-            ["validUntil"] = quote.ValidUntil.ToString("dd/MM/yyyy", culture),
+            ["validUntil"] = quote.ValidUntil?.ToString("dd/MM/yyyy", culture) ?? string.Empty,
         };
         var (subject, body) = EmailTemplateFormatter.BuildQuoteEmail(
             settings?.QuoteEmailSubjectTemplate, settings?.QuoteEmailBodyTemplate, tokens);
@@ -1152,30 +1459,25 @@ public class QuoteService(
         };
     }
 
-    public Task<QuoteResponse?> MarkCustomerApprovedAsync(int id, QuoteWorkflowRequest req, int caller, bool canManage, bool canSeeAll, CancellationToken ct = default) =>
-        TransitionAsync(id, caller, canSeeAll,
-            allowedFrom: [QuoteStatus.SentToCustomer],
-            to: QuoteStatus.CustomerApproved,
-            action: QuoteWorkflowAction.CustomerApprove,
-            permitted: canManage,
-            note: req.Note,
-            rowVersion: req.RowVersion,
-            beforeSave: q => { q.ClosedAt = DateTime.UtcNow; }, ct);
-
     public Task<QuoteResponse?> MarkCustomerRejectedAsync(int id, QuoteWorkflowRequest req, int caller, bool canManage, bool canSeeAll, CancellationToken ct = default) =>
         TransitionAsync(id, caller, canSeeAll,
-            allowedFrom: [QuoteStatus.SentToCustomer],
+            allowedFrom: [QuoteStatus.Approved, QuoteStatus.SentToCustomer, QuoteStatus.Expired],
             to: QuoteStatus.Rejected,
             action: QuoteWorkflowAction.CustomerReject,
             permitted: canManage,
-            note: req.Note,
+            note: req.Note?.Trim(),
             rowVersion: req.RowVersion,
-            beforeSave: q =>
+            beforeSave: q => q.ClosedAt = DateTime.UtcNow,
+            ct, prepareLog: async quote =>
             {
                 if (string.IsNullOrWhiteSpace(req.Note))
-                    throw new QuoteOperationException("Từ chối bởi khách phải kèm ghi chú lý do.");
-                q.ClosedAt = DateTime.UtcNow;
-            }, ct);
+                    throw FileQuoteError("QUOTE_UNSUCCESSFUL_REASON_REQUIRED", "note");
+                if (await db.Contracts.AnyAsync(contract => contract.QuoteId == quote.Id &&
+                        contract.Status != ContractStatus.Cancelled, ct))
+                    throw new QuoteOperationException("QUOTE_ACTIVE_CONTRACT_EXISTS", "QUOTE_ACTIVE_CONTRACT_EXISTS",
+                        new Dictionary<string, object> { ["field"] = "quoteId" }, 409);
+                return null;
+            });
 
     public Task<QuoteResponse?> CancelAsync(int id, QuoteWorkflowRequest req, int caller, bool canManage, bool canSeeAll, CancellationToken ct = default) =>
         TransitionAsync(id, caller, canSeeAll,
@@ -1202,7 +1504,7 @@ public class QuoteService(
         var quote = await db.Quotes.FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
         RecordArchiving.EnsureActive(quote.ArchivedAt);
-        await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, quote.OpportunityId, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.CustomerId, ct);
 
         CrmConcurrency.Apply(db, quote, request.RowVersion);
 
@@ -1215,7 +1517,7 @@ public class QuoteService(
             throw new QuoteOperationException("Hạn mới phải sau ngày hôm nay.");
         }
         // An extension never shortens a quote: changing its terms is a new version.
-        if (request.NewValidUntil.Date <= quote.ValidUntil.Date)
+        if (request.NewValidUntil.Date <= quote.ValidUntil?.Date)
         {
             throw new QuoteOperationException("Hạn mới phải sau hạn hiện tại.");
         }
@@ -1430,7 +1732,9 @@ public class QuoteService(
         Action<Quote> beforeSave,
         CancellationToken ct,
         bool requireOpenOpportunity = false,
-        DateTime? today = null)
+        DateTime? today = null,
+        Func<Quote, Task<string?>>? prepareLog = null,
+        int? decisionByUserId = null)
     {
         if (!permitted)
         {
@@ -1439,10 +1743,10 @@ public class QuoteService(
 
         // Include Items so guards like Submit's "BOQ needs ≥ 1 item" can inspect
         // the true row count instead of the default-empty navigation collection.
-        await using var tx = requireOpenOpportunity && db.Database.CurrentTransaction is null
+        await using var tx = (requireOpenOpportunity || prepareLog is not null) && db.Database.CurrentTransaction is null
             ? await RecordArchiving.BeginSerializableAsync(db, ct)
             : null;
-        var quote = await db.Quotes
+        var quote = await ArchivedRecordGuard.Locked<Quote>(db)
             .Include(q => q.Items)
             .Include(q => q.Opportunity)
             .FirstOrDefaultAsync(q => q.Id == id, ct);
@@ -1457,7 +1761,7 @@ public class QuoteService(
             throw new QuoteOperationException(reason);
 
         if (requireOpenOpportunity)
-            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.Opportunity.CustomerId, ct);
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.CustomerId, ct);
         CrmConcurrency.Apply(db, quote, rowVersion);
 
         // Auto-expire before evaluating allowed-from.
@@ -1470,6 +1774,7 @@ public class QuoteService(
         }
 
         var from = quote.Status;
+        var evidenceJson = prepareLog is null ? null : await prepareLog(quote);
         beforeSave(quote);
         quote.Status = to;
 
@@ -1483,7 +1788,8 @@ public class QuoteService(
             Action = action,
             FromStatus = from,
             ToStatus = to,
-            ByUserId = callerUserId,
+            ByUserId = decisionByUserId ?? callerUserId,
+            EvidenceJson = evidenceJson,
             Note = note,
             CreatedAt = now,
         });
@@ -1536,8 +1842,8 @@ public class QuoteService(
         QuoteStatus.PendingApproval => "Chờ duyệt nội bộ",
         QuoteStatus.Approved => "Đã duyệt",
         QuoteStatus.SentToCustomer => "Đã gửi khách",
-        QuoteStatus.CustomerApproved => "Khách duyệt",
-        QuoteStatus.Rejected => "Từ chối",
+        QuoteStatus.CustomerApproved => "Đã chốt",
+        QuoteStatus.Rejected => "Không thành công",
         QuoteStatus.Expired => "Hết hạn",
         QuoteStatus.Cancelled => "Đã huỷ",
         _ => s.ToString(),
@@ -1548,13 +1854,13 @@ public class QuoteService(
     /// quote; a won one keeps its winning quote open so it can be approved for the
     /// contract (an opportunity is sometimes marked Won before its quote exists).
     /// </summary>
-    private static string? ClosedOpportunityReason(Quote quote) => quote.Opportunity.Stage switch
+    private static string? ClosedOpportunityReason(Quote quote) => quote.Opportunity?.Stage switch
     {
         OpportunityStage.Lost =>
             "Cơ hội của báo giá đã Thua nên báo giá không chuyển tiếp được. Mở lại Cơ hội nếu khách hàng quay lại.",
-        OpportunityStage.Won when quote.Opportunity.WonQuoteId is null =>
+        OpportunityStage.Won when quote.Opportunity?.WonQuoteId is null =>
             "Cơ hội đã Thắng nhưng chưa gắn báo giá thắng. Hãy chọn báo giá thắng trên Cơ hội trước khi chuyển tiếp báo giá.",
-        OpportunityStage.Won when quote.Opportunity.WonQuoteId != quote.Id =>
+        OpportunityStage.Won when quote.Opportunity?.WonQuoteId != quote.Id =>
             "Cơ hội của báo giá đã Thắng với báo giá khác nên báo giá này không chuyển tiếp được. Dùng báo giá thắng để lập hợp đồng.",
         _ => null,
     };
@@ -1621,7 +1927,7 @@ public class QuoteService(
 
         if (status.HasValue) q = q.Where(x => x.Status == status.Value);
         if (opportunityId.HasValue) q = q.Where(x => x.OpportunityId == opportunityId.Value);
-        if (customerId.HasValue) q = q.Where(x => x.Opportunity.CustomerId == customerId.Value);
+        if (customerId.HasValue) q = q.Where(x => x.CustomerId == customerId.Value);
         if (createdFrom.HasValue) q = q.Where(x => x.CreatedAt >= createdFrom.Value);
         if (createdTo.HasValue) q = q.Where(x => x.CreatedAt <= createdTo.Value);
         // Filters are entered in the display currency; compare them against each
@@ -1647,10 +1953,19 @@ public class QuoteService(
             var like = $"%{search.Trim()}%";
             q = q.Where(x =>
                 EF.Functions.Like(x.Code, like)
-                || EF.Functions.Like(x.Opportunity.Name, like)
-                || EF.Functions.Like(x.Opportunity.Customer.Name, like));
+                || x.Opportunity != null && EF.Functions.Like(x.Opportunity.Name, like)
+                || EF.Functions.Like(x.Customer.Name, like));
         }
         return q;
+    }
+
+    private async Task LockQuoteCodeAsync(int year, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null || !db.Database.IsSqlServer()) return;
+        var codeLockResource = $"QuoteCode:{year}";
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DECLARE @lockResult int; EXEC @lockResult = sp_getapplock @Resource={codeLockResource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @lockResult < 0 THROW 51000, 'Unable to acquire Quote code lock.', 1;",
+            ct);
     }
 
     private async Task<string> GenerateCodeAsync(int year, CancellationToken ct)
@@ -1862,12 +2177,12 @@ public class QuoteService(
 
         material |= quote.DiscountPercent != request.DiscountPercent;
         material |= quote.InputPriceOfferId != request.InputPriceOfferId;
-        material |= quote.VatPercent != request.VatPercent;
+        material |= quote.VatPercent != (request.VatPercent ?? 8m);
 
         if (request.ValidUntil.HasValue)
         {
             // Validity is a day: the same day with another clock time is not a change.
-            material |= quote.ValidUntil.Date != request.ValidUntil.Value.Date;
+            material |= quote.ValidUntil?.Date != request.ValidUntil.Value.Date;
         }
 
         // Not price-affecting, but still worth a trace.
@@ -1886,7 +2201,7 @@ public class QuoteService(
             throw new QuoteOperationException("Dòng báo giá BOQ lấy từ BOQ dự án đã duyệt, không nhập tay.");
     }
 
-    private IQueryable<ProjectBoqRevision> ApprovedProjectBoqs(int projectId) =>
+    private static IQueryable<ProjectBoqRevision> ApprovedProjectBoqs(AppDbContext db, int projectId) =>
         db.ProjectBoqRevisions.AsNoTracking().Where(revision => revision.OperationalProjectId == projectId &&
             (revision.Status == ProjectBoqRevisionStatus.Approved || revision.Status == ProjectBoqRevisionStatus.TenderApproved));
 
@@ -1899,7 +2214,7 @@ public class QuoteService(
         if (requestedId == currentId) return null;
         if (!projectId.HasValue)
             throw new QuoteOperationException("Báo giá phải gắn Dự án trước khi lấy BOQ dự án.");
-        var latest = await ApprovedProjectBoqs(projectId.Value).Include(revision => revision.Lines)
+        var latest = await ApprovedProjectBoqs(db, projectId.Value).Include(revision => revision.Lines)
             .OrderByDescending(revision => revision.RevisionNumber).FirstOrDefaultAsync(ct)
             ?? throw new QuoteOperationException("Dự án chưa có BOQ đã duyệt. Cung ứng upload BOQ trong nhóm công việc yêu cầu giá đầu vào để người phụ trách nhóm duyệt.");
         if (latest.Id != requestedId)
@@ -1948,18 +2263,16 @@ public class QuoteService(
             }).ToList();
     }
 
-    // A quote sent for approval must carry the numbers of the latest approved project BOQ.
-    private async Task EnsureProjectBoqCurrentAsync(int quoteId, CancellationToken ct)
+    private static async Task EnsureProjectBoqCurrentAsync(AppDbContext db, Quote quote, CancellationToken ct)
     {
-        var quote = await db.Quotes.AsNoTracking().Where(item => item.Id == quoteId)
-            .Select(item => new { item.Method, item.ProjectBoqRevisionId, item.OperationalProjectId })
-            .SingleOrDefaultAsync(ct);
-        if (quote is null || quote.Method != QuoteMethod.Boq) return;
+        if (quote.Method != QuoteMethod.Boq) return;
         if (!quote.ProjectBoqRevisionId.HasValue || !quote.OperationalProjectId.HasValue)
             throw new QuoteOperationException("Báo giá BOQ phải lấy số liệu từ BOQ dự án đã duyệt. Hãy áp dụng BOQ dự án trước khi gửi duyệt.");
-        var latest = await ApprovedProjectBoqs(quote.OperationalProjectId.Value)
+        var latest = await ApprovedProjectBoqs(db, quote.OperationalProjectId.Value)
             .OrderByDescending(revision => revision.RevisionNumber)
-            .Select(revision => new { revision.Id, revision.RevisionNumber }).FirstAsync(ct);
+            .Select(revision => new { revision.Id, revision.RevisionNumber }).FirstOrDefaultAsync(ct);
+        if (latest is null)
+            throw new QuoteOperationException("Báo giá BOQ phải lấy số liệu từ BOQ dự án đã duyệt. Hãy áp dụng BOQ dự án trước khi gửi duyệt.");
         if (latest.Id != quote.ProjectBoqRevisionId)
             throw new QuoteOperationException($"BOQ dự án đã có bản duyệt mới hơn (R{latest.RevisionNumber}). Hãy áp dụng lại trước khi gửi duyệt.");
     }
@@ -1984,13 +2297,36 @@ public class QuoteService(
         return Math.Round((price - cost) / price * 100m, 1, MidpointRounding.AwayFromZero);
     }
 
-    // Sending for approval needs the type and the expected cost, and a margin at or above the minimum set in Settings.
-    private async Task EnsureCommercialReadyAsync(int quoteId, CancellationToken ct)
+    internal static async Task EnsureReadyForApprovalAsync(AppDbContext db, Quote quote, CancellationToken ct)
     {
-        var quote = await db.Quotes.AsNoTracking().Where(item => item.Id == quoteId)
-            .Select(item => new { item.Type, item.ExpectedCost, item.Subtotal, item.DiscountPercent })
-            .SingleOrDefaultAsync(ct);
-        if (quote is null) return;
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+        if (!quote.ValidUntil.HasValue || quote.ValidUntil < today)
+            throw new QuoteOperationException("Hãy nhập hạn hiệu lực còn hạn trước khi gửi duyệt.");
+        if (quote.Method == QuoteMethod.File)
+        {
+            var mainFiles = await db.QuoteDocuments.AsNoTracking()
+                .Where(document => document.QuoteId == quote.Id && document.IsMain)
+                .Select(document => document.Id).Take(2).ToListAsync(ct);
+            if (mainFiles.Count != 1)
+                throw FileQuoteError("QUOTE_FILE_MAIN_REQUIRED", "file");
+
+            var submittedEvidence = await db.QuoteApprovalLogs.AsNoTracking()
+                .Where(log => log.QuoteId == quote.Id && log.Action == QuoteWorkflowAction.Submit)
+                .OrderByDescending(log => log.CreatedAt).ThenByDescending(log => log.Id)
+                .Select(log => log.EvidenceJson).FirstOrDefaultAsync(ct);
+            if (submittedEvidence is not null &&
+                JsonSerializer.Deserialize<QuoteApprovalEvidence>(submittedEvidence, EvidenceJsonOptions) is { } evidence &&
+                evidence.MainDocumentId == mainFiles[0] &&
+                (evidence.SubtotalBeforeTax != quote.Subtotal || evidence.GrandTotal != quote.GrandTotal ||
+                 evidence.QuoteType.HasValue && evidence.QuoteType != quote.Type))
+                throw FileQuoteError("QUOTE_FILE_MAIN_UPDATE_REQUIRED", "file");
+        }
+        if (quote.Subtotal <= 0 || quote.GrandTotal <= 0)
+            throw new QuoteOperationException("Báo giá phải có tổng > 0.");
+
+        await EnsureProjectBoqCurrentAsync(db, quote, ct);
+        if (quote.Method == QuoteMethod.Boq && !await db.QuoteItems.AnyAsync(item => item.QuoteId == quote.Id, ct))
+            throw new QuoteOperationException("Báo giá BOQ phải có ít nhất 1 dòng hạng mục.");
         if (quote.Type is null)
             throw new QuoteOperationException("Chọn loại báo giá trước khi gửi duyệt.");
         EnsureQuoteType(quote.Type);
@@ -2010,9 +2346,13 @@ public class QuoteService(
 
     private static void RecomputeTotals(Quote quote)
     {
-        decimal subtotal = quote.Method == QuoteMethod.Boq
-            ? quote.Items.Sum(i => i.Amount)
-            : RoundMoney((quote.AreaSqm ?? 0m) * (quote.UnitPricePerSqm ?? 0m));
+        var subtotal = quote.Method switch
+        {
+            QuoteMethod.File => quote.Subtotal,
+            QuoteMethod.Boq => quote.Items.Sum(i => i.Amount),
+            _ => RoundMoney((quote.AreaSqm ?? 0m) * (quote.UnitPricePerSqm ?? 0m)),
+        };
+        if (quote.Method == QuoteMethod.File) quote.DiscountPercent = 0m;
 
         var afterDiscount = subtotal * (1 - quote.DiscountPercent / 100m);
         var vat = afterDiscount * (quote.VatPercent / 100m);
@@ -2157,9 +2497,10 @@ public class QuoteService(
         Code = q.Code,
         OpportunityId = q.OpportunityId,
         OpportunityName = q.Opportunity?.Name,
-        CustomerId = q.Opportunity?.CustomerId,
-        CustomerName = q.Opportunity?.Customer?.Name,
-        CustomerArchived = q.Opportunity?.Customer?.ArchivedAt != null,
+        CustomerId = q.CustomerId,
+        CustomerName = q.Customer?.Name,
+        CustomerArchived = q.Customer?.ArchivedAt != null,
+        ProjectNameText = q.ProjectNameText,
         OperationalProjectId = q.OperationalProjectId,
         OwnerUserId = q.OwnerUserId,
         CreatedByUserId = q.CreatedByUserId,
@@ -2211,18 +2552,32 @@ public class QuoteService(
         RowVersion = CrmConcurrency.Encode(q.RowVersion),
         Items = q.Items?.OrderBy(i => i.SortOrder).Select(MapItem).ToList() ?? new(),
         ApprovalSteps = MapApprovalSteps(q),
-        ApprovalLogs = q.ApprovalLogs?
-            .OrderBy(l => l.CreatedAt)
-            .Select(l => new QuoteApprovalLogResponse
-            {
-                Id = l.Id,
-                Action = l.Action.ToString(),
-                FromStatus = l.FromStatus?.ToString(),
-                ToStatus = l.ToStatus.ToString(),
-                ByUserId = l.ByUserId,
-                ByUserName = l.By?.FullName,
-                Note = l.Note,
-                CreatedAt = l.CreatedAt,
-            }).ToList() ?? new(),
+        ApprovalLogs = MapApprovalLogs(q.ApprovalLogs),
     };
+
+    private static List<QuoteApprovalLogResponse> MapApprovalLogs(IEnumerable<QuoteApprovalLog> logs)
+    {
+        int? submitLogId = null;
+        var mapped = new List<QuoteApprovalLogResponse>();
+        foreach (var log in logs.OrderBy(item => item.CreatedAt).ThenBy(item => item.Id))
+        {
+            if (log.Action == QuoteWorkflowAction.Submit) submitLogId = log.Id;
+            mapped.Add(new QuoteApprovalLogResponse
+            {
+                Id = log.Id,
+                Action = log.Action.ToString(),
+                FromStatus = log.FromStatus?.ToString(),
+                ToStatus = log.ToStatus.ToString(),
+                ByUserId = log.ByUserId,
+                ByUserName = log.By?.FullName,
+                Note = log.Note,
+                CreatedAt = log.CreatedAt,
+                Evidence = log.Action == QuoteWorkflowAction.Submit && log.EvidenceJson is not null
+                    ? JsonSerializer.Deserialize<QuoteApprovalEvidence>(log.EvidenceJson, EvidenceJsonOptions) : null,
+                SubmitLogId = log.Action is QuoteWorkflowAction.ApproveStep or QuoteWorkflowAction.Approve
+                    or QuoteWorkflowAction.RejectInternal or QuoteWorkflowAction.WithdrawApproval ? submitLogId : null,
+            });
+        }
+        return mapped;
+    }
 }

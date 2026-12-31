@@ -24,7 +24,7 @@ internal static class AggregateDeletionService
 
         var foundIds = opportunities.Select(opportunity => opportunity.Id).ToList();
         var quoteIds = await db.Quotes
-            .Where(quote => foundIds.Contains(quote.OpportunityId))
+            .Where(quote => quote.OpportunityId.HasValue && foundIds.Contains(quote.OpportunityId.Value))
             .Select(quote => quote.Id)
             .ToListAsync(ct);
         var quotes = await db.Quotes

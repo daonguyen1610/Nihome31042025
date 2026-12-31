@@ -1175,6 +1175,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(q => q.ExpectedCost).HasColumnType("decimal(18,2)");
             b.Property(q => q.Status).HasConversion<string>().HasMaxLength(30);
             b.Property(q => q.PackageDescription).HasMaxLength(2000);
+            b.Property(q => q.ProjectNameText).HasMaxLength(300);
             b.Property(q => q.Note).HasMaxLength(4000);
             b.Property(q => q.AreaSqm).HasColumnType("decimal(18,2)");
             b.Property(q => q.UnitPricePerSqm).HasColumnType("decimal(18,2)");
@@ -1191,6 +1192,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(q => q.GrandTotal).HasColumnType("decimal(18,2)");
             b.Property(q => q.Currency).HasMaxLength(3).IsRequired()
                 .HasDefaultValue(NihomeBackend.Models.SiteSettings.DefaultCurrencyCode);
+            b.HasOne(q => q.Customer)
+                .WithMany()
+                .HasForeignKey(q => q.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
             b.HasOne(q => q.Opportunity)
                 .WithMany()
                 .HasForeignKey(q => q.OpportunityId)
@@ -1220,6 +1225,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(q => q.InputPriceOfferId)
                 .OnDelete(DeleteBehavior.Restrict);
             b.Property(q => q.InputPriceSnapshotJson).HasColumnType("nvarchar(max)");
+            b.HasIndex(q => q.CustomerId);
             b.HasIndex(q => q.OpportunityId);
             b.HasIndex(q => q.OperationalProjectId);
             b.HasIndex(q => q.OwnerUserId);
@@ -1248,6 +1254,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(document => document.UploadedByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
             b.HasIndex(document => new { document.QuoteId, document.CreatedAt });
+            b.HasIndex(document => document.QuoteId).IsUnique().HasFilter("[IsMain] = 1");
         });
 
         modelBuilder.Entity<QuoteItem>(b =>
@@ -1289,6 +1296,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<QuoteApprovalLog>(b =>
         {
             b.ToTable("quote_approval_logs");
+            b.Property(log => log.EvidenceJson).HasColumnType("nvarchar(max)");
             b.HasKey(l => l.Id);
             b.Property(l => l.Action).HasConversion<string>().HasMaxLength(40);
             b.Property(l => l.FromStatus).HasConversion<string>().HasMaxLength(30);
@@ -1628,6 +1636,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(i => i.OriginalFileName).HasMaxLength(300);
             b.Property(i => i.NotApplicableReason).HasMaxLength(500);
             b.Property(i => i.DocumentKind).HasConversion<string>().HasMaxLength(30);
+            b.Property(i => i.SectionCode).HasMaxLength(80).IsRequired();
+            b.Property(i => i.Note).HasMaxLength(4000);
             b.HasOne(i => i.Tender)
                 .WithMany(t => t.ChecklistItems)
                 .HasForeignKey(i => i.TenderId)
@@ -1756,6 +1766,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.OriginalFileName).HasMaxLength(300);
             b.Property(item => item.Sha256).HasMaxLength(64);
             b.Property(item => item.NotApplicableReason).HasMaxLength(500);
+            b.Property(item => item.SectionCode).HasMaxLength(80);
+            b.Property(item => item.Note).HasMaxLength(4000);
             b.HasOne(item => item.TenderSubmission)
                 .WithMany(submission => submission.Items)
                 .HasForeignKey(item => item.TenderSubmissionId)

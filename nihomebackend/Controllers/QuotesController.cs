@@ -152,7 +152,8 @@ public class QuotesController(
         int id,
         [FromForm] IFormFile? file,
         [FromForm] string? label,
-        CancellationToken ct)
+        CancellationToken ct,
+        [FromForm] bool isMain = false)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
@@ -164,7 +165,10 @@ public class QuotesController(
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
         try
         {
-            var document = await documentSvc.UploadAsync(id, file, label, userId.Value, canSeeAll, ct);
+            var rowVersion = isMain
+                ? CrmConcurrency.ResolveRequiredRequestToken(Request, null)
+                : CrmConcurrency.ResolveRequestToken(Request, null);
+            var document = await documentSvc.UploadAsync(id, file, label, userId.Value, canSeeAll, ct, isMain, rowVersion);
             if (document is null) return NotFound();
             audit.Log(new AuditEvent
             {
@@ -178,7 +182,7 @@ public class QuotesController(
         }
         catch (QuoteDocumentException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return DocumentError(ex);
         }
     }
 
@@ -190,23 +194,34 @@ public class QuotesController(
         if (userId is null) return Unauthorized();
 
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
-        var removed = await documentSvc.DeleteAsync(id, documentId, userId.Value, canSeeAll, ct);
-        if (!removed) return NotFound();
-        audit.Log(new AuditEvent
+        try
         {
-            Action = "quote.document.delete",
-            ResourceType = EntityTypes.QuoteDocument,
-            ResourceId = documentId.ToString(),
-            Message = $"Document #{documentId} deleted from quote #{id}.",
-        });
-        return NoContent();
+            var rowVersion = CrmConcurrency.ResolveRequestToken(Request, null);
+            var removed = await documentSvc.DeleteAsync(id, documentId, userId.Value, canSeeAll, ct, rowVersion);
+            if (!removed) return NotFound();
+            audit.Log(new AuditEvent
+            {
+                Action = "quote.document.delete",
+                ResourceType = EntityTypes.QuoteDocument,
+                ResourceId = documentId.ToString(),
+                Message = $"Document #{documentId} deleted from quote #{id}.",
+            });
+            return NoContent();
+        }
+        catch (QuoteDocumentException ex)
+        {
+            return DocumentError(ex);
+        }
     }
+
+    private ObjectResult DocumentError(QuoteDocumentException ex) =>
+        StatusCode(ex.Status, new { message = ex.Message, code = ex.Code, field = ex.Field });
 
     [HttpGet("creation-options")]
     [RequirePermission("crm.quotes", "manage")]
     public async Task<ActionResult<QuoteCreationOptions>> GetCreationOptions(
         [FromQuery] int? customerId, [FromQuery] int? projectId, [FromQuery] int? opportunityId,
-        [FromQuery] string? search,
+        [FromQuery] string? search, [FromQuery] QuoteMethod? method,
         [FromServices] OpportunityAssessmentService assessments, [FromServices] IProjectAccessService projectAccess,
         CancellationToken ct)
     {
@@ -220,10 +235,12 @@ public class QuotesController(
         return Ok(await svc.GetCreationOptionsAsync(caller, canSeeAll, canViewCustomers, canSeeAllCustomers,
             canManageOpportunities, customerId, projectId, opportunityId,
             async (id, owner) => canViewOpportunities &&
-                (owner == caller || await assessments.CanReadAcrossOwnersAsync(caller, id, projectAccess, ct)), search, ct));
+                (owner == caller || await assessments.CanReadAcrossOwnersAsync(caller, id, projectAccess, ct)),
+            search, ct, method, projectAccess));
     }
 
     [HttpPost]
+    [Consumes("application/json")]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.create")]
     public async Task<ActionResult<QuoteResponse>> Create([FromBody] CreateQuoteRequest request, CancellationToken ct)
@@ -252,6 +269,63 @@ public class QuotesController(
             return LogAndBadRequest("quote.create", ex);
         }
     }
+
+    [HttpPost]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MaxFileSize)]
+    [RequirePermission("crm.quotes", "manage")]
+    [Idempotency("crm.quotes.create-file", requireKey: true)]
+    public async Task<ActionResult<QuoteResponse>> CreateFile([FromForm] CreateFileQuoteRequest request,
+        [FromServices] OpportunityAssessmentService assessments, [FromServices] IProjectAccessService projectAccess,
+        CancellationToken ct)
+    {
+        if (GetUserId() is not int caller) return Unauthorized();
+        if (request.File is { Length: > 0 } file &&
+            BusinessFileRules.Problem(file, await settings.GetUploadLimitMbAsync(UploadLimitKind.Quotes, ct)) is { } problem)
+            return BadRequest(new { message = problem });
+        var canViewCustomers = await permissions.HasAsync(caller, "crm.customers.view", ct);
+        var canSeeAllCustomers = await permissions.HasAsync(caller, "crm.customers.view.all", ct);
+        var canViewOpportunities = await permissions.HasAsync(caller, "crm.opportunities.view", ct);
+        try
+        {
+            var response = await svc.CreateFileAsync(request, caller, canViewCustomers, canSeeAllCustomers,
+                async (id, owner) => canViewOpportunities &&
+                    (owner == caller || await assessments.CanReadAcrossOwnersAsync(caller, id, projectAccess, ct)),
+                projectAccess, documentSvc, ct);
+            audit.Log(new AuditEvent
+            {
+                Action = "quote.create",
+                ResourceType = EntityTypes.Quote,
+                ResourceId = response.Id.ToString(),
+                Message = $"Quote #{response.Id} ({response.Code}) created.",
+                NewValue = response,
+            });
+            CrmConcurrency.SetResponseEntityTag(Response, response.RowVersion);
+            return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
+        }
+        catch (QuoteOperationException ex)
+        {
+            return LogAndBadRequest("quote.create", ex);
+        }
+        catch (QuoteDocumentException ex)
+        {
+            return DocumentError(ex);
+        }
+    }
+
+    [HttpPost("{id:int}/link-project")]
+    [RequirePermission("crm.quotes", "manage")]
+    [RequirePermission("crm.quotes", "link-project")]
+    [Idempotency("crm.quotes.link-project")]
+    public Task<ActionResult<QuoteResponse>> LinkProject(int id, [FromBody] LinkQuoteProjectRequest request,
+        [FromServices] IProjectAccessService projectAccess, CancellationToken ct) =>
+        Workflow(id, new QuoteWorkflowRequest { RowVersion = request.RowVersion }, ct, "link-project",
+            (userId, canSeeAll) =>
+            {
+                request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+                return svc.LinkProjectAsync(id, request, userId, canSeeAll, projectAccess, documentSvc, ct);
+            });
 
     [HttpPut("{id:int}")]
     [RequirePermission("crm.quotes", "manage")]
@@ -383,19 +457,18 @@ public class QuotesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var preview = await svc.GetEmailPreviewAsync(id, userId.Value,
-            await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct),
-            await permissions.HasAsync(userId.Value, "crm.quotes.manage", ct), ct);
-        return preview is null ? NotFound() : Ok(preview);
+        try
+        {
+            var preview = await svc.GetEmailPreviewAsync(id, userId.Value,
+                await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct),
+                await permissions.HasAsync(userId.Value, "crm.quotes.manage", ct), ct);
+            return preview is null ? NotFound() : Ok(preview);
+        }
+        catch (QuoteOperationException ex)
+        {
+            return StatusCode(ex.Status, ex.ToResponse());
+        }
     }
-
-    [HttpPost("{id:int}/customer-approve")]
-    [RequirePermission("crm.quotes", "manage")]
-    [Idempotency("crm.quotes.customer-approve")]
-    public Task<ActionResult<QuoteResponse>> CustomerApprove(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
-        Workflow(id, body, ct, "customer-approve",
-            async (uid, sa) => await svc.MarkCustomerApprovedAsync(id, body, uid,
-                await permissions.HasAsync(uid, "crm.quotes.manage", ct), sa, ct));
 
     [HttpPost("{id:int}/customer-reject")]
     [RequirePermission("crm.quotes", "manage")]
@@ -562,7 +635,7 @@ public class QuotesController(
             Status = AuditStatus.Failure,
             FailureReason = ex.Code is null ? ex.Message : $"{ex.Code}: {ex.Message}",
         });
-        return BadRequest(ex.ToResponse());
+        return StatusCode(ex.Status, ex.ToResponse());
     }
 
     private int? GetUserId()

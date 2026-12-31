@@ -13,6 +13,8 @@ public interface IOpportunityClosureInvariantService
     /// A Won opportunity must keep a signed contract, so losing its last one takes it back to
     /// Negotiation, unlocks the winning quote link and leaves a history line. Returns whether it moved.
     /// </summary>
+    Task ReopenQuoteWithoutContractAsync(Contract lost, string historyNote, int callerUserId, DateTime now, CancellationToken ct = default);
+
     Task<bool> ReopenWonWithoutContractAsync(Contract lost, string historyNote, int callerUserId, DateTime now, CancellationToken ct = default);
 }
 
@@ -62,6 +64,45 @@ public sealed class OpportunityClosureInvariantService(AppDbContext db) : IOppor
 
         throw new ContractValidationException(
             "Không thể thay đổi hợp đồng hợp lệ cuối cùng của cơ hội Đã thắng. Hãy duy trì ít nhất một hợp đồng cùng khách hàng, đã ký và không ở trạng thái Nháp/Đã hủy. Nếu hợp đồng có sai sót, nhờ người có quyền Huỷ hợp đồng đã ký (mặc định là Admin) huỷ kèm lý do.");
+    }
+
+    internal static IQueryable<Quote> QuotesToReopen(AppDbContext db, int contractId, int? quoteId) =>
+        db.Quotes.Where(quote => quote.Id == quoteId && quote.Status == QuoteStatus.CustomerApproved &&
+            !db.Contracts.Any(other => other.Id != contractId && other.QuoteId == quote.Id &&
+                other.SignedDate.HasValue && other.Status != ContractStatus.Draft && other.Status != ContractStatus.Cancelled));
+
+    public async Task ReopenQuoteWithoutContractAsync(Contract lost, string historyNote, int callerUserId, DateTime now,
+        CancellationToken ct = default)
+    {
+        if (!lost.QuoteId.HasValue || !lost.SignedDate.HasValue || lost.Status is ContractStatus.Draft or ContractStatus.Cancelled)
+            return;
+        var quote = await QuotesToReopen(db, lost.Id, lost.QuoteId).SingleOrDefaultAsync(ct);
+        if (quote is null) return;
+
+        var previous = await db.QuoteApprovalLogs.AsNoTracking()
+            .Where(log => log.QuoteId == quote.Id && log.ToStatus == QuoteStatus.CustomerApproved)
+            .OrderByDescending(log => log.CreatedAt).ThenByDescending(log => log.Id)
+            .Select(log => log.FromStatus).FirstOrDefaultAsync(ct);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+        quote.Status = quote.ValidUntil < today ? QuoteStatus.Expired : previous switch
+        {
+            QuoteStatus.Approved => QuoteStatus.Approved,
+            QuoteStatus.SentToCustomer or QuoteStatus.CustomerApproved => QuoteStatus.SentToCustomer,
+            _ => quote.Method == QuoteMethod.File ? QuoteStatus.Approved : QuoteStatus.SentToCustomer,
+        };
+        quote.ClosedAt = null;
+        quote.UpdatedAt = now;
+        quote.UpdatedByUserId = callerUserId;
+        db.QuoteApprovalLogs.Add(new QuoteApprovalLog
+        {
+            QuoteId = quote.Id,
+            Action = QuoteWorkflowAction.Reopen,
+            FromStatus = QuoteStatus.CustomerApproved,
+            ToStatus = quote.Status,
+            Note = historyNote,
+            ByUserId = callerUserId,
+            CreatedAt = now,
+        });
     }
 
     public async Task<bool> ReopenWonWithoutContractAsync(

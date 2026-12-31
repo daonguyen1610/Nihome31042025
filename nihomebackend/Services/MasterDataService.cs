@@ -107,7 +107,7 @@ public class MasterDataService(
         CancellationToken ct = default)
     {
         var normalizedCategory = NormalizeCategory(category);
-        var normalizedCode = NormalizeCode(req.Code);
+        var normalizedCode = MasterDataOption.NormalizeCode(normalizedCategory, req.Code);
         ValidateHolidayDate(normalizedCategory, normalizedCode);
 
         if (await CodeExistsAsync(normalizedCategory, normalizedCode, excludeId: null, ct))
@@ -140,19 +140,25 @@ public class MasterDataService(
         UpsertMasterDataOptionRequest req,
         CancellationToken ct = default)
     {
+        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)
+            : null;
         var entity = await db.MasterDataOptions.FindAsync(new object?[] { id }, ct);
         if (entity == null)
         {
             return null;
         }
 
-        var normalizedCode = NormalizeCode(req.Code);
+        var normalizedCode = MasterDataOption.NormalizeCode(entity.Category, req.Code);
         ValidateHolidayDate(entity.Category, normalizedCode);
 
         if (await CodeExistsAsync(entity.Category, normalizedCode, excludeId: id, ct))
         {
             throw new MasterDataDuplicateCodeException(entity.Category, normalizedCode);
         }
+
+        if (entity.Code != normalizedCode)
+            await EnsureTenderPlanSectionUnusedAsync(entity, ct);
 
         entity.Code = normalizedCode;
         entity.Name = req.Name.Trim();
@@ -164,6 +170,7 @@ public class MasterDataService(
         entity.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         InvalidateCache(entity.Category);
         logger.LogInformation(
             "Updated master-data option {Id} ({Category}/{Code})", entity.Id, entity.Category, entity.Code);
@@ -172,11 +179,16 @@ public class MasterDataService(
 
     public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {
+        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)
+            : null;
         var entity = await db.MasterDataOptions.FindAsync(new object?[] { id }, ct);
         if (entity == null)
         {
             return false;
         }
+
+        await EnsureTenderPlanSectionUnusedAsync(entity, ct);
 
         if (entity.Category == MasterDataOption.VietnamHolidayCategory)
             throw new MasterDataInUseException(entity.Category, entity.Code);
@@ -200,6 +212,7 @@ public class MasterDataService(
                 .Where(t => t.EntityType == EntityTypes.PermitType && t.EntityId == entity.Id).ToListAsync(ct));
         db.MasterDataOptions.Remove(entity);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         await entityTranslations.DeleteEntityTranslationsAsync(EntityTypes.MasterDataOption, entity.Id);
         InvalidateCache(entity.Category);
         logger.LogInformation(
@@ -238,8 +251,13 @@ public class MasterDataService(
     private static string NormalizeCategory(string value) =>
         (value ?? string.Empty).Trim().ToLowerInvariant();
 
-    private static string NormalizeCode(string value) =>
-        (value ?? string.Empty).Trim().ToLowerInvariant();
+    private async Task EnsureTenderPlanSectionUnusedAsync(MasterDataOption entity, CancellationToken ct)
+    {
+        if (entity.Category == MasterDataOption.TenderPlanSectionCategory &&
+            (await db.TenderChecklistItems.AnyAsync(item => item.SectionCode == entity.Code, ct) ||
+             await db.TenderSubmissionItems.AnyAsync(item => item.SectionCode == entity.Code, ct)))
+            throw new MasterDataInUseException(entity.Category, entity.Code);
+    }
 
     private static MasterDataOptionResponse MapToResponse(
         MasterDataOption entity, string? name = null) => new()

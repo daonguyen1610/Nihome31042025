@@ -109,7 +109,7 @@ flowchart TD
   F --> G
 ```
 
-### Vòng đời Báo giá (Implemented, trước #955)
+### Vòng đời Báo giá
 
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
@@ -123,24 +123,28 @@ stateDiagram-v2
   ChoBGD --> Nhap: Trả lại, bắt buộc có<br/>lý do
   ChoBGD --> Nhap: Người phụ trách hoặc<br/>người xem mọi báo giá<br/>rút về Nháp
   DaDuyet --> Nhap: Sửa giá sau duyệt
-  DaDuyet --> DaGui: Gửi khách, cần rà soát<br/>Tài chính đúng phiên<br/>bản
-  DaGui --> KhachDuyet: Khách duyệt
-  DaGui --> TuChoi
+  DaDuyet --> DaGui: Suất đầu tư hoặc BOQ<br/>sau rà soát Tài chính
+  DaDuyet --> DaChot: Ký hợp đồng nguồn
+  DaGui --> DaChot: Ký hợp đồng nguồn
+  HetHan --> DaChot: Ký hợp đồng nguồn<br/>Suất đầu tư hoặc BOQ
+  DaDuyet --> KhongThanhCong: Ghi lý do
+  DaGui --> KhongThanhCong: Ghi lý do
+  HetHan --> KhongThanhCong: Ghi lý do
   DaGui --> HetHan
   HetHan --> DaDuyet: Gia hạn hiệu lực
-  KhachDuyet --> [*]
+  DaChot --> DaDuyet: Mở lại theo FR-045
 
   state "Nháp" as Nhap
   state "Chờ Kinh doanh kiểm tra" as ChoKD
   state "Chờ Ban Giám đốc phê duyệt" as ChoBGD
   state "Đã duyệt" as DaDuyet
   state "Đã gửi khách" as DaGui
-  state "Khách đã duyệt" as KhachDuyet
-  state "Từ chối" as TuChoi
+  state "Đã chốt" as DaChot
+  state "Không thành công" as KhongThanhCong
   state "Hết hạn" as HetHan
 ```
 
-Sơ đồ kể cả luồng ghi khách duyệt đang dùng trước #955. Báo giá còn có trạng thái Đã huỷ.
+Báo giá còn có trạng thái Đã huỷ. Khi mở lại theo FR-045, trạng thái có thể là Đã duyệt, Đã gửi khách hoặc Hết hạn.
 
 **Gia hạn hiệu lực (Implemented).** Trên trang chi tiết, người có quyền Duyệt báo giá có thể gia hạn báo giá Đã duyệt, Đã gửi khách hoặc Hết hạn. Hạn mới phải muộn hơn hạn hiện tại và sớm nhất là ngày mai theo múi giờ cài đặt (quyết định ủy quyền 27/12/2026). Lịch sử ghi hạn cũ, hạn mới và ghi chú của người gia hạn. Báo giá Hết hạn trở về Đã duyệt, hai trạng thái còn lại giữ nguyên.
 
@@ -159,6 +163,7 @@ flowchart LR
   S4 --> G2{"Cổng 2: TBP Kinh doanh<br/>kiểm tra, rồi BGĐ duyệt"}
   G2 --> S5["5. Nộp thầu"]
   G2 -->|"Trả lại"| G2
+  S5 -->|"Sửa dòng bắt buộc trước khi nộp"| G2
   S5 --> S6["6. Kết quả đấu thầu"]
   S6 -->|"Trúng"| W["Tạo cơ hội: về Thương thảo"]
   S6 -->|"Trượt"| X["Trượt"]

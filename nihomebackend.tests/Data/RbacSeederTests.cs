@@ -373,6 +373,27 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void LinkQuoteProject_GrantsSalesOnUpgradeAndKeepsRevocation()
+    {
+        RbacSeeder.Seed(_db);
+        var sale = _db.Roles.Single(role => role.Code == "SALE");
+        var oldPermission = _db.Permissions.Single(p => p.Module == "crm.quotes" && p.Action == "link-project");
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(grant => grant.PermissionId == oldPermission.Id));
+        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(grant => grant.PermissionId == oldPermission.Id));
+        _db.Permissions.Remove(oldPermission);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+        var upgradedPermission = _db.Permissions.Single(p => p.Module == "crm.quotes" && p.Action == "link-project");
+        var grants = _db.RolePermissions.Where(grant => grant.RoleId == sale.Id && grant.PermissionId == upgradedPermission.Id);
+        _db.RolePermissions.Remove(Assert.Single(grants));
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+        Assert.Empty(grants);
+    }
+
+    [Fact]
     public void HseView_ReachesAccountantOnceWhenFineApprovalIsDiscovered()
     {
         RbacSeeder.Seed(_db);

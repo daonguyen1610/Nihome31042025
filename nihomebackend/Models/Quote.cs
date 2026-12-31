@@ -1,11 +1,7 @@
 namespace NihomeBackend.Models;
 
 /// <summary>
-/// CRM Quote (báo giá trực tiếp) — a priced proposal against an existing
-/// <see cref="Opportunity"/>. Sits between Opportunity and Contract in the
-/// sales funnel. Supports two pricing methods: <see cref="QuoteMethod.UnitCost"/>
-/// (suất đầu tư: area × unit price) and <see cref="QuoteMethod.Boq"/>
-/// (bill of quantities: itemised lines).
+/// A customer quote priced from a file, unit cost or bill of quantities.
 /// </summary>
 public class Quote : IConcurrencyTracked, IReadOnlyWhenArchived
 {
@@ -19,13 +15,16 @@ public class Quote : IConcurrencyTracked, IReadOnlyWhenArchived
     /// <summary>Human-friendly code (e.g. QT-2026-0001) — unique, auto-generated on create.</summary>
     public string Code { get; set; } = string.Empty;
 
-    /// <summary>Owning opportunity — hard FK, quote cannot exist without it.</summary>
-    public int OpportunityId { get; set; }
-    public Opportunity Opportunity { get; set; } = null!;
+    public int CustomerId { get; set; }
+    public Customer Customer { get; set; } = null!;
+
+    public int? OpportunityId { get; set; }
+    public Opportunity? Opportunity { get; set; }
 
     /// <summary>Project context copied from the opportunity and validated server-side.</summary>
     public int? OperationalProjectId { get; set; }
     public OperationalProject? OperationalProject { get; set; }
+    public string? ProjectNameText { get; set; }
 
     /// <summary>Sales owner. Nullable while unassigned; SetNull on user delete.</summary>
     public int? OwnerUserId { get; set; }
@@ -74,7 +73,7 @@ public class Quote : IConcurrencyTracked, IReadOnlyWhenArchived
     public string ArchiveStatus => Status.ToString();
 
     /// <summary>Expiry timestamp; when passed and not terminal, quote surfaces as Expired.</summary>
-    public DateTime ValidUntil { get; set; } = DateTime.UtcNow.AddDays(30);
+    public DateTime? ValidUntil { get; set; } = DateTime.UtcNow.AddDays(30);
 
     /// <summary>How many days before <see cref="ValidUntil"/> the owner is reminded; 0 = on the day.</summary>
     public int ExpiryReminderDays { get; set; } = ReminderDefaults.DaysBefore;
@@ -167,6 +166,7 @@ public class QuoteApprovalLog
     public ApplicationUser? By { get; set; }
 
     public string? Note { get; set; }
+    public string? EvidenceJson { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
@@ -214,6 +214,7 @@ public enum QuoteMethod
 {
     UnitCost = 0,
     Boq = 1,
+    File = 2,
 }
 
 public enum QuoteRateSource
@@ -252,4 +253,6 @@ public enum QuoteWorkflowAction
     ApproveStep = 11,
     /// <summary>Sales took a waiting quote back because its approver can no longer decide it.</summary>
     WithdrawApproval = 12,
+    Reopen = 13,
+    LinkProject = 14,
 }

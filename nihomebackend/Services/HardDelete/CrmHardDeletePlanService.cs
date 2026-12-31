@@ -59,6 +59,9 @@ public sealed class CrmHardDeletePlanService(
         var opportunityRecords = await db.Opportunities.AsNoTracking()
             .Where(item => item.CustomerId == customerId).OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.Name }).ToListAsync(ct);
+        var quoteRecords = await db.Quotes.AsNoTracking()
+            .Where(item => item.CustomerId == customerId).OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.Code }).ToListAsync(ct);
         var tenderRecords = await db.Tenders.AsNoTracking()
             .Where(item => item.CustomerId == customerId).OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.Code, item.Name }).ToListAsync(ct);
@@ -126,12 +129,14 @@ public sealed class CrmHardDeletePlanService(
         var leads = leadIds.Select(Identifier).ToList();
         var projectDocuments = projectDocumentIds.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
         var opportunities = opportunityRecords.Select(item => Identifier(item.Id)).ToList();
+        var quotes = quoteRecords.Select(item => Identifier(item.Id)).ToList();
         var tenders = tenderRecords.Select(item => Identifier(item.Id)).ToList();
         var contracts = contractRecords.Select(item => Identifier(item.Id)).ToList();
         var designProjects = designProjectRecords.Select(item => Identifier(item.Id)).ToList();
         var operationalProjects = operationalProjectRecords.Select(item => Identifier(item.Id)).ToList();
         var opportunityLinks = opportunityRecords.Select(item => DetailLink(
             item.Name, $"/admin/opportunities/{item.Id}")).ToList();
+        var quoteLinks = quoteRecords.Select(item => DetailLink(item.Code, $"/admin/quotes/{item.Id}")).ToList();
         var tenderLinks = tenderRecords.Select(item => DetailLink(
             $"{item.Code} · {item.Name}", $"/admin/tenders/{item.Id}")).ToList();
         var contractLinks = contractRecords.Select(item => DetailLink(
@@ -154,6 +159,8 @@ public sealed class CrmHardDeletePlanService(
         AddImpact(impactItems, "customer.projectDocuments", projectDocuments, DeletionImpactActions.Unlink);
         AddImpact(impactItems, "customer.opportunities", opportunities, DeletionImpactActions.Block,
             $"/admin/opportunities?customerId={customerId}", opportunityLinks);
+        AddImpact(impactItems, "customer.quotes", quotes, DeletionImpactActions.Block,
+            $"/admin/quotes?customerId={customerId}", quoteLinks);
         AddImpact(impactItems, "customer.tenders", tenders, DeletionImpactActions.Block,
             $"/admin/tenders?customerId={customerId}", tenderLinks);
         AddImpact(impactItems, "customer.contracts", contracts, DeletionImpactActions.Block,
@@ -182,9 +189,11 @@ public sealed class CrmHardDeletePlanService(
             $"customer.operationalProjects:{string.Join(',', operationalProjects)}");
         if (reminders.Count > 0)
             tokenSource += $"|customer.followUpReminders:{string.Join(',', reminders)}";
+        if (quotes.Count > 0)
+            tokenSource += $"|customer.quotes:{string.Join(',', quotes)}";
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{EntityTypes.Customer}:{tokenSource}"))).ToLowerInvariant();
-        var blockerCount = fileBlockers.Count + opportunities.Count + tenders.Count +
+        var blockerCount = fileBlockers.Count + opportunities.Count + quotes.Count + tenders.Count +
             contracts.Count + designProjects.Count + operationalProjects.Count;
         var impact = new DeletionImpactResponse
         {
@@ -197,7 +206,7 @@ public sealed class CrmHardDeletePlanService(
             CanDelete = blockerCount == 0,
             TotalAffected = 1 + contacts.Count + activities.Count + reminders.Count + documentIdentifiers.Count +
                 localPaths.Count + fileBlockers.Count + translations.Count + leads.Count +
-                projectDocuments.Count + opportunities.Count + tenders.Count + contracts.Count +
+                projectDocuments.Count + opportunities.Count + quotes.Count + tenders.Count + contracts.Count +
                 designProjects.Count + operationalProjects.Count,
             Items = impactItems,
         };

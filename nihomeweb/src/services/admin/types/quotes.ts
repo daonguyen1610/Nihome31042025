@@ -1,5 +1,5 @@
 import type { RecordArchiveFields } from "../recordArchiveApi";
-export type QuoteMethod = "UnitCost" | "Boq";
+export type QuoteMethod = "UnitCost" | "Boq" | "File";
 
 /** The contract types a quote can have; the contract form is pre-filled with it. */
 export type QuoteType = "Design" | "Construction" | "DesignAndBuild";
@@ -59,6 +59,20 @@ export interface QuoteApprovalLogResponse {
   byUserName?: string;
   note?: string;
   createdAt: string;
+  submitLogId?: number | null;
+  evidence?: {
+    schemaVersion: number;
+    quoteVersion: number;
+    mainDocumentId?: number | null;
+    attachmentDocumentIds: number[];
+    subtotalBeforeTax: number;
+    grandTotal: number;
+    expectedCost?: number | null;
+    quoteType?: QuoteType | null;
+    submittedByUserId?: number | null;
+    submittedAt: string;
+    selectedApprovers: { step: number; userId: number }[];
+  } | null;
 }
 
 export interface QuoteVersionResponse {
@@ -98,7 +112,8 @@ export interface QuoteVersionResponse {
 export interface QuoteResponse extends RecordArchiveFields {
   id: number;
   code: string;
-  opportunityId: number;
+  opportunityId: number | null;
+  projectNameText?: string | null;
   operationalProjectId?: number | null;
   opportunityName?: string;
   customerId?: number;
@@ -139,7 +154,7 @@ export interface QuoteResponse extends RecordArchiveFields {
   grandTotal: number;
   grandTotalInWords: string;
   status: QuoteStatus;
-  validUntil: string;
+  validUntil: string | null;
   expiryReminderDays: number;
   isExpired: boolean;
   note?: string;
@@ -167,6 +182,8 @@ export interface QuoteResponse extends RecordArchiveFields {
 }
 
 export interface QuoteDocumentResponse {
+  isMain: boolean;
+  addedAfterApproval: boolean;
   id: number;
   quoteId: number;
   filePath: string;
@@ -180,9 +197,10 @@ export interface QuoteDocumentResponse {
 }
 
 export interface QuoteListItemResponse extends RecordArchiveFields {
+  operationalProjectId?: number | null;
   id: number;
   code: string;
-  opportunityId: number;
+  opportunityId: number | null;
   opportunityName?: string;
   customerName?: string;
   customerArchived?: boolean;
@@ -195,7 +213,7 @@ export interface QuoteListItemResponse extends RecordArchiveFields {
   currency: string;
   grandTotal: number;
   status: QuoteStatus;
-  validUntil: string;
+  validUntil: string | null;
   expiryReminderDays: number;
   isExpiringSoon: boolean;
   updatedAt: string;
@@ -222,19 +240,28 @@ export interface QuotePickerOption {
 }
 
 export interface QuoteCreationOptions {
+  warnings?: { code: string; field: string }[] | null;
   customers: QuotePickerOption[];
   projects: QuotePickerOption[];
   opportunities: {
     id: number;
     name: string;
-    projectId: number;
-    projectName: string;
-    projectCode: string;
+    projectId: number | null;
+    projectName: string | null;
+    projectCode: string | null;
   }[];
   customer?: QuotePickerOption | null;
   emptyReason?: "scope" | "gateRequired" | "projectRequired" | "noOpportunity" | null;
   blockers?: QuotePickerOption[] | null;
   canCreateOpportunity: boolean;
+}
+
+export interface CreateFileQuoteRequest {
+  customerId: number;
+  opportunityId?: number;
+  operationalProjectId?: number;
+  projectNameText?: string;
+  file: File;
 }
 
 export interface CreateQuoteRequest {
@@ -263,6 +290,8 @@ export interface CreateQuoteRequest {
 }
 
 export interface UpdateQuoteRequest {
+  subtotalBeforeTax?: number | null;
+  projectNameText?: string | null;
   rowVersion?: string;
   method?: QuoteMethod | null;
   type?: QuoteType | null;

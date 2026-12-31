@@ -105,7 +105,7 @@ public class CustomerService(
                     : upstreamContracts.Any(contract => contract.CustomerId == customer.Id &&
                         ContractStatuses.Closed.Contains(contract.Status))
                         ? CustomerGroup.Signed
-                        : db.Quotes.Any(quote => quote.Opportunity.CustomerId == customer.Id &&
+                        : db.Quotes.Any(quote => quote.CustomerId == customer.Id &&
                             quote.ArchivedAt == null &&
                             (quote.Status == QuoteStatus.Approved || quote.Status == QuoteStatus.SentToCustomer ||
                                 quote.Status == QuoteStatus.CustomerApproved || quote.Status == QuoteStatus.Rejected ||
@@ -430,6 +430,7 @@ public class CustomerService(
             var canReadAll = item.Key switch
             {
                 "customer.opportunities" => codes.Contains("crm.opportunities.view") && codes.Contains("crm.opportunities.view.all"),
+                "customer.quotes" => codes.Contains("crm.quotes.view") && codes.Contains("crm.quotes.view.all"),
                 "customer.tenders" => codes.Contains("crm.tenders.view"),
                 "customer.contracts" => codes.Contains("crm.contracts.view") && codes.Contains("crm.contracts.view.upstream.all")
                     && codes.Contains("crm.contracts.view.downstream.all"),

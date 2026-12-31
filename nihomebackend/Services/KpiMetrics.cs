@@ -193,7 +193,7 @@ public static class KpiMetrics
         var quotes = await x.Db.Quotes.AsNoTracking()
             .Where(item => item.OwnerUserId == x.UserId && item.ClosedAt >= x.From && item.ClosedAt < x.To &&
                 (item.Status == QuoteStatus.CustomerApproved || item.Status == QuoteStatus.Rejected))
-            .Select(item => new KpiRecord(nameof(Quote), item.Id, item.Code, item.Opportunity.Name,
+            .Select(item => new KpiRecord(nameof(Quote), item.Id, item.Code, item.Opportunity != null ? item.Opportunity.Name : item.Customer.Name,
                 item.Status == QuoteStatus.CustomerApproved ? 1m : 0m, 1m))
             .ToListAsync(x.Ct);
         return new([.. tenders, .. quotes]);

@@ -39,7 +39,11 @@ public static class ServiceCollectionExtensions
 
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(options =>
-            options.OperationFilter<IdempotencyHeaderOperationFilter>());
+        {
+            options.ResolveConflictingActions(QuoteCreationOperationFilter.ResolveConflict);
+            options.OperationFilter<IdempotencyHeaderOperationFilter>();
+            options.OperationFilter<QuoteCreationOperationFilter>();
+        });
 
         return services;
     }
@@ -230,7 +234,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILegacyProjectTeamSyncService, LegacyProjectTeamSyncService>();
         services.AddScoped<IProjectTeamService, ProjectTeamService>();
         services.AddScoped<IDepartmentWorkPackageService, DepartmentWorkPackageService>();
-        services.AddScoped<ITenderPlanningService, TenderPlanningService>();
         services.AddScoped<IVariationOrderService, VariationOrderService>();
         services.AddScoped<IVariationOrderConfirmationService, VariationOrderConfirmationService>();
         services.AddScoped<IScheduleExtensionService, ScheduleExtensionService>();

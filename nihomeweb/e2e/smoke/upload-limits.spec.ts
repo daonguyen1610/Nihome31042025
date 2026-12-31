@@ -135,7 +135,7 @@ test("tender and capability upload limits set in Settings stop wrong files befor
     await expect(page.getByText(/“ban-ve-hien-trang\.dwg” chưa được nhận/).first()).toBeVisible();
 
     // A tender checklist item's upload follows the same limit.
-    await page.getByRole("tab", { name: /Checklist hồ sơ|Bid checklist/i }).click();
+    await page.getByRole("tab", { name: /Kế hoạch đấu thầu|Tender plan/i }).click();
     const chooser = page.waitForEvent("filechooser");
     await page.locator('[data-testid^="tender-checklist-upload-"]:visible').first().click();
     await (await chooser).setFiles(TWO_MB_PDF("du-toan-du-thau.pdf"));

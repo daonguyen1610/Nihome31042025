@@ -85,7 +85,8 @@ test("quote creation starts with the customer and directs the selected project's
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/admin/quotes", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Báo giá mới", exact: true }).click();
+    await page.getByRole("button", { name: "Tải báo giá lên", exact: true }).click();
+    await page.getByRole("button", { name: "Lập từ suất đầu tư hoặc BOQ", exact: true }).click();
 
     const opportunity = page.getByTestId("quote-create-opportunity");
     await expect(opportunity).toBeDisabled();

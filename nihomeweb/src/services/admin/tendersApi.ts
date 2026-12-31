@@ -1,3 +1,4 @@
+import type { MasterDataOption } from "./types/leads";
 import api from "@/lib/api";
 import { withIdempotencyKey } from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
@@ -19,7 +20,6 @@ import type {
   TenderStatisticsParams,
   TenderStatisticsResponse,
   TenderAssigneeOptionResponse,
-  TenderBidPlanLeadOptions,
   TenderListParams,
   TenderListResponse,
   TenderResponse,
@@ -106,10 +106,10 @@ export const tendersApi = {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
+  listTenderPlanSections: (lang: string) =>
+    api.get<MasterDataOption[]>("/tenders/plan-sections", { params: { lang } }),
   listTenderAssigneeOptions: () =>
     api.get<TenderAssigneeOptionResponse[]>("/tenders/assignee-options"),
-  listBidPlanLeadOptions: () =>
-    api.get<TenderBidPlanLeadOptions[]>("/tenders/bid-plan-lead-options"),
   createTender: (body: CreateTenderRequest) => api.post<TenderResponse>("/tenders", body),
   updateTender: (id: number, body: UpdateTenderRequest) =>
     api.put<TenderResponse>(`/tenders/${id}`, body),
@@ -121,26 +121,45 @@ export const tendersApi = {
     tenderId: number,
     itemId: number,
     body: UpdateTenderChecklistItemRequest,
-  ) => api.patch<TenderResponse>(`/tenders/${tenderId}/checklist/${itemId}`, body),
-  createTenderChecklistItem: (tenderId: number, body: CreateTenderChecklistItemRequest) =>
-    api.post<TenderResponse>(`/tenders/${tenderId}/checklist`, body),
-  deleteTenderChecklistItem: (tenderId: number, itemId: number) =>
-    api.delete<TenderResponse>(`/tenders/${tenderId}/checklist/${itemId}`),
-  uploadTenderChecklistFile: (tenderId: number, itemId: number, file: File) => {
+    version: string,
+  ) =>
+    api.patch<TenderResponse>(
+      `/tenders/${tenderId}/checklist/${itemId}`,
+      body,
+      withIfMatch(version),
+    ),
+  createTenderChecklistItem: (
+    tenderId: number,
+    body: CreateTenderChecklistItemRequest,
+    version: string,
+  ) => api.post<TenderResponse>(`/tenders/${tenderId}/checklist`, body, withIfMatch(version)),
+  deleteTenderChecklistItem: (tenderId: number, itemId: number, version: string) =>
+    api.delete<TenderResponse>(`/tenders/${tenderId}/checklist/${itemId}`, withIfMatch(version)),
+  uploadTenderChecklistFile: (tenderId: number, itemId: number, file: File, version: string) => {
     const form = new FormData();
     form.append("file", file);
     return api.post<TenderResponse>(`/tenders/${tenderId}/checklist/${itemId}/upload`, form, {
-      headers: { "Content-Type": "multipart/form-data" },
+      headers: { "Content-Type": "multipart/form-data", ...withIfMatch(version).headers },
     });
   },
   getTenderChecklistFileContent: (tenderId: number, itemId: number) =>
     api.get<Blob>(`/tenders/${tenderId}/checklist/${itemId}/content`, {
       responseType: "blob",
     }),
+  getTenderInvitationDocumentContent: (tenderId: number, documentId: number) =>
+    api.get<Blob>(`/tenders/${tenderId}/invitation-documents/${documentId}/content`, {
+      responseType: "blob",
+    }),
   attachTenderChecklistFromLibrary: (
     tenderId: number,
     body: AttachTenderChecklistFromLibraryRequest,
-  ) => api.post<TenderResponse>(`/tenders/${tenderId}/checklist/attach-from-library`, body),
+    version: string,
+  ) =>
+    api.post<TenderResponse>(
+      `/tenders/${tenderId}/checklist/attach-from-library`,
+      body,
+      withIfMatch(version),
+    ),
   markTenderWon: (tenderId: number, body: MarkTenderWonRequest) =>
     api.post<TenderResponse>(`/tenders/${tenderId}/mark-won`, body),
   markTenderLost: (tenderId: number, body: MarkTenderLostRequest) =>

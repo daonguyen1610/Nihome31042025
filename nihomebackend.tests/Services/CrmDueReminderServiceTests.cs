@@ -214,18 +214,24 @@ public sealed class CrmDueReminderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task TenderDeadlines_FallBackToInvitationReceiverWhenPreparerLeft()
+    public async Task TenderDeadlines_FallBackToCreatorAndSkipMissingDeadline()
     {
         var receiver = User("0911777002", active: true);
+        var creator = User("0911777006", active: true);
         var formerPreparer = User("0911777003", active: false);
-        var customer = Customer("Showroom Thành Đạt", CustomerRelationshipStatus.Prospect, receiver);
-        var tender = Tender("TD-TD-01", "Showroom Quận 3", customer, formerPreparer, receiver, LocalMorningUtc(1), 3);
+        var customer = Customer("Test customer", CustomerRelationshipStatus.Prospect, creator);
+        var tender = Tender("TD-TD-01", "Due tender", customer, formerPreparer, receiver, LocalMorningUtc(1), 3);
+        tender.CreatedByUserId = creator.Id;
+        var noDeadline = Tender("TD-TD-02", "Undated tender", customer, creator, receiver, LocalMorningUtc(1), 3);
+        noDeadline.SubmissionDeadline = null;
+        await db.SaveChangesAsync();
 
         await service.NotifyTenderDeadlinesAsync(Zone, CancellationToken.None);
 
         notifications.Verify(item => item.NotifyFromTemplateAsync(
-            receiver.Id, CrmDueReminderService.TenderTemplateCode, It.IsAny<IDictionary<string, string>>(),
+            creator.Id, CrmDueReminderService.TenderTemplateCode, It.IsAny<IDictionary<string, string>>(),
             "Tender", tender.Id, It.IsAny<string>(), "vi"), Times.Once);
+        notifications.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -339,12 +345,17 @@ public sealed class CrmDueReminderServiceTests : IDisposable
 
     private Quote Quote(string code, ApplicationUser owner, QuoteStatus status, DateTime validUntilUtc, int reminderDays)
     {
-        if (!db.Opportunities.Any(x => x.Id == 1))
-            db.Opportunities.Add(new Opportunity { Id = 1, Name = "Nhà xưởng", Customer = new Customer { Name = "Khách nhận báo giá" } });
+        var opportunity = db.Opportunities.Include(item => item.Customer).SingleOrDefault(item => item.Id == 1);
+        if (opportunity is null)
+        {
+            opportunity = new Opportunity { Id = 1, Name = "Nhà xưởng", Customer = new Customer { Name = "Khách nhận báo giá" } };
+            db.Opportunities.Add(opportunity);
+        }
         var quote = new Quote
         {
             Code = code,
-            OpportunityId = 1,
+            Opportunity = opportunity,
+            Customer = opportunity.Customer,
             OwnerUserId = owner.Id,
             Status = status,
             ValidUntil = validUntilUtc,

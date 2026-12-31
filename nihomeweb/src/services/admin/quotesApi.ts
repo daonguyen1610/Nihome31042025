@@ -1,10 +1,11 @@
-import api, { withIdempotencyKey } from "@/lib/api";
+import api, { newIdempotencyKey, withIdempotencyKey } from "@/lib/api";
 import type {
   QuoteListParams,
   QuoteListResponse,
   QuoteResponse,
   QuoteVersionsResponse,
   CreateQuoteRequest,
+  CreateFileQuoteRequest,
   QuoteCreationOptions,
   UpdateQuoteRequest,
   QuoteApprovalChainStep,
@@ -55,12 +56,29 @@ export const quotesApi = {
     api.put<{ percent: number | null }>("/site-settings/quote-margin-threshold", { percent }),
   createQuote: (body: CreateQuoteRequest, key?: string) =>
     api.post<QuoteResponse>("/quotes", body, withIdempotencyKey(key)),
+  createFileQuote: (body: CreateFileQuoteRequest, key: string) => {
+    const form = new FormData();
+    form.set("customerId", String(body.customerId));
+    form.set("file", body.file);
+    if (body.opportunityId) form.set("opportunityId", String(body.opportunityId));
+    if (body.operationalProjectId)
+      form.set("operationalProjectId", String(body.operationalProjectId));
+    if (body.projectNameText) form.set("projectNameText", body.projectNameText);
+    return api.post<QuoteResponse>("/quotes", form, withIdempotencyKey(key));
+  },
   getQuoteCreationOptions: (params: {
     search?: string;
+    method?: "File";
     customerId?: number;
     projectId?: number;
     opportunityId?: number;
   }) => api.get<QuoteCreationOptions>("/quotes/creation-options", { params }),
+  linkQuoteProject: (id: number, operationalProjectId: number, rowVersion: string) =>
+    api.post<QuoteResponse>(
+      `/quotes/${id}/link-project`,
+      { operationalProjectId, rowVersion },
+      withIdempotencyKey(newIdempotencyKey()),
+    ),
   updateQuote: (id: number, body: UpdateQuoteRequest) =>
     api.put<QuoteResponse>(`/quotes/${id}`, body),
   getQuoteApprovalChain: (id: number) =>
@@ -83,8 +101,6 @@ export const quotesApi = {
     api.get<QuoteEmailPreviewResponse>(`/quotes/${id}/email-preview`),
   sendQuoteToCustomer: (id: number, body: SendQuoteEmailRequest) =>
     api.post<QuoteResponse>(`/quotes/${id}/send`, body),
-  markQuoteCustomerApproved: (id: number, body: QuoteWorkflowRequest = {}) =>
-    api.post<QuoteResponse>(`/quotes/${id}/customer-approve`, body),
   markQuoteCustomerRejected: (id: number, body: QuoteWorkflowRequest = {}) =>
     api.post<QuoteResponse>(`/quotes/${id}/customer-reject`, body),
   cancelQuote: (id: number, body: QuoteWorkflowRequest = {}) =>
@@ -96,14 +112,25 @@ export const quotesApi = {
     api.get<Blob>(`/quotes/${id}/documents/${documentId}/content`, {
       responseType: "blob",
     }),
-  uploadQuoteDocument: (id: number, file: File, label?: string) => {
+  uploadQuoteDocument: (
+    id: number,
+    file: File,
+    label?: string,
+    isMain = false,
+    rowVersion?: string,
+  ) => {
     const formData = new FormData();
     formData.append("file", file);
     if (label?.trim()) formData.append("label", label.trim());
-    return api.post<QuoteDocumentResponse>(`/quotes/${id}/documents`, formData);
+    if (isMain) formData.append("isMain", "true");
+    return api.post<QuoteDocumentResponse>(`/quotes/${id}/documents`, formData, {
+      headers: rowVersion ? { "If-Match": `"${rowVersion}"` } : {},
+    });
   },
-  deleteQuoteDocument: (id: number, documentId: number) =>
-    api.delete(`/quotes/${id}/documents/${documentId}`),
+  deleteQuoteDocument: (id: number, documentId: number, rowVersion?: string) =>
+    api.delete(`/quotes/${id}/documents/${documentId}`, {
+      headers: rowVersion ? { "If-Match": `"${rowVersion}"` } : {},
+    }),
   listMaterialRateCatalogs: (
     search?: string,
     includeInactive = false,

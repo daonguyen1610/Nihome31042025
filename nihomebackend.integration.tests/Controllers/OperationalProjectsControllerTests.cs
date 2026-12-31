@@ -30,6 +30,8 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             {
                 Code = $"QT-PROJECT-{Guid.NewGuid():N}",
                 Opportunity = opportunity,
+                Customer = opportunity.Customer,
+                CustomerId = opportunity.CustomerId,
                 OperationalProjectId = projectId,
                 Status = QuoteStatus.Approved,
             };
@@ -2020,6 +2022,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
                 Code = $"QT-{Guid.NewGuid():N}"[..15],
                 OperationalProject = project,
                 GrandTotal = 2500m,
+                CustomerId = customerId,
                 Opportunity = new Opportunity
                 {
                     Name = "Project opportunity",

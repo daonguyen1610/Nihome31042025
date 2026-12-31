@@ -35,7 +35,6 @@ public class TenderService(
     IPermissionService permissions) : ITenderService
 {
     private const int MaxPageSize = 100;
-    private const int DeadlineImminentDays = 3;
     private const int MaxCodeAttempts = 3;
     private const string ChecklistTemplateCategory = "tender_checklist_default";
 
@@ -148,7 +147,7 @@ public class TenderService(
         // Spec NIH-95: default sort SubmissionDeadline ASC so soon-to-expire
         // rows surface first.
         var rows = await q
-            .OrderBy(t => t.SubmissionDeadline)
+            .OrderBy(t => t.SubmissionDeadline == null).ThenBy(t => t.SubmissionDeadline)
             .ThenByDescending(t => t.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -186,7 +185,7 @@ public class TenderService(
                 PreparerName = r.Tender.Preparer?.FullName,
                 Status = r.Tender.Status.ToString(),
                 ChecklistCompletionPercent = ComputePercent(r.DoneCount, r.TotalCount),
-                IsDeadlineImminent = IsDeadlineImminent(r.Tender.Status, r.Tender.SubmissionDeadline, now)
+                IsDeadlineImminent = IsDeadlineImminent(r.Tender.Status, r.Tender.SubmissionDeadline, r.Tender.DeadlineReminderDays, now)
                     && ComputePercent(r.DoneCount, r.TotalCount) < 100,
                 UpdatedAt = r.Tender.UpdatedAt,
             }).ToList(),
@@ -237,12 +236,7 @@ public class TenderService(
 
     public async Task<IReadOnlyList<TenderAssigneeOptionResponse>> ListAssigneeOptionsAsync(
         CancellationToken ct = default) =>
-        await db.Users.AsNoTracking()
-            .Where(user => user.IsActive &&
-                user.RoleEntity != null && user.RoleEntity.IsActive &&
-                user.RoleEntity.RolePermissions.Any(grant =>
-                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
-                    grant.Permission.Module == "crm.tenders" && grant.Permission.Action == "manage"))
+        await (await ChecklistAssigneesAsync(ct))
             .OrderBy(user => user.FullName)
             .ThenBy(user => user.Id)
             .Select(user => new TenderAssigneeOptionResponse
@@ -261,39 +255,15 @@ public class TenderService(
 
     public async Task<TenderResponse> CreateAsync(CreateTenderRequest request, int callerUserId, CancellationToken ct = default)
     {
-        var name = (request.Name ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new TenderOperationException("Tên gói thầu là bắt buộc.");
-        }
-
+        var name = ValidateTenderName(request.Name);
+        await ValidateSubmissionDatesAsync(request.InvitationReceivedAt, request.OpeningDate, request.SubmissionDeadline, ct);
         if (request.SubmissionDeadline <= DateTime.UtcNow)
-        {
             throw new TenderOperationException("Deadline nộp phải lớn hơn hiện tại.");
-        }
-
-        ValidateInvitation(request.InvitationReceivedAt, request.SubmissionDeadline);
-        var invitationSource = TrimOrNull(request.InvitationSource)
-            ?? throw new TenderOperationException("Nguồn nhận hồ sơ mời thầu là bắt buộc, ví dụ: Cổng đấu thầu quốc gia.");
 
         var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == request.CustomerId, ct)
             ?? throw new TenderOperationException($"Khách hàng #{request.CustomerId} không tồn tại.");
-        if (!request.OperationalProjectId.HasValue)
-            throw new TenderOperationException("Gói thầu phải gắn với Dự án đã có.");
+        CustomerArchivePolicy.EnsureCustomerActive(customer.ArchivedAt != null);
         await ValidateTenderProjectAsync(request.OperationalProjectId, customer.Id, ct);
-
-        if (request.PreparerUserId.HasValue &&
-            !await db.Users.AnyAsync(u => u.Id == request.PreparerUserId.Value, ct))
-        {
-            throw new TenderOperationException($"Người phụ trách #{request.PreparerUserId} không tồn tại.");
-        }
-
-        var preparerUserId = request.PreparerUserId
-            ?? throw new TenderOperationException("Hãy chọn người phụ trách gói thầu.");
-        var invitationReceivedByUserId = request.InvitationReceivedByUserId
-            ?? throw new TenderOperationException("Hãy chọn người tiếp nhận HSMT.");
-        if (!await db.Users.AnyAsync(user => user.Id == invitationReceivedByUserId && user.IsActive, ct))
-            throw new TenderOperationException($"Người tiếp nhận HSMT #{invitationReceivedByUserId} không tồn tại hoặc đã ngừng hoạt động.");
 
         var codePrefix = $"TD-{await DisplaySettings.YearAsync(db, ct)}-";
         var entity = new Tender
@@ -304,14 +274,7 @@ public class TenderService(
             OperationalProjectId = request.OperationalProjectId,
             OpeningDate = request.OpeningDate,
             InvitationReceivedAt = request.InvitationReceivedAt,
-            InvitationReference = TrimOrNull(request.InvitationReference),
-            InvitationSource = invitationSource,
-            InvitationReceivedByUserId = invitationReceivedByUserId,
-            InvitationPortalUrl = ValidateOptionalHttpUrl(request.InvitationPortalUrl),
             SubmissionDeadline = request.SubmissionDeadline,
-            DeadlineReminderDays = request.DeadlineReminderDays ?? ReminderDefaults.DaysBefore,
-            PreparerUserId = preparerUserId,
-            InfoSource = TrimOrNull(request.InfoSource),
             Note = TrimOrNull(request.Note),
             Status = TenderStatus.Preparing,
             CreatedByUserId = callerUserId,
@@ -359,62 +322,48 @@ public class TenderService(
         if (entity is null) return null;
 
         GuardNotTerminal(entity, "chỉnh sửa");
+        CrmConcurrency.Apply(db, entity, request.RowVersion);
 
-        if (request.SubmissionDeadline <= DateTime.UtcNow && entity.Status == TenderStatus.Preparing)
-        {
-            throw new TenderOperationException("Deadline nộp phải lớn hơn hiện tại.");
-        }
-        if (entity.Status == TenderStatus.Preparing)
-            ValidateInvitation(request.InvitationReceivedAt ?? entity.InvitationReceivedAt, request.SubmissionDeadline);
-
-        if (request.PreparerUserId.HasValue &&
-            !await db.Users.AnyAsync(u => u.Id == request.PreparerUserId.Value, ct))
-        {
-            throw new TenderOperationException($"Người phụ trách #{request.PreparerUserId} không tồn tại.");
-        }
-        var customerId = entity.CustomerId;
-        await ValidateTenderProjectAsync(request.OperationalProjectId, customerId, ct);
-
-        // Per NIH-96 AC: only Deadline / Preparer / Note (+ derived Note) may
-        // change while Status = Preparing; other statuses accept Note only.
         var previousPreparerId = entity.PreparerUserId;
         if (entity.Status == TenderStatus.Preparing)
         {
-            var name = (request.Name ?? string.Empty).Trim();
-            if (name.Length == 0)
-                throw new TenderOperationException("Tên gói thầu là bắt buộc, ví dụ: Gói thầu xây dựng nhà máy A.");
-            entity.Name = name;
-            entity.OpeningDate = request.OpeningDate;
-            if (request.InvitationReceivedAt.HasValue)
-                entity.InvitationReceivedAt = request.InvitationReceivedAt;
-            if (request.InvitationReference is not null)
-                entity.InvitationReference = TrimOrNull(request.InvitationReference);
-            if (request.InvitationSource is not null)
-                entity.InvitationSource = TrimOrNull(request.InvitationSource)
-                    ?? throw new TenderOperationException("Nguồn nhận hồ sơ mời thầu là bắt buộc.");
-            if (request.InvitationReceivedByUserId.HasValue)
+            var deadline = request.IsSpecified(nameof(request.SubmissionDeadline)) ? request.SubmissionDeadline : entity.SubmissionDeadline;
+            var received = request.IsSpecified(nameof(request.InvitationReceivedAt)) ? request.InvitationReceivedAt : entity.InvitationReceivedAt;
+            var opening = request.IsSpecified(nameof(request.OpeningDate)) ? request.OpeningDate : entity.OpeningDate;
+            if (deadline is null && entity.SubmissionDeadline.HasValue)
+                throw new TenderOperationException("TENDER_SUBMISSION_DEADLINE_CANNOT_CLEAR",
+                    "TENDER_SUBMISSION_DEADLINE_CANNOT_CLEAR", "submissionDeadline");
+            if (deadline != entity.SubmissionDeadline && deadline <= DateTime.UtcNow)
+                throw new TenderOperationException("Deadline nộp phải lớn hơn hiện tại.");
+            if (deadline != entity.SubmissionDeadline || received != entity.InvitationReceivedAt || opening != entity.OpeningDate)
+                await ValidateSubmissionDatesAsync(received, opening, deadline, ct);
+
+            if (request.IsSpecified(nameof(request.Name)))
+                entity.Name = ValidateTenderName(request.Name);
+            if (request.IsSpecified(nameof(request.OperationalProjectId)))
             {
-                if (!await db.Users.AnyAsync(user => user.Id == request.InvitationReceivedByUserId && user.IsActive, ct))
-                    throw new TenderOperationException($"Người tiếp nhận HSMT #{request.InvitationReceivedByUserId} không tồn tại hoặc đã ngừng hoạt động.");
-                entity.InvitationReceivedByUserId = request.InvitationReceivedByUserId.Value;
-            }
-            if (request.InvitationPortalUrl is not null)
-                entity.InvitationPortalUrl = ValidateOptionalHttpUrl(request.InvitationPortalUrl);
-            entity.SubmissionDeadline = request.SubmissionDeadline;
-            if (request.DeadlineReminderDays.HasValue) entity.DeadlineReminderDays = request.DeadlineReminderDays.Value;
-            entity.PreparerUserId = request.PreparerUserId;
-            entity.InfoSource = TrimOrNull(request.InfoSource);
-            // An omitted field must not unlink the shared project: submission and
-            // the Finance – Accounting dossier review both depend on the link, and
-            // older clients do not send it on every save.
-            if (request.OperationalProjectId is > 0)
+                await ValidateTenderProjectAsync(request.OperationalProjectId, entity.CustomerId, ct);
                 entity.OperationalProjectId = request.OperationalProjectId;
+            }
+            if (request.IsSpecified(nameof(request.PreparerUserId)))
+            {
+                if (request.PreparerUserId is int preparer &&
+                    !await db.Users.AnyAsync(user => user.Id == preparer && user.IsActive, ct))
+                    throw new TenderOperationException($"Người phụ trách #{preparer} không tồn tại hoặc đã ngừng hoạt động.");
+                entity.PreparerUserId = request.PreparerUserId;
+            }
+            entity.OpeningDate = opening;
+            entity.InvitationReceivedAt = received;
+            entity.SubmissionDeadline = deadline;
+            if (request.IsSpecified(nameof(request.DeadlineReminderDays)))
+                entity.DeadlineReminderDays = request.DeadlineReminderDays ?? ReminderDefaults.DaysBefore;
         }
-        entity.Note = TrimOrNull(request.Note);
+        if (request.IsSpecified(nameof(request.Note)))
+            entity.Note = TrimOrNull(request.Note);
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
 
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
 
         if (entity.Status == TenderStatus.Preparing
             && entity.PreparerUserId != previousPreparerId
@@ -480,13 +429,36 @@ public class TenderService(
     // ------------------------------ NIH-97 Detail-page workflow ------------------------------
 
     public async Task<TenderResponse?> UpdateChecklistItemAsync(int tenderId, int itemId,
-        UpdateTenderChecklistItemRequest request, int callerUserId, CancellationToken ct = default)
+        UpdateTenderChecklistItemRequest request, int callerUserId, CancellationToken ct = default, string? rowVersion = null)
     {
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
+        var tender = await ArchivedRecordGuard.Locked<Tender>(db).SingleOrDefaultAsync(row => row.Id == tenderId, ct);
+        if (tender is null) return null;
+        GuardChecklistMutable(tender);
+        CheckChecklistVersion(tender, rowVersion);
         var item = await db.TenderChecklistItems
-            .Include(i => i.Tender)
+            .Include(i => i.Tender).Include(i => i.CurrentEvidence)
             .FirstOrDefaultAsync(i => i.Id == itemId && i.TenderId == tenderId, ct);
         if (item is null) return null;
         GuardChecklistMutable(item.Tender);
+        var progressOnly = !request.SectionCodeSpecified && !request.NoteSpecified && !request.IsRequired.HasValue &&
+            !request.OwnerUserId.HasValue && !request.ClearOwner && !request.InternalDeadline.HasValue &&
+            !request.ClearInternalDeadline && !request.WorkTaskId.HasValue && !request.ClearWorkTask &&
+            request.NotApplicableReason is null && Enum.TryParse<TenderChecklistItemStatus>(request.Status, true, out var progress) &&
+            progress is TenderChecklistItemStatus.Preparing or TenderChecklistItemStatus.Done;
+        await EnsureChecklistWriteAsync(item, callerUserId, progressOnly, ct);
+        ApplyChecklistGate(tender, item.IsRequired || request.IsRequired == true, "update", [item.Id], callerUserId);
+
+
+        if (request.SectionCodeSpecified)
+        {
+            var sectionCode = MasterDataOption.NormalizeCode(MasterDataOption.TenderPlanSectionCategory, request.SectionCode);
+            if (sectionCode != item.SectionCode)
+                item.SectionCode = await GetActivePlanSectionAsync(sectionCode, ct);
+        }
+        if (request.NoteSpecified)
+            item.Note = TrimOrNull(request.Note);
 
         if (request.IsRequired.HasValue)
         {
@@ -500,11 +472,11 @@ public class TenderService(
 
         if (!string.IsNullOrWhiteSpace(request.Status))
         {
-            if (!Enum.TryParse<TenderChecklistItemStatus>(request.Status, ignoreCase: true, out var next))
+            if (!Enum.TryParse<TenderChecklistItemStatus>(request.Status, ignoreCase: true, out var next) || !Enum.IsDefined(next))
             {
                 throw new TenderOperationException($"Trạng thái checklist '{request.Status}' không hợp lệ.");
             }
-            if (next is TenderChecklistItemStatus.Done or TenderChecklistItemStatus.Submitted)
+            if (item.IsRequired && next is TenderChecklistItemStatus.Done or TenderChecklistItemStatus.Submitted)
             {
                 EnsureChecklistEvidence(item);
             }
@@ -512,8 +484,8 @@ public class TenderService(
             {
                 if (!item.CompletedAt.HasValue || !item.CompletedByUserId.HasValue)
                     throw new TenderOperationException("Hồ sơ phải được người phụ trách hoàn thành trước khi xác nhận độc lập.");
-                if (item.CompletedByUserId == callerUserId)
-                    throw new TenderOperationException("Người hoàn thành hồ sơ không được tự xác nhận hồ sơ của chính mình.");
+                if (item.CompletedByUserId == callerUserId || item.CurrentEvidence?.CreatedByUserId == callerUserId)
+                    throw new TenderOperationException("TENDER_CHECKLIST_SELF_VERIFY", "TENDER_CHECKLIST_SELF_VERIFY", "status");
             }
             if (next == TenderChecklistItemStatus.NotApplicable)
             {
@@ -541,6 +513,8 @@ public class TenderService(
             }
             else
             {
+                item.CompletedAt = null;
+                item.CompletedByUserId = null;
                 item.VerifiedAt = null;
                 item.VerifiedByUserId = null;
                 if (next != TenderChecklistItemStatus.NotApplicable)
@@ -555,17 +529,7 @@ public class TenderService(
         }
         else if (request.OwnerUserId.HasValue)
         {
-            var isEligibleAssignee = await db.Users.AnyAsync(user =>
-                user.Id == request.OwnerUserId.Value && user.IsActive &&
-                user.RoleEntity != null && user.RoleEntity.IsActive &&
-                user.RoleEntity.RolePermissions.Any(grant =>
-                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
-                    grant.Permission.Module == "crm.tenders" && grant.Permission.Action == "manage"), ct);
-            if (!isEligibleAssignee)
-            {
-                throw new TenderOperationException(
-                    $"Người phụ trách #{request.OwnerUserId} không hoạt động hoặc không có quyền quản lý gói thầu.");
-            }
+            await EnsureEligibleChecklistAssigneeAsync(request.OwnerUserId.Value, ct);
             item.OwnerUserId = request.OwnerUserId.Value;
         }
 
@@ -580,7 +544,8 @@ public class TenderService(
             {
                 throw new TenderOperationException("Deadline nội bộ không được trước ngày hiện tại.");
             }
-            if (deadline.Date > DisplaySettings.DateIn(item.Tender.SubmissionDeadline, await DisplaySettings.ZoneAsync(db, ct)))
+            if (item.Tender.SubmissionDeadline is DateTime submissionDeadline &&
+                deadline.Date > DisplaySettings.DateIn(submissionDeadline, await DisplaySettings.ZoneAsync(db, ct)))
             {
                 throw new TenderOperationException("Deadline nội bộ không được sau deadline nộp thầu.");
             }
@@ -608,11 +573,11 @@ public class TenderService(
 
         // Bump parent tender's UpdatedAt so list views + optimistic-UI
         // detect the change without a targeted reload.
-        var tender = item.Tender;
         tender.UpdatedAt = now;
         tender.UpdatedByUserId = callerUserId;
 
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
 
         if (item.OwnerUserId.HasValue && item.OwnerUserId != previousOwnerUserId)
         {
@@ -624,23 +589,40 @@ public class TenderService(
         return await GetAsync(tenderId, ct);
     }
 
-    public async Task<TenderResponse?> CreateChecklistItemAsync(int tenderId,
-        CreateTenderChecklistItemRequest request, int callerUserId, CancellationToken ct = default)
+    private async Task<string> GetActivePlanSectionAsync(string? value, CancellationToken ct)
     {
-        var tender = await db.Tenders.FirstOrDefaultAsync(item => item.Id == tenderId, ct);
+        var code = MasterDataOption.NormalizeCode(MasterDataOption.TenderPlanSectionCategory, value);
+        if (code.Length == 0 || !await db.MasterDataOptions.AnyAsync(option =>
+                option.Category == MasterDataOption.TenderPlanSectionCategory && option.Code == code && option.IsActive, ct))
+            throw new TenderOperationException("TENDER_PLAN_SECTION_INVALID", "TENDER_PLAN_SECTION_INVALID", "sectionCode");
+        return code;
+    }
+
+    public async Task<TenderResponse?> CreateChecklistItemAsync(int tenderId,
+        CreateTenderChecklistItemRequest request, int callerUserId, CancellationToken ct = default, string? rowVersion = null)
+    {
+        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)
+            : null;
+        var tender = await ArchivedRecordGuard.Locked<Tender>(db).FirstOrDefaultAsync(item => item.Id == tenderId, ct);
         if (tender is null) return null;
         GuardChecklistMutable(tender);
+        CheckChecklistVersion(tender, rowVersion);
+        EnsureChecklistGate(tender, request.IsRequired);
 
+        var sectionCode = await GetActivePlanSectionAsync(request.SectionCode, ct);
         var title = (request.Title ?? string.Empty).Trim();
         if (title.Length == 0)
             throw new TenderOperationException("Tên hồ sơ là bắt buộc, ví dụ: Bản vẽ dự thầu kiến trúc.");
         if (await db.TenderChecklistItems.AnyAsync(item => item.TenderId == tenderId && item.Title == title, ct))
             throw new TenderOperationException($"Gói thầu đã có mục hồ sơ '{title}'.");
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        ValidateChecklistDeadline(request.InternalDeadline, DisplaySettings.DateIn(tender.SubmissionDeadline, zone), DisplaySettings.TodayIn(zone));
+        ValidateChecklistDeadline(request.InternalDeadline,
+            tender.SubmissionDeadline is DateTime deadline ? DisplaySettings.DateIn(deadline, zone) : null,
+            DisplaySettings.TodayIn(zone));
         if (request.OwnerUserId.HasValue)
             await EnsureEligibleChecklistAssigneeAsync(request.OwnerUserId.Value, ct);
-        if (!Enum.TryParse<TenderDocumentKind>(request.DocumentKind, true, out var documentKind))
+        if (!Enum.TryParse<TenderDocumentKind>(request.DocumentKind, true, out var documentKind) || !Enum.IsDefined(documentKind))
             throw new TenderOperationException($"Loại hồ sơ '{request.DocumentKind}' không hợp lệ.");
         if (request.WorkTaskId.HasValue && !await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(task =>
                 task.Id == request.WorkTaskId.Value && task.WorkPackage.SourceTenderId == tenderId &&
@@ -653,11 +635,13 @@ public class TenderService(
             .Select(item => (int?)item.SortOrder)
             .MaxAsync(ct) ?? 0;
         var now = DateTime.UtcNow;
-        db.TenderChecklistItems.Add(new TenderChecklistItem
+        var item = new TenderChecklistItem
         {
             TenderId = tenderId,
             TemplateCode = null,
             Title = title,
+            SectionCode = sectionCode,
+            Note = TrimOrNull(request.Note),
             IsRequired = request.IsRequired,
             DocumentKind = documentKind,
             OwnerUserId = request.OwnerUserId,
@@ -667,20 +651,33 @@ public class TenderService(
             SortOrder = nextSortOrder + 1,
             CreatedAt = now,
             UpdatedAt = now,
-        });
+        };
+        db.TenderChecklistItems.Add(item);
         tender.UpdatedAt = now;
         tender.UpdatedByUserId = callerUserId;
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tender.Status == TenderStatus.Preparing && request.IsRequired && tender.GateTwoApprovedAt.HasValue)
+        {
+            ApplyChecklistGate(tender, true, "create", [item.Id], callerUserId);
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+        }
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(tenderId, ct);
     }
 
     public async Task<TenderResponse?> DeleteChecklistItemAsync(int tenderId, int itemId,
-        int callerUserId, CancellationToken ct = default)
+        int callerUserId, CancellationToken ct = default, string? rowVersion = null)
     {
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
+        var tender = await ArchivedRecordGuard.Locked<Tender>(db).SingleOrDefaultAsync(row => row.Id == tenderId, ct);
+        if (tender is null) return null;
+        GuardChecklistMutable(tender);
+        CheckChecklistVersion(tender, rowVersion);
         var item = await db.TenderChecklistItems.Include(row => row.Tender)
             .FirstOrDefaultAsync(row => row.Id == itemId && row.TenderId == tenderId, ct);
         if (item is null) return null;
-        GuardChecklistMutable(item.Tender);
+        ApplyChecklistGate(tender, item.IsRequired, "delete", [item.Id], callerUserId);
         if (!string.IsNullOrWhiteSpace(item.TemplateCode))
             throw new TenderOperationException("Hồ sơ thuộc mẫu chuẩn không thể xóa; hãy chuyển thành Không bắt buộc khi HSMT không yêu cầu.");
         if (!string.IsNullOrWhiteSpace(item.FilePath) || item.CapabilityDocumentId.HasValue)
@@ -689,7 +686,8 @@ public class TenderService(
         db.TenderChecklistItems.Remove(item);
         item.Tender.UpdatedAt = DateTime.UtcNow;
         item.Tender.UpdatedByUserId = callerUserId;
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(tenderId, ct);
     }
 
@@ -720,15 +718,17 @@ public class TenderService(
     }
 
     public Task<TenderResponse?> AttachChecklistFileAsync(int tenderId, int itemId,
-        string filePath, string originalFileName, int callerUserId, CancellationToken ct = default) =>
+        string filePath, string originalFileName, int callerUserId, CancellationToken ct = default, string? rowVersion = null) =>
         AttachChecklistFileAsync(tenderId, itemId, filePath, originalFileName, 0,
-            "application/octet-stream", string.Empty, callerUserId, ct);
+            "application/octet-stream", string.Empty, callerUserId, ct, rowVersion);
 
     public async Task<TenderResponse?> AttachChecklistFileAsync(int tenderId, int itemId,
         string filePath, string originalFileName, long fileSize, string contentType,
-        string sha256, int callerUserId, CancellationToken ct = default)
+        string sha256, int callerUserId, CancellationToken ct = default, string? rowVersion = null)
     {
-        var tender = await db.Tenders
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
+        var tender = await ArchivedRecordGuard.Locked<Tender>(db)
             .Include(t => t.Customer)
             .Include(t => t.Preparer)
             .Include(t => t.ChecklistItems).ThenInclude(i => i.Owner)
@@ -737,10 +737,13 @@ public class TenderService(
         var item = tender?.ChecklistItems.FirstOrDefault(i => i.Id == itemId);
         if (tender is null || item is null) return null;
         GuardChecklistMutable(tender);
+        CheckChecklistVersion(tender, rowVersion);
+        await EnsureChecklistWriteAsync(item, callerUserId, progressOnly: true, ct);
         if (string.Equals(item.TemplateCode, "capability", StringComparison.OrdinalIgnoreCase))
             throw new TenderOperationException(
                 "Hồ sơ năng lực phải chọn từ thư viện dùng chung, không tải file riêng cho từng gói thầu.");
 
+        ApplyChecklistGate(tender, item.IsRequired, "upload", [item.Id], callerUserId);
         item.FilePath = filePath;
         item.OriginalFileName = originalFileName;
         item.CapabilityDocumentId = null;
@@ -772,7 +775,7 @@ public class TenderService(
         tender.UpdatedAt = now;
         tender.UpdatedByUserId = callerUserId;
 
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         return MapDetail(tender);
     }
 
@@ -837,11 +840,14 @@ public class TenderService(
             item => item.TenderId == tenderId && item.FilePath == filePath, ct);
 
     public async Task<TenderResponse?> AttachChecklistFromLibraryAsync(int tenderId,
-        AttachTenderChecklistFromLibraryRequest request, int callerUserId, CancellationToken ct = default)
+        AttachTenderChecklistFromLibraryRequest request, int callerUserId, CancellationToken ct = default, string? rowVersion = null)
     {
-        var tender = await db.Tenders.FirstOrDefaultAsync(t => t.Id == tenderId, ct);
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
+        var tender = await ArchivedRecordGuard.Locked<Tender>(db).FirstOrDefaultAsync(t => t.Id == tenderId, ct);
         if (tender is null) return null;
         GuardChecklistMutable(tender);
+        CheckChecklistVersion(tender, rowVersion);
 
         if (request.Items is null || request.Items.Count == 0)
         {
@@ -849,6 +855,8 @@ public class TenderService(
         }
 
         var itemIds = request.Items.Select(i => i.ChecklistItemId).Distinct().ToList();
+        if (itemIds.Count != request.Items.Count)
+            throw new TenderOperationException("TENDER_CHECKLIST_DUPLICATE_ITEM", "TENDER_CHECKLIST_DUPLICATE_ITEM", "items");
         var docIds = request.Items.Select(i => i.CapabilityDocumentId).Distinct().ToList();
 
         var items = await db.TenderChecklistItems
@@ -865,15 +873,19 @@ public class TenderService(
                 "Chỉ Hồ sơ năng lực được chọn từ thư viện dùng chung; các hồ sơ khác phải tải file riêng cho gói thầu.");
         }
 
+        foreach (var item in items)
+            await EnsureChecklistWriteAsync(item, callerUserId, progressOnly: true, ct);
+
         var docs = await db.CapabilityDocuments
-            .Where(d => docIds.Contains(d.Id))
+            .Where(d => docIds.Contains(d.Id) && d.ArchivedAt == null)
             .ToDictionaryAsync(d => d.Id, ct);
-        var missingDoc = docIds.FirstOrDefault(id => !docs.ContainsKey(id));
-        if (missingDoc != 0)
+        if (docIds.Count != docs.Count)
         {
-            throw new TenderOperationException($"Hồ sơ năng lực #{missingDoc} không tồn tại.");
+            throw new TenderOperationException("TENDER_LIBRARY_DOCUMENT_UNAVAILABLE",
+                "TENDER_LIBRARY_DOCUMENT_UNAVAILABLE", "capabilityDocumentId");
         }
 
+        ApplyChecklistGate(tender, items.Any(item => item.IsRequired), "attach-from-library", itemIds, callerUserId);
         var now = DateTime.UtcNow;
         foreach (var pair in request.Items)
         {
@@ -909,10 +921,11 @@ public class TenderService(
         }
         tender.UpdatedAt = now;
         tender.UpdatedByUserId = callerUserId;
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
 
         logger.LogInformation("Tender {TenderId} attached {Count} library docs by user {UserId}",
             tenderId, request.Items.Count, callerUserId);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(tenderId, ct);
     }
 
@@ -1023,7 +1036,7 @@ public class TenderService(
         if (tender is null) return null;
         var ruleKey = await TenderStageFlow.ApproverRuleKeyAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct);
         if (ruleKey is null) return new TenderStageApproverOptionsResponse();
-        var candidates = await StageApproverCandidatesAsync(ruleKey, callerUserId, tender.PreparerUserId, ct);
+        var candidates = await StageApproverCandidatesAsync(ruleKey, callerUserId, tender, ct);
         return new TenderStageApproverOptionsResponse
         {
             StepName = TenderStageFlow.StepLabel(tender),
@@ -1046,7 +1059,7 @@ public class TenderService(
         RequestTenderStageApprovalRequest request, int callerUserId, CancellationToken ct = default)
     {
         await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
-        var tender = await db.Tenders.FirstOrDefaultAsync(t => t.Id == tenderId, ct);
+        var tender = await ArchivedRecordGuard.Locked<Tender>(db).FirstOrDefaultAsync(t => t.Id == tenderId, ct);
         if (tender is null) return null;
         GuardNotTerminal(tender, "gửi duyệt chuyển bước");
         await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, tender.CustomerId, ct);
@@ -1062,15 +1075,13 @@ public class TenderService(
             var readiness = await GetReadinessAsync(tenderId, callerUserId, ct);
             if (readiness is null) return null;
             await EnsureNotArchivedAsync(tenderId, ct);
-            var others = readiness.Blockers.Where(item => item.Code != GateTwoBlocker).Select(item => item.Message).ToList();
-            if (others.Count > 0)
-                throw new TenderOperationException("Chưa gửi duyệt Cổng 2 được. " + string.Join(" ", others));
+            EnsureSubmissionReady(readiness.Blockers.Where(item => item.Code != GateTwoBlocker));
         }
         var ruleKey = await TenderStageFlow.ApproverRuleKeyAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct)
             ?? throw new TenderOperationException(gateTwo
                 ? $"Luồng duyệt chưa có vai trò duyệt \"{TenderStageFlow.StepLabel(tender)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Nộp hồ sơ dự thầu."
                 : $"Luồng duyệt chưa có vai trò duyệt bước \"{TenderStageFlow.Label(tender.Stage)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Duyệt chuyển bước gói thầu.");
-        var approver = await (await StageApproverCandidatesAsync(ruleKey, callerUserId, tender.PreparerUserId, ct))
+        var approver = await (await StageApproverCandidatesAsync(ruleKey, callerUserId, tender, ct))
             .FirstOrDefaultAsync(user => user.Id == request.ApproverUserId, ct)
             ?? throw new TenderOperationException(
                 "Người duyệt phải đang hoạt động, thuộc vai trò duyệt của bước này, có quyền xem gói thầu, và khác người gửi, người phụ trách gói thầu.");
@@ -1100,16 +1111,18 @@ public class TenderService(
     public async Task<TenderResponse?> ApproveStageAsync(int tenderId, TenderStageDecisionRequest request,
         int callerUserId, CancellationToken ct = default, int? actedByUserId = null)
     {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var tender = await LoadStageDecisionAsync(tenderId, request, callerUserId, "duyệt", ct);
         if (tender is null) return null;
         // Author ≠ approver: the preparer may have been changed to the approver after the request.
-        if (ApprovalDecisionRules.IsTenderStageAuthor(tender.StageRequestedByUserId, tender.PreparerUserId, callerUserId))
+        if (TenderStageFlow.IsAuthor(tender, callerUserId) ||
+            actedByUserId is int delegateId && TenderStageFlow.IsAuthor(tender, delegateId))
             throw new TenderOperationException(
                 "Người gửi hoặc người phụ trách gói thầu không tự duyệt bước của mình. Hãy Trả lại để chọn người duyệt khác.");
         // The approver was valid when chosen; their role or tender access may have changed since.
         var ruleKey = await TenderStageFlow.ApproverRuleKeyAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct);
         if (ruleKey is null || !await (await StageApproverCandidatesAsync(ruleKey,
-                tender.StageRequestedByUserId ?? 0, tender.PreparerUserId, ct)).AnyAsync(user => user.Id == callerUserId, ct))
+                tender.StageRequestedByUserId ?? 0, tender, ct)).AnyAsync(user => user.Id == callerUserId, ct))
             throw new TenderOperationException(
                 "Bạn không còn đủ điều kiện duyệt bước này (vai trò hoặc quyền xem gói thầu đã đổi). Hãy Trả lại để người gửi chọn người duyệt khác.");
         var finished = tender.Stage;
@@ -1135,6 +1148,7 @@ public class TenderService(
         await approvalEmails.EnqueueResultAsync(TenderStageEmails.Approved, tender, requesterId, callerUserId,
             actedByUserId, null, finishedLabel, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         var approverName = await UserNameAsync(callerUserId, ct);
         var data = new Dictionary<string, string>
         {
@@ -1152,6 +1166,7 @@ public class TenderService(
     public async Task<TenderResponse?> ReturnStageAsync(int tenderId, TenderStageDecisionRequest request,
         int callerUserId, CancellationToken ct = default, int? actedByUserId = null)
     {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var reason = TrimOrNull(request.Note)
             ?? throw new TenderOperationException("Nhập lý do trả lại, ví dụ: Kế hoạch chưa phân công phòng Thiết kế.");
         var tender = await LoadStageDecisionAsync(tenderId, request, callerUserId, "trả lại", ct);
@@ -1165,6 +1180,7 @@ public class TenderService(
         await approvalEmails.EnqueueResultAsync(TenderStageEmails.Returned, tender, requesterId, callerUserId,
             actedByUserId, reason, stepLabel, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         if (requesterId.HasValue)
             await NotifyStageAsync(requesterId.Value, "tender.stage.returned", tender, new()
             {
@@ -1179,10 +1195,11 @@ public class TenderService(
     /// Active people in the step's roles or role groups who can view tenders, other than the requester and preparer.
     /// </summary>
     private async Task<IQueryable<ApplicationUser>> StageApproverCandidatesAsync(string ruleKey, int callerUserId,
-        int? preparerUserId, CancellationToken ct)
+        Tender tender, CancellationToken ct)
     {
         var active = await db.Users.AsNoTracking()
-            .Where(user => user.IsActive && user.Id != callerUserId && user.Id != preparerUserId)
+            .Where(user => user.IsActive && user.Id != callerUserId && user.Id != tender.PreparerUserId &&
+                user.Id != tender.CreatedByUserId && user.Id != tender.StageRequestedByUserId)
             .Select(user => user.Id).ToListAsync(ct);
         var holders = (await permissions.FilterByApproverRuleAsync(active,
             ApproverRule.FromKey(ruleKey) ?? ApproverRule.None, TenderViewPermissions, ct)).ToList();
@@ -1192,7 +1209,7 @@ public class TenderService(
     private async Task<Tender?> LoadStageDecisionAsync(int tenderId, TenderStageDecisionRequest request,
         int callerUserId, string action, CancellationToken ct)
     {
-        var tender = await db.Tenders.FirstOrDefaultAsync(t => t.Id == tenderId, ct);
+        var tender = await ArchivedRecordGuard.Locked<Tender>(db).FirstOrDefaultAsync(t => t.Id == tenderId, ct);
         if (tender is null) return null;
         GuardNotTerminal(tender, $"{action} chuyển bước");
         if (!tender.StageApproverUserId.HasValue)
@@ -1255,9 +1272,8 @@ public class TenderService(
             ActionPath = $"/admin/tenders/{tenderId}?tab={tab}",
         });
 
-        if (!tender.InvitationReceivedAt.HasValue || string.IsNullOrWhiteSpace(tender.InvitationSource) ||
-            tender.InvitationReceivedByUserId <= 0)
-            Block("INVITATION_METADATA_REQUIRED", "Invitation", "Chưa ghi đủ ngày, nguồn và người tiếp nhận HSMT.", "info");
+        if (!tender.SubmissionDeadline.HasValue)
+            Block(TenderStageFlow.DeadlineRequiredCode, "Overview", TenderStageFlow.DeadlineRequiredCode, "info");
         if (!tender.OperationalProjectId.HasValue)
             Block("OPERATIONAL_PROJECT_REQUIRED", "Overview", "Gói thầu chưa gắn Dự án.", "info");
         if (tender.Status == TenderStatus.Preparing && tender.Stage < TenderStage.Submission)
@@ -1273,23 +1289,19 @@ public class TenderService(
                 package.Status != WorkPackageStatus.Cancelled)
             .Select(package => new { package.Id, package.Name, package.Status })
             .ToListAsync(ct);
-        var planningReady = plans.Count > 0 && plans.All(package => package.Status == WorkPackageStatus.Completed);
-        if (plans.Count == 0)
-            Block("TENDER_PLAN_REQUIRED", "Planning", "Chưa có Kế hoạch đấu thầu theo phòng ban.", "plan");
-        else
-        {
-            var incomplete = plans.Where(package => package.Status != WorkPackageStatus.Completed).ToList();
-            if (incomplete.Count > 0)
-                Block("TENDER_PLAN_INCOMPLETE", "Planning",
-                    $"Còn {incomplete.Count:#,##0} nhóm việc kế hoạch chưa hoàn thành/xác nhận.", "plan");
-        }
+        var incomplete = plans.Count(package => package.Status != WorkPackageStatus.Completed);
+        if (incomplete > 0)
+            Block("TENDER_PLAN_INCOMPLETE", "Planning",
+                $"Còn {incomplete:#,##0} nhóm việc kế hoạch chưa hoàn thành/xác nhận.", "plan");
 
         var checklist = await db.TenderChecklistItems.AsNoTracking()
             .Where(item => item.TenderId == tenderId)
             .ToListAsync(ct);
         var required = checklist.Where(item => item.IsRequired).ToList();
+        var hasUnplannedRequired = required.Any(item => !item.OwnerUserId.HasValue || !item.InternalDeadline.HasValue);
+        var planningReady = !hasUnplannedRequired && incomplete == 0;
         if (required.Count == 0)
-            Block("DOSSIER_REQUIRED", "Dossier", "Checklist chưa có mục hồ sơ bắt buộc.", "checklist");
+            Block("DOSSIER_REQUIRED", "Dossier", "DOSSIER_REQUIRED", "plan");
         foreach (var item in required)
         {
             if (!HasRequiredChecklistEvidence(item))
@@ -1323,7 +1335,7 @@ public class TenderService(
         var financeApproved = tender.OperationalProjectId.HasValue && await db.DepartmentWorkPackages.AsNoTracking()
             .AnyAsync(package => package.SourceTenderId == tenderId &&
                 package.OperationalProjectId == tender.OperationalProjectId &&
-                package.Purpose == WorkPackagePurpose.FinanceTenderReview &&
+                package.Purpose == WorkPackagePurpose.FinanceTenderReview && package.Status != WorkPackageStatus.Cancelled &&
                 package.FinanceReview != null && package.FinanceReview.Status == FinanceReviewStatus.Approved, ct);
         if (!financeApproved)
             Block("FINANCE_REVIEW_NOT_APPROVED", "Finance", "Rà soát tài chính/bảo lãnh đang chờ TC–KT phê duyệt.", "plan");
@@ -1383,8 +1395,27 @@ public class TenderService(
             CanSubmit = blockers.Count == 0 && !isArchived &&
                 tender.Status is TenderStatus.Preparing or TenderStatus.Submitted,
             Blockers = blockers,
+            Warnings = checklist.Where(item => !item.IsRequired &&
+                    item.Status is TenderChecklistItemStatus.NotStarted or TenderChecklistItemStatus.Preparing)
+                .OrderBy(item => item.SortOrder).ThenBy(item => item.Id)
+                .Select(item => new TenderReadinessWarningResponse("TENDER_OPTIONAL_ITEM_INCOMPLETE", item.Id, item.Title))
+                .ToList(),
             Milestones = milestones,
         };
+    }
+
+    private static void EnsureSubmissionReady(IEnumerable<TenderReadinessBlockerResponse> blockers)
+    {
+        var pending = blockers.ToList();
+        if (pending.Any(item => item.Code == TenderStageFlow.DeadlineRequiredCode))
+            throw new TenderOperationException(TenderStageFlow.DeadlineRequiredCode,
+                TenderStageFlow.DeadlineRequiredCode, "submissionDeadline");
+        if (pending.Any(item => item.Code == "DOSSIER_REQUIRED"))
+            throw new TenderOperationException("DOSSIER_REQUIRED", "DOSSIER_REQUIRED", "checklist");
+        if (pending.FirstOrDefault(item => item.Code == "TENDER_MARGIN_BELOW_THRESHOLD") is { } margin)
+            throw new TenderOperationException(margin.Message, margin.Code);
+        if (pending.Count > 0)
+            throw new TenderOperationException(string.Join(" ", pending.Select(item => item.Message)));
     }
 
     public async Task<TenderResponse?> SubmitAsync(
@@ -1392,29 +1423,24 @@ public class TenderService(
     {
         var channel = TrimOrNull(request.SubmissionChannel)
             ?? throw new TenderOperationException("Kênh nộp thầu là bắt buộc, ví dụ: Cổng đấu thầu quốc gia.");
-        var readiness = await GetReadinessAsync(tenderId, callerUserId, ct);
-        if (readiness is null) return null;
-        // After the readiness read, so a tender archived meanwhile says to restore instead of listing missing paperwork.
-        await EnsureNotArchivedAsync(tenderId, ct);
-        // Archived and wrong-status tenders have no blocker to name; the guards in the transaction answer them.
-        if (readiness.Blockers.Count > 0)
-            throw new TenderOperationException(string.Join(" ", readiness.Blockers.Select(item => item.Message)));
-
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)
             : null;
-        var tender = await db.Tenders.FirstOrDefaultAsync(item => item.Id == tenderId, ct);
+        var tender = await ArchivedRecordGuard.Locked<Tender>(db).FirstOrDefaultAsync(item => item.Id == tenderId, ct);
         if (tender is null) return null;
         RecordArchiving.EnsureActive(tender.ArchivedAt);
         await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, tender.CustomerId, ct);
         if (tender.Status is not (TenderStatus.Preparing or TenderStatus.Submitted))
             throw new TenderOperationException("Chỉ gói thầu đang chuẩn bị hoặc đã nộp mới được tạo lần nộp bổ sung.");
         CrmConcurrency.Apply(db, tender, request.RowVersion);
+        var readiness = await GetReadinessAsync(tenderId, callerUserId, ct);
+        if (readiness is null) return null;
+        EnsureSubmissionReady(readiness.Blockers);
+
 
         var checklist = await db.TenderChecklistItems.AsNoTracking()
             .Include(item => item.CurrentEvidence)
-            .Where(item => item.TenderId == tenderId && (item.IsRequired ||
-                item.Status == TenderChecklistItemStatus.Submitted || item.Status == TenderChecklistItemStatus.NotApplicable))
+            .Where(item => item.TenderId == tenderId)
             .ToListAsync(ct);
         var estimate = await db.TenderEstimateRevisions.AsNoTracking()
             .Where(item => item.TenderId == tenderId && item.Status == TenderEstimateRevisionStatus.Approved)
@@ -1527,6 +1553,10 @@ public class TenderService(
             Items = checklist.Select(item => new TenderSubmissionItem
             {
                 ChecklistItemId = item.Id,
+                SectionCode = item.SectionCode,
+                OwnerUserId = item.OwnerUserId,
+                InternalDeadline = item.InternalDeadline,
+                Note = item.Note,
                 EvidenceId = item.CurrentEvidenceId,
                 TemplateCode = item.TemplateCode,
                 Title = item.Title,
@@ -1695,6 +1725,65 @@ public class TenderService(
         }
     }
 
+    private static void CheckChecklistVersion(Tender tender, string? rowVersion)
+    {
+        if (rowVersion is null) return;
+        try
+        {
+            CrmConcurrency.EnsureMatches(tender.RowVersion, rowVersion);
+        }
+        catch (CrmConcurrencyTokenException)
+        {
+            throw new TenderOperationException("TENDER_CHECKLIST_VERSION_REQUIRED",
+                "TENDER_CHECKLIST_VERSION_REQUIRED", "rowVersion");
+        }
+        catch (CrmConcurrencyException)
+        {
+            throw new TenderOperationException("TENDER_CHECKLIST_VERSION_CONFLICT",
+                "TENDER_CHECKLIST_VERSION_CONFLICT", "rowVersion", 409);
+        }
+    }
+
+    private static void EnsureChecklistGate(Tender tender, bool required)
+    {
+        if (required && TenderStageFlow.GateTwoChecklistLocked(tender))
+            throw new TenderOperationException("TENDER_GATE_TWO_CHECKLIST_LOCKED",
+                "TENDER_GATE_TWO_CHECKLIST_LOCKED", "checklist", 409);
+    }
+
+    private void ApplyChecklistGate(Tender tender, bool required, string operation, IReadOnlyList<int> itemIds, int callerUserId)
+    {
+        EnsureChecklistGate(tender, required);
+        if (!required || tender.Status != TenderStatus.Preparing || !tender.GateTwoApprovedAt.HasValue) return;
+
+        static object GateValues(Tender row) => new
+        {
+            row.GateTwoCheckedAt,
+            row.GateTwoCheckedByUserId,
+            row.GateTwoApprovedAt,
+            row.GateTwoApprovedByUserId,
+        };
+        var previous = System.Text.Json.JsonSerializer.Serialize(GateValues(tender));
+        tender.GateTwoCheckedAt = null;
+        tender.GateTwoCheckedByUserId = null;
+        tender.GateTwoApprovedAt = null;
+        tender.GateTwoApprovedByUserId = null;
+        ClearStageRequest(tender, callerUserId);
+        db.AuditLogs.Add(new AuditLog
+        {
+            AuditId = Guid.NewGuid().ToString("N"),
+            ActorUserId = callerUserId,
+            CreatedAt = DateTime.UtcNow,
+            Action = "tender.gate-two.reset",
+            ResourceType = EntityTypes.Tender,
+            ResourceId = tender.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Message = "Gate 2 reset after required tender plan change.",
+            OldValueJson = previous,
+            NewValueJson = System.Text.Json.JsonSerializer.Serialize(GateValues(tender)),
+            MetadataJson = System.Text.Json.JsonSerializer.Serialize(new { Operation = operation, ChecklistItemIds = itemIds }),
+        });
+    }
+
     private static void GuardChecklistMutable(Tender tender)
     {
         RecordArchiving.EnsureActive(tender.ArchivedAt);
@@ -1736,27 +1825,27 @@ public class TenderService(
         (await db.TenderChecklistEvidence.Where(item => item.ChecklistItemId == checklistItemId)
             .Select(item => (int?)item.Revision).MaxAsync(ct) ?? 0) + 1;
 
-    private static string? ValidateOptionalHttpUrl(string? value)
+    private static string ValidateTenderName(string? value)
     {
-        var normalized = TrimOrNull(value);
-        if (normalized is null) return null;
-        if (!Uri.TryCreate(normalized, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            throw new TenderOperationException("URL cổng đấu thầu phải dùng http hoặc https, ví dụ: https://muasamcong.mpi.gov.vn/.");
-        return normalized;
+        var name = value?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > 300)
+            throw new TenderOperationException("TENDER_NAME_INVALID", "TENDER_NAME_INVALID", "name");
+        return name;
     }
 
-    private static void ValidateInvitation(DateTime? receivedAt, DateTime submissionDeadline)
+    private async Task ValidateSubmissionDatesAsync(DateTime? receivedAt, DateTime? openingDate,
+        DateTime? submissionDeadline, CancellationToken ct)
     {
-        if (!receivedAt.HasValue)
-            throw new TenderOperationException("Ngày nhận hồ sơ mời thầu là bắt buộc.");
-        if (receivedAt.Value > DateTime.UtcNow.AddMinutes(5))
+        if (receivedAt > DateTime.UtcNow.AddMinutes(5))
             throw new TenderOperationException("Ngày nhận hồ sơ mời thầu không được ở tương lai.");
-        if (receivedAt.Value >= submissionDeadline)
+        if (receivedAt >= submissionDeadline)
             throw new TenderOperationException("Ngày nhận hồ sơ mời thầu phải trước deadline nộp thầu.");
+        if (openingDate is DateTime opening && receivedAt is DateTime received &&
+            opening.Date < DisplaySettings.DateIn(received, await DisplaySettings.ZoneAsync(db, ct)))
+            throw new TenderOperationException("TENDER_OPENING_BEFORE_RECEIPT", "TENDER_OPENING_BEFORE_RECEIPT", "openingDate");
     }
 
-    private static void ValidateChecklistDeadline(DateTime? deadline, DateTime submissionDay, DateTime today)
+    private static void ValidateChecklistDeadline(DateTime? deadline, DateTime? submissionDay, DateTime today)
     {
         if (!deadline.HasValue) return;
         if (deadline.Value.Date < today)
@@ -1765,28 +1854,40 @@ public class TenderService(
             throw new TenderOperationException("Deadline nội bộ không được sau deadline nộp thầu.");
     }
 
+    private static readonly string[] ChecklistProgressPermissions = ["crm.tenders.view", "work.packages.progress"];
+
+    private async Task<IQueryable<ApplicationUser>> ChecklistAssigneesAsync(CancellationToken ct)
+    {
+        var active = await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct);
+        var eligible = (await permissions.FilterByRolePermissionsAsync(active, ChecklistProgressPermissions, ct)).ToList();
+        return db.Users.AsNoTracking().Where(user => eligible.Contains(user.Id));
+    }
+
     private async Task EnsureEligibleChecklistAssigneeAsync(int userId, CancellationToken ct)
     {
-        var eligible = await db.Users.AnyAsync(user =>
-            user.Id == userId && user.IsActive &&
-            user.RoleEntity != null && user.RoleEntity.IsActive &&
-            user.RoleEntity.RolePermissions.Any(grant =>
-                (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
-                grant.Permission.Module == "crm.tenders" && grant.Permission.Action == "manage"), ct);
-        if (!eligible)
-            throw new TenderOperationException(
-                $"Người phụ trách #{userId} không hoạt động hoặc không có quyền quản lý gói thầu.");
+        if (!(await permissions.FilterByRolePermissionsAsync([userId], ChecklistProgressPermissions, ct)).Contains(userId))
+            throw new TenderOperationException("TENDER_CHECKLIST_ASSIGNEE_INVALID", "TENDER_CHECKLIST_ASSIGNEE_INVALID", "ownerUserId");
+    }
+
+    private async Task EnsureChecklistWriteAsync(TenderChecklistItem item, int callerUserId, bool progressOnly, CancellationToken ct)
+    {
+        if (await permissions.HasAsync(callerUserId, "crm.tenders.manage", ct)) return;
+        if (progressOnly && item.OwnerUserId == callerUserId &&
+            await permissions.HasAsync(callerUserId, ChecklistProgressPermissions[0], ct) &&
+            await permissions.HasAsync(callerUserId, ChecklistProgressPermissions[1], ct))
+            return;
+        throw new TenderOperationException("TENDER_CHECKLIST_FORBIDDEN", "TENDER_CHECKLIST_FORBIDDEN", status: 403);
     }
 
     private static int ComputePercent(int done, int total) =>
         total <= 0 ? 0 : (int)Math.Round(100.0 * done / total);
 
-    private static bool IsDeadlineImminent(TenderStatus status, DateTime deadline, DateTime now)
+    private static bool IsDeadlineImminent(TenderStatus status, DateTime? deadline, int reminderDays, DateTime now)
     {
         // The deadline only counts until the file is submitted.
-        if (status != TenderStatus.Preparing) return false;
-        var daysLeft = (deadline - now).TotalDays;
-        return daysLeft <= DeadlineImminentDays;
+        if (status != TenderStatus.Preparing || !deadline.HasValue) return false;
+        var daysLeft = (deadline.Value - now).TotalDays;
+        return daysLeft <= reminderDays;
     }
 
     private async Task SeedDefaultChecklistAsync(int tenderId, CancellationToken ct)
@@ -1812,17 +1913,8 @@ public class TenderService(
             Title = tpl.Name,
             Status = TenderChecklistItemStatus.NotStarted,
             IsRequired = !string.Equals(tpl.Code, "drawings", StringComparison.OrdinalIgnoreCase),
-            DocumentKind = tpl.Code.ToLowerInvariant() switch
-            {
-                "capability" => TenderDocumentKind.Capability,
-                "legal" => TenderDocumentKind.Legal,
-                "bid-security" => TenderDocumentKind.BidSecurity,
-                "boq" => TenderDocumentKind.Boq,
-                "method-statement" => TenderDocumentKind.MethodStatement,
-                "drawings" => TenderDocumentKind.Drawings,
-                "schedule" => TenderDocumentKind.Schedule,
-                _ => TenderDocumentKind.Custom,
-            },
+            DocumentKind = TenderChecklistItem.TemplateDocumentKind(tpl.Code),
+            SectionCode = TenderChecklistItem.DefaultSection(TenderChecklistItem.TemplateDocumentKind(tpl.Code)),
             SortOrder = tpl.SortOrder != 0 ? tpl.SortOrder : idx + 1,
             CreatedAt = now,
             UpdatedAt = now,
@@ -1839,7 +1931,9 @@ public class TenderService(
             var title = isReassignment
                 ? $"Bạn được gán lại phụ trách gói thầu {tender.Code}"
                 : $"Bạn được gán phụ trách gói thầu {tender.Code}";
-            var deadline = DisplaySettings.LocalIn(tender.SubmissionDeadline, await DisplaySettings.ZoneAsync(db, ct));
+            var deadline = tender.SubmissionDeadline is DateTime dueAt
+                ? DisplaySettings.LocalIn(dueAt, await DisplaySettings.ZoneAsync(db, ct))
+                : (DateTime?)null;
             var body = $"Gói thầu: {tender.Name}. Deadline nộp: {deadline:dd/MM/yyyy HH:mm}.";
             var linkUrl = $"/admin/tenders/{tender.Id}";
             await notifications.CreateAsync(tender.PreparerUserId.Value, "crm.tenders.assigned", title, body, linkUrl);
@@ -1924,6 +2018,8 @@ public class TenderService(
                     OwnerUserId = i.OwnerUserId,
                     OwnerName = i.Owner?.FullName,
                     InternalDeadline = i.InternalDeadline,
+                    SectionCode = i.SectionCode,
+                    Note = i.Note,
                     FilePath = i.FilePath,
                     OriginalFileName = i.OriginalFileName,
                     CapabilityDocumentId = i.CapabilityDocumentId,
@@ -1969,6 +2065,10 @@ public class TenderService(
                     Items = item.Items.Select(snapshot => new TenderSubmissionItemResponse
                     {
                         ChecklistItemId = snapshot.ChecklistItemId,
+                        SectionCode = snapshot.SectionCode,
+                        OwnerUserId = snapshot.OwnerUserId,
+                        InternalDeadline = snapshot.InternalDeadline,
+                        Note = snapshot.Note,
                         TemplateCode = snapshot.TemplateCode,
                         Title = snapshot.Title,
                         IsRequired = snapshot.IsRequired,
@@ -1994,7 +2094,7 @@ public class TenderService(
                     CreatedAt = item.CreatedAt,
                 }).ToList(),
             ChecklistCompletionPercent = percent,
-            IsDeadlineImminent = IsDeadlineImminent(t.Status, t.SubmissionDeadline, now) && percent < 100,
+            IsDeadlineImminent = IsDeadlineImminent(t.Status, t.SubmissionDeadline, t.DeadlineReminderDays, now) && percent < 100,
             Milestones = t.Milestones.OrderBy(item => item.AchievedAt).Select(item => new TenderMilestoneResponse
             {
                 Kind = item.Kind.ToString(),

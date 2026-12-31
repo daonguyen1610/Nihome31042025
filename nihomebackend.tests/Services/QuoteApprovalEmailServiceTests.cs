@@ -55,6 +55,22 @@ public sealed class QuoteApprovalEmailServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FileDecisionEmailUsesGrandTotalIncludingVat()
+    {
+        var (quote, _, approver) = await SeedPendingQuoteAsync();
+        quote.Method = QuoteMethod.File;
+        quote.Subtotal = 1000m;
+        quote.VatPercent = 8m;
+        quote.GrandTotal = 1080m;
+        await db.SaveChangesAsync();
+
+        await CreateService().QueueDecisionAsync(quote.Id, approver.Id, approved: true, null, null, default);
+        await db.SaveChangesAsync();
+
+        Assert.Contains("1,080", (await db.ApprovalEmails.SingleAsync()).Body);
+    }
+
+    [Fact]
     public async Task RejectedDecision_UsesTheRejectedTemplateWithTheReason()
     {
         var (quote, _, approver) = await SeedPendingQuoteAsync();

@@ -55,18 +55,9 @@ public static class RbacSeeder
             .Select(entry => entry.Action).Except(db.Permissions.Where(permission => permission.Module == "permit.templates")
                 .Select(permission => permission.Action)).ToHashSet();
         // Grant these defaults only when new, so a revocation survives a restart.
-        var existingGrantOnceCodes = db.Permissions
-            .Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix) ||
-                permission.Module == TwoFactorPermissions.Module ||
-                permission.Module == PermitExemptionModule ||
-                permission.Module.StartsWith(HrModulePrefix) ||
-                permission.Module == CashFlowModule ||
-                permission.Module == ProfitModule ||
-                permission.Module == TaxModule ||
-                permission.Module == LoansModule ||
-                permission.Module == HseModule ||
-                permission.Module == QsModule)
-            .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
+        var existingGrantOnceCodes = db.Permissions.AsEnumerable()
+            .Select(permission => RbacConventions.BuildCode(permission.Module, permission.Action))
+            .Where(IsGrantOnceCode)
             .ToList();
         var newGrantOnceCodes = catalog.Select(entry => entry.Code)
             .Where(IsGrantOnceCode)
@@ -824,6 +815,7 @@ public static class RbacSeeder
         code.StartsWith(LoansModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(HseModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(QsManageCode, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals("crm.quotes.link-project", StringComparison.OrdinalIgnoreCase) ||
         // construction.qa-qc.plan and plan-approve (005 FR-024): an ADMIN revoke sticks.
         code.StartsWith("construction.qa-qc.plan", StringComparison.OrdinalIgnoreCase) ||
         code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);

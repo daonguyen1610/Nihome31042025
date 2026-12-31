@@ -376,6 +376,8 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
             {
                 Code = UniqueSlug("QT-DESIGN-PIPE"),
                 Opportunity = opportunity,
+                Customer = opportunity.Customer,
+                CustomerId = opportunity.CustomerId,
                 OperationalProjectId = operational.Id,
                 Status = QuoteStatus.Approved,
             };

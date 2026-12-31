@@ -690,6 +690,7 @@ public static class SampleCrmDataSeeder
             {
                 Code = code,
                 OpportunityId = opp.Id,
+                CustomerId = opp.CustomerId,
                 OwnerUserId = opp.OwnerUserId,
                 Method = method,
                 Version = 1,
@@ -1765,12 +1766,12 @@ public static class SampleCrmDataSeeder
                     }
                     if (!existingTender.InvitationReceivedAt.HasValue)
                     {
-                        existingTender.InvitationReceivedAt = existingTender.SubmissionDeadline.AddDays(-30);
+                        existingTender.InvitationReceivedAt = existingTender.SubmissionDeadline?.AddDays(-30);
                         existingTender.InvitationReference = $"HSMT-{existingTender.Code}";
                     }
                     if (string.IsNullOrWhiteSpace(existingTender.InvitationSource))
                         existingTender.InvitationSource = "Cổng đấu thầu quốc gia";
-                    if (existingTender.InvitationReceivedByUserId <= 0)
+                    if (existingTender.InvitationReceivedByUserId is null or <= 0)
                         existingTender.InvitationReceivedByUserId = owner.Id;
                     if (existingTender.Status == TenderStatus.Won)
                     {
@@ -1841,13 +1842,14 @@ public static class SampleCrmDataSeeder
         if (tender.Status is not (TenderStatus.Submitted or TenderStatus.Won or TenderStatus.Lost)
             || db.TenderSubmissions.Any(item => item.TenderId == tender.Id)) return;
         // Synthetic demo evidence only; never reconstruct user history from a deadline.
-        var submittedAt = tender.SubmittedAt ?? tender.SubmissionDeadline.AddDays(-1);
+        var submittedAt = tender.SubmittedAt ?? tender.SubmissionDeadline?.AddDays(-1);
+        if (submittedAt is null) return;
         tender.SubmittedAt = submittedAt;
         db.TenderSubmissions.Add(new TenderSubmission
         {
             TenderId = tender.Id,
             Sequence = 1,
-            SubmittedAt = submittedAt,
+            SubmittedAt = submittedAt.Value,
             SubmittedByUserId = ownerId,
             SubmissionChannel = "Sample",
             LegacyUnknown = true,
@@ -1887,17 +1889,8 @@ public static class SampleCrmDataSeeder
                 Title = template.Name,
                 Status = status,
                 IsRequired = !string.Equals(template.Code, "drawings", StringComparison.OrdinalIgnoreCase),
-                DocumentKind = template.Code.ToLowerInvariant() switch
-                {
-                    "capability" => TenderDocumentKind.Capability,
-                    "legal" => TenderDocumentKind.Legal,
-                    "bid-security" => TenderDocumentKind.BidSecurity,
-                    "boq" => TenderDocumentKind.Boq,
-                    "method-statement" => TenderDocumentKind.MethodStatement,
-                    "drawings" => TenderDocumentKind.Drawings,
-                    "schedule" => TenderDocumentKind.Schedule,
-                    _ => TenderDocumentKind.Custom,
-                },
+                DocumentKind = TenderChecklistItem.TemplateDocumentKind(template.Code),
+                SectionCode = TenderChecklistItem.DefaultSection(TenderChecklistItem.TemplateDocumentKind(template.Code)),
                 SortOrder = template.SortOrder != 0 ? template.SortOrder : index + 1,
                 CreatedAt = now.AddDays(-3),
                 UpdatedAt = now.AddDays(-1),
