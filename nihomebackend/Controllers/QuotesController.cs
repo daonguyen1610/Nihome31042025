@@ -202,6 +202,26 @@ public class QuotesController(
         return NoContent();
     }
 
+    [HttpGet("creation-options")]
+    [RequirePermission("crm.quotes", "manage")]
+    public async Task<ActionResult<QuoteCreationOptions>> GetCreationOptions(
+        [FromQuery] int? customerId, [FromQuery] int? projectId, [FromQuery] int? opportunityId,
+        [FromServices] OpportunityAssessmentService assessments, [FromServices] IProjectAccessService projectAccess,
+        CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is not int caller) return Unauthorized();
+        var canSeeAll = await permissions.HasAsync(caller, "crm.quotes.view.all", ct);
+        var canViewCustomers = await permissions.HasAsync(caller, "crm.customers.view", ct);
+        var canSeeAllCustomers = await permissions.HasAsync(caller, "crm.customers.view.all", ct);
+        var canViewOpportunities = await permissions.HasAsync(caller, "crm.opportunities.view", ct);
+        var canManageOpportunities = await permissions.HasAsync(caller, "crm.opportunities.manage", ct);
+        return Ok(await svc.GetCreationOptionsAsync(caller, canSeeAll, canViewCustomers, canSeeAllCustomers,
+            canManageOpportunities, customerId, projectId, opportunityId,
+            async (id, owner) => canViewOpportunities &&
+                (owner == caller || await assessments.CanReadAcrossOwnersAsync(caller, id, projectAccess, ct)), ct));
+    }
+
     [HttpPost]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.create")]

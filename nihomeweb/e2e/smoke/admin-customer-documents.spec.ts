@@ -161,6 +161,16 @@ test("customer related records, documents, and contract owner inheritance work i
       ),
     ).toBeVisible();
 
+    const scopedList = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        /\/api\/(?:v1\/)?opportunities$/.test(url.pathname) &&
+        url.searchParams.get("customerId") === String(customerId)
+      );
+    });
+    await customerDialog.getByRole("tab", { name: /^(Cơ hội|Opportunities|商机|商談)$/i }).click();
+    expect((await scopedList).ok()).toBeTruthy();
+    await expect(customerDialog.getByText(opportunityName, { exact: true })).toBeVisible();
     await customerDialog.getByRole("tab", { name: /Tài liệu|Documents|文档|資料/i }).click();
     await expect(
       customerDialog.getByText(/Chưa có tài liệu|No documents|尚未关联|まだありません/i),

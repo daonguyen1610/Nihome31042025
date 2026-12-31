@@ -41,7 +41,6 @@ import {
   ConciergeBell,
   UserPlus,
   UserRound,
-  Target,
   FileSpreadsheet,
   KeyRound,
   ClipboardList,
@@ -279,21 +278,16 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         items: [
           {
             to: "/admin/customers",
+            also: ["/admin/customers?tab=opportunities", "/admin/opportunities"],
             label: t("nav.customers"),
             icon: UserRound,
-            permission: ADMIN_PERMS.customers,
+            permission: [ADMIN_PERMS.customers, ADMIN_PERMS.opportunities],
           },
           {
             to: "/admin/leads",
             label: t("nav.leads"),
             icon: UserPlus,
             permission: ADMIN_PERMS.leads,
-          },
-          {
-            to: "/admin/opportunities",
-            label: t("nav.opportunities"),
-            icon: Target,
-            permission: ADMIN_PERMS.opportunities,
           },
           {
             to: "/admin/surveys",
@@ -797,7 +791,9 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           const resolved = g.items.flatMap((it) => {
             if (!it.section) return [it];
             const [first, ...rest] = permittedTabs(it.section, (code) => permissions.has(code));
-            return first ? [{ ...it, to: first.to, also: rest.map((tab) => tab.to) }] : [];
+            return first
+              ? [{ ...it, to: first.to, also: [...(it.also ?? []), ...rest.map((tab) => tab.to)] }]
+              : [];
           });
           const items = resolved.filter((it) => {
             const scopedFinanceReader =

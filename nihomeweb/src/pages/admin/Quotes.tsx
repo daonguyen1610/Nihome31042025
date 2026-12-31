@@ -36,6 +36,7 @@ import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { cn } from "@/lib/utils";
+import { randomId } from "@/lib/randomId";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAppSelector } from "@/store";
@@ -68,7 +69,8 @@ import {
   adminApi,
   QUOTE_STATUSES,
   type CreateQuoteRequest,
-  type OpportunityResponse,
+  type QuoteCreationOptions,
+  type QuotePickerOption,
   type QuoteListItemResponse,
   type QuoteListParams,
   type QuoteType,
@@ -92,7 +94,10 @@ const ACTIONS_BY_STATUS: Record<QuoteStatus, Array<"submit" | "approve" | "send"
   Cancelled: [],
 };
 
-type BasicQuoteDraft = Pick<CreateQuoteRequest, "opportunityId" | "note" | "type">;
+type BasicQuoteDraft = Pick<
+  CreateQuoteRequest,
+  "customerId" | "operationalProjectId" | "opportunityId" | "note" | "type"
+>;
 
 const emptyCreate = (): BasicQuoteDraft => ({
   opportunityId: 0,
@@ -100,11 +105,11 @@ const emptyCreate = (): BasicQuoteDraft => ({
   type: undefined,
 });
 
-const canRaiseQuote = (opportunity: OpportunityResponse) =>
-  !opportunity.archivedAt &&
-  opportunity.operationalProjectId != null &&
-  opportunity.stage !== "Lost" &&
-  !(opportunity.stage === "Won" && opportunity.wonQuoteId != null);
+const pickerOption = ({ id, name, code }: QuotePickerOption) => ({
+  value: String(id),
+  label: name,
+  hint: code || "#" + id,
+});
 
 // -------- Component --------
 
@@ -198,65 +203,66 @@ const AdminQuotes = () => {
   const [createForm, setCreateForm] = useState<BasicQuoteDraft>(emptyCreate());
   const [saving, setSaving] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const createAttempt = useRef({ body: "", key: "" });
 
   // ---------- server-backed opportunity picker ----------
-  const [opportunities, setOpportunities] = useState<OpportunityResponse[]>([]);
-  const [opportunitySearch, setOpportunitySearch] = useState("");
-  const [opportunitiesLoading, setOpportunitiesLoading] = useState(false);
-  const [opportunitiesLoadFailed, setOpportunitiesLoadFailed] = useState(false);
-  useEffect(() => {
-    if (!creating) return;
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      setOpportunitiesLoading(true);
-      setOpportunitiesLoadFailed(false);
+  const [customers, setCustomers] = useState<QuotePickerOption[]>([]);
+  const [picker, setPicker] = useState<QuoteCreationOptions | null>(null);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const [pickerFailed, setPickerFailed] = useState(false);
+  const pickerRequest = useRef(0);
+  const opportunities = picker?.opportunities ?? [];
+  const loadPicker = useCallback(
+    async (params: Parameters<typeof adminApi.getQuoteCreationOptions>[0]) => {
+      const request = ++pickerRequest.current;
+      setPickerLoading(true);
+      setPickerFailed(false);
       try {
-        const [listResponse, selectedResponse] = await Promise.all([
-          adminApi.listOpportunities({
-            pageSize: 50,
-            quoteEligibleOnly: true,
-            search: opportunitySearch.trim() || undefined,
-          }),
-          createForm.opportunityId
-            ? adminApi.getOpportunity(createForm.opportunityId).catch(() => null)
-            : Promise.resolve(null),
-        ]);
-        if (!cancelled) {
-          const eligible = listResponse.data.items.filter(canRaiseQuote);
-          const selected = selectedResponse?.data;
-          if (selected?.archivedAt) {
-            setCreateForm((current) => ({ ...current, opportunityId: 0 }));
-            setCreateError(t("recordArchive.error.readOnly"));
-          }
-          setOpportunities(
-            selected && canRaiseQuote(selected) && !eligible.some((item) => item.id === selected.id)
-              ? [selected, ...eligible]
-              : eligible,
+        const { data } = await adminApi.getQuoteCreationOptions(params);
+        if (pickerRequest.current !== request) return;
+        if (!params.customerId) setCustomers(data.customers);
+        else if (!data.customer && data.emptyReason === "scope")
+          setCustomers((current) => current.filter((item) => item.id !== params.customerId));
+        setPicker(data);
+        setCreateForm((current) => {
+          const retained = data.opportunities.find(
+            (item) => item.id === (params.opportunityId ?? current.opportunityId),
           );
-        }
+          return {
+            ...current,
+            customerId: data.customer?.id,
+            operationalProjectId: data.customer
+              ? params.opportunityId
+                ? retained?.projectId
+                : params.projectId
+              : undefined,
+            opportunityId:
+              retained?.id ?? (data.opportunities.length === 1 ? data.opportunities[0].id : 0),
+          };
+        });
       } catch {
-        if (!cancelled) {
-          setOpportunities([]);
-          setOpportunitiesLoadFailed(true);
-        }
+        if (pickerRequest.current !== request) return;
+        setPickerFailed(true);
       } finally {
-        if (!cancelled) setOpportunitiesLoading(false);
+        if (pickerRequest.current === request) setPickerLoading(false);
       }
-    }, 300);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [creating, opportunitySearch, createForm.opportunityId, t]);
+    },
+    [],
+  );
 
   const openedFromQuery = useRef(false);
-  const openCreate = (opportunityId = 0) => {
-    setCreateForm({ ...emptyCreate(), opportunityId });
-    setOpportunitySearch("");
-    setOpportunities([]);
-    setCreateError(null);
-    setCreating(true);
-  };
+  const openCreate = useCallback(
+    (opportunityId?: number) => {
+      createAttempt.current = { body: "", key: "" };
+      setCreateForm(emptyCreate());
+      setCustomers([]);
+      setPicker(null);
+      setCreateError(null);
+      setCreating(true);
+      void loadPicker({ opportunityId });
+    },
+    [loadPicker],
+  );
 
   useEffect(() => {
     if (openedFromQuery.current || !canManage || archived) return;
@@ -265,12 +271,28 @@ const AdminQuotes = () => {
     // with an opportunityId it is preselected.
     const opportunityId = Number(searchParams.get("opportunityId"));
     openedFromQuery.current = true;
-    openCreate(Number.isInteger(opportunityId) && opportunityId > 0 ? opportunityId : 0);
-  }, [archived, canManage, searchParams]);
+    openCreate(Number.isInteger(opportunityId) && opportunityId > 0 ? opportunityId : undefined);
+  }, [archived, canManage, openCreate, searchParams]);
+
+  const changePickerScope = (customerId: number, projectId?: number) => {
+    setCreateError(null);
+    if (customerId !== createForm.customerId) setPicker(null);
+    setCreateForm((current) => ({ ...current, customerId, operationalProjectId: projectId }));
+    void loadPicker({ customerId, projectId });
+  };
 
   const handleCreate = async () => {
+    if (saving) return;
     setCreateError(null);
-    if (!opportunities.some((opportunity) => opportunity.id === createForm.opportunityId)) {
+    if (!createForm.customerId) {
+      setCreateError(t("quotes.opportunityPicker.pickCustomer"));
+      return;
+    }
+    if (
+      pickerLoading ||
+      pickerFailed ||
+      !opportunities.some((opportunity) => opportunity.id === createForm.opportunityId)
+    ) {
       setCreateError(t("quotes.validation.pickOpportunity"));
       return;
     }
@@ -280,14 +302,19 @@ const AdminQuotes = () => {
     }
     setSaving(true);
     try {
-      const { data } = await adminApi.createQuote({
+      const payload = {
         opportunityId: createForm.opportunityId,
+        customerId: createForm.customerId,
+        operationalProjectId: createForm.operationalProjectId,
         note: createForm.note?.trim() || undefined,
         type: createForm.type,
         discountPercent: 0,
         vatPercent: 8,
         draftOnly: true,
-      });
+      };
+      const body = JSON.stringify(payload);
+      if (createAttempt.current.body !== body) createAttempt.current = { body, key: randomId() };
+      const { data } = await adminApi.createQuote(payload, createAttempt.current.key);
       toast({ title: t("quotes.created") });
       setCreating(false);
       navigate(`/admin/quotes/${data.id}`);
@@ -638,48 +665,117 @@ const AdminQuotes = () => {
         </ListPanel>
       </div>
 
-      {/* Start with the Opportunity; output pricing belongs in detail after Procurement. */}
-      <Dialog open={creating && !archived} onOpenChange={(open) => !open && setCreating(false)}>
+      <Dialog
+        open={creating && canManage && !archived}
+        onOpenChange={(open) => !open && setCreating(false)}
+      >
         <DialogContent
-          className="min-w-0 w-[calc(100vw-1rem)] max-w-xl overflow-x-hidden"
+          className="min-w-0 w-[calc(100vw-1rem)] max-w-xl max-h-[90dvh] overflow-y-auto overflow-x-hidden"
           data-testid="quote-create-dialog"
         >
           <DialogHeader className="min-w-0">
             <DialogTitle>{t("quotes.new")}</DialogTitle>
-            <DialogDescription>{t("quotes.createBasicHint")}</DialogDescription>
+            <DialogDescription>{t("quotes.opportunityPicker.createHint")}</DialogDescription>
           </DialogHeader>
           <div className="min-w-0 space-y-4">
             <FieldScope className="min-w-0">
-              <Label>{t("quotes.field.opportunity")}</Label>
+              <Label>{t("quotes.field.customer")}</Label>
               <SearchableSelect
-                className="min-w-0"
-                value={createForm.opportunityId ? String(createForm.opportunityId) : null}
-                onChange={(value) => setCreateForm({ ...createForm, opportunityId: Number(value) })}
-                options={opportunities.map((opportunity) => ({
-                  value: String(opportunity.id),
-                  label: `#${opportunity.id} · ${opportunity.name}`,
-                  hint: [opportunity.customerName, opportunity.ownerName]
-                    .filter(Boolean)
-                    .join(" · "),
-                }))}
-                placeholder={t("quotes.opportunityPicker.placeholder")}
-                searchPlaceholder={t("quotes.opportunityPicker.search")}
-                emptyText={t("quotes.opportunityPicker.empty")}
-                searchValue={opportunitySearch}
-                onSearchValueChange={setOpportunitySearch}
-                shouldFilter={false}
-                loading={opportunitiesLoading}
+                required
+                data-testid="quote-create-customer"
+                value={createForm.customerId?.toString()}
+                onChange={(value) => changePickerScope(Number(value))}
+                options={customers.map(pickerOption)}
+                placeholder={t("customers.picker.select")}
+                searchPlaceholder={t("customers.picker.search")}
+                loading={pickerLoading && customers.length === 0}
                 loadingText={t("common.loading")}
               />
-              {opportunitiesLoadFailed && (
-                <p className="mt-1 text-xs text-destructive">
-                  {t("quotes.opportunityPicker.loadError")}
-                </p>
-              )}
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t("quotes.opportunityPicker.hint")}
-              </p>
             </FieldScope>
+            <FieldScope className="min-w-0">
+              <Label>{t("quotes.opportunityPicker.projectFilter")}</Label>
+              <SearchableSelect
+                data-testid="quote-create-project"
+                value={createForm.operationalProjectId?.toString() ?? "all"}
+                onChange={(value) => {
+                  if (createForm.customerId)
+                    changePickerScope(
+                      createForm.customerId,
+                      value === "all" ? undefined : Number(value),
+                    );
+                }}
+                options={[
+                  { value: "all", label: t("quotes.opportunityPicker.allProjects") },
+                  ...(picker?.projects ?? []).map(pickerOption),
+                ]}
+                disabled={!createForm.customerId || !picker?.projects.length}
+              />
+            </FieldScope>
+            <FieldScope className="min-w-0">
+              <Label>{t("quotes.field.opportunity")}</Label>
+              <SearchableSelect
+                required
+                data-testid="quote-create-opportunity"
+                className="min-w-0"
+                value={!pickerLoading && !pickerFailed ? createForm.opportunityId.toString() : null}
+                onChange={(value) =>
+                  setCreateForm((current) => ({ ...current, opportunityId: Number(value) }))
+                }
+                options={opportunities.map((opportunity) => ({
+                  value: String(opportunity.id),
+                  label: `#${opportunity.id} · ${opportunity.name} · ${opportunity.projectName}`,
+                  hint: opportunity.projectCode,
+                }))}
+                placeholder={t("quotes.opportunityPicker.placeholder")}
+                emptyText={t("quotes.opportunityPicker.empty")}
+                disabled={!createForm.customerId || pickerLoading || pickerFailed}
+                loading={pickerLoading}
+                loadingText={t("common.loading")}
+              />
+            </FieldScope>
+            {pickerFailed && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("quotes.opportunityPicker.loadError")}
+              </p>
+            )}
+            {!pickerLoading && !pickerFailed && picker?.emptyReason && (
+              <div aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
+                {picker.emptyReason === "scope" && <p>{t("quotes.opportunityPicker.scope")}</p>}
+                {picker.emptyReason === "noOpportunity" && (
+                  <>
+                    <p>{t("quotes.opportunityPicker.noOpportunity")}</p>
+                    {picker.canCreateOpportunity ? (
+                      <Button asChild variant="outline">
+                        <Link to={`/admin/opportunities/new?customerId=${createForm.customerId}`}>
+                          {t("opportunities.new")}
+                        </Link>
+                      </Button>
+                    ) : (
+                      <p>{t("quotes.opportunityPicker.createPermission")}</p>
+                    )}
+                  </>
+                )}
+                {picker.blockers?.map((blocker) => (
+                  <p key={blocker.id}>
+                    {picker.emptyReason === "gateRequired" ? (
+                      <Link
+                        className="text-primary underline"
+                        to={`/admin/opportunities/${blocker.id}?tab=assessment`}
+                      >
+                        {t("quotes.opportunityPicker.gateRequired", { name: blocker.name })}
+                      </Link>
+                    ) : (
+                      <Link
+                        className="text-primary underline"
+                        to={`/admin/opportunities/${blocker.id}`}
+                      >
+                        {t("quotes.opportunityPicker.projectRequired", { name: blocker.name })}
+                      </Link>
+                    )}
+                  </p>
+                ))}
+              </div>
+            )}
             <FieldScope>
               <Label>{t("quotes.field.type")}</Label>
               <Select
@@ -718,7 +814,7 @@ const AdminQuotes = () => {
             <Button
               data-testid="quote-create-save"
               onClick={() => void handleCreate()}
-              disabled={saving}
+              disabled={saving || pickerLoading}
             >
               {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               {t("quotes.createAction")}

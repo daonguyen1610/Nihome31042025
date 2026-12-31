@@ -80,6 +80,12 @@ test.describe("notification deep links", () => {
 
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("dialog")).toContainText(opp.name, { timeout: 15_000 });
+
+    await page.goto(`/admin/opportunities/${opp.id}?tab=assessment`);
+    await expect(page.getByTestId("opportunity-assessment-tab")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   test("the ?open= form still works alongside the route", async ({

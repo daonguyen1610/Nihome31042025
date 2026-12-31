@@ -668,6 +668,47 @@ test("the Quotes menu opens Rates for an account with only the rates permission"
   await expect(page.getByText(FORBIDDEN_BADGE)).toBeVisible();
 });
 
+test("opportunity-only access opens the Opportunities tab and skips the customer list", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.route(/\/api\/(?:v1\/)?users\/me\/permissions$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        permissions: ["dashboard.view", "crm.opportunities.view"],
+      },
+    });
+  });
+  const customerCalls: string[] = [];
+  page.on("request", (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (/\/api\/(?:v1\/)?customers(?:\/|$)/.test(pathname)) customerCalls.push(pathname);
+  });
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await loginInBrowserAs(page, TEST_USERS.sale);
+  await page.goto("/admin/opportunities");
+  const menu = page.locator("#admin-nav-group-crm");
+  const customers = menu.locator('a[href="/admin/customers"]');
+  await expect(customers).toHaveAttribute("aria-current", "page");
+  await expect(menu.locator('a[href="/admin/opportunities"]')).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(
+    "Customer management",
+  );
+
+  const loaded = page.waitForResponse((response) =>
+    /\/api\/(?:v1\/)?opportunities\?/.test(response.url()),
+  );
+  await customers.click();
+  await expect(page).toHaveURL(/\/admin\/customers$/);
+  const tabs = page.getByRole("tablist", { name: "Customer management" });
+  await expect(tabs.getByRole("tab")).toHaveText(["Opportunities"]);
+  expect((await loaded).ok()).toBeTruthy();
+  expect(customerCalls).toEqual([]);
+});
+
 test.describe("Finance menu permissions", () => {
   for (const { user, companyFinance } of [
     { user: TEST_USERS.accountant, companyFinance: true },

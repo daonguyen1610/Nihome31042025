@@ -1335,7 +1335,8 @@ như Customer. Truy cập theo owner, `crm.quotes.view.all` cho xem chéo owner.
 | `GET` | `/api/quotes/{id}/documents/{documentId}/content` | `crm.quotes.view` | Xem/tải |
 | `POST` | `/api/quotes/{id}/documents` | `crm.quotes.manage` | Upload; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/quotes` (mặc định 20 MB, 1–100 MB) |
 | `DELETE` | `/api/quotes/{id}/documents/{documentId}` | `crm.quotes.manage` | Xoá |
-| `GET` | `/api/opportunities?quoteEligibleOnly=true&search=...` | — | Picker tạo báo giá |
+| `GET` | `/api/quotes/creation-options` | `crm.quotes.manage` | Khách hàng, bộ lọc dự án và Cơ hội đủ điều kiện |
+| `GET` | `/api/opportunities?quoteEligibleOnly=true&search=...` | `crm.opportunities.view` | Bộ lọc Cơ hội cho bên gọi cũ |
 | `GET` | `/api/quotes/{id}/email-preview` | `crm.quotes.send` | Điền sẵn email liên hệ chính, subject, body |
 | `POST` | `/api/quotes/{id}/send` | `crm.quotes.send` | Gửi kèm file `.xlsx` |
 | `GET` | `/api/quotes/{id}/export.xlsx?lang=vi` | `crm.quotes.view` | Workbook báo giá `vi`/`en`/`zh`/`ja` |
@@ -1347,17 +1348,29 @@ như Customer. Truy cập theo owner, `crm.quotes.view.all` cho xem chéo owner.
 | `POST` | `/api/quotes/{id}/approve`, `/reject-internal` | `crm.quotes.approve` | Chỉ người duyệt được chọn; người lập, người gửi và người phụ trách bị `QUOTE_APPROVAL_AUTHOR`. `reject-internal` bắt buộc `note` (lý do) |
 | `GET` | `/api/quotes/{id}/project-boq` | `crm.quotes.view` + scope | BOQ dự án đã duyệt mới nhất cho Sales |
 
-Picker: server áp search và owner scope trước khi phân trang; loại Opportunity
-Lost và Opportunity Won đã có báo giá thắng. Picker lấy tối đa 50 dòng mỗi lần
-tìm và tải riêng Opportunity được chọn sẵn từ URL.
+### Chọn Cơ hội và tạo báo giá
 
-Tạo báo giá: `POST /api/quotes` nhận `draftOnly: true` cho luồng Sales hiện tại.
-Opportunity phải thuộc một Operational Project; payload chỉ có field cơ bản, không
-có `method`; tạo Draft giá trị 0. Lần cập nhật giá đầu tiên qua
+Gọi `/api/quotes/creation-options` để lấy `customers` theo phạm vi lập Báo giá và
+phạm vi đọc Khách hàng. Danh sách chỉ gồm khách chưa lưu trữ. Truyền `customerId`
+để lấy `projects` và mọi `opportunities` đủ điều kiện của khách. Truyền thêm `projectId`
+để lọc theo dự án. `opportunityId` cho phép lấy khách và dự án từ Cơ hội đủ điều kiện
+khi mở liên kết tạo từ Cơ hội.
+
+Máy chủ dùng `crm.quotes.view.all` để xét Cơ hội ngoài phạm vi phụ trách.
+Khi danh sách trống, `emptyReason` có thể là `gateRequired`, `projectRequired`, `noOpportunity` hoặc `scope`. `blockers` chỉ nêu hồ sơ
+mở được theo `crm.opportunities.view` và phạm vi chi tiết Cơ hội.
+
+`POST /api/quotes` nhận `customerId` và `operationalProjectId` tùy chọn. Máy chủ khóa ghi
+và đọc lại phạm vi, khách, dự án, lưu trữ, giai đoạn và Cổng 1 trong cùng giao dịch.
+Cơ hội phải thuộc một dự án của khách. Máy chủ từ chối nếu mã khách hoặc mã dự án
+đã gửi khác hồ sơ hiện tại. Cơ hội Thắng được lập một báo giá khi chưa có báo giá thắng.
+Bên gọi cũ có thể bỏ qua hai trường mới.
+
+Form gửi `draftOnly: true` để tạo bản nháp giá trị 0 và bỏ qua `method`.
+Lần cập nhật giá đầu tiên qua
 `PUT /api/quotes/{id}` bắt buộc chọn `method` và một input price offer đã duyệt,
 còn hạn, cùng dự án (riêng phương thức BOQ xem [10.6](#106-báo-giá-boq)). Hợp đồng
-tạo kèm giá cũ vẫn giữ cho tích hợp và test lịch sử. Sales không tạo báo giá cho
-Opportunity của owner khác. Gửi lại `Idempotency-Key` trả response tạo ban đầu.
+tạo kèm giá cũ vẫn dùng được. Gửi lại `Idempotency-Key` trả kết quả tạo ban đầu.
 
 Duyệt nội bộ theo luồng `quotes|approve` ở `/admin/workflows` (`QuoteApprovalChain`; không
 có luồng đang bật thì chuỗi dự phòng `QuoteApprovalChain.Default` gồm hai bước Trưởng bộ phận Kinh doanh (24 giờ) và Ban Giám đốc (48 giờ), bằng

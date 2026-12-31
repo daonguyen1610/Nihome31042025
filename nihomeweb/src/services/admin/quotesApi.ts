@@ -1,10 +1,11 @@
-import api from "@/lib/api";
+import api, { withIdempotencyKey } from "@/lib/api";
 import type {
   QuoteListParams,
   QuoteListResponse,
   QuoteResponse,
   QuoteVersionsResponse,
   CreateQuoteRequest,
+  QuoteCreationOptions,
   UpdateQuoteRequest,
   QuoteApprovalChainStep,
   QuoteApprovalPreview,
@@ -52,7 +53,13 @@ export const quotesApi = {
     api.get<{ percent: number | null }>("/site-settings/quote-margin-threshold"),
   setQuoteMarginThreshold: (percent: number | null) =>
     api.put<{ percent: number | null }>("/site-settings/quote-margin-threshold", { percent }),
-  createQuote: (body: CreateQuoteRequest) => api.post<QuoteResponse>("/quotes", body),
+  createQuote: (body: CreateQuoteRequest, key?: string) =>
+    api.post<QuoteResponse>("/quotes", body, withIdempotencyKey(key)),
+  getQuoteCreationOptions: (params: {
+    customerId?: number;
+    projectId?: number;
+    opportunityId?: number;
+  }) => api.get<QuoteCreationOptions>("/quotes/creation-options", { params }),
   updateQuote: (id: number, body: UpdateQuoteRequest) =>
     api.put<QuoteResponse>(`/quotes/${id}`, body),
   getQuoteApprovalChain: (id: number) =>

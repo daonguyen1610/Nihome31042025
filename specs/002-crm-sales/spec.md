@@ -40,6 +40,7 @@
 | Lưu trữ, khôi phục và xóa vĩnh viễn Khách hàng ([#739](https://github.com/daonguyen1610/Nihome31042025/issues/739), PR đầu của đợt 6) | Partial | User Story 9, FR-053 đến FR-057. Còn kiểm tra trên hệ thống chạy. |
 | Thứ tự Dự án và nhãn Hợp đồng trong menu CRM (#954) | Implemented | Phần menu độc lập của FR-060. |
 | Tab Đơn giá và mẫu BOQ trong Báo giá (#954) | Implemented | FR-065 và phần Báo giá của FR-060. |
+| Tab Cơ hội trong Khách hàng và lập báo giá theo khách (#954) | Implemented | FR-059 và phần Cơ hội của FR-060. |
 | Menu CRM, lập Báo giá từ Khách hàng, nhóm khách hàng, Khảo sát, Hợp đồng và hồ sơ năng lực (#954) | Target | FR-058 đến FR-066, User Story 10. |
 | Giai đoạn, bộ lọc và tài liệu hợp đồng (#954) | Implemented | FR-063 và FR-064, User Story 10. |
 
@@ -312,18 +313,20 @@ flowchart TD
   RateTab --> Sections["Mở Suất đầu tư hoặc thư viện mẫu BOQ"]
 ```
 
-### Mở tab Khách hàng theo quyền (Target, #954, FR-058, FR-060)
+### Mở tab Khách hàng và Cơ hội theo quyền (Implemented, #954, phần Cơ hội của FR-060)
 
 ```mermaid
 flowchart TD
-  Menu["Mở menu CRM"] --> Customers["Khách hàng: xét quyền Khách hàng, Lead, Cơ hội"]
+  Menu["Mở menu CRM"] --> Customers["Xét quyền xem Khách hàng và Cơ hội"]
   Customers --> Perm{"Có quyền xem ít nhất một tab?"}
   Perm -->|Có| Tab["Hiện mục menu và mở tab đầu tiên được xem"]
   Perm -->|Không| Hide["Ẩn mục menu"]
-  Link["Mở đường dẫn cũ hoặc đường dẫn duyệt"] --> Scope["Kiểm tra quyền và phạm vi của hồ sơ đích"]
+  Link["Mở đường dẫn Cơ hội cũ hoặc đường dẫn duyệt"] --> Scope["Kiểm tra quyền và phạm vi của Cơ hội"]
 ```
 
-### Lập báo giá từ Khách hàng (Target, #954, FR-059)
+Tab Lead thuộc đợt sau. Mục Lead riêng vẫn mở theo quyền xem Lead.
+
+### Lập báo giá từ Khách hàng (Implemented, #954, FR-059)
 ```mermaid
 flowchart TD
   Customer["Chọn Khách hàng chưa lưu trữ, có thể chọn Dự án để lọc"] --> Query["Máy chủ xét Cơ hội của khách trong phạm vi đã chọn"]
@@ -334,9 +337,7 @@ flowchart TD
   Why -->|Chờ Cổng 1| Gate["Dẫn tới phiếu Cổng 1"]
   Why -->|Thiếu Dự án| Attach["Dẫn tới Cơ hội để gắn Dự án"]
   Why -->|Chưa có Cơ hội| Create["Tạo Cơ hội hoặc nêu quyền cần xin"]
-  Gate --> Query
-  Attach --> Query
-  Create --> Query
+  Why -->|Ngoài phạm vi hoặc đã đóng| Scope["Đổi bộ lọc hoặc chọn khách hàng khác"]
   Fill --> Save{"Khóa ghi, đọc lại: khách, dự án, lưu trữ, phạm vi"}
   Pick --> Save
   Save -->|Cổng 1 đạt, giai đoạn hợp lệ| Draft["Lưu Báo giá gắn với Cơ hội"]
@@ -775,7 +776,7 @@ Các quyết định chốt ngày 31/12/2026. Số ô và số dòng dưới đ�
 
 - **FR-058** (Target, #954): Mục Lead MUST rời menu. Tab Lead trong trang Khách hàng MUST gồm cả Lead chưa gắn khách và giữ thao tác tạo, sửa, chuyển đổi, hoàn tác, lưu trữ và khôi phục theo quyền và phạm vi hiện hành. Hai đường dẫn `/admin/leads` và `/admin/leads/:id` MUST tiếp tục mở theo `crm.leads.view` và phạm vi hiện hành. Việc đổi menu MUST giữ nguyên từng Lead, lịch sử, số Lead và KPI chuyển đổi. Việc gộp, xóa hoặc chuyển đổi hàng loạt nằm ngoài đợt đổi menu.
   - Góp ý B5 dòng 31, bỏ Quản lý Lead khỏi menu. Kết luận **điều chỉnh**. Chuyển lối vào và giữ dữ liệu, vì gộp làm mất khả năng hoàn tác, còn Nihome cho hoàn tác chuyển đổi. [Procore, Merge Companies](https://v2.support.procore.com/product-manuals/directory-company/tutorials/merge-companies), [Odoo 19, Merge similar leads and opportunities](https://raw.githubusercontent.com/odoo/documentation/19.0/content/applications/sales/crm/pipeline/merge_similar.rst), [Odoo 19, Convert leads into opportunities](https://www.odoo.com/documentation/19.0/applications/sales/crm/acquire_leads/convert.html).
-- **FR-059** (Target, #954): Mục Cơ hội MUST rời menu. Trang Khách hàng và chi tiết từng khách MUST có tab Cơ hội, giữ thao tác và phạm vi hiện hành, với tab chi tiết lọc theo khách đó. Các đường dẫn `/admin/opportunities`, `/admin/opportunities/:id` và tham số `?tab=assessment` MUST tiếp tục dùng được.
+- **FR-059** (Implemented, #954): Mục Cơ hội MUST rời menu. Trang Khách hàng và chi tiết từng khách MUST có tab Cơ hội, giữ thao tác và phạm vi hiện hành, với tab chi tiết lọc theo khách đó. Các đường dẫn `/admin/opportunities`, `/admin/opportunities/:id` và tham số `?tab=assessment` MUST tiếp tục dùng được.
   - Form lập báo giá MUST hỏi Khách hàng bắt buộc, tiếp đến Dự án tùy chọn để lọc, rồi Cơ hội bắt buộc. Bỏ trống bộ lọc Dự án cho phép xét Cơ hội của khách ở mọi dự án. Danh sách MUST chỉ gồm Cơ hội đã gắn Dự án, đủ điều kiện lập báo giá trên máy chủ, thuộc khách đã chọn và khớp dự án nếu đã chọn. Một kết quả MUST được điền sẵn kèm tên Cơ hội và dự án, người dùng được đổi. Từ hai kết quả, người dùng MUST tự chọn.
   - Nếu rỗng vì Cơ hội phù hợp chưa qua Cổng 1, form MUST nêu tên Cơ hội và dẫn tới phiếu Cổng 1. Nếu Cơ hội chưa gắn Dự án, form MUST dẫn tới Cơ hội để gắn. Nếu chưa có Cơ hội, form MUST cho tạo khi có `crm.opportunities.manage`, hoặc nêu quyền cần xin. Lý do và đường dẫn chỉ nêu hồ sơ người dùng được phép mở. Khi nhiều lý do cùng có, form MUST nêu theo thứ tự chờ Cổng 1, thiếu Dự án, chưa có Cơ hội, và liệt kê mọi hồ sơ được mở của lý do đầu tiên. Đường dẫn tới Cơ hội hoặc Cổng 1 MUST cần `crm.opportunities.view` và phạm vi của hồ sơ đó.
   - Máy chủ MUST kiểm tra lại khi lưu, gồm phạm vi, lưu trữ, giai đoạn, Cổng 1 và khách, dự án khớp với Cơ hội. Cơ hội Thắng chưa có báo giá thắng MUST vẫn lập được một báo giá theo điều kiện hiện hành. Mọi ô chọn người MUST để trống đến khi người dùng chọn. Báo giá hoặc Đấu thầu không có Dự án thuộc #955. Tra cứu và ghi MUST cần `crm.quotes.manage`, với phạm vi ngoài hồ sơ của mình lấy từ `crm.quotes.view.all`. Khách hàng đã lưu trữ MUST không có trong ô chọn. API tạo nhận mã khách tùy chọn: khi có, máy chủ MUST từ chối nếu khách hoặc dự án không khớp Cơ hội; bên gọi cũ không gửi mã khách vẫn dùng được. Lối tạo từ Cơ hội (`?create=1&opportunityId=`) MUST điền khách và dự án từ Cơ hội đó khi Cơ hội còn đủ điều kiện.

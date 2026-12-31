@@ -82,7 +82,7 @@ Mọi phân hệ dùng chung một cấu trúc: **một Khách hàng (công ty h
 
 Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu. Hệ thống không ép mã gõ tay theo dạng `PJ-yyyy-nnnn`, vì quy ước mã có thể đổi: mã chỉ cần dài 2 đến 40 ký tự gồm chữ A-Z không dấu, số, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
 
-Menu CRM có Quản lý Khách hàng, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Dự án, Hợp đồng, Phiếu khiếu nại, Báo cáo dự án và Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền. Mục Báo giá mở tab Báo giá nếu có quyền xem báo giá. Người chỉ có quyền xem đơn giá vào thẳng tab Đơn giá.
+Menu CRM có Quản lý Khách hàng, Quản lý Lead, Khảo sát, Báo giá, Đấu thầu, Dự án, Hợp đồng, Phiếu khiếu nại, Báo cáo dự án và Hồ sơ năng lực. Mục Quản lý Khách hàng mở tab đầu tiên bạn có quyền xem theo thứ tự Khách hàng, Cơ hội. Mục Báo giá mở tab đầu tiên theo thứ tự Báo giá, Đơn giá.
 
 | Phân hệ | Phạm vi |
 |---|---|
@@ -901,7 +901,13 @@ Trang chi tiết liệt kê các hợp đồng liên kết (với người có q
 - Người duyệt ở bước hiện tại thấy phiếu trong **Việc của tôi → Chờ tôi duyệt**, mở được cơ hội để xem và chọn **Duyệt**, **Trả lại** hoặc, ở bước cuối, **Dừng**. **Trả lại** cần lý do; phiếu về Nháp để người phụ trách sửa và gửi lại. **Dừng** cần lý do thua và ghi chú; cơ hội chuyển sang Thua.
 - Bước cuối được duyệt thì phiếu thành **Đã qua Cổng 1** và nút **Tạo Báo giá**, **Tạo hợp đồng** dùng được. Phiếu đang chờ duyệt hoặc đã duyệt chỉ để xem.
 
-**Báo giá từ Cơ hội.** Sau khi cơ hội qua Cổng 1, **Tạo Báo giá** có ở mọi giai đoạn đang mở (và ở Ký hợp đồng khi chưa có báo giá thắng). Tab **Báo giá** liệt kê báo giá của cơ hội: trạng thái, phiên bản, tổng tiền, báo giá thắng. Ở trang Báo giá, ô chọn Cơ hội tìm trên toàn bộ dữ liệu theo mã, tên, khách hàng, người phụ trách; không hiện Cơ hội Thua, Cơ hội chưa qua Cổng 1 và Cơ hội đã ký có báo giá thắng.
+Mở **Quản lý Khách hàng → Cơ hội** để tìm và thao tác trên các Cơ hội bạn có quyền xem. Tab **Cơ hội** trong chi tiết khách hàng chỉ hiện hồ sơ của khách đó. Bạn vẫn có thể mở Cơ hội hoặc phiếu Cổng 1 từ liên kết đã nhận.
+
+**Báo giá từ Cơ hội.** Nút **Tạo Báo giá** điền khách hàng, dự án và Cơ hội đủ điều kiện. Tab **Báo giá** của Cơ hội liệt kê trạng thái, phiên bản, tổng tiền và báo giá thắng.
+
+**Báo giá từ danh sách Báo giá.** Chọn khách hàng trước. Để trống Dự án nếu muốn xem Cơ hội ở mọi dự án của khách. Form điền sẵn khi có đúng một Cơ hội đủ điều kiện. Nếu có nhiều, bạn tự chọn.
+
+Khi danh sách trống, mở phiếu Cổng 1 hoặc mở Cơ hội để gắn Dự án nếu form có liên kết. Nếu khách chưa có Cơ hội, bấm **Tạo Cơ hội mới** hoặc xin quyền Quản lý Cơ hội. Nếu form báo ngoài phạm vi, hãy đổi bộ lọc hoặc chọn khách hàng khác.
 
 **Thiết kế trước hợp đồng.** Kinh doanh có thể gắn Dự án của cùng khách hàng khi tạo/sửa Cơ hội.
 

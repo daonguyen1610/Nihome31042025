@@ -31,6 +31,7 @@ public class QuotesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
         (await Client.GetAsync("/api/quotes")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.GetAsync("/api/quotes/creation-options")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -68,21 +69,6 @@ public class QuotesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var opportunityId = await CreateOpportunityAsync();
-        await WithDbAsync(async db =>
-        {
-            var opportunity = await db.Opportunities.SingleAsync(item => item.Id == opportunityId);
-            var project = new OperationalProject
-            {
-                Code = $"DB-Q-{Guid.NewGuid():N}"[..18],
-                Name = "Dự án báo giá NICON",
-                CustomerId = opportunity.CustomerId,
-                ProjectManagerUserId = opportunity.OwnerUserId,
-            };
-            db.OperationalProjects.Add(project);
-            await db.SaveChangesAsync();
-            opportunity.OperationalProjectId = project.Id;
-            await db.SaveChangesAsync();
-        });
 
         var prematureOutputMethod = await Client.PostAsJsonAsync("/api/quotes", new
         {
@@ -436,6 +422,10 @@ public class QuotesControllerTests : IntegrationTestBase
         Client.DefaultRequestHeaders.Authorization = null;
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
 
+        var options = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/creation-options?opportunityId={oppId}"));
+        options.GetProperty("opportunities").GetArrayLength().Should().Be(0);
+        options.GetProperty("emptyReason").GetString().Should().Be("scope");
+
         var response = await Client.PostAsJsonAsync("/api/quotes", new
         {
             opportunityId = oppId,
@@ -458,6 +448,133 @@ public class QuotesControllerTests : IntegrationTestBase
             unitPricePerSqm = 1_000_000m,
         });
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Create_RechecksCustomerProjectGateAndArchiveAfterLookup()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var opportunityId = await CreateOpportunityAsync();
+        var unrelatedOpportunityId = await CreateOpportunityAsync();
+        var records = await WithDbAsync(db => db.Opportunities
+            .Where(item => item.Id == opportunityId || item.Id == unrelatedOpportunityId)
+            .ToDictionaryAsync(item => item.Id));
+        var opportunity = records[opportunityId];
+        var unrelated = records[unrelatedOpportunityId];
+        var customerId = opportunity.CustomerId;
+        var projectId = opportunity.OperationalProjectId;
+
+        var options = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/creation-options?customerId={customerId}"));
+        options.GetProperty("opportunities").EnumerateArray().Select(item => item.GetProperty("id").GetInt32())
+            .Should().Equal(opportunityId);
+
+        async Task CheckRejection(int? customer, int? project, HttpStatusCode status, string code)
+        {
+            using var response = await Client.PostAsJsonAsync("/api/quotes", new
+            {
+                opportunityId,
+                customerId = customer,
+                operationalProjectId = project,
+                draftOnly = true,
+            });
+            response.StatusCode.Should().Be(status);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be(code);
+        }
+
+        await CheckRejection(unrelated.CustomerId, projectId, HttpStatusCode.BadRequest, "QUOTE_OPPORTUNITY_SELECTION_MISMATCH");
+        await CheckRejection(customerId, unrelated.OperationalProjectId, HttpStatusCode.BadRequest, "QUOTE_OPPORTUNITY_SELECTION_MISMATCH");
+        await WithDbAsync(async db =>
+        {
+            var gate = await db.OpportunityAssessments.SingleAsync(row => row.OpportunityId == opportunityId);
+            gate.Status = OpportunityAssessmentStatus.Draft;
+            await db.SaveChangesAsync();
+        });
+        await CheckRejection(customerId, projectId, HttpStatusCode.BadRequest, OpportunityAssessmentService.GateRequiredCode);
+        await PassGate1Async(opportunityId);
+        await WithDbAsync(async db =>
+        {
+            var row = await db.Opportunities.SingleAsync(item => item.Id == opportunityId);
+            row.Stage = OpportunityStage.Lost;
+            await db.SaveChangesAsync();
+        });
+        using var closed = await Client.PostAsJsonAsync("/api/quotes", new { opportunityId, customerId, draftOnly = true });
+        closed.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(closed)).GetProperty("message").GetString().Should().Contain("đã Thua");
+        await WithDbAsync(async db =>
+        {
+            var row = await db.Opportunities.SingleAsync(item => item.Id == opportunityId);
+            row.Stage = OpportunityStage.Prospecting;
+            row.OperationalProjectId = null;
+            await db.SaveChangesAsync();
+        });
+        await CheckRejection(customerId, null, HttpStatusCode.BadRequest, "QUOTE_OPPORTUNITY_PROJECT_REQUIRED");
+        await WithDbAsync(async db =>
+        {
+            var customer = await db.Customers.SingleAsync(item => item.Id == customerId);
+            customer.ArchivedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        await CheckRejection(customerId, null, HttpStatusCode.Conflict, "CUSTOMER_ARCHIVE_PARENT");
+        (await WithDbAsync(db => db.Quotes.AnyAsync(item => item.OpportunityId == opportunityId))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CreationOptions_AndCreate_RejectAnOpportunityArchivedAfterLookup()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var opportunityId = await CreateOpportunityAsync();
+        var customerId = await WithDbAsync(db => db.Opportunities.Where(item => item.Id == opportunityId)
+            .Select(item => item.CustomerId).SingleAsync());
+        var url = $"/api/quotes/creation-options?customerId={customerId}";
+        var before = await ReadJsonAsync(await Client.GetAsync(url));
+        before.GetProperty("opportunities").GetArrayLength().Should().Be(1);
+
+        await WithDbAsync(async db =>
+        {
+            var opportunity = await db.Opportunities.SingleAsync(item => item.Id == opportunityId);
+            opportunity.ArchivedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+
+        var after = await ReadJsonAsync(await Client.GetAsync(url));
+        after.GetProperty("opportunities").GetArrayLength().Should().Be(0);
+        after.GetProperty("emptyReason").GetString().Should().Be("scope");
+        using var rejected = await Client.PostAsJsonAsync("/api/quotes", new { opportunityId, customerId, draftOnly = true });
+        rejected.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(rejected)).GetProperty("code").GetString().Should().Be(RecordArchiving.ArchivedCode);
+    }
+
+    [Fact]
+    public async Task Create_ConcurrentRequestsWithDifferentKeys_OnlyCreateOneWinningQuote()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var opportunityId = await CreateOpportunityAsync();
+        await WithDbAsync(async db =>
+        {
+            var opportunity = await db.Opportunities.SingleAsync(item => item.Id == opportunityId);
+            opportunity.Stage = OpportunityStage.Won;
+            await db.SaveChangesAsync();
+        });
+
+        async Task<HttpStatusCode> SendAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/quotes")
+            {
+                Content = JsonContent.Create(new { opportunityId, draftOnly = true }),
+            };
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            using var response = await Client.SendAsync(request);
+            return response.StatusCode;
+        }
+
+        var results = await Task.WhenAll(SendAsync(), SendAsync());
+        results.Should().BeEquivalentTo(new[] { HttpStatusCode.Created, HttpStatusCode.BadRequest });
+        await WithDbAsync(async db =>
+        {
+            var quote = await db.Quotes.SingleAsync(item => item.OpportunityId == opportunityId);
+            var opportunity = await db.Opportunities.SingleAsync(item => item.Id == opportunityId);
+            opportunity.WonQuoteId.Should().Be(quote.Id);
+        });
     }
 
     [Fact]
@@ -1408,7 +1525,7 @@ public class QuotesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
-        var projectId = await AttachSharedProjectAsync(quoteId);
+        var projectId = await QuoteProjectIdAsync(quoteId);
         // The sender is always copied; the Procurement head is on the project team but not in the approval chain, so they are copied too.
         var managerEmail = await WithDbAsync(async db =>
         {
@@ -1607,7 +1724,7 @@ public class QuotesControllerTests : IntegrationTestBase
         decision.ToEmail.Should().Be(authorEmail);
         var approvedQuote = await ReadJsonAsync(approved);
         await CreateApprovedFinanceReviewAsync(
-            await AttachSharedProjectAsync(quoteId), "FinanceCommercialReview", quoteId: quoteId);
+            await QuoteProjectIdAsync(quoteId), "FinanceCommercialReview", quoteId: quoteId);
         approvedQuote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var previewResponse = await Client.GetAsync($"/api/quotes/{quoteId}/email-preview");
         previewResponse.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -1640,7 +1757,7 @@ public class QuotesControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.OK);
         var approvedQuote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         await CreateApprovedFinanceReviewAsync(
-            await AttachSharedProjectAsync(quoteId), "FinanceCommercialReview", quoteId: quoteId);
+            await QuoteProjectIdAsync(quoteId), "FinanceCommercialReview", quoteId: quoteId);
         var response = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/send", new
         {
             toEmail = "bad@domain",
@@ -2308,6 +2425,18 @@ public class QuotesControllerTests : IntegrationTestBase
         });
         res.EnsureSuccessStatusCode();
         var id = (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            var opportunity = await db.Opportunities.SingleAsync(item => item.Id == id);
+            opportunity.OperationalProject = new OperationalProject
+            {
+                Code = UniqueSlug("PJ-QUOTE").ToUpperInvariant(),
+                Name = "Quote project",
+                CustomerId = customerId,
+                ProjectManagerUserId = opportunity.OwnerUserId,
+            };
+            await db.SaveChangesAsync();
+        });
         // These tests quote the opportunity; Cổng 1 is covered in OpportunityAssessmentTests.
         await PassGate1Async(id);
         return id;
@@ -2354,29 +2483,8 @@ public class QuotesControllerTests : IntegrationTestBase
         return id;
     }
 
-    /// <summary>
-    /// The quoted deal must share an <c>OperationalProject</c> with Finance so
-    /// the pre-contract commercial review can be recorded (§5). Opportunities
-    /// created straight through the API start without a project, so the test
-    /// opens one and links both the opportunity and the quote.
-    /// </summary>
-    private Task<int> AttachSharedProjectAsync(int quoteId) => WithDbAsync(async db =>
-    {
-        var quote = await db.Quotes.Include(item => item.Opportunity)
-            .SingleAsync(item => item.Id == quoteId);
-        var project = new OperationalProject
-        {
-            Code = UniqueSlug("PJ-QUOTE").ToUpperInvariant(),
-            Name = "Quote shared project",
-            CustomerId = quote.Opportunity.CustomerId,
-        };
-        db.OperationalProjects.Add(project);
-        await db.SaveChangesAsync();
-        quote.OperationalProjectId = project.Id;
-        quote.Opportunity.OperationalProjectId = project.Id;
-        await db.SaveChangesAsync();
-        return project.Id;
-    });
+    private Task<int> QuoteProjectIdAsync(int quoteId) => WithDbAsync(db =>
+        db.Quotes.Where(item => item.Id == quoteId).Select(item => item.OperationalProjectId!.Value).SingleAsync());
 
     private Task<int> CreateRateCatalogAsync(decimal amountPerSqm) => WithDbAsync(async db =>
     {

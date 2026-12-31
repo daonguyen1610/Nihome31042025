@@ -641,6 +641,7 @@ public class OpportunityServiceTests : IDisposable
         var passed = await SeedOpportunityAsync(customer, user, OpportunityStage.Qualification);
         await SeedAssessmentAsync(passed, OpportunityAssessmentStatus.Approved);
         var legacy = await SeedOpportunityAsync(customer, user, OpportunityStage.Proposal);
+        await LinkProjectAsync(customer.Id, blocked, passed, legacy);
 
         var list = await _sut.ListAsync(user.Id, canSeeAll: true, quoteEligibleOnly: true);
 
@@ -1365,8 +1366,9 @@ public class OpportunityServiceTests : IDisposable
         var customer = await SeedCustomerAsync(user.Id);
         var open = await SeedOpportunityAsync(customer, user, OpportunityStage.Proposal);
         var wonWithoutQuote = await SeedOpportunityAsync(customer, user, OpportunityStage.Won);
-        await SeedOpportunityAsync(customer, user, OpportunityStage.Lost);
+        var lost = await SeedOpportunityAsync(customer, user, OpportunityStage.Lost);
         var wonWithQuote = await SeedOpportunityAsync(customer, user, OpportunityStage.Won);
+        await LinkProjectAsync(customer.Id, open, wonWithoutQuote, lost, wonWithQuote);
         var winningQuote = new Quote
         {
             Code = $"QT-TEST-{Guid.NewGuid():N}",
@@ -1577,6 +1579,14 @@ public class OpportunityServiceTests : IDisposable
         _db.Opportunities.Add(op);
         await _db.SaveChangesAsync();
         return op;
+    }
+
+    private async Task LinkProjectAsync(int customerId, params Opportunity[] opportunities)
+    {
+        var project = new OperationalProject { Code = "P-ELIGIBLE", Name = "Quote project", CustomerId = customerId };
+        foreach (var opportunity in opportunities)
+            opportunity.OperationalProject = project;
+        await _db.SaveChangesAsync();
     }
 
     private async Task SeedAssessmentAsync(Opportunity opportunity, OpportunityAssessmentStatus status)

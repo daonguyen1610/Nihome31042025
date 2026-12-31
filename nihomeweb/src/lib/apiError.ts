@@ -103,6 +103,8 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_BOQ_CEILING_EXCEEDED: "contracts.boqCeiling.error.exceeded",
   CONTRACT_BOQ_CEILING_MODE_INVALID: "contracts.boqCeiling.error.modeInvalid",
   OPPORTUNITY_GATE1_REQUIRED: "opportunities.assessment.error.gateRequired",
+  QUOTE_OPPORTUNITY_SELECTION_MISMATCH: "quotes.opportunityPicker.selectionMismatch",
+  QUOTE_OPPORTUNITY_PROJECT_REQUIRED: "quotes.opportunityPicker.linkProject",
   OPPORTUNITY_ASSESSMENT_INCOMPLETE: "opportunities.assessment.error.incomplete",
   OPPORTUNITY_ASSESSMENT_SURVEY_REQUIRED: "opportunities.assessment.error.surveyRequired",
   SURVEY_GATE1_EVIDENCE: "surveys.error.gateEvidence",

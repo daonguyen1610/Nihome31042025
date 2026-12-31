@@ -25,6 +25,7 @@ import { PageLoading } from "@/components/PageState";
 import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
 import Forbidden from "./pages/Forbidden.tsx";
 import QuotesWorkspace from "./pages/admin/QuotesWorkspace";
+import CustomersWorkspace from "./pages/admin/CustomersWorkspace";
 
 const Index = lazyWithReload(() => import("./pages/Index.tsx"));
 const Profile = lazyWithReload(() => import("./pages/Profile.tsx"));
@@ -53,7 +54,6 @@ const AdminNews = lazyWithReload(() => import("./pages/admin/News.tsx"));
 const AdminProjects = lazyWithReload(() => import("./pages/admin/Projects.tsx"));
 const AdminContacts = lazyWithReload(() => import("./pages/admin/Contacts.tsx"));
 const AdminLeads = lazyWithReload(() => import("./pages/admin/Leads.tsx"));
-const AdminCustomers = lazyWithReload(() => import("./pages/admin/Customers.tsx"));
 const VendorPage = lazyWithReload(() => import("./pages/admin/procurement/VendorPage.tsx"));
 const EquipmentPage = lazyWithReload(() => import("./pages/admin/equipment/EquipmentPage.tsx"));
 const VendorDetail = lazyWithReload(() => import("./pages/admin/procurement/VendorDetail.tsx"));
@@ -325,9 +325,7 @@ const App = () => (
                     The list page reads the id and opens that record itself. */}
                         <Route path="/admin/leads/:id" element={<AdminLeads />} />
                       </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.customers} />}>
-                        <Route path="/admin/customers" element={<AdminCustomers />} />
-                      </Route>
+                      <Route path="/admin/customers" element={<CustomersWorkspace />} />
                       <Route element={<RequirePermission code={ADMIN_PERMS.vendors} />}>
                         <Route path="/admin/vendors" element={<VendorPage />} />
                         <Route path="/admin/vendors/:id" element={<VendorDetail />} />
@@ -481,6 +479,12 @@ const App = () => (
                       <Route element={<RequirePermission code={ADMIN_PERMS.opportunities} />}>
                         <Route path="/admin/opportunities" element={<AdminOpportunities />} />
                         <Route path="/admin/opportunities/:id" element={<AdminOpportunities />} />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.opportunitiesManage} />}>
+                        <Route
+                          path="/admin/opportunities/new"
+                          element={<AdminOpportunities createOnly />}
+                        />
                       </Route>
                       <Route
                         element={

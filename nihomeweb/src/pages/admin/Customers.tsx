@@ -5,7 +5,7 @@ import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -24,7 +24,7 @@ import {
   X,
   Pencil,
 } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
+import { lazyWithReload } from "@/lib/lazyWithReload";
 import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
@@ -195,6 +195,8 @@ const duplicateFromError = (err: unknown) => {
   const match = err.response.data;
   return match?.field === "Phone" || match?.field === "TaxId" ? match : null;
 };
+
+const Opportunities = lazyWithReload(() => import("./Opportunities"));
 
 const AdminCustomers = () => {
   const uiError = useUiError();
@@ -917,7 +919,7 @@ const AdminCustomers = () => {
     });
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-4">
         <PageHeader
           title={t("customers.title")}
@@ -1559,6 +1561,11 @@ const AdminCustomers = () => {
                   <TabsTrigger className="h-12 shrink-0" value="related">
                     {t("customers.tab.related")}
                   </TabsTrigger>
+                  {canViewOpportunities && (
+                    <TabsTrigger className="h-12 shrink-0" value="opportunities">
+                      {t("nav.opportunities")}
+                    </TabsTrigger>
+                  )}
                   <TabsTrigger className="h-12 shrink-0" value="documents">
                     {t("customers.tab.documents")} ({groupNumber(documents.length)})
                   </TabsTrigger>
@@ -2231,6 +2238,13 @@ const AdminCustomers = () => {
                   )}
                 </TabsContent>
 
+                {canViewOpportunities && (
+                  <TabsContent value="opportunities" className="mt-4 min-w-0">
+                    <Suspense fallback={<PageLoading />}>
+                      <Opportunities key={detail.id} embedded customer={detail} />
+                    </Suspense>
+                  </TabsContent>
+                )}
                 <TabsContent
                   value="documents"
                   className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 pt-3"
@@ -2377,7 +2391,7 @@ const AdminCustomers = () => {
           ) : null}
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 };
 
