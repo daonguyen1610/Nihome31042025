@@ -14,7 +14,7 @@ const Leads = lazyWithReload(() => import("./Leads"));
 const Opportunities = lazyWithReload(() => import("./Opportunities"));
 
 const tabs = [
-  { value: "customers", label: "nav.customers", permission: ADMIN_PERMS.customers },
+  { value: "customers", label: "customers.tabs.customers", permission: ADMIN_PERMS.customers },
   { value: "leads", label: "customers.tabs.leads", permission: ADMIN_PERMS.leads },
   { value: "opportunities", label: "nav.opportunities", permission: ADMIN_PERMS.opportunities },
 ] as const;
