@@ -1,4 +1,6 @@
-import api from "@/lib/api";
+import api, { withIfMatch } from "@/lib/api";
+import type { TaskPriority } from "@/lib/taskPriority";
+import type { WorkTaskStatus } from "@/services/admin/types/operationalProjects";
 
 export type FinanceContractRow = {
   contractId: number;
@@ -94,4 +96,56 @@ export const financeApi = {
   contractOverview: () => api.get<FinanceContractOverview>("/finance/overview/contracts"),
   cashOverview: (year: number) =>
     api.get<FinanceCashOverview>("/finance/overview/cash", { params: { year } }),
+};
+
+export type TaxTask = {
+  id: number;
+  workPackageId: number;
+  wbsCode: string;
+  title: string;
+  description: string | null;
+  assigneeUserId: number;
+  assigneeName: string | null;
+  approverUserId: number | null;
+  approverName: string | null;
+  dueDate: string;
+  priority: TaskPriority;
+  status: WorkTaskStatus;
+  progressPercent: number;
+  isOverdue: boolean;
+  isDueSoon: boolean;
+  daysToDue: number | null;
+  ccUserIds: number[];
+  rowVersion: string;
+};
+
+export type TaxTaskPerson = { id: number; name: string };
+
+export type TaxTaskPeople = {
+  assignees: TaxTaskPerson[];
+  approvers: TaxTaskPerson[];
+  viewers: TaxTaskPerson[];
+};
+
+export type TaxTaskInput = {
+  title: string;
+  description?: string;
+  assigneeUserId: number;
+  approverUserId: number;
+  dueDate: string;
+  priority: TaskPriority;
+  priorityReason?: string;
+  ccUserIds: number[];
+  rowVersion?: string;
+};
+
+export const taxTasksApi = {
+  list: () => api.get<TaxTask[]>("/finance/tax-tasks"),
+  people: () => api.get<TaxTaskPeople>("/finance/tax-tasks/people"),
+  create: (input: TaxTaskInput, idempotencyKey: string) =>
+    api.post("/finance/tax-tasks", input, { headers: { "Idempotency-Key": idempotencyKey } }),
+  update: (id: number, input: TaxTaskInput) =>
+    api.put(`/finance/tax-tasks/${id}`, input, withIfMatch(input.rowVersion)),
+  archive: (id: number, rowVersion: string) =>
+    api.delete(`/finance/tax-tasks/${id}`, withIfMatch(rowVersion)),
 };

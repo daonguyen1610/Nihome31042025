@@ -834,6 +834,8 @@ public sealed class HrRequestService(
         var packages = await db.DepartmentWorkPackages.AsNoTracking()
             .Where(x => x.LeadUserId == leaverId
                 && (x.Status == WorkPackageStatus.Planned || x.Status == WorkPackageStatus.Active))
+            // Leading the tax package gives no work of its own (007-finance FR-073).
+            .Where(x => x.Purpose != WorkPackagePurpose.Tax)
             // A package of self-added tasks is handed over only when someone else still has work in it;
             // the leaver's own open tasks are listed above.
             .Where(x => !x.Code.StartsWith(PersonalTaskService.CodeRoot) || x.Tasks.Any(task =>

@@ -16,6 +16,7 @@ import api from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { adminApi } from "@/services/adminApi";
+import { taxTasksApi } from "@/services/admin/financeApi";
 import type { VisibleWorkBlock, WorkCounts } from "./workTiles";
 
 type CountBlock = Extract<VisibleWorkBlock, { showPanel: boolean }>;
@@ -50,6 +51,9 @@ const requests: Record<RequestName, () => Promise<WorkCounts>> = {
       approved: data.filter((row) => row.status === "Approved").length,
     };
   },
+  taxTasks: async () => ({
+    overdue: (await taxTasksApi.list()).data.filter((task) => task.isOverdue).length,
+  }),
   pendingQuotes: async () =>
     (await adminApi.listQuotes({ status: "PendingApproval", pageSize: 1 })).data,
   sentQuotes: async () =>

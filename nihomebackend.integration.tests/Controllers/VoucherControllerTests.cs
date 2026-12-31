@@ -38,4 +38,10 @@ public sealed class VoucherControllerTests(NihomeWebApplicationFactory factory) 
 
         (await Client.GetAsync(Url + path)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    private Task LoginAsync(string role)
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        return AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
+    }
 }

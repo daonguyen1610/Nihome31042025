@@ -28,7 +28,8 @@ export type WorkPackagePurpose =
   | "FinanceCommercialReview"
   | "FinanceTenderReview"
   | "TenderPlanning"
-  | "LegalPermitting";
+  | "LegalPermitting"
+  | "Tax";
 
 export type WorkPackageStatus = "Planned" | "Active" | "Completed" | "Cancelled";
 

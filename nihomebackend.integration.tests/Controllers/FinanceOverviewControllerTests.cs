@@ -32,4 +32,10 @@ public sealed class FinanceOverviewControllerTests(NihomeWebApplicationFactory f
 
         (await Client.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    private Task LoginAsync(string role)
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        return AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
+    }
 }

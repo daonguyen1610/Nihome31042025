@@ -74,6 +74,7 @@ const WarehouseTransactionDetailPage = lazyWithReload(
 );
 const CashFlowPage = lazyWithReload(() => import("./pages/admin/finance/CashFlowPage.tsx"));
 const VouchersPage = lazyWithReload(() => import("./pages/admin/finance/VouchersPage.tsx"));
+const TaxPage = lazyWithReload(() => import("./pages/admin/finance/TaxPage.tsx"));
 const ProjectProfitPage = lazyWithReload(
   () => import("./pages/admin/finance/ProjectProfitPage.tsx"),
 );
@@ -414,6 +415,9 @@ const App = () => (
                           path="/admin/finance/cash-flow/vouchers"
                           element={<VouchersPage />}
                         />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.financeTax} />}>
+                        <Route path="/admin/finance/tax" element={<TaxPage />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.financeProfit} />}>
                         <Route
