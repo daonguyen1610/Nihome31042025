@@ -75,7 +75,9 @@ public sealed class SurveyDocumentArchiveConcurrencyTests
             var beforeSave = new BeforeDocumentSave(async () =>
             {
                 // The source has already been read. Its write lock must wait until the document commits.
-                var blocked = await Assert.ThrowsAsync<SqlException>(() => ArchiveAsync());
+                // ExecuteUpdate uses EF Core's execution strategy, which wraps SQL lock timeouts.
+                var wrapped = await Assert.ThrowsAsync<InvalidOperationException>(() => ArchiveAsync());
+                var blocked = Assert.IsType<SqlException>(wrapped.InnerException);
                 Assert.Equal(1222, blocked.Number);
             });
             await using var writing = Context(archiveFirst ? null : beforeSave);
