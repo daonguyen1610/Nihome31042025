@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -206,6 +207,11 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
             ledger.UsdVndRate);
     }
 
+    /// <summary>The QS batches that count as performed work (FR-055).</summary>
+    internal static readonly Expression<Func<ConstructionQsBatch, bool>> ValidBatch = x => x.ArchivedAt == null &&
+        x.Status == ConstructionReviewStatus.CmApproved && x.RecordState == ConstructionQsRecordState.Active &&
+        x.IsActiveLineage && x.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal;
+
     private static decimal Dong(decimal amount) => Math.Round(amount, 0, MidpointRounding.AwayFromZero);
 
     /// <summary>An open contract counts what it ordered or already delivered, whichever is more; any other
@@ -221,10 +227,8 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
     {
         var rate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        var valid = db.ConstructionQsBatches.AsNoTracking().Where(x => x.ArchivedAt == null &&
-            projectIds.Contains(x.OperationalProjectId) && x.Status == ConstructionReviewStatus.CmApproved &&
-            x.RecordState == ConstructionQsRecordState.Active && x.IsActiveLineage &&
-            x.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal);
+        var valid = db.ConstructionQsBatches.AsNoTracking().Where(ValidBatch)
+            .Where(x => projectIds.Contains(x.OperationalProjectId));
         if (until is DateOnly last)
         {
             var end = last.AddDays(1).ToDateTime(TimeOnly.MinValue);

@@ -8,6 +8,16 @@ export type FinanceTab = { to: string; labelKey: string; allowed: (has: Has) => 
 const contractSide = (has: Has, direction: string) =>
   has(ADMIN_PERMS.contracts) && (has(ADMIN_PERMS.contractsViewAll) || has(direction));
 
+/** The company-wide contract gate of either direction (007 FR-065). */
+export const canSeeContractOverview = (has: Has) =>
+  has(ADMIN_PERMS.contracts) &&
+  (has(ADMIN_PERMS.contractsViewAll) ||
+    (has(ADMIN_PERMS.operationalProjectsViewAll) &&
+      (has(ADMIN_PERMS.contractsViewUpstreamAll) || has(ADMIN_PERMS.contractsViewDownstreamAll))));
+
+export const canSeeCashOverview = (has: Has) =>
+  has(ADMIN_PERMS.financeCashFlow) && has(ADMIN_PERMS.financeCashFlowViewAll);
+
 export const financeSections = {
   contracts: {
     labelKey: "financeNav.contracts",

@@ -1978,6 +1978,8 @@ export interface ContractResponse {
   nextPaymentDueDate?: string | null;
   nextPaymentAmount?: number | null;
   outstandingScheduledAmount: number | null;
+  contractRemaining?: number | null;
+  notScheduledAmount?: number | null;
   overduePaymentMilestoneCount: number;
   overdueUnrequestedCount: number;
   /** At least one attachment of kind SignedScan exists. */

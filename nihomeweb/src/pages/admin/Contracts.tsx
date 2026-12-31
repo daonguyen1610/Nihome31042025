@@ -1215,14 +1215,23 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
             ),
             value: (r) => r.nextPaymentAmount ?? "",
           },
-          {
-            header: t(
-              mode === "downstream"
-                ? "contracts.input.outstandingScheduledAmount"
-                : "contracts.field.outstandingScheduledAmount",
-            ),
-            value: "outstandingScheduledAmount",
-          },
+          ...(mode === "all"
+            ? [
+                {
+                  header: t("contracts.field.outstandingScheduledAmount"),
+                  value: "outstandingScheduledAmount" as const,
+                },
+              ]
+            : [
+                {
+                  header: t(
+                    mode === "downstream"
+                      ? "financeOverview.figure.payable"
+                      : "financeOverview.figure.receivable",
+                  ),
+                  value: "contractRemaining" as const,
+                },
+              ]),
           { header: t("contracts.field.owner"), value: (r) => r.ownerName ?? "" },
         ],
         rows,
@@ -1871,12 +1880,18 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               <dt className="text-muted-foreground">
                                 {t(
                                   mode === "downstream"
-                                    ? "contracts.input.outstandingScheduledAmount"
-                                    : "contracts.field.outstandingScheduledAmount",
+                                    ? "financeOverview.figure.payable"
+                                    : "financeOverview.figure.receivable",
                                 )}
                               </dt>
                               <dd className="font-mono tabular-nums">
-                                {formatMoney(row.outstandingScheduledAmount, row.currency)}
+                                {formatMoney(row.contractRemaining, row.currency)}
+                                {mode === "upstream" && !!row.notScheduledAmount && (
+                                  <span className="block font-sans text-xs text-muted-foreground">
+                                    {t("financeOverview.figure.notScheduled")}:{" "}
+                                    {formatMoney(row.notScheduledAmount, row.currency)}
+                                  </span>
+                                )}
                               </dd>
                             </>
                           )}

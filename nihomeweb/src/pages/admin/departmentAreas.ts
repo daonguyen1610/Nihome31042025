@@ -1,4 +1,8 @@
 import { visibleBlocks } from "@/components/admin/dashboard/workTiles";
+import {
+  canSeeCashOverview,
+  canSeeContractOverview,
+} from "@/components/admin/finance/financeSections";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 
 export type DepartmentAreaId =
@@ -97,7 +101,9 @@ export const overviewBlocks = (area: DepartmentAreaId, has: Has) =>
 
 /** Whether the overview has anything to show this person; the menu adds it only then. */
 export const hasOverviewContent = (area: DepartmentAreaId, has: Has) =>
-  has(ADMIN_PERMS.operationalProjects) || overviewBlocks(area, has).length > 0;
+  has(ADMIN_PERMS.operationalProjects) ||
+  overviewBlocks(area, has).length > 0 ||
+  (area === "finance" && (canSeeContractOverview(has) || canSeeCashOverview(has)));
 
 export function projectHref(
   area: DepartmentAreaId,

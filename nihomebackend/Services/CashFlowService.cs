@@ -13,6 +13,9 @@ public interface ICashFlowService
     Task<CashFlowReport?> GetAsync(int projectId, int year, int userId, CancellationToken ct);
     Task<CashOpeningResponse?> SaveOpeningAsync(int projectId, CashOpeningRequest request, int userId, CancellationToken ct);
     Task<List<AccountingVoucher>> VouchersAsync(DateOnly from, DateOnly to, int userId, CancellationToken ct);
+    Task<List<CashFlowReport>> ProjectReportsAsync(int year, int userId, CancellationToken ct);
+    /// <summary>The year's money of contracts not linked to a project; no report holds it.</summary>
+    Task<List<CashFlowTransaction>> UnassignedLinesAsync(int year, CancellationToken ct);
 }
 
 public sealed class CashFlowService(AppDbContext db, IPermissionService permissions) : ICashFlowService
@@ -63,6 +66,18 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
 
     public async Task<CashFlowReport?> GetAsync(int projectId, int year, int userId, CancellationToken ct) =>
         (await ReportsAsync(projectId, year, userId, ct)).SingleOrDefault();
+
+    public Task<List<CashFlowReport>> ProjectReportsAsync(int year, int userId, CancellationToken ct) =>
+        ReportsAsync(null, year, userId, ct);
+
+    public async Task<List<CashFlowTransaction>> UnassignedLinesAsync(int year, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        CashRules.EnsureYear(year, DisplaySettings.TodayIn(zone).Year);
+        var sources = await SourcesAsync([], unassigned: true, year, zone, ct);
+        return sources.SelectMany(x => Movements(x, zone, null)).Where(x => x.Date.Year == year)
+            .OrderBy(x => x.Date).ThenBy(x => x.SourceId).ToList();
+    }
 
     public async Task<List<AccountingVoucher>> VouchersAsync(DateOnly from, DateOnly to, int userId, CancellationToken ct)
     {
@@ -121,12 +136,14 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
     }
 
     // A separate fine collection is money received (007 FR-050a). A withheld fine already lowers the payment.
-    private async Task<List<Source>> FineSourcesAsync(int[] projectIds, TimeZoneInfo zone, CancellationToken ct)
+    private async Task<List<Source>> FineSourcesAsync(int[] projectIds, bool unassigned, TimeZoneInfo zone,
+        CancellationToken ct)
     {
         var events = await db.HseFineEvents.AsNoTracking()
             .Where(x => (x.Action == HseFineAction.Collect || x.Action == HseFineAction.Reverse) &&
-                x.HseFine.Contract.OperationalProjectId.HasValue &&
-                projectIds.Contains(x.HseFine.Contract.OperationalProjectId.Value))
+                (x.HseFine.Contract.OperationalProjectId.HasValue
+                    ? projectIds.Contains(x.HseFine.Contract.OperationalProjectId.Value)
+                    : unassigned))
             .Select(x => new
             {
                 x.Id,
@@ -138,7 +155,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
                 x.CreatedAt,
                 x.Reference,
                 x.ExchangeRateToVnd,
-                ProjectId = x.HseFine.Contract.OperationalProjectId!.Value,
+                ProjectId = x.HseFine.Contract.OperationalProjectId ?? 0,
                 x.HseFine.ContractId,
                 x.HseFine.Contract.ContractNumber,
                 VendorName = x.HseFine.Contract.Vendor!.CompanyName,
@@ -172,28 +189,13 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
         var ids = projects.Select(x => x.Id).ToArray();
         var openings = await db.ProjectCashOpenings.AsNoTracking().Where(x => ids.Contains(x.OperationalProjectId))
             .ToDictionaryAsync(x => x.OperationalProjectId, ct);
-        var sources = await db.ContractReceipts.AsNoTracking()
-            .Where(x => x.Milestone.Contract.OperationalProjectId.HasValue &&
-                ids.Contains(x.Milestone.Contract.OperationalProjectId.Value) && x.ReceivedOn.Year <= year)
-            .Select(x => new Source(x.Milestone.Contract.OperationalProjectId!.Value, x.Milestone.ContractId,
-                x.Milestone.Contract.ContractNumber, x.Milestone.Contract.Customer.Name, x.Id, x.Reference,
-                x.Amount, x.Currency, x.ExchangeRateToVnd, x.ReceivedOn, null, x.ReversedOn, x.IsUnverified, true)).ToListAsync(ct);
-        sources.AddRange(await db.PaymentRequests.AsNoTracking()
-            .Where(x => x.Contract.OperationalProjectId.HasValue && ids.Contains(x.Contract.OperationalProjectId.Value) &&
-                (x.Status == PaymentRequestStatus.Paid || x.Status == PaymentRequestStatus.Reversed) && x.PaidAt.HasValue)
-            .Select(x => new Source(x.Contract.OperationalProjectId!.Value, x.ContractId, x.Contract.ContractNumber,
-                x.Vendor.CompanyName, x.Id, x.Code, x.InvoiceAmount - x.FineDeduction, x.Currency, x.ExchangeRateToVnd ?? 0m,
-                x.PaidOn, x.PaidAt, x.ReversedOn, false, false)).ToListAsync(ct));
-        sources.AddRange(await FineSourcesAsync(ids, zone, ct));
-        var usdRate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
+        var sources = await SourcesAsync(ids, unassigned: false, year, zone, ct);
         var byProject = sources.ToLookup(x => x.ProjectId);
         var result = new List<CashFlowReport>();
         foreach (var project in projects)
         {
             var opening = openings.GetValueOrDefault(project.Id);
             var lines = byProject[project.Id]
-                // A paid request seeded without a rate is converted at today's rate.
-                .Select(x => x.Rate > 0 ? x : x with { Rate = CashRules.Rate(x.Currency, usdRate) })
                 .SelectMany(x => Movements(x, zone, opening?.BalanceDate))
                 .Where(x => x.Date.Year <= year).OrderBy(x => x.Date).ThenBy(x => x.SourceId).ToList();
             var balance = (opening?.AmountVnd ?? 0m) + lines.Where(x => x.CountedInBalance && x.Date.Year < year)
@@ -216,6 +218,31 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
         return result;
     }
 
+    private async Task<List<Source>> SourcesAsync(int[] ids, bool unassigned, int year, TimeZoneInfo zone,
+        CancellationToken ct)
+    {
+        var sources = await db.ContractReceipts.AsNoTracking()
+            .Where(x => (x.Milestone.Contract.OperationalProjectId.HasValue
+                    ? ids.Contains(x.Milestone.Contract.OperationalProjectId.Value)
+                    : unassigned) && x.ReceivedOn.Year <= year)
+            .Select(x => new Source(x.Milestone.Contract.OperationalProjectId ?? 0, x.Milestone.ContractId,
+                x.Milestone.Contract.ContractNumber, x.Milestone.Contract.Customer.Name, x.Id, x.Reference,
+                x.Amount, x.Currency, x.ExchangeRateToVnd, x.ReceivedOn, null, x.ReversedOn, x.IsUnverified, true))
+            .ToListAsync(ct);
+        sources.AddRange(await db.PaymentRequests.AsNoTracking()
+            .Where(x => (x.Contract.OperationalProjectId.HasValue
+                    ? ids.Contains(x.Contract.OperationalProjectId.Value)
+                    : unassigned) &&
+                (x.Status == PaymentRequestStatus.Paid || x.Status == PaymentRequestStatus.Reversed) && x.PaidAt.HasValue)
+            .Select(x => new Source(x.Contract.OperationalProjectId ?? 0, x.ContractId, x.Contract.ContractNumber,
+                x.Vendor.CompanyName, x.Id, x.Code, x.InvoiceAmount - x.FineDeduction, x.Currency,
+                x.ExchangeRateToVnd ?? 0m, x.PaidOn, x.PaidAt, x.ReversedOn, false, false)).ToListAsync(ct));
+        sources.AddRange(await FineSourcesAsync(ids, unassigned, zone, ct));
+        var usdRate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
+        // A paid request seeded without a rate is converted at today's rate.
+        return sources.Select(x => x.Rate > 0 ? x : x with { Rate = CashRules.Rate(x.Currency, usdRate) }).ToList();
+    }
+
     private static IEnumerable<CashFlowTransaction> Movements(Source source, TimeZoneInfo zone, DateOnly? balanceDate)
     {
         var date = source.BookedOn ?? CashRules.LocalDate(source.PaidAt!.Value, zone);
@@ -229,7 +256,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
         if (source.ReversedOn is DateOnly reversed) yield return Line(reversed, kind + "Reversal", -source.Amount);
     }
 
-    private static bool IsReceipt(CashFlowTransaction line) => line.Kind.StartsWith("Receipt", StringComparison.Ordinal);
+    internal static bool IsReceipt(CashFlowTransaction line) => line.Kind.StartsWith("Receipt", StringComparison.Ordinal);
 
     private static bool IsFine(CashFlowTransaction line) => line.Kind.StartsWith("ReceiptFine", StringComparison.Ordinal);
 
