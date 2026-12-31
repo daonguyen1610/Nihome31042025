@@ -408,7 +408,7 @@ Ghi người chạy, thời điểm và lý do ngoài nhật ký hệ thống. S
   hạn ~28,6 MB mặc định của IIS), thử lại khi mất mạng và nhớ phiên trong
   `localStorage` để chọn lại đúng file sau khi tải lại trang thì gửi tiếp. Khoá nhớ phiên
   gồm đích, file, các field chữ và mọi file trong form (trừ `rowVersion`), nên form đã sửa
-  mở phiên mới và được ghi như một lần gửi mới; phiên cũ bị xoá sau 24 giờ. Màn hình và
+  mở phiên mới và được ghi như một lần gửi mới; phiên cũ chưa dùng bị xoá sau 24 giờ. Màn hình và
   endpoint của từng phân hệ không phải sửa gì:
   1. `POST /api/upload-sessions` `{targetPath, fileName, fileSize}`: `targetPath` là
      đường dẫn API của request upload (ví dụ `/api/quotes/5/documents`). Từ chối
@@ -424,8 +424,9 @@ Ghi người chạy, thời điểm và lý do ngoài nhật ký hệ thống. S
      model binding, nên controller kiểm tra quyền, loại file và giới hạn như upload
      thường. Phiên sai người, sai `targetPath` hoặc chưa đủ byte → `400 UPLOAD_NOT_READY`.
      Request thành công: xoá byte tạm nhưng giữ phản hồi (`UsedAt`, `ResultStatus`,
-     `ResultBody` ≤ 64 KB) tới khi phiên hết hạn. Gửi lại đúng request đó (mất phản hồi,
-     bấm hai lần) nhận lại phản hồi cũ thay vì lưu file lần hai hay tải lại file. Bị từ
+     `ResultBody` ≤ 64 KB) trong 10 phút (`UploadSessionService.ReplayWindow`). Gửi lại đúng
+     request đó trong khoảng này (mất phản hồi, bấm hai lần) nhận lại phản hồi cũ thay vì lưu
+     file lần hai. Sau đó phiên coi như không còn và frontend tải lại từ đầu thành lần gửi mới. Bị từ
      chối hẳn (4xx như sai loại file, quá giới hạn) thì xoá phiên. Lỗi đáng thử lại (401,
      408, 409, 429, 5xx, mất mạng) giữ phiên để gửi lại mà không tải lại file. Phiên đã
      dùng không tính vào giới hạn 50 phiên mở.
@@ -3702,7 +3703,8 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 
 | Method/path | Permission | Mục đích |
 |---|---|---|
-| `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`. `GET /` nhận `page`, `recordId`, `search` (số phiếu, mã hoặc tên vật tư) và `status` (một trạng thái, hoặc `Late`), xếp phiếu trễ, chờ trả lời, không đạt, nháp lên trước; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
+| `GET /` | `construction.material-samples.view` | Danh sách tóm tắt kèm `LateDays`, lấy hãng và xuất xứ của dòng có số thứ tự nhỏ nhất, nơi nhận và ngày có kết quả của lần trình có số lớn nhất. Nhận `page`, `search` (số phiếu, mã hoặc tên vật tư) và `status` (một trạng thái, hoặc `Late`), xếp phiếu trễ, chờ trả lời, không đạt, nháp lên trước |
+| `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Chi tiết phiếu kèm `LateDays`. `/boq-lines` trả các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
 | `GET /{id}/rounds/{roundId}/files/{fileId}`, `/confirmation` | `…view` | Tải tệp. Dòng phải thuộc dự án, lượt thuộc dòng và tệp thuộc lượt, không thì 404 |
 | `GET /export` | `…view` | `IMaterialSampleRegisterExportService` tải sổ TC-M05 (`?format=xlsx` mặc định hoặc `docx`, giá trị khác trả `400`; 8 cột biểu mẫu rồi lần trình và trạng thái). Mỗi lần trình dùng hai ngày đã chụp, phiếu `Draft` dùng ngày trên phiếu, phiếu `Cancelled` không vào sổ. Số/No là `{mã PJ}/TC-M05`. Bản in A4 ngang có hướng dẫn dưới bảng, tiêu đề bảng lặp lại, chân trang có mã PJ, số trang, mã và tên biểu mẫu. Dự án đã đóng vẫn xuất được. Hệ thống không lưu bản xuất vào tài liệu dự án |
 | `POST /` | `…manage` | Tạo phiếu `Draft`; `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 MATERIAL_SAMPLE_NUMBER_CONFLICT` |
@@ -4572,7 +4574,7 @@ Ranh giới import:
 |---|---|---|
 | Unit (`nihomebackend.tests`) | Logic, validate, công thức, ngưỡng, mapping | HTTP, quyền, persistence |
 | Integration (`nihomebackend.integration.tests/Controllers`) | Status code, model binding, phân quyền, middleware, persistence, trạng thái không đổi khi từ chối | Ràng buộc SQL, khoá, rollback (EF InMemory) |
-| SQL cô lập (`NICON_SQL_TEST_CONNECTION`) | Unique index, race, rollback thật; mỗi test tạo/xoá database riêng (`Nicon*Test_<GUID>`) | — |
+| SQL cô lập (`NICON_SQL_TEST_CONNECTION`, job integration của CI đặt sẵn) | Unique index, race, rollback thật; mỗi test tạo/xoá database riêng (`Nicon*Test_<GUID>`) | — |
 | Browser E2E (`nihomeweb/e2e/smoke`) | Render, luồng người dùng, wiring trên stack Compose | Request API thuần trong Playwright không phải bằng chứng thao tác UI |
 
 Drive, email và quyền sở hữu ngoài chỉ chứng minh được trên dịch vụ đã cấu hình; mock

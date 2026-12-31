@@ -2,6 +2,7 @@ import { useI18n } from "@/lib/i18n";
 import { type FormEvent, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Ban, Check, Clock3, Download, FileText, Plus, X } from "lucide-react";
+import { isAxiosError } from "axios";
 import { RecordHeader } from "@/components/admin/RecordHeader";
 import { RecordStatusSummary } from "@/components/admin/RecordStatusSummary";
 import { RecordFacts } from "@/components/admin/RecordFacts";
@@ -197,10 +198,11 @@ function MaterialSamplesPanel({
     setLoading(true);
     setError(null);
     try {
-      const { data } = await materialSamplesApi.list(projectId, { page: 1, recordId });
-      setSelected(data[0] ?? null);
+      const { data } = await materialSamplesApi.get(projectId, recordId);
+      setSelected(data);
     } catch (cause) {
-      setError(uiError(cause));
+      if (isAxiosError(cause) && cause.response?.status === 404) setSelected(null);
+      else setError(uiError(cause));
     } finally {
       setLoading(false);
     }

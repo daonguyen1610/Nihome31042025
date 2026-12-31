@@ -150,14 +150,14 @@ export function MaterialSampleList({
           code: item.code,
           name: item.summary,
           lineCount: item.lineCount,
-          brand: item.lines[0]?.brand,
-          origin: item.lines[0]?.origin,
+          brand: item.brand,
+          origin: item.origin,
           status: item.status,
           needByDate: item.needByDate,
           daysUntilReply: item.daysUntilReply,
           lateDays: item.lateDays,
-          recipient: item.rounds.at(-1)?.recipient,
-          resultDate: item.rounds.at(-1)?.resultDate,
+          recipient: item.recipient,
+          resultDate: item.resultDate,
         })),
       };
     };

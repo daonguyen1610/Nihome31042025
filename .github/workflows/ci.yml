@@ -87,6 +87,22 @@ jobs:
   nihomebackend-integration:
     name: nihomebackend (integration tests)
     runs-on: ubuntu-latest
+    # The migration and concurrency tests skip themselves without a real SQL Server.
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Sql-ci-${{ github.run_id }}
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-retries 12
+          --health-start-period 20s
+    env:
+      NICON_SQL_TEST_CONNECTION: Server=localhost,1433;User Id=sa;Password=Sql-ci-${{ github.run_id }};TrustServerCertificate=True
 
     steps:
       - uses: actions/checkout@v4

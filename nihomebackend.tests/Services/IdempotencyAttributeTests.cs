@@ -1,10 +1,14 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using NihomeBackend.Models;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -14,33 +18,124 @@ public sealed class IdempotencyAttributeTests : IDisposable
 {
     private readonly NihomeBackend.Data.AppDbContext _db = DbContextFactory.Create();
 
+    private readonly Mock<IProjectAccessService> _access = new();
+    private readonly IdempotencyService _service;
+
+    public IdempotencyAttributeTests() =>
+        _service = new IdempotencyService(_db, NullLogger<IdempotencyService>.Instance);
+
     public void Dispose() => _db.Dispose();
 
     [Fact]
     public async Task ASavedAnswerIsKept_WhenTheClientHangsUpAfterTheWrite()
     {
-        var service = new IdempotencyService(_db, NullLogger<IdempotencyService>.Instance);
         using var aborted = new CancellationTokenSource();
-        var http = new DefaultHttpContext
-        {
-            RequestServices = new ServiceCollection()
-                .AddSingleton(service)
-                .AddSingleton(new FingerprintService())
-                .BuildServiceProvider(),
-            RequestAborted = aborted.Token,
-        };
-        http.Request.Method = "POST";
-        http.Request.Headers["Idempotency-Key"] = "key-1";
-        var action = new ActionContext(http, new RouteData(), new ActionDescriptor());
-        var executing = new ResourceExecutingContext(action, [], []);
+        var executing = Request(aborted.Token);
 
         await new IdempotencyAttribute("scope").OnResourceExecutionAsync(executing, () =>
         {
             aborted.Cancel();
-            return Task.FromResult(new ResourceExecutedContext(action, []) { Result = new OkObjectResult(new { Id = 7 }) });
+            return Task.FromResult(Ran(executing));
         });
 
-        var saved = await service.TryGetCachedAsync("scope", "key-1");
-        Assert.Contains("7", saved!.Value.ResponseJson);
+        Assert.Contains("7", _db.IdempotencyRecords.Single().ResponseJson);
+    }
+
+    [Fact]
+    public async Task TheActionStillReadsTheSavedRecordBack_WhenTheClientHangsUp()
+    {
+        using var aborted = new CancellationTokenSource();
+        var executing = Request(aborted.Token);
+
+        await new IdempotencyAttribute("scope").OnResourceExecutionAsync(executing, () =>
+        {
+            // Model binding gives the action this token; the service reads back with it.
+            var ct = executing.HttpContext.RequestAborted;
+            aborted.Cancel();
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(Ran(executing));
+        });
+
+        Assert.Contains("7", _db.IdempotencyRecords.Single().ResponseJson);
+    }
+
+    [Theory]
+    [InlineData("api/operational-projects/{projectId:int}/construction/material-samples", "projectId")]
+    [InlineData("api/v1/operational-projects/{id:int}/reopen", "id")]
+    [InlineData("api/design-projects/{projectId:int}/reviews", "projectId")]
+    public async Task ASavedAnswerIsNotReplayed_ToSomeoneWhoNoLongerSeesTheProject(string template, string routeKey)
+    {
+        await Send(Request(default, template, routeKey));
+        _access.Setup(x => x.CanViewOperationalProjectAsync(5, 3, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _access.Setup(x => x.CanViewDesignProjectAsync(5, 3, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var replay = Request(default, template, routeKey);
+        await Send(replay);
+
+        Assert.IsType<NotFoundResult>(replay.Result);
+    }
+
+    [Fact]
+    public async Task ASavedAnswerIsReplayed_ToSomeoneWhoStillSeesTheProject()
+    {
+        const string template = "api/operational-projects/{projectId:int}/rfis";
+        await Send(Request(default, template, "projectId"));
+        _access.Setup(x => x.CanViewOperationalProjectAsync(5, 3, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var replay = Request(default, template, "projectId");
+        await Send(replay);
+
+        Assert.Contains("7", Assert.IsType<ContentResult>(replay.Result).Content);
+    }
+
+    [Fact]
+    public async Task AReviewCommentReplay_LetsInARecipientOutsideTheDesignTeam_AndNobodyElse()
+    {
+        _db.DesignReviews.Add(new DesignReview
+        {
+            Id = 8,
+            DesignProjectId = 3,
+            Recipients = [new DesignReviewRecipient { UserId = 5 }],
+        });
+        _db.SaveChanges();
+        var guard = new DesignReviewCommentIdempotencyGuard(_db, _access.Object);
+        var http = Request(default).HttpContext;
+        http.Request.RouteValues["projectId"] = "3";
+        http.Request.RouteValues["reviewId"] = "8";
+
+        Assert.Null(await guard.ValidateAsync(http));
+
+        http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "6")]));
+        Assert.IsType<NotFoundResult>(await guard.ValidateAsync(http));
+    }
+
+    private static Task Send(ResourceExecutingContext executing) =>
+        new IdempotencyAttribute("scope").OnResourceExecutionAsync(executing, () => Task.FromResult(Ran(executing)));
+
+    private static ResourceExecutedContext Ran(ResourceExecutingContext executing) =>
+        new(executing, []) { Result = new OkObjectResult(new { Id = 7 }) };
+
+    private ResourceExecutingContext Request(
+        CancellationToken aborted, string? template = null, string? routeKey = null)
+    {
+        var http = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection()
+                .AddSingleton(_service)
+                .AddSingleton(new FingerprintService())
+                .AddSingleton(_access.Object)
+                .BuildServiceProvider(),
+            RequestAborted = aborted,
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "5")])),
+        };
+        http.Request.Method = "POST";
+        http.Request.Headers["Idempotency-Key"] = "key-1";
+        var route = new RouteData();
+        if (routeKey is not null) route.Values[routeKey] = "3";
+        var descriptor = new ActionDescriptor
+        {
+            AttributeRouteInfo = template is null ? null : new AttributeRouteInfo { Template = template },
+        };
+        return new ResourceExecutingContext(new ActionContext(http, route, descriptor), [], []);
     }
 }

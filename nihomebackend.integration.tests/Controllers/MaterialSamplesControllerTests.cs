@@ -234,6 +234,7 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         var after = await ReadJsonAsync(await Client.GetAsync($"{path}/{id}"));
         after.GetProperty("status").GetString().Should().Be("Draft");
         after.GetProperty("rounds").GetArrayLength().Should().Be(0);
+        (await Client.GetAsync($"{path}/0")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.GetAsync($"{Path(fixture.ProjectId + 999)}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
@@ -440,11 +441,14 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         var page = await ReadJsonAsync(response);
         page.GetArrayLength().Should().Be(1);
         page[0].GetProperty("status").GetString().Should().Be("Draft");
-        page[0].GetProperty("number").GetInt32().Should().Be(2);
+        page[0].GetProperty("code").GetString().Should().Be("MV-02");
 
         var byCode = await ReadJsonAsync(await Client.GetAsync($"{path}?status=Submitted&search={waitingCode.ToLowerInvariant()}"));
         byCode.GetArrayLength().Should().Be(1);
         byCode[0].GetProperty("id").GetInt32().Should().Be(waitingId);
+        byCode[0].GetProperty("recipient").GetString().Should().Be("Consultant");
+        byCode[0].TryGetProperty("lines", out _).Should().BeFalse();
+        byCode[0].TryGetProperty("rounds", out _).Should().BeFalse();
         byCode[0].GetProperty("daysUntilReply").GetInt32().Should().Be(-byCode[0].GetProperty("lateDays").GetInt32());
         byCode[0].GetProperty("lateDays").GetInt32().Should().BeGreaterThan(0);
 

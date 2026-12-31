@@ -106,16 +106,33 @@ const submitted: MaterialSample = {
 };
 const evidence = () => new File(["specimen"], "sample.pdf", { type: "application/pdf" });
 
-function openSample(item: MaterialSample) {
-  vi.spyOn(api, "get").mockImplementation(async (url) => ({
-    data: url.endsWith("/boq-lines") ? [] : [item],
-  }));
+function openSample(item: MaterialSample | null) {
+  const get = vi.spyOn(api, "get").mockImplementation(async (url) => {
+    if (url.endsWith("/boq-lines")) return { data: [] };
+    expect(url).toBe("/operational-projects/1/construction/material-samples/1");
+    if (!item) {
+      throw Object.assign(new Error("Not found"), {
+        isAxiosError: true,
+        response: { status: 404 },
+      });
+    }
+    return { data: item };
+  });
   render(
     <MemoryRouter initialEntries={["/?id=1"]}>
       <MaterialSamplesPage />
     </MemoryRouter>,
   );
+  return get;
 }
+
+it("shows the missing record state when the detail endpoint returns 404", async () => {
+  const get = openSample(null);
+
+  expect(await screen.findByText("materialSamples.recordMissing")).toBeTruthy();
+  expect(get).toHaveBeenCalledWith("/operational-projects/1/construction/material-samples/1");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
 
 it("submits a draft whose line has no material code", async () => {
   const user = userEvent.setup();
