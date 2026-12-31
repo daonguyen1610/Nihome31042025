@@ -172,7 +172,7 @@ public sealed class RfqsController(RfqService service, IProjectAccessService acc
 
     [HttpPost("{id:int}/selection-decision"), RequirePermission("proc.rfqs", "view")]
     [DelegableDecision(PendingApprovalSources.RfqSelection)]
-    [Idempotency("proc.rfqs.selection-decision", requireKey: true, requestGuardType: typeof(RfqIdempotencyGuard))]
+    [Idempotency("proc.rfqs.selection-decision", requireKey: true)]
     public Task<IActionResult> DecideSelection(int projectId, int id, RfqSelectionDecisionRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);

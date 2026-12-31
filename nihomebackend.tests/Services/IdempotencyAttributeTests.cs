@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -110,6 +112,49 @@ public sealed class IdempotencyAttributeTests : IDisposable
         Assert.IsType<NotFoundResult>(await guard.ValidateAsync(http));
     }
 
+    [Fact]
+    public async Task ANonMemberApproverCanReplayTheirOwnDecisionAfterTheRecordLeavesTheQueue()
+    {
+        var revision = new ProjectScheduleRevision
+        {
+            Id = 7,
+            ApproverUserId = 5,
+            Status = ProjectScheduleRevisionStatus.PendingApproval,
+        };
+        _db.OperationalProjects.Add(new OperationalProject { Id = 3, ScheduleRevisions = [revision] });
+        await _db.SaveChangesAsync();
+        var access = new ProjectAccessService(_db, Mock.Of<IPermissionService>());
+        var decision = new DelegableDecisionAttribute(PendingApprovalSources.ProjectSchedule);
+        const string template = "api/operational-projects/{projectId:int}/master-schedule/revisions/{revisionId:int}/review";
+        var attribute = new IdempotencyAttribute("schedule-review");
+
+        Assert.True(await access.CanViewOperationalProjectAsync(5, 3));
+        var first = Request(default, template, "projectId", access, decision);
+        await attribute.OnResourceExecutionAsync(first, async () =>
+        {
+            revision.Status = ProjectScheduleRevisionStatus.Published;
+            await _db.SaveChangesAsync();
+            return Ran(first);
+        });
+
+        Assert.False(await access.CanViewOperationalProjectAsync(5, 3));
+        var replay = Request(default, template, "projectId", access, decision);
+        await attribute.OnResourceExecutionAsync(replay, () => throw new InvalidOperationException("Decision ran twice."));
+        Assert.Contains("7", Assert.IsType<ContentResult>(replay.Result).Content);
+    }
+
+    [Fact]
+    public void NoApprovalDecisionCarriesItsOwnReplayGuard()
+    {
+        var guarded = typeof(IdempotencyAttribute).Assembly.GetTypes()
+            .SelectMany(type => type.GetMethods())
+            .Where(method => method.GetCustomAttribute<DelegableDecisionAttribute>() is not null &&
+                             method.GetCustomAttribute<IdempotencyAttribute>()?.RequestGuardType is not null)
+            .Select(method => $"{method.DeclaringType!.Name}.{method.Name}");
+
+        Assert.Empty(guarded);
+    }
+
     private static Task Send(ResourceExecutingContext executing) =>
         new IdempotencyAttribute("scope").OnResourceExecutionAsync(executing, () => Task.FromResult(Ran(executing)));
 
@@ -117,14 +162,15 @@ public sealed class IdempotencyAttributeTests : IDisposable
         new(executing, []) { Result = new OkObjectResult(new { Id = 7 }) };
 
     private ResourceExecutingContext Request(
-        CancellationToken aborted, string? template = null, string? routeKey = null)
+        CancellationToken aborted, string? template = null, string? routeKey = null,
+        IProjectAccessService? access = null, DelegableDecisionAttribute? decision = null)
     {
         var http = new DefaultHttpContext
         {
             RequestServices = new ServiceCollection()
                 .AddSingleton(_service)
                 .AddSingleton(new FingerprintService())
-                .AddSingleton(_access.Object)
+                .AddSingleton(access ?? _access.Object)
                 .BuildServiceProvider(),
             RequestAborted = aborted,
             User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "5")])),
@@ -133,6 +179,8 @@ public sealed class IdempotencyAttributeTests : IDisposable
         http.Request.Headers["Idempotency-Key"] = "key-1";
         var route = new RouteData();
         if (routeKey is not null) route.Values[routeKey] = "3";
+        if (decision is not null)
+            http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(decision), null));
         var descriptor = new ActionDescriptor
         {
             AttributeRouteInfo = template is null ? null : new AttributeRouteInfo { Template = template },

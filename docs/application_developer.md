@@ -425,9 +425,9 @@ Ghi người chạy, thời điểm và lý do ngoài nhật ký hệ thống. S
      thường. Phiên sai người, sai `targetPath` hoặc chưa đủ byte → `400 UPLOAD_NOT_READY`.
      Request thành công: xoá byte tạm nhưng giữ phản hồi (`UsedAt`, `ResultStatus`,
      `ResultBody` ≤ 64 KB) trong 10 phút (`UploadSessionService.ReplayWindow`). Gửi lại đúng
-     request đó trong khoảng này (mất phản hồi, bấm hai lần) nhận lại phản hồi cũ nếu người gửi
-     còn qua kiểm tra phạm vi dự án hoặc kiểm tra riêng của thao tác. Quy tắc kiểm tra này
-     cũng áp dụng khi gửi lại khóa `Idempotency-Key`. Trình duyệt mở phiên mới khi tệp, các ô,
+     request đó trong khoảng này (mất phản hồi, bấm hai lần) nhận lại phản hồi cũ. Điều kiện trả
+     lại phản hồi, dùng cho cả khóa `Idempotency-Key`, nằm ở
+     `specs/010-platform/spec.md` FR-011a. Trình duyệt mở phiên mới khi tệp, các ô,
      `rowVersion` hoặc đường dẫn đích đổi, khi đã nhận phản hồi thành công hoặc khi phiên hết
      hạn. Khi đã nhận đủ yêu cầu có khóa chống trùng hoặc phiên tải tệp, máy chủ hoàn tất ghi
      và đọc lại bản ghi dù trình duyệt ngắt kết nối (Implemented, #842). Bị từ
@@ -728,8 +728,9 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
 - **Idempotency.** Thao tác tạo và chuyển trạng thái nhận header
   `Idempotency-Key` (1–120 ký tự; thiếu, rỗng hoặc dài hơn trả `400`). Gửi lại
   cùng key và cùng payload trả response đã lưu; cùng key khác payload trả `409`.
-  Khi replay, server kiểm lại scope hiện tại, nên người đã mất quyền không lấy
-  lại được response cũ. Client giữ key khi thử lại cùng payload sau lỗi không
+  Khi replay, server kiểm lại quyền khai báo trên thao tác và quyền xem dự án
+  nêu trong đường dẫn. Ngoại lệ và các thao tác có kiểm tra riêng:
+  `specs/010-platform/spec.md` FR-011a. Client giữ key khi thử lại cùng payload sau lỗi không
   chắc chắn, đổi key khi payload đổi.
 - **Concurrency.** Cập nhật và chuyển trạng thái gửi `rowVersion` trong body
   hoặc header `If-Match`; response chi tiết trả ETag. Thiếu hoặc sai định dạng
@@ -4018,6 +4019,7 @@ Các trạng thái khác trả `passedCount: null`. Lấy dòng vật tư và l�
 và trước khi lọc trạng thái hoặc chia trang.
 Danh sách liên dự án dùng `GET /api/construction/registers/materialSamples` với phạm vi dự án của người xem.
 Phản hồi trả `statusCounts` và thông tin gọn về hãng, xuất xứ (của dòng đầu), số dòng, nơi nhận và hạn trả lời.
+Trường `materialSample.passedCount` là số dòng đạt của phiếu Không đạt. Các trạng thái khác trả `null`.
 `daysUntilReply` tính theo múi giờ hệ thống. Số âm là trễ, 0 là đến hạn hôm nay và `null` là không chờ trả lời.
 
 `POST /` và `PATCH /{id}` nhận `lines[]`: `id` (chỉ khi sửa), `materialCode`, `name`, `specification`, `brand`, `origin`,

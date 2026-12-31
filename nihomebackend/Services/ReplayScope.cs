@@ -21,6 +21,9 @@ public static class ReplayScope
     /// <summary>Null when the caller still reaches the project, or the route names none.</summary>
     public static async Task<IActionResult?> ProjectAsync(ResourceExecutingContext context, CancellationToken ct)
     {
+        // The decision itself can end the caller's access, and the saved reply is their own.
+        if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<DelegableDecisionAttribute>() is not null) return null;
+
         var template = context.ActionDescriptor.AttributeRouteInfo?.Template ?? string.Empty;
         var design = Names("design-projects/{projectId");
         // Reopening is granted by permission alone, to people who may not be on the project.

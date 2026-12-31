@@ -86,7 +86,7 @@ public sealed class HseFinesController(IHseFineService service, IProjectAccessSe
         Act(projectId, violationId, id, HseFineAction.Reverse, request, ct);
 
     [HttpPost("{id:int}/decision"), RequirePermission(Module, "fine.approve")]
-    [Idempotency("hse.fine.decision", typeof(RfqIdempotencyGuard), requireKey: true)]
+    [Idempotency("hse.fine.decision", requireKey: true)]
     [DelegableDecision(PendingApprovalSources.HseFine)]
     public Task<IActionResult> Decision(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct)
     {
@@ -96,7 +96,7 @@ public sealed class HseFinesController(IHseFineService service, IProjectAccessSe
     }
 
     [HttpPost("{id:int}/resolve"), RequirePermission(Module, "fine.approve")]
-    [Idempotency("hse.fine.resolve", typeof(RfqIdempotencyGuard), requireKey: true)]
+    [Idempotency("hse.fine.resolve", requireKey: true)]
     [DelegableDecision(PendingApprovalSources.HseFine)]
     public Task<IActionResult> Resolve(int projectId, int violationId, int id, HseFineActionRequest request, CancellationToken ct) =>
         Act(projectId, violationId, id, HseFineAction.Resolve, request, ct);
