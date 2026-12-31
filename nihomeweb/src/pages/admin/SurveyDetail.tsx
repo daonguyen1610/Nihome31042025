@@ -3,6 +3,7 @@ import {
   RecordArchiveActions,
   RecordArchiveInfo,
 } from "@/components/admin/RecordArchive";
+import { CustomerName } from "@/components/admin/SurveyProject";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { surveyArchiveApi } from "@/services/admin/recordArchiveApi";
 import { useUiError } from "@/hooks/useUiError";
@@ -288,6 +289,7 @@ const AdminSurveyDetail = () => {
             </>,
           ],
           [t("surveys.field.operationalProject"), survey.operationalProjectName ?? "—"],
+          [t("surveys.field.customer"), <CustomerName survey={survey} />],
         ],
         [
           [t("surveys.detail.info.createdAt"), formatDateTime(survey.createdAt)],

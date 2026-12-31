@@ -36,6 +36,9 @@ public class SurveyResponse
 
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectName { get; set; }
+    /// <summary>Set only when the caller can open the customer.</summary>
+    public int? CustomerId { get; set; }
+    public string? CustomerName { get; set; }
 
     public string? Note { get; set; }
 
@@ -85,6 +88,9 @@ public class SurveyListItemResponse
 
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectName { get; set; }
+    /// <summary>Set only when the caller can open the customer.</summary>
+    public int? CustomerId { get; set; }
+    public string? CustomerName { get; set; }
 
     public string DriveSyncStatus { get; set; } = string.Empty;
     public string? DriveSyncError { get; set; }

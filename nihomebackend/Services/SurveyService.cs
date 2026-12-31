@@ -40,7 +40,7 @@ public class SurveyService(
             .Include(s => s.Participants).ThenInclude(participant => participant.User)
             .Include(s => s.LinkedProject)
             .Include(s => s.LinkedOpportunity)
-            .Include(s => s.OperationalProject)
+            .Include(s => s.OperationalProject).ThenInclude(project => project!.Customer)
             .AsQueryable();
 
         q = ApplyAccessScope(q, callerUserId, canViewAll).Where(s => (s.ArchivedAt != null) == p.Archived);
@@ -131,6 +131,8 @@ public class SurveyService(
                 LinkedOpportunityArchived = s.LinkedOpportunity?.ArchivedAt != null,
                 OperationalProjectId = s.OperationalProjectId,
                 OperationalProjectName = s.OperationalProject?.Name,
+                CustomerId = OpenableCustomerId(s, callerUserId, grants),
+                CustomerName = s.OperationalProject?.Customer?.Name,
                 DriveSyncStatus = s.DriveSyncStatus.ToString(),
                 DriveSyncError = s.DriveSyncError,
                 LastSyncedAt = s.LastSyncedAt,
@@ -153,7 +155,7 @@ public class SurveyService(
             .Include(s => s.Participants).ThenInclude(participant => participant.User)
             .Include(s => s.LinkedProject)
             .Include(s => s.LinkedOpportunity)
-            .Include(s => s.OperationalProject)
+            .Include(s => s.OperationalProject).ThenInclude(project => project!.Customer)
             .Include(s => s.Media)
             .Include(s => s.ChecklistResults)
             .Include(s => s.SiteConditions)
@@ -171,6 +173,7 @@ public class SurveyService(
 
         var grants = await permissions.GetForUserAsync(callerUserId, ct);
         var response = Map(found, label);
+        response.CustomerId = OpenableCustomerId(found, callerUserId, grants);
         response.ArchiveActions = ArchiveActions(found, grants, SurveyArchivePolicy.Scope(callerUserId).Compile());
         return response;
     }
@@ -747,6 +750,16 @@ public class SurveyService(
             allowed && survey.ArchivedAt is not null && grants.Contains("crm.surveys.purge"));
     }
 
+    /// <summary>
+    /// Everyone who sees the survey reads the customer's name (FR-062). The id, which the screen
+    /// turns into a link, goes only to someone who can open that customer.
+    /// </summary>
+    private static int? OpenableCustomerId(Survey survey, int callerUserId, IReadOnlySet<string> grants) =>
+        survey.OperationalProject?.Customer is { } customer && grants.Contains("crm.customers.view") &&
+        (grants.Contains("crm.customers.view.all") || customer.OwnerUserId == callerUserId)
+            ? customer.Id
+            : null;
+
     private static SurveyResponse Map(Survey s, string? constructionTypeLabel) => new()
     {
         ArchivedAt = s.ArchivedAt,
@@ -772,6 +785,7 @@ public class SurveyService(
         LinkedOpportunityArchived = s.LinkedOpportunity?.ArchivedAt != null,
         OperationalProjectId = s.OperationalProjectId,
         OperationalProjectName = s.OperationalProject?.Name,
+        CustomerName = s.OperationalProject?.Customer?.Name,
         Note = s.Note,
         DriveSyncStatus = s.DriveSyncStatus.ToString(),
         DriveSyncError = s.DriveSyncError,

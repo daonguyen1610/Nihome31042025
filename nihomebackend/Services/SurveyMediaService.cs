@@ -357,7 +357,7 @@ public sealed class SurveyMediaService(
             .Include(s => s.Surveyor)
             .Include(s => s.LinkedProject)
             .Include(s => s.LinkedOpportunity)
-            .Include(s => s.OperationalProject)
+            .Include(s => s.OperationalProject).ThenInclude(project => project!.Customer)
             .Include(s => s.ChecklistResults)
             .Include(s => s.SiteConditions)
             .Include(s => s.Media)
@@ -388,6 +388,7 @@ public sealed class SurveyMediaService(
             $"{Translate("surveys.pdf.surveyDate", "Ngày khảo sát")}: {survey.SurveyDate:dd/MM/yyyy}",
             $"{Translate("surveys.pdf.surveyor", "Người khảo sát")}: {survey.Surveyor?.FullName ?? notAvailable}",
             $"{Translate("surveys.pdf.projectOpportunity", "Dự án/Cơ hội")}: {survey.OperationalProject?.Name ?? survey.LinkedProject?.Name ?? survey.LinkedOpportunity?.Name ?? notAvailable}",
+            $"{Translate("surveys.field.customer", "Khách hàng")}: {survey.OperationalProject?.Customer?.Name ?? notAvailable}",
             $"{Translate("surveys.pdf.note", "Ghi chú")}: {survey.Note ?? notAvailable}",
             "",
             Translate("surveys.pdf.checklist", "CHECKLIST"),

@@ -1021,6 +1021,8 @@ Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, tính 
 
 #### 3.1.6 Khảo sát
 
+Danh sách, chi tiết, tệp PDF và bản xuất hiện tên dự án và tên khách hàng của phiếu. Ai xem được phiếu đều thấy hai tên. Tên khách hàng là đường dẫn khi bạn mở được hồ sơ khách đó.
+
 Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video ngay trong ứng dụng, tải tệp, ghi chú kỹ thuật, thời điểm và tọa độ. Ghi nhận **Đã khảo sát** cần ít nhất một ảnh hoặc video hiện trường trên phiếu (tệp PDF không đủ); ảnh hoặc video cuối cùng của phiếu đã khảo sát không xóa được, hãy mở lại phiếu trước. Khi Cổng 1 của Cơ hội đã duyệt, phiếu đã khảo sát không mở lại và không đổi sang Cơ hội khác được. Tab **Điều kiện** ghi lộ giới, cao độ, tình trạng hạ tầng bằng form hoặc nhập file (tất cả hoặc không). Mỗi điều kiện hiện thành một thẻ gọn ghi tên, tình trạng và giá trị; bấm vào thẻ để xem mô tả và ghi chú, bấm nút bút chì để sửa thẻ đó (có Lưu, Hủy và Xoá), và **Thêm điều kiện** mở một thẻ trống. Bề rộng lối vào và Cao độ nền luôn có trên phiếu: lưu một điều kiện khác thì hai dòng này tự thêm ở trạng thái Chưa biết để bạn điền sau. Bấm **Tải mẫu Excel**: mẫu có sáu cột (Điều kiện, Tình trạng, Giá trị, Đơn vị, Mô tả, Ghi chú) và sẵn các dòng cần ghi; Điều kiện, Tình trạng và Đơn vị chọn từ danh sách, danh sách hạ tầng theo cấu hình của quản trị. Điền xong bấm **Nhập từ Excel**, các điều kiện đang có của khảo sát được thay bằng nội dung tệp. Lỗi được chỉ rõ dòng và cột của tệp Excel. File CSV UTF-8 vẫn nhập được. Bề rộng lối vào và cao độ nền tính bằng mét. File PDF khảo sát gồm mọi điều kiện đã ghi.
 
 - Quyền: có quyền xem khảo sát và quyền quản lý khảo sát riêng. Mặc định Kinh doanh có cả hai, PM chỉ xem.

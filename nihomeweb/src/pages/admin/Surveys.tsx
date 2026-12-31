@@ -28,6 +28,7 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
+import { SurveyProject } from "@/components/admin/SurveyProject";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { cn, rowAction } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -364,8 +365,16 @@ const AdminSurveys = () => {
           value: (r) => r.participants.map((participant) => participant.fullName),
         },
         {
-          header: t("surveys.field.projectOrOpportunity"),
-          value: (r) => r.linkedProjectName ?? r.linkedOpportunityName ?? "",
+          header: t("surveys.field.operationalProject"),
+          value: (r) => r.operationalProjectName ?? "",
+        },
+        {
+          header: t("surveys.field.customer"),
+          value: (r) => r.customerName ?? "",
+        },
+        {
+          header: t("surveys.field.linkedOpportunity"),
+          value: (r) => r.linkedOpportunityName ?? "",
         },
         {
           header: t("surveys.field.driveStatus"),
@@ -808,13 +817,10 @@ const AdminSurveys = () => {
                         </div>
                         <div className="col-span-2">
                           <dt className="text-muted-foreground">
-                            {t("surveys.field.projectOrOpportunity")}
+                            {t("surveys.field.operationalProject")} / {t("surveys.field.customer")}
                           </dt>
                           <dd className="break-words font-medium">
-                            {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
-                            <ArchivedBadge
-                              archived={!r.linkedProjectName && r.linkedOpportunityArchived}
-                            />
+                            <SurveyProject survey={r} />
                           </dd>
                         </div>
                       </dl>
@@ -844,7 +850,9 @@ const AdminSurveys = () => {
                       <th className="px-3 py-2">{t("surveys.field.location")}</th>
                       <th className="px-3 py-2">{t("surveys.field.surveyDate")}</th>
                       <th className="min-w-[140px] px-3 py-2">{t("surveys.field.surveyor")}</th>
-                      <th className="px-3 py-2">{t("surveys.field.projectOrOpportunity")}</th>
+                      <th className="min-w-[180px] px-3 py-2">
+                        {t("surveys.field.operationalProject")} / {t("surveys.field.customer")}
+                      </th>
                       <th className="px-3 py-2">
                         <span className="inline-flex items-center gap-1">
                           {t("surveys.field.driveStatus")}
@@ -882,11 +890,8 @@ const AdminSurveys = () => {
                           <td className="px-3 py-2 text-xs">
                             <SurveyPeople survey={r} />
                           </td>
-                          <td className="min-w-[140px] px-3 py-2 text-xs">
-                            {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
-                            <ArchivedBadge
-                              archived={!r.linkedProjectName && r.linkedOpportunityArchived}
-                            />
+                          <td className="min-w-[180px] px-3 py-2 text-xs">
+                            <SurveyProject survey={r} />
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">
                             <DriveStatusBadge status={r.driveSyncStatus} error={r.driveSyncError} />
