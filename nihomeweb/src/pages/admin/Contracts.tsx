@@ -1326,7 +1326,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
               ? "financeNav.receivableTitle"
               : mode === "downstream"
                 ? "financeNav.payableTitle"
-                : "contracts.title",
+                : "nav.crmContracts",
           )}
           count={allCount}
           description={t(
