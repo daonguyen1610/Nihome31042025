@@ -55,6 +55,10 @@ public sealed class LoansControllerTests(NihomeWebApplicationFactory factory) : 
         var history = await ReadJsonAsync(await Client.GetAsync($"{Url}/{id}/history"));
         history.EnumerateArray().Select(item => item.GetProperty("action").GetString())
             .Should().Contain(["Created", "DrawdownAdded", "Repaid", "Settled", "Reversed"]);
+        var reverseEntry = history.EnumerateArray().Single(item => item.GetProperty("action").GetString() == "Reversed");
+        using var reverseSnapshot = JsonDocument.Parse(reverseEntry.GetProperty("afterJson").GetString()!);
+        reverseSnapshot.RootElement.GetProperty("Principal").GetDecimal().Should().Be(1000);
+        reverseSnapshot.RootElement.GetProperty("ReversedOn").Deserialize<DateOnly>().Should().Be(reversal.reversedOn);
     }
 
     [Fact]
@@ -124,8 +128,10 @@ public sealed class LoansControllerTests(NihomeWebApplicationFactory factory) : 
         var loan = await OkAsync(await PostAsync(Url, LoanBody("VAY-TD-01", "PerDrawdown", 1000, follower)));
         var id = loan.GetProperty("loan").GetProperty("id").GetInt32();
         var history = await ReadJsonAsync(await Client.GetAsync($"{Url}/{id}/history"));
-        var after = JsonDocument.Parse(history[0].GetProperty("afterJson").GetString()!).RootElement;
-        after.GetProperty("FollowerUserId").ValueKind.Should().Be(JsonValueKind.String);
+        using var after = JsonDocument.Parse(history[0].GetProperty("afterJson").GetString()!);
+        after.RootElement.GetProperty("FollowerUserId").GetInt32().Should().Be(follower);
+        history[0].GetProperty("afterFollowerName").GetString()
+            .Should().NotBeNullOrWhiteSpace().And.Be(loan.GetProperty("loan").GetProperty("followerName").GetString());
     }
 
     private Task LoginAsync(string role)

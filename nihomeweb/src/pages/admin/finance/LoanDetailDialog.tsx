@@ -103,7 +103,8 @@ function HistoryChanges({ entry }: { entry: LoanHistoryRow }) {
         ([key, value]) => [key[0].toLowerCase() + key.slice(1), value],
       ),
     );
-  const show = (key: string, value: unknown): string => {
+  const show = (key: string, value: unknown, followerName: string | null): string => {
+    if (key === "followerUserId" && typeof value === "number") return followerName || "—";
     if (value === null || value === undefined || value === "") return "—";
     if (key === "method") return t(`loans.method.${String(value)}`);
     if (Array.isArray(value))
@@ -129,9 +130,11 @@ function HistoryChanges({ entry }: { entry: LoanHistoryRow }) {
       {listed.map((key) => (
         <li key={key} className="break-words">
           {t(`loans.field.${key}`)}:{" "}
-          {entry.beforeJson && entry.afterJson && differs(key)
-            ? `${show(key, before[key])} → ${show(key, after[key])}`
-            : show(key, key in after ? after[key] : before[key])}
+          {key in before && key in after && differs(key)
+            ? `${show(key, before[key], entry.beforeFollowerName)} → ${show(key, after[key], entry.afterFollowerName)}`
+            : key in after
+              ? show(key, after[key], entry.afterFollowerName)
+              : show(key, before[key], entry.beforeFollowerName)}
         </li>
       ))}
     </ul>

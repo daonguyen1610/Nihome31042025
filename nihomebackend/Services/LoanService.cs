@@ -69,11 +69,20 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
         if (!await db.LoanContracts.AnyAsync(item => item.Id == id, ct)) return null;
         var entries = await db.LoanHistories.AsNoTracking().Where(item => item.LoanContractId == id)
             .OrderByDescending(item => item.At).ToListAsync(ct);
-        var names = await NamesAsync(entries.SelectMany(item => new[]
-            { item.ActorUserId, FollowerId(item.BeforeJson), FollowerId(item.AfterJson) }), ct);
-        return entries.Select(item => new LoanHistoryRow(item.Id, item.Action,
-            WithFollowerName(item.BeforeJson, names), WithFollowerName(item.AfterJson, names),
-            item.Reason, names.GetValueOrDefault(item.ActorUserId, ""), item.At)).ToList();
+        var history = entries.Select(item => new
+        {
+            Entry = item,
+            Before = FollowerId(item.BeforeJson),
+            After = FollowerId(item.AfterJson),
+        }).ToList();
+        var names = await NamesAsync(history.SelectMany(item => new[]
+            { item.Entry.ActorUserId, item.Before, item.After }), ct);
+        string? FollowerName(int? id) => id is { } userId ? names.GetValueOrDefault(userId) : null;
+
+        return history.Select(item => new LoanHistoryRow(item.Entry.Id, item.Entry.Action,
+            item.Entry.BeforeJson, item.Entry.AfterJson, item.Entry.Reason,
+            names.GetValueOrDefault(item.Entry.ActorUserId, ""), item.Entry.At,
+            FollowerName(item.Before), FollowerName(item.After))).ToList();
     }
 
     public async Task<LoanDetail> CreateAsync(UpsertLoanRequest request, int userId, CancellationToken ct)
@@ -284,8 +293,7 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
             repayment.ReversedOn = request.ReversedOn;
             repayment.ReversalReason = reason;
             repayment.ReversedByUserId = userId;
-            var after = loan.Status == LoanStatus.Settled
-                ? JsonSerializer.Serialize(new { reopenedFromSettledOn = loan.SettledOn }) : null;
+            var reopenedFromSettledOn = loan.SettledOn;
             // Undoing a repayment makes a settled loan active again, even above its limit (FR-078).
             if (loan.Status == LoanStatus.Settled)
             {
@@ -293,7 +301,7 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
                 loan.SettledOn = null;
             }
 
-            return new Change(before, after, reason);
+            return new Change(before, Snapshot(drawdown, repayment, reopenedFromSettledOn), reason);
         }, ct);
     }
 
@@ -493,15 +501,6 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
         json is not null && JsonNode.Parse(json)?[nameof(LoanContract.FollowerUserId)] is JsonValue value &&
         value.TryGetValue(out int id) ? id : null;
 
-    /// <summary>History shows people by name, never by their internal number.</summary>
-    private static string? WithFollowerName(string? json, Dictionary<int, string> names)
-    {
-        if (FollowerId(json) is not { } id) return json;
-        var node = JsonNode.Parse(json!)!;
-        node[nameof(LoanContract.FollowerUserId)] = names.GetValueOrDefault(id);
-        return node.ToJsonString();
-    }
-
     private static string Snapshot(LoanContract loan) => JsonSerializer.Serialize(new
     {
         loan.Number,
@@ -529,14 +528,17 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
         item.OpeningNote,
     });
 
-    private static string Snapshot(LoanDrawdown drawdown, LoanRepayment repayment) => JsonSerializer.Serialize(new
-    {
-        drawdown = drawdown.Number,
-        repayment.PaidOn,
-        repayment.Principal,
-        repayment.Interest,
-        repayment.BankReference,
-    });
+    private static string Snapshot(LoanDrawdown drawdown, LoanRepayment repayment, DateOnly? reopenedFromSettledOn = null) =>
+        JsonSerializer.Serialize(new
+        {
+            drawdown = drawdown.Number,
+            repayment.PaidOn,
+            repayment.Principal,
+            repayment.Interest,
+            repayment.BankReference,
+            repayment.ReversedOn,
+            reopenedFromSettledOn,
+        });
 
     private static string Lines(LoanDrawdown drawdown) => JsonSerializer.Serialize(new
     {

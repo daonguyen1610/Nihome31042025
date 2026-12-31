@@ -246,6 +246,8 @@ export type LoanHistoryRow = {
   action: string;
   beforeJson: string | null;
   afterJson: string | null;
+  beforeFollowerName: string | null;
+  afterFollowerName: string | null;
   reason: string | null;
   actorName: string;
   at: string;

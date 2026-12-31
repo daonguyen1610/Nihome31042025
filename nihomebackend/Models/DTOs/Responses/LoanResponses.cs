@@ -32,4 +32,4 @@ public sealed record LoanDetail(LoanRow Loan, string Purpose, string? InterestTe
 public sealed record LoanWriteResult(LoanDetail Loan, string? Warning);
 
 public sealed record LoanHistoryRow(int Id, string Action, string? BeforeJson, string? AfterJson,
-    string? Reason, string ActorName, DateTime At);
+    string? Reason, string ActorName, DateTime At, string? BeforeFollowerName, string? AfterFollowerName);

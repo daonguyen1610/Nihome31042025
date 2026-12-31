@@ -85,7 +85,7 @@ test("Finance receivables is a read-only projection of the contract registry", a
   ).toHaveCount(1);
   await expect(
     page.locator('#admin-nav-group-finance a[href="/admin/finance/input-contracts"]'),
-  ).toHaveCount(1);
+  ).toHaveCount(0);
 
   const filteredResponse = page.waitForResponse((response) => {
     const url = new URL(response.url());
@@ -128,6 +128,8 @@ test("Finance receivables is a read-only projection of the contract registry", a
   await returnLink.click();
   await expect(page).toHaveURL(/\/admin\/finance\/contracts\?search=HD.*endFrom=2026-01-01/);
   await expect(page.locator("#c-search")).toHaveValue("HD");
+  await page.getByRole("tab", { name: /^(Phải trả|Payables|应付|買掛金)$/ }).click();
+  await expect(page).toHaveURL(/\/admin\/finance\/input-contracts$/);
 });
 
 test("Finance scope denies Sales and recovers from list API errors", async ({

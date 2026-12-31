@@ -311,9 +311,13 @@ test("material request list filters and exports within the selected project on m
     page.getByRole("option", { name: /MAT-CEMENT.*60 remaining.*95% used including pending/ }),
   ).toBeVisible();
   await page.getByRole("option", { name: /MAT-CEMENT.*60 remaining/ }).click();
-  await page.locator("#request-site-user").click();
+  const sitePicker = page.locator("#request-site-user");
+  await sitePicker.click();
   await personOption(page, "Super Admin").click();
-  await page.locator("#request-proc-user").click();
+  await expect(sitePicker).toBeFocused();
+  const buyerPicker = page.getByRole("dialog").getByRole("combobox", { name: "Procurement owner" });
+  await buyerPicker.click();
+  await expect(buyerPicker).toHaveAttribute("aria-expanded", "true");
   await expect(personOption(page, "Super Admin")).toHaveCount(0);
   await personOption(page, "Procurement Owner").click();
   const requiredAt = page.locator("#request-required-at");
