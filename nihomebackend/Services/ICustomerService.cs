@@ -31,7 +31,8 @@ public interface ICustomerService
         int pageSize = 20,
         CancellationToken ct = default,
         bool archived = false,
-        bool includeArchived = false);
+        bool includeArchived = false,
+        CustomerGroup? group = null);
 
     Task<CustomerResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 

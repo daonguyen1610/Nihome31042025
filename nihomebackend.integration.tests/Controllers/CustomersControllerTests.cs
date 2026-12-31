@@ -320,6 +320,185 @@ public class CustomersControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task List_ClassifiesCustomersBeforePagingAndKeepsLegacyFilters()
+    {
+        using var admin = Factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsync(admin, AuthTestHelper.LoginAsAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var sellerId = UserIdOf(Client);
+        var adminId = UserIdOf(admin);
+        var prefix = UniqueSlug("customer-group");
+        var now = DateTime.UtcNow;
+
+        var signedContractId = await WithDbAsync(async db =>
+        {
+            Customer AddCustomer(string suffix, int ownerId, bool archived = false)
+            {
+                var customer = new Customer
+                {
+                    Name = $"{prefix}-{suffix}",
+                    Type = CustomerType.Individual,
+                    OwnerUserId = ownerId,
+                    ArchivedAt = archived ? now : null,
+                };
+                db.Customers.Add(customer);
+                return customer;
+            }
+
+            Contract AddContract(Customer customer, ContractStatus status, ContractDirection direction = ContractDirection.Upstream)
+            {
+                var contract = new Contract
+                {
+                    ContractNumber = UniqueSlug("group-contract"),
+                    Customer = customer,
+                    OwnerUserId = adminId,
+                    Status = status,
+                    Direction = direction,
+                };
+                db.Contracts.Add(contract);
+                return contract;
+            }
+
+            void AddCompletedProject(Customer customer) => db.OperationalProjects.Add(new OperationalProject
+            {
+                Code = UniqueSlug("group-project"),
+                Name = "Completed project",
+                Customer = customer,
+                Status = OperationalProjectStatus.Completed,
+            });
+
+            Opportunity AddOpportunity(Customer customer, bool archived = false)
+            {
+                var opportunity = new Opportunity
+                {
+                    Customer = customer,
+                    Name = "Lost opportunity",
+                    OwnerUserId = adminId,
+                    Stage = OpportunityStage.Lost,
+                    ArchivedAt = archived ? now : null,
+                };
+                db.Opportunities.Add(opportunity);
+                return opportunity;
+            }
+
+            void AddQuote(Opportunity opportunity, QuoteStatus status, bool archived = false) =>
+                db.Quotes.Add(new Quote
+                {
+                    Code = UniqueSlug("group-quote"),
+                    Opportunity = opportunity,
+                    Status = status,
+                    ArchivedAt = archived ? now : null,
+                });
+
+            var running = AddCustomer("running", sellerId);
+            running.CreatedAt = now.AddDays(-1);
+            running.RelationshipStatus = CustomerRelationshipStatus.Suspended;
+            AddCompletedProject(running);
+            var runningContract = AddContract(running, ContractStatus.OnHold);
+
+            var completed = AddCustomer("completed", sellerId);
+            AddCompletedProject(completed);
+            AddContract(completed, ContractStatus.Settled);
+
+            var closed = AddCustomer("closed", sellerId);
+            AddContract(closed, ContractStatus.Liquidated);
+            AddQuote(AddOpportunity(closed), QuoteStatus.Approved);
+
+            foreach (var status in new[]
+            {
+                QuoteStatus.Approved, QuoteStatus.SentToCustomer, QuoteStatus.CustomerApproved,
+                QuoteStatus.Rejected, QuoteStatus.Expired,
+            })
+            {
+                AddQuote(AddOpportunity(AddCustomer(status.ToString(), sellerId)), status);
+            }
+
+            var lost = AddOpportunity(AddCustomer("lost", sellerId));
+            AddQuote(lost, QuoteStatus.Draft);
+            AddQuote(lost, QuoteStatus.PendingApproval);
+            AddQuote(lost, QuoteStatus.Cancelled);
+            AddQuote(lost, QuoteStatus.Approved, archived: true);
+
+            var none = AddCustomer("none", sellerId);
+            AddOpportunity(none, archived: true);
+            AddContract(none, ContractStatus.Approved);
+            AddContract(none, ContractStatus.Cancelled);
+            AddContract(none, ContractStatus.InProgress, ContractDirection.Downstream);
+            AddCustomer("other-owner", adminId);
+            AddCustomer("archived", sellerId, archived: true);
+
+            await db.SaveChangesAsync();
+            return runningContract.Id;
+        });
+
+        var url = $"/api/customers?search={prefix}";
+        var list = await ReadJsonAsync(await Client.GetAsync(url));
+        list.GetProperty("total").GetInt32().Should().Be(10);
+        var groups = list.GetProperty("items").EnumerateArray().ToDictionary(
+            row => row.GetProperty("name").GetString()![(prefix.Length + 1)..],
+            row => row.GetProperty("group").GetString());
+        groups.Should().BeEquivalentTo(new Dictionary<string, string>
+        {
+            ["running"] = "Signed",
+            ["completed"] = "ProjectCompleted",
+            ["closed"] = "Signed",
+            ["Approved"] = "Quoted",
+            ["SentToCustomer"] = "Quoted",
+            ["CustomerApproved"] = "Quoted",
+            ["Rejected"] = "Quoted",
+            ["Expired"] = "Quoted",
+            ["lost"] = "Opportunity",
+            ["none"] = "NoOpportunity",
+        });
+
+        var signed = await ReadJsonAsync(await Client.GetAsync($"{url}&group=Signed&pageSize=1&page=2"));
+        signed.GetProperty("total").GetInt32().Should().Be(2);
+        var signedItems = signed.GetProperty("items").EnumerateArray().ToArray();
+        signedItems.Should().ContainSingle();
+        var row = signedItems[0];
+        row.GetProperty("name").GetString().Should().Be($"{prefix}-running");
+        row.GetProperty("relationshipStatus").GetString().Should().Be("Suspended");
+        var counts = signed.GetProperty("groupCounts").EnumerateObject()
+            .ToDictionary(property => property.Name, property => property.Value.GetInt32());
+        counts.Should().BeEquivalentTo(new Dictionary<string, int>
+        {
+            ["Signed"] = 2, ["ProjectCompleted"] = 1, ["Quoted"] = 5, ["Opportunity"] = 1, ["NoOpportunity"] = 1,
+        });
+
+        var suspended = await ReadJsonAsync(await Client.GetAsync($"{url}&status=Suspended"));
+        suspended.GetProperty("total").GetInt32().Should().Be(1);
+        suspended.GetProperty("groupCounts").GetProperty("Signed").GetInt32().Should().Be(1);
+        suspended.GetProperty("groupCounts").EnumerateObject().Sum(property => property.Value.GetInt32())
+            .Should().Be(1);
+        suspended.GetProperty("statusCounts").GetProperty("Prospect").GetInt32().Should().Be(9);
+        var archivedList = await ReadJsonAsync(await Client.GetAsync($"{url}&archived=true"));
+        archivedList.GetProperty("total").GetInt32().Should().Be(1);
+        archivedList.GetProperty("groupCounts").GetProperty("NoOpportunity").GetInt32().Should().Be(1);
+
+        (await admin.GetAsync($"/api/contracts/{signedContractId}")).EnsureSuccessStatusCode();
+        (await Client.GetAsync($"/api/contracts/{signedContractId}")).IsSuccessStatusCode.Should().BeFalse();
+        var adminList = await ReadJsonAsync(await admin.GetAsync($"{url}-running"));
+        var adminRow = adminList.GetProperty("items")[0];
+        adminRow.GetProperty("group").GetString().Should().Be(row.GetProperty("group").GetString());
+        var detail = await ReadJsonAsync(await Client.GetAsync($"/api/customers/{row.GetProperty("id").GetInt32()}"));
+        row.EnumerateObject().Select(property => property.Name)
+            .Except(detail.EnumerateObject().Select(property => property.Name))
+            .Should().Equal("group");
+
+        await WithDbAsync(async db =>
+        {
+            var contract = await db.Contracts.SingleAsync(contract => contract.Id == signedContractId);
+            contract.Status = ContractStatus.Settled;
+            await db.SaveChangesAsync();
+        });
+        foreach (var client in new[] { Client, admin })
+        {
+            var afterClosing = await ReadJsonAsync(await client.GetAsync($"{url}-running"));
+            afterClosing.GetProperty("items")[0].GetProperty("group").GetString().Should().Be("ProjectCompleted");
+        }
+    }
+
+    [Fact]
     public async Task Update_AsSale_CannotSuspend()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));

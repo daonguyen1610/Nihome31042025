@@ -326,11 +326,11 @@ flowchart TD
   Save -->|Thắng, chưa có báo giá thắng| Draft
   Save -->|Thiếu điều kiện| Deny["Từ chối và nêu bước tiếp theo"]
 ```
-### Xếp nhóm khách hàng (Target, #954, FR-061)
+### Xếp nhóm khách hàng (Implemented, #954, FR-061)
 
 ```mermaid
 flowchart TD
-  Visible["Lấy khách người xem được phép thấy"] --> Running{"Có hợp đồng đầu ra đang chạy?"}
+  Visible["Lọc khách theo phạm vi xem, lưu trữ và các bộ lọc khác"] --> Running{"Có hợp đồng đầu ra đang chạy?"}
   Running -->|Có| Signed["Đã ký hợp đồng"]
   Running -->|Không| Done{"Có dự án Hoàn thành?"}
   Done -->|Có| Project["Hoàn thành dự án"]
@@ -341,6 +341,8 @@ flowchart TD
   Quoted -->|Không| HasOpp{"Có Cơ hội?"}
   HasOpp -->|Có| Opp["Có cơ hội"]
   HasOpp -->|Không| None["Chưa có cơ hội"]
+  Signed & Project & Quote & Opp & None --> Counts["Đếm khách theo nhóm"]
+  Counts --> Filter["Lọc nhóm đã chọn rồi phân trang cho danh sách và bản xuất"]
 ```
 
 ### Xem tên khách trên Khảo sát (Target, #954, FR-062)
@@ -753,7 +755,7 @@ Các quyết định chốt ngày 31/12/2026. Số ô và số dòng dưới đ�
   - Góp ý B5 dòng 31 và B7 dòng 19, bỏ mục Cơ hội, nhập khách trước và cho để trống Dự án. Kết luận **điều chỉnh**. Dự án là bộ lọc tùy chọn. Liên kết Cơ hội giữ bắt buộc vì Cổng 1, mã dự án và BOQ đi theo Cơ hội. Quyết định chưa tìm thấy tài liệu tương ứng của Procore. [Odoo 19, Create and send quotations](https://www.odoo.com/documentation/19.0/applications/sales/crm/acquire_leads/send_quotes.html), [Odoo 19, Create quotations](https://raw.githubusercontent.com/odoo/documentation/19.0/content/applications/sales/sales_quotations/create_quotations.rst).
 - **FR-060** (Target, #954): Menu Khách hàng MUST hiện khi có ít nhất một trong `crm.customers.view`, `crm.leads.view`, `crm.opportunities.view`. Menu Báo giá MUST hiện khi có `crm.quotes.view` hoặc `crm.material-rates.view`. Mỗi mục MUST mở tab đầu tiên được phép xem theo thứ tự Khách hàng, Lead, Cơ hội hoặc Báo giá, Đơn giá. Mỗi tab MUST chỉ hiện và gọi API khi có đúng quyền của tab đó. Máy chủ MUST giữ phạm vi riêng của từng hồ sơ. Thông báo, email và Chờ tôi duyệt MUST mở được hồ sơ theo quyền hiện hành, kể cả khi người nhận không thấy trang Khách hàng. Đợt phát hành MUST giữ nguyên các quyền đã cấp. Trong nhóm CRM, mục Dự án MUST đứng ngay sau Đấu thầu và mục Sổ hợp đồng đổi nhãn thành Hợp đồng.
   - Góp ý B5 dòng 31, bỏ ba mục, dời Dự án và đổi nhãn hợp đồng. Kết luận **điều chỉnh** phần lối vào theo từng quyền để người chỉ có một quyền vẫn làm được việc, **giữ** thứ tự và nhãn NICON yêu cầu. [Procore, What does each permission level mean?](https://support.procore.com/faq/what-does-each-permission-level-mean), [Odoo 19, Access rights](https://www.odoo.com/documentation/19.0/applications/general/users/access_rights.html).
-- **FR-061** (Target, #954): Máy chủ MUST xếp mỗi khách vào đúng một nhóm theo điều kiện đầu tiên thỏa mãn trên toàn bộ hồ sơ của khách, kể cả hồ sơ người xem khách không có quyền đọc riêng. Nhóm giống nhau với mọi người được xem khách đó.
+- **FR-061** (Implemented, #954): Máy chủ MUST xếp mỗi khách vào đúng một nhóm theo điều kiện đầu tiên thỏa mãn trên toàn bộ hồ sơ của khách, kể cả hồ sơ người xem khách không có quyền đọc riêng. Nhóm giống nhau với mọi người được xem khách đó.
   1. Đã ký hợp đồng, nếu có hợp đồng đầu ra Đã ký, Đang thực hiện hoặc Tạm dừng.
   2. Hoàn thành dự án, nếu có dự án Hoàn thành.
   3. Đã ký hợp đồng, nếu có hợp đồng đầu ra Đã quyết toán hoặc Đã thanh lý.

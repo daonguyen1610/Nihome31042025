@@ -821,6 +821,17 @@ flowchart LR
 
 Lưu khách hàng cá nhân và doanh nghiệp, nhiều người liên hệ cho mỗi khách, thông tin pháp lý (mã số thuế, địa chỉ, người đại diện). Khách hàng liên kết với Lead, Cơ hội, Báo giá, Hợp đồng và Dự án. Trạng thái: tiềm năng, đang giao dịch, đã ký, ngừng giao dịch. Trang chi tiết có tổng quan, người liên hệ, lịch sử chăm sóc (nhắc gọi lại, nhắc thăm) và các bản ghi liên quan.
 
+Chọn một trong năm **Nhóm khách hàng** để lọc nhanh. Số cạnh mỗi nhóm đếm khách bạn được xem sau khi áp dụng tìm kiếm và các bộ lọc khác. Khách tạm ngưng có nhãn **Ngưng** cạnh tên nhóm. Trong mục **Đang dùng**, **Xuất Excel** thêm cột nhóm và lấy mọi trang khớp bộ lọc.
+
+Hệ thống xếp khách theo điều kiện đầu tiên thỏa mãn trên các hồ sơ chưa lưu trữ, kể cả hồ sơ bạn cần quyền riêng để mở.
+
+1. **Đã ký hợp đồng** nếu có hợp đồng đầu ra Đã ký, Đang thực hiện hoặc Tạm dừng.
+2. **Hoàn thành dự án** nếu có dự án Hoàn thành.
+3. **Đã ký hợp đồng** nếu có hợp đồng đầu ra Đã quyết toán hoặc Đã thanh lý.
+4. **Có báo giá** nếu có báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn.
+5. **Có cơ hội** nếu có ít nhất một Cơ hội, kể cả đã Thua.
+6. **Chưa có cơ hội** trong các trường hợp còn lại.
+
 Để ngừng dùng một khách hàng, mở hồ sơ, bấm **Lưu trữ** và nhập lý do.
 Nếu khách còn việc đang mở hoặc còn hạn bảo hành, màn hình liệt kê các mục
 cần xử lý. Khách hàng đã lưu trữ rời danh sách Đang dùng, bản xuất, ô chọn

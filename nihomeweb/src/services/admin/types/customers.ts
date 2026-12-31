@@ -4,6 +4,9 @@ export type CustomerType = "Individual" | "Company";
 
 export type CustomerRelationshipStatus = "Prospect" | "InProgress" | "Signed" | "Suspended";
 
+export type CustomerGroup =
+  "NoOpportunity" | "Opportunity" | "Quoted" | "Signed" | "ProjectCompleted";
+
 export type CustomerActivityType =
   | "Call"
   | "Email"
@@ -83,6 +86,7 @@ export interface CustomerResponse extends RecordArchiveFields {
   businessSectorCode?: string | null;
   businessDetail?: string | null;
   relationshipStatus: CustomerRelationshipStatus;
+  group?: CustomerGroup;
   ownerUserId?: number;
   ownerName?: string;
   note?: string;
@@ -95,6 +99,7 @@ export interface CustomerResponse extends RecordArchiveFields {
 
 export interface CustomerListResponse {
   statusCounts?: Record<string, number>;
+  groupCounts: Record<CustomerGroup, number>;
   total: number;
   page: number;
   pageSize: number;
@@ -173,6 +178,7 @@ export interface CustomerListParams {
   includeArchived?: boolean;
   type?: CustomerType;
   status?: CustomerRelationshipStatus;
+  group?: CustomerGroup;
   ownerUserId?: number;
   sourceCode?: string;
   businessSectorCode?: string;

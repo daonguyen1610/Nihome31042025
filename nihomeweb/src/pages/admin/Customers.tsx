@@ -25,7 +25,7 @@ import {
   Pencil,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
+import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { ListPagination } from "@/components/admin/ListPagination";
@@ -82,6 +82,7 @@ import {
   type CustomerContactResponse,
   type CustomerDocumentResponse,
   type CustomerDuplicateDetail,
+  type CustomerGroup,
   type CustomerListParams,
   type CustomerRelationshipStatus,
   type CustomerResponse,
@@ -223,14 +224,14 @@ const AdminCustomers = () => {
   const [sectors, setSectors] = useState<MasterDataOption[]>([]);
 
   const [typeFilter, setTypeFilter] = useState<CustomerType | "">("");
-  const [statusFilter, setStatusFilter] = useState<CustomerRelationshipStatus | "">("");
+  const [groupFilter, setGroupFilter] = useState<CustomerGroup | "">("");
   const [sourceFilter, setSourceFilter] = useState("");
   const [sectorFilter, setSectorFilter] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   // null until the first response: a count that is not known yet must not read as zero.
-  const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null);
+  const [tabCounts, setTabCounts] = useState<Record<CustomerGroup, number> | null>(null);
   const tabCount = tabCounts
     ? Object.values(tabCounts).reduce((sum, value) => sum + value, 0)
     : undefined;
@@ -303,12 +304,12 @@ const AdminCustomers = () => {
   const listFilters = useMemo(() => {
     const params: CustomerListParams = {};
     if (typeFilter) params.type = typeFilter;
-    if (statusFilter) params.status = statusFilter;
+    if (groupFilter) params.group = groupFilter;
     if (sourceFilter) params.sourceCode = sourceFilter;
     if (sectorFilter) params.businessSectorCode = sectorFilter;
     if (search.trim()) params.search = search.trim();
     return params;
-  }, [typeFilter, statusFilter, sourceFilter, sectorFilter, search]);
+  }, [typeFilter, groupFilter, sourceFilter, sectorFilter, search]);
 
   const fetchList = useCallback(async () => {
     setLoading(true);
@@ -317,7 +318,7 @@ const AdminCustomers = () => {
       const { data } = await adminApi.listCustomers({ ...listFilters, archived, page, pageSize });
       setRows(data.items);
       setTotal(data.total);
-      setTabCounts(data.statusCounts ?? {});
+      setTabCounts(data.groupCounts ?? null);
     } catch (err) {
       setError(uiError(err));
     } finally {
@@ -864,6 +865,15 @@ const AdminCustomers = () => {
     c.contacts.find((x) => x.isPrimary) ?? c.contacts[0];
 
   const { exporting, exportList } = useListExport();
+  const groupLabels = {
+    NoOpportunity: t("customers.group.noOpportunity"),
+    Opportunity: t("customers.group.opportunity"),
+    Quoted: t("customers.group.quoted"),
+    Signed: t("customers.group.signed"),
+    ProjectCompleted: t("customers.group.projectCompleted"),
+  } satisfies Record<CustomerGroup, string>;
+  const groupLabel = (customer: CustomerResponse) =>
+    customer.group ? groupLabels[customer.group] : "";
   const exportCustomers = () =>
     exportList<CustomerResponse>({
       filename: "customers",
@@ -892,6 +902,10 @@ const AdminCustomers = () => {
         {
           header: t("customers.field.source"),
           value: (c) => sourceLabelByCode.get(c.sourceCode) ?? c.sourceCode,
+        },
+        {
+          header: t("customers.group.label"),
+          value: groupLabel,
         },
         {
           header: t("customers.field.status"),
@@ -945,13 +959,18 @@ const AdminCustomers = () => {
         <ListPanel
           views={
             <ListTabs
-              label={t("customers.filter.status")}
-              tabs={statusTabs(t("common.all"), STATUSES, tabCounts, statusFilter, (value) =>
-                t(`customers.status.${value}`),
-              )}
-              value={statusFilter}
+              label={t("customers.group.label")}
+              tabs={[
+                { value: "", label: t("common.all"), count: tabCount },
+                ...(Object.keys(groupLabels) as CustomerGroup[]).map((group) => ({
+                  value: group,
+                  label: groupLabels[group],
+                  count: tabCounts?.[group],
+                })),
+              ]}
+              value={groupFilter}
               onChange={(next) => {
-                setStatusFilter(next);
+                setGroupFilter(next);
                 setPage(1);
               }}
             />
@@ -993,12 +1012,12 @@ const AdminCustomers = () => {
           onFiltersOpenChange={setFiltersOpen}
           onClear={
             searchInput !== "" ||
-            statusFilter !== "" ||
+            groupFilter !== "" ||
             [typeFilter !== "", sourceFilter !== "", sectorFilter !== ""].some(Boolean)
               ? () => {
                   setSearchInput("");
                   setSearch("");
-                  setStatusFilter("");
+                  setGroupFilter("");
                   setTypeFilter("");
                   setSourceFilter("");
                   setSectorFilter("");
@@ -1088,7 +1107,7 @@ const AdminCustomers = () => {
                   setSearchInput("");
                   setSearch("");
                   setTypeFilter("");
-                  setStatusFilter("");
+                  setGroupFilter("");
                   setSourceFilter("");
                   setSectorFilter("");
                   setPage(1);
@@ -1159,19 +1178,16 @@ const AdminCustomers = () => {
                 },
                 {
                   header: canSeeAll
-                    ? `${t("customers.field.status")} / ${t("customers.field.owner")}`
-                    : t("customers.field.status"),
+                    ? `${t("customers.group.label")} / ${t("customers.field.owner")}`
+                    : t("customers.group.label"),
                   cell: (c) => (
                     <span className="flex flex-col items-start gap-1">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "gap-1.5 whitespace-nowrap font-medium",
-                          CUSTOMER_STATUS_STYLES[c.relationshipStatus],
-                        )}
-                      >
-                        {t(`customers.status.${c.relationshipStatus}`)}
-                      </Badge>
+                      <span>{groupLabel(c)}</span>
+                      {c.relationshipStatus === "Suspended" && (
+                        <Badge variant="outline" className={CUSTOMER_STATUS_STYLES.Suspended}>
+                          {t("customers.status.Suspended")}
+                        </Badge>
+                      )}
                       {canSeeAll && <PersonChip name={c.ownerName} size="xs" />}
                     </span>
                   ),

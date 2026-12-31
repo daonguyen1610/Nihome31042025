@@ -51,13 +51,14 @@ public class CustomersController(
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default,
         [FromQuery] bool archived = false,
-        [FromQuery] bool includeArchived = false)
+        [FromQuery] bool includeArchived = false,
+        [FromQuery] CustomerGroup? group = null)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.customers.view.all", ct);
-        var result = await svc.ListAsync(userId.Value, canSeeAll, type, status, ownerUserId, sourceCode, businessSectorCode, search, createdFrom, createdTo, page, pageSize, ct, archived, includeArchived);
+        var result = await svc.ListAsync(userId.Value, canSeeAll, type, status, ownerUserId, sourceCode, businessSectorCode, search, createdFrom, createdTo, page, pageSize, ct, archived, includeArchived, group);
         return Ok(result);
     }
 

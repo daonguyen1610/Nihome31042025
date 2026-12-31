@@ -1231,6 +1231,20 @@ Customer có `BusinessSectorCode` (tuỳ chọn, mã master data `business_secto
 
 Customer doanh nghiệp có thêm `EnglishName` (≤ 200), `RepresentativeBirthYear` (từ 1900 đến năm nay theo múi giờ hiển thị) và `RepresentativeAddress` (≤ 500), đều tuỳ chọn (NICON dòng 23). Khách cá nhân luôn lưu null. Đổi người đại diện sẽ xoá năm sinh và địa chỉ: qua upsert contact thì luôn xoá; qua form sửa (đổi tên người đại diện) thì xoá giá trị được gửi lại y nguyên, giữ giá trị người dùng nhập mới. Năm sinh sai bị từ chối trước khi kiểm tra trùng và trước khi sửa liên hệ.
 
+#### Nhóm khách hàng
+
+`GET /api/customers` trả mã `group` trên từng dòng. Tham số `group` nhận
+`NoOpportunity`, `Opportunity`, `Quoted`, `Signed` hoặc `ProjectCompleted`.
+Máy chủ áp dụng phép kiểm tra tồn tại theo thứ tự FR-061 trong truy vấn
+khách hàng. Phạm vi khách vẫn theo `crm.customers.view` và
+`crm.customers.view.all`. Nhóm dùng toàn bộ hồ sơ chưa lưu trữ của khách
+và chỉ trả mã nhóm.
+
+`groupCounts` đếm đủ năm nhóm sau các bộ lọc khác, gồm cả `status`, trước
+khi lọc `group`. `total` và phân trang áp dụng cả bộ lọc nhóm. API giữ
+`relationshipStatus`, tham số `status` và cách đếm cũ của `statusCounts`.
+Trang Khách hàng gọi cùng API và bộ lọc cho danh sách và từng trang xuất.
+
 #### Lưu trữ và khôi phục Khách hàng
 
 - `GET /api/customers` mặc định lấy khách hàng đang dùng. `archived=true` lấy

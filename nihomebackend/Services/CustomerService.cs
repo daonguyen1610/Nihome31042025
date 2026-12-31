@@ -37,7 +37,8 @@ public class CustomerService(
         int pageSize = 20,
         CancellationToken ct = default,
         bool archived = false,
-        bool includeArchived = false)
+        bool includeArchived = false,
+        CustomerGroup? group = null)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
@@ -85,23 +86,54 @@ public class CustomerService(
 
         // Quick views show what each would hold, so count before applying the chosen one.
         var statusCounts = await query.GroupBy(c => c.RelationshipStatus)
-            .Select(group => new { group.Key, Count = group.Count() })
+            .Select(bucket => new { bucket.Key, Count = bucket.Count() })
             .ToListAsync(ct);
         if (status.HasValue) query = query.Where(c => c.RelationshipStatus == status.Value);
 
-        var total = await query.CountAsync(ct);
+        var upstreamContracts = db.Contracts.Where(contract => contract.Direction == ContractDirection.Upstream);
+        // Only the customer list is viewer-scoped. The group's evidence spans all of that customer's records.
+        var grouped = query.Select(customer => new
+        {
+            Customer = customer,
+            Group = upstreamContracts.Any(contract => contract.CustomerId == customer.Id &&
+                (contract.Status == ContractStatus.Signed || contract.Status == ContractStatus.InProgress ||
+                    contract.Status == ContractStatus.OnHold))
+                ? CustomerGroup.Signed
+                : db.OperationalProjects.Any(project => project.CustomerId == customer.Id &&
+                    project.Status == OperationalProjectStatus.Completed)
+                    ? CustomerGroup.ProjectCompleted
+                    : upstreamContracts.Any(contract => contract.CustomerId == customer.Id &&
+                        ContractStatuses.Closed.Contains(contract.Status))
+                        ? CustomerGroup.Signed
+                        : db.Quotes.Any(quote => quote.Opportunity.CustomerId == customer.Id &&
+                            quote.ArchivedAt == null &&
+                            (quote.Status == QuoteStatus.Approved || quote.Status == QuoteStatus.SentToCustomer ||
+                                quote.Status == QuoteStatus.CustomerApproved || quote.Status == QuoteStatus.Rejected ||
+                                quote.Status == QuoteStatus.Expired))
+                            ? CustomerGroup.Quoted
+                            : db.Opportunities.Any(opportunity => opportunity.CustomerId == customer.Id &&
+                                opportunity.ArchivedAt == null)
+                                ? CustomerGroup.Opportunity
+                                : CustomerGroup.NoOpportunity,
+        });
 
-        var rows = await query
-            .OrderByDescending(c => c.CreatedAt)
-            .ThenByDescending(c => c.Id)
+        var groupCounts = await grouped.GroupBy(row => row.Group)
+            .Select(bucket => new { bucket.Key, Count = bucket.Count() })
+            .ToDictionaryAsync(bucket => bucket.Key, bucket => bucket.Count, ct);
+        if (group.HasValue) grouped = grouped.Where(row => row.Group == group.Value);
+
+        var rows = await grouped
+            .OrderByDescending(row => row.Customer.CreatedAt)
+            .ThenByDescending(row => row.Customer.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(c => new
+            .Select(row => new
             {
-                Customer = c,
-                OwnerName = c.Owner != null ? c.Owner.FullName : null,
-                PrimaryContact = c.Contacts.Where(ct2 => ct2.IsPrimary).FirstOrDefault(),
-                LegalRepresentativeContactId = c.Contacts
+                row.Customer,
+                row.Group,
+                OwnerName = row.Customer.Owner != null ? row.Customer.Owner.FullName : null,
+                PrimaryContact = row.Customer.Contacts.Where(ct2 => ct2.IsPrimary).FirstOrDefault(),
+                LegalRepresentativeContactId = row.Customer.Contacts
                     .Where(contact => contact.IsLegalRepresentative)
                     .Select(contact => (int?)contact.Id)
                     .SingleOrDefault(),
@@ -110,13 +142,16 @@ public class CustomerService(
 
         return new CustomerListResponse
         {
-            Total = total,
+            Total = group.HasValue ? groupCounts.GetValueOrDefault(group.Value) : groupCounts.Values.Sum(),
             StatusCounts = statusCounts.ToDictionary(row => row.Key.ToString(), row => row.Count),
+            GroupCounts = Enum.GetValues<CustomerGroup>()
+                .ToDictionary(value => value.ToString(), value => groupCounts.GetValueOrDefault(value)),
             Page = page,
             PageSize = pageSize,
             Items = rows.Select(r =>
             {
                 var mapped = MapCustomer(r.Customer, r.OwnerName, contacts: null, activities: null);
+                mapped.Group = r.Group;
                 mapped.LegalRepresentativeContactId = r.LegalRepresentativeContactId;
                 if (r.PrimaryContact != null)
                 {
