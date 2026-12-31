@@ -909,6 +909,12 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
             approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
         }));
 
+        // Open work is listed only once the resignation is approved.
+        await AsAsync(Hr);
+        await DecideAsync(Hr, id, handoverUserId: await IdOfAsync("DEPT_HEAD:DESIGN"));
+        await DecideAsync(Board, id);
+        await AsAsync(Hr);
+
         async Task<List<string?>> KindsAsync() => (await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}"))
             .GetProperty("openWork").EnumerateArray().Select(x => x.GetProperty("kind").GetString()).ToList();
         (await KindsAsync()).Should().Contain("Task").And.NotContain("Package");

@@ -3027,7 +3027,7 @@ flowchart LR
 
 Ba nhóm là **Toàn công ty** (cần xem mọi dự án), **Theo phòng ban** và **Của tôi**. Mỗi lần hiện một nhóm, chọn bằng hàng nút phía trên. Mỗi nhóm có bốn mục:
 
-- **Dự án và hợp đồng**: số dự án theo trạng thái; ở nhóm phòng ban là công việc Chưa bắt đầu, Đang làm, Quá hạn, Xong. Dưới vành là số hợp đồng chủ đầu tư đang thực hiện, khi bạn có quyền xem hợp đồng.
+- **Dự án và hợp đồng**: số dự án theo trạng thái. Ở nhóm phòng ban vành này tên **Công việc trong dự án** và đếm công việc Chưa bắt đầu, Đang làm, Quá hạn, Xong. Dưới vành là số hợp đồng chủ đầu tư đang thực hiện, khi bạn có quyền xem hợp đồng.
 - **Tiến độ**: trung bình % đã làm của các dự án đang chạy, phần đỏ là mức chậm của các dự án trễ quá ngưỡng.
 - **Khối lượng** (cần quyền xem QS): % khối lượng đã làm so với BOQ hợp đồng. Phòng ban chưa có số liệu này.
 - **Chi phí** (cần quyền xem lợi nhuận dự án): chi phí đã dùng trên Dự chi, vượt 100% thì tô đỏ. Phòng ban chưa có số liệu này.
