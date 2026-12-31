@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -133,6 +134,45 @@ public sealed class IdempotencyAttributeTests : IDisposable
         var replay = Request(default, template, "projectId");
         await attribute.OnResourceExecutionAsync(replay, () => throw new InvalidOperationException("Write ran twice."));
         Assert.IsType<NotFoundResult>(replay.Result);
+    }
+
+    [Fact]
+    public async Task ADecisionKeyBelongsToOneCallerEvenWithOnlyTheUidClaim()
+    {
+        var attribute = new IdempotencyAttribute("decision");
+        var decision = new DelegableDecisionAttribute(PendingApprovalSources.ProjectSchedule);
+        var first = Request(default, decision: decision);
+        first.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("uid", "5")]));
+        await attribute.OnResourceExecutionAsync(first, () => Task.FromResult(Ran(first)));
+
+        var other = Request(default, decision: decision);
+        other.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("uid", "6")]));
+        await Assert.ThrowsAsync<IdempotencyConflictException>(() =>
+            attribute.OnResourceExecutionAsync(other, () => throw new InvalidOperationException("Decision ran twice.")));
+        Assert.Null(other.Result);
+    }
+
+    [Fact]
+    public async Task AReplayGuardRunsOnlyWhenReturningTheStoredReply()
+    {
+        var checks = new Mock<IKpiService>();
+        var first = Request(default);
+        var replay = Request(default);
+        foreach (var request in new[] { first, replay })
+        {
+            var http = request.HttpContext;
+            http.RequestServices = new ServiceCollection()
+                .AddSingleton(_service).AddSingleton(new FingerprintService()).AddSingleton(checks.Object)
+                .AddSingleton<KpiReplayGuard>().AddOptions().BuildServiceProvider();
+            http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new ReplayGuardAttribute(typeof(KpiReplayGuard))), null));
+            http.Request.Body = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""{"Year":2026,"Month":12,"UserId":9}"""));
+        }
+
+        await Send(first);
+        checks.VerifyNoOtherCalls();
+        await Send(replay);
+        Assert.IsType<ForbidResult>(replay.Result);
+        checks.Verify(service => service.CanViewAsync(2026, 12, 5, 9, default), Times.Once);
     }
 
     [Fact]

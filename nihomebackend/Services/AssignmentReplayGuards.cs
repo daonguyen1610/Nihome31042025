@@ -4,8 +4,13 @@ namespace NihomeBackend.Services;
 
 public sealed class RfiAssignmentReplayGuard(IRfiService rfis) : ReplayRecordGuard
 {
-    protected override async Task<IActionResult?> CheckAsync(HttpContext context, int userId, CancellationToken ct) =>
-        Visible(Id(context) is int id && await rfis.CanAssignAsync(id, userId, ct));
+    protected override async Task<IActionResult?> CheckAsync(HttpContext context, int userId, CancellationToken ct)
+    {
+        if (Id(context) is not int id) return new NotFoundResult();
+        return Operation(context) == "Answer"
+            ? Visible(Id(context, "projectId") is int projectId && await rfis.CanAnswerAsync(projectId, id, userId, ct))
+            : Visible(await rfis.CanAssignAsync(id, userId, ct));
+    }
 }
 
 public sealed class PermitDesignAssignmentReplayGuard(IPermitDesignTaskService tasks) : ReplayRecordGuard

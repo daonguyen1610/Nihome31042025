@@ -146,7 +146,7 @@ jobs:
               outcomes.setdefault(name, []).append(result.get("outcome"))
 
           source = Path("nihomebackend.integration.tests/Infrastructure")
-          files = [source / "MaterialSampleLinesMigrationTests.cs", *source.glob("*ConcurrencyTests.cs")]
+          files = source.glob("*Tests.cs")
           expected = {
               f"{file.stem}.{method}"
               for file in files

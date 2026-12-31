@@ -31,6 +31,7 @@ public sealed class ProjectClosureController(IProjectClosureService service, IAp
     // No permission attribute: the service checks the approve right of the decider, who is the delegator when a delegate acts.
     [HttpPost("{gateId:int}/decision"), Idempotency("operations.closure.decide", requireKey: true)]
     [DelegableDecision(PendingApprovalSources.ProjectClosure)]
+    [ReplayGuard(typeof(ProjectClosureReplayGuard))]
     public Task<IActionResult> Decide(int projectId, int gateId, ClosureDecisionRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);

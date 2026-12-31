@@ -39,6 +39,7 @@ public sealed class RfisController(IRfiService service, IProjectAccessService ac
 
     /// <summary>The named responder answers; any project member with RFI view can be named.</summary>
     [HttpPost("{id:int}/answer"), RequirePermission(Module, "view"), Idempotency("construction.rfis.answer", requireKey: true)]
+    [ReplayGuard(typeof(RfiAssignmentReplayGuard), Operation = "Answer")]
     public Task<IActionResult> Answer(int projectId, int id, RfiMessageRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);

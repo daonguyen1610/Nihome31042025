@@ -18,10 +18,12 @@ public static class ReplayScope
         bool requestGuardAlreadyChecked = false)
     {
         var http = context.HttpContext;
+        var decision = IsDecision(http);
+        if (decision && UploadSessionFormFilter.UserId(http.User) is null) return new UnauthorizedResult();
+
         // A pending assignment can be the caller's only project access. The saved decision
         // is already bound to that caller, and MVC has run the authorization filters.
-        var ownDecision = IsDecision(http) &&
-            (requestGuardType is null || requestGuardType == typeof(RfqIdempotencyGuard));
+        var ownDecision = decision && (requestGuardType is null || requestGuardType == typeof(RfqIdempotencyGuard));
         if (!requestGuardAlreadyChecked && !ownDecision && requestGuardType is not null &&
             await GuardAsync(requestGuardType, http, ct) is { } refused)
             return refused;

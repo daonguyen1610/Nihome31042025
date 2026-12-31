@@ -85,6 +85,21 @@ public sealed class ReplayRecordGuardTests
         await Check(guard, false);
     }
 
+    [Fact]
+    public async Task LinkingAQuoteRechecksItsContinuationOpportunity()
+    {
+        await using var db = DbContextFactory.Create();
+        db.Contracts.Add(new Contract { Id = Record, OwnerUserId = User });
+        await db.SaveChangesAsync();
+        var contracts = new Mock<IContractService>();
+        var guard = new ContractReplayGuard(db, contracts.Object,
+            Mock.Of<IPermissionService>(), Mock.Of<IProjectAccessService>());
+        var http = Request(guard, operation: "LinkQuote", body: """{"quoteId":9}""");
+        Assert.IsType<NotFoundResult>(await guard.ValidateAsync(http));
+        contracts.Setup(service => service.CanUseLinkedQuoteAsync(9, User, default)).ReturnsAsync(true);
+        Assert.Null(await guard.ValidateAsync(http));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -249,6 +264,69 @@ public sealed class ReplayRecordGuardTests
         var transfers = new Mock<IEquipmentTransferService>();
         transfers.Setup(service => service.CanCancelAsync(Record, User, default)).ReturnsAsync(allowed);
         return Check(new EquipmentTransferReplayGuard(transfers.Object), allowed, "transferId");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task EquipmentTransferConfirmationRechecksTheConfirmersPermission(bool allowed)
+    {
+        var transfers = new Mock<IEquipmentTransferService>();
+        transfers.Setup(service => service.CanReplayConfirmationAsync(Record, default)).ReturnsAsync(allowed);
+        return Check(new EquipmentTransferReplayGuard(transfers.Object), allowed, "transferId", "Confirm");
+    }
+
+    [Fact]
+    public async Task RfqWithdrawalRechecksMembershipAndManagePermission()
+    {
+        var access = new Mock<IProjectAccessService>();
+        var permissions = new Mock<IPermissionService>();
+        var guard = new RfqSelectionReplayGuard(new RfqIdempotencyGuard(access.Object), permissions.Object);
+        var http = Request(guard, idKey: "projectId", body: """{"decision":"Withdraw"}""");
+        Assert.IsType<NotFoundResult>(await guard.ValidateAsync(http));
+        access.Setup(service => service.CanViewOperationalProjectAsync(User, Record, default)).ReturnsAsync(true);
+        Assert.IsType<ForbidResult>(await guard.ValidateAsync(http));
+        permissions.Setup(service => service.HasAsync(User, "proc.rfqs.manage", default)).ReturnsAsync(true);
+        Assert.Null(await guard.ValidateAsync(http));
+        access.Setup(service => service.CanViewOperationalProjectAsync(User, Record, default)).ReturnsAsync(false);
+        var approval = Request(guard, idKey: "projectId", body: """{"decision":"Approve"}""");
+        Assert.Null(await guard.ValidateAsync(approval));
+    }
+
+    [Fact]
+    public async Task MasterScheduleReplayUsesTheSavedReviewersPermissionWithoutProjectMembership()
+    {
+        var schedule = new Mock<IProjectScheduleService>();
+        var guard = new ProjectScheduleReplayGuard(schedule.Object, Mock.Of<IProjectAccessService>());
+        var http = Request(guard, idKey: "projectId", operation: "Review");
+        http.Request.RouteValues["revisionId"] = 9;
+        Assert.IsType<ForbidResult>(await guard.ValidateAsync(http));
+        schedule.Setup(service => service.CanReplayReviewAsync(Record, 9, default)).ReturnsAsync(true);
+        Assert.Null(await guard.ValidateAsync(http));
+    }
+
+    [Fact]
+    public async Task ProjectClosureReplayChecksTheSavedDecider()
+    {
+        var closure = new Mock<IProjectClosureService>();
+        var guard = new ProjectClosureReplayGuard(closure.Object);
+        var http = Request(guard, idKey: "projectId");
+        http.Request.RouteValues["gateId"] = 9;
+        Assert.IsType<ForbidResult>(await guard.ValidateAsync(http));
+        closure.Setup(service => service.CanReplayDecisionAsync(Record, 9, default)).ReturnsAsync(true);
+        Assert.Null(await guard.ValidateAsync(http));
+    }
+
+    [Fact]
+    public async Task DesignReviewUpdateUsesTheTeamWriteRule()
+    {
+        var reviews = new Mock<IDesignReviewService>();
+        var guard = new DesignReviewCommentIdempotencyGuard(reviews.Object);
+        var http = Request(guard, idKey: "projectId", operation: "Update");
+        http.Request.RouteValues["reviewId"] = 9;
+        Assert.IsType<NotFoundResult>(await guard.ValidateAsync(http));
+        reviews.Setup(service => service.CanWriteAsync(Record, 9, User, DesignProjectAction.Update, default)).ReturnsAsync(true);
+        Assert.Null(await guard.ValidateAsync(http));
     }
 
     [Theory]

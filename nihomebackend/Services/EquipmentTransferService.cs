@@ -93,7 +93,8 @@ public sealed class EquipmentTransferService(
     }
 
     public async Task<bool> CanReplayConfirmationAsync(int id, CancellationToken ct) =>
-        await db.EquipmentTransfers.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) is { } transfer &&
+        await db.EquipmentTransfers.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct)
+            is { Status: EquipmentTransferStatus.Confirmed } transfer &&
         await CanConfirmAsync(transfer, transfer.ConfirmerUserId, ct);
 
     private async Task<bool> CanConfirmAsync(EquipmentTransfer transfer, int userId, CancellationToken ct) =>

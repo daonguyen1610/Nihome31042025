@@ -22,7 +22,7 @@ public abstract class ReplayRecordGuard : IIdempotencyRequestGuard
 
     protected static IActionResult? Visible(bool allowed) => allowed ? null : new NotFoundResult();
 
-    protected static async Task<T?> BodyAsync<T>(HttpContext context, CancellationToken ct) where T : class
+    internal static async Task<T?> BodyAsync<T>(HttpContext context, CancellationToken ct) where T : class
     {
         var request = context.Request;
         request.EnableBuffering();

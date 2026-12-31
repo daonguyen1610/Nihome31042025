@@ -391,7 +391,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/link-quote")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.link-quote")]
-    [ReplayGuard(typeof(ContractReplayGuard))]
+    [ReplayGuard(typeof(ContractReplayGuard), Operation = "LinkQuote")]
     public async Task<ActionResult<ContractResponse>> LinkQuote(
         int id, [FromBody] LinkContractQuoteRequest req, CancellationToken ct)
     {
@@ -643,7 +643,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/activate-with-legal")]
     [RequirePermission("crm.contracts", "view")]
     [Idempotency("crm.contracts.activate-with-legal")]
-    [ReplayGuard(typeof(ContractReplayGuard), Operation = "Read")]
+    [ReplayGuard(typeof(ContractReplayGuard), Operation = "ActivateLegal")]
     public async Task<ActionResult<LegalActivationResultResponse>> ActivateWithLegal(
         int id, [FromBody] ActivateContractWithLegalRequest request, CancellationToken ct)
     {

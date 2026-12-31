@@ -37,8 +37,7 @@ public sealed class ContinuationCreateIdempotencyGuard(AppDbContext db, IPermiss
             var opportunity = await db.Opportunities.AsNoTracking().SingleOrDefaultAsync(x => x.Id == opportunityId, ct);
             if (opportunity?.SourceContractId is not null)
             {
-                if (!await permissions.HasAsync(userId, "crm.opportunities.view", ct) ||
-                    opportunity.OwnerUserId != userId && !await permissions.HasAsync(userId, "crm.opportunities.view.all", ct))
+                if (!await ContractContinuationRules.CanReadOpportunityAsync(permissions, opportunity, userId, ct))
                     return new NotFoundResult();
                 sourceId = opportunity.SourceContractId;
             }

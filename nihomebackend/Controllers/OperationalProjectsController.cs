@@ -154,6 +154,7 @@ public class OperationalProjectsController(
     [HttpPut("{id:int}")]
     [RequirePermission("operations.projects", "manage")]
     [Idempotency("operations.projects.update")]
+    [ReplayGuard(typeof(OperationalProjectIdempotencyGuard), Operation = "Manage")]
     public async Task<ActionResult<OperationalProjectResponse>> Update(
         int id,
         [FromBody] UpdateOperationalProjectRequest request,
@@ -220,6 +221,7 @@ public class OperationalProjectsController(
     [HttpPatch("{id:int}/code")]
     [RequirePermission("operations.projects", "rename")]
     [Idempotency("operations.projects.rename")]
+    [ReplayGuard(typeof(OperationalProjectIdempotencyGuard), Operation = "Manage")]
     public async Task<ActionResult<OperationalProjectResponse>> RenameCode(
         int id,
         [FromBody] RenameOperationalProjectRequest request,
@@ -253,6 +255,7 @@ public class OperationalProjectsController(
     [HttpPost("{id:int}/code/drive-retry")]
     [RequirePermission("operations.projects", "rename")]
     [Idempotency("operations.projects.rename-drive-retry")]
+    [ReplayGuard(typeof(OperationalProjectIdempotencyGuard), Operation = "Manage")]
     public async Task<ActionResult<OperationalProjectResponse>> RetryDriveRename(
         int id,
         CancellationToken ct)
@@ -384,9 +387,8 @@ public class OperationalProjectsController(
     [HttpPost("{id:int}/documents")]
     [Consumes("multipart/form-data")]
     // Either operations management or scoped Design management is checked below.
-    [Idempotency(
-        "operations.projects.documents.upload",
-        typeof(OperationalProjectIdempotencyGuard))]
+    [Idempotency("operations.projects.documents.upload")]
+    [ReplayGuard(typeof(OperationalProjectIdempotencyGuard))]
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     public async Task<ActionResult<ProjectDocumentResponse>> UploadDocument(
@@ -401,20 +403,10 @@ public class OperationalProjectsController(
         if (request.File is { } file &&
             BusinessFileRules.SizeProblem(file, await siteSettings.GetUploadLimitMbAsync(UploadLimitKind.ProjectDocuments, ct)) is { } problem)
             return BadRequest(new { message = problem });
-        var operationsManager = await permissions.HasAsync(scope.Value.UserId, "operations.projects.manage", ct);
-        var designManager = request.SourceModule == ProjectDocumentSourceModule.Design &&
-            await projectAccess.CanManageDesignDocumentSourceAsync(scope.Value.UserId, id,
-                request.SourceEntityType, request.SourceRecordId, ct);
-        if (!operationsManager && !designManager) return Forbid();
-        if (await service.GetAsync(id, scope.Value.UserId, scope.Value.CanSeeAll || designManager, ct) is null) return NotFound();
-        // Only the direct upload is refused: source records keep filing into these folders (FR-010).
-        if (ProjectDocumentService.FinanceFolders.Contains(request.Category) &&
-            !await documents.CanOpenFinanceFoldersAsync(id, scope.Value.UserId, ct))
-            return BadRequest(new
-            {
-                code = ProjectDocumentService.FinanceFolderCode,
-                message = ProjectDocumentService.FinanceFolderMessage,
-            });
+        var (canSeeAll, denial) = await OperationalProjectIdempotencyGuard.UploadScopeAsync(
+            service, permissions, projectAccess, documents, scope.Value.UserId, id, request.SourceModule,
+            request.SourceEntityType, request.SourceRecordId, request.Category, ct);
+        if (denial is not null) return denial;
         if (!IdempotencyService.IsValidKey(Request.Headers["Idempotency-Key"].FirstOrDefault()))
         {
             return BadRequest(new
@@ -425,7 +417,7 @@ public class OperationalProjectsController(
         try
         {
             var result = await documents.UploadAsync(id, request, scope.Value.UserId,
-                scope.Value.CanSeeAll || designManager, ct);
+                canSeeAll, ct);
             if (result is null) return NotFound();
             AuditDocument("project-document.upload", id, result.Id, "uploaded", result);
             return CreatedAtAction(nameof(GetDocumentContent), new { id, documentId = result.Id }, result);

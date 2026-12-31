@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using NihomeBackend.Constants;
 using NihomeBackend.Data;
-using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
 

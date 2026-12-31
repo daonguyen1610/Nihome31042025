@@ -223,7 +223,7 @@ public sealed class IdempotencyAttribute(
 
     private static int? ResolveUserId(ClaimsPrincipal user)
     {
-        var raw = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
+        var raw = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("uid") ?? user.FindFirstValue("sub");
         return int.TryParse(raw, out var userId) ? userId : null;
     }
 }

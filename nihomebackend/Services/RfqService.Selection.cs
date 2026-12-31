@@ -248,8 +248,11 @@ public sealed partial class RfqService
     // Any RFQ manager may withdraw once the assignee can no longer act, so a departed submitter cannot strand it.
     private async Task<bool> CanWithdrawSelectionAsync(Rfq entity, PendingSelection selection, int actor,
         CancellationToken ct) =>
-        await permissions.HasAsync(actor, SelectionManage, ct) && (actor == selection.SubmittedBy ||
+        await HasSelectionManageAsync(permissions, actor, ct) && (actor == selection.SubmittedBy ||
             !await MayDecideSelectionAsync(db, permissions, entity, selection, selection.Current.ApproverUserId, ct));
+
+    internal static Task<bool> HasSelectionManageAsync(IPermissionService permissions, int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, SelectionManage, ct);
 
     private async Task<RfqSelectionResponse?> SelectionResponseAsync(Rfq entity, int actor, CancellationToken ct)
     {

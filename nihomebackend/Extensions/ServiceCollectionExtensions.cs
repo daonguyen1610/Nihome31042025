@@ -350,8 +350,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PermitDesignAssignmentReplayGuard>();
         services.AddScoped<PermitReplayGuard>();
         services.AddScoped<PunchItemReplayGuard>();
+        services.AddScoped<ProjectClosureReplayGuard>();
+        services.AddScoped<ProjectScheduleReplayGuard>();
         services.AddScoped<QuoteReplayGuard>();
         services.AddScoped<RfiAssignmentReplayGuard>();
+        services.AddScoped<RfqSelectionReplayGuard>();
         services.AddScoped<ShopDrawingReplayGuard>();
         services.AddScoped<SurveyReplayGuard>();
         services.AddScoped<TenderReplayGuard>();

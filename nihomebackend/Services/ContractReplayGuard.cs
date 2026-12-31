@@ -28,19 +28,34 @@ public sealed class ContractReplayGuard(AppDbContext db, IContractService contra
             }
             else
             {
-                canSeeAll = operation == "Read"
+                canSeeAll = operation == "ActivateLegal"
                     ? await access.CanReadContractAcrossOwnersAsync(userId, id, ct)
                     : await permissions.HasAsync(userId, "crm.contracts.view.all", ct);
             }
             if (!await ContractAccess.ExistsAsync(db, id, userId, canSeeAll, ct)) return new NotFoundResult();
+            if (operation == "ActivateLegal" &&
+                !await permissions.HasAsync(userId, LegalActivationService.ManageLegalPermission, ct))
+                return new ForbidResult();
         }
         else
         {
             canSeeAll = await permissions.HasAsync(userId, "crm.contracts.view.all", ct);
         }
 
+        if (operation == "LinkQuote")
+        {
+            var link = await BodyAsync<LinkContractQuoteRequest>(context, ct);
+            return Visible(link is not null && await contracts.CanUseLinkedQuoteAsync(link.QuoteId, userId, ct));
+        }
         if (operation is not ("Create" or "Update")) return null;
         var request = await BodyAsync<UpsertContractRequest>(context, ct);
-        return Visible(request is not null && await contracts.CanUseReferencesAsync(request, contractId, userId, canSeeAll, ct));
+        try
+        {
+            return Visible(request is not null && await contracts.CanUseReferencesAsync(request, contractId, userId, canSeeAll, ct));
+        }
+        catch (ContractValidationException)
+        {
+            return new NotFoundResult();
+        }
     }
 }

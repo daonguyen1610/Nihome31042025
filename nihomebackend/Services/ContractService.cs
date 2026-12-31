@@ -611,8 +611,7 @@ public class ContractService(
             var opportunity = await db.Opportunities.AsNoTracking().SingleOrDefaultAsync(x => x.Id == continuationOpportunityId, ct);
             if (opportunity?.SourceContractId is not null)
             {
-                if (permissions is null || !await permissions.HasAsync(callerUserId, "crm.opportunities.view", ct) ||
-                    opportunity.OwnerUserId != callerUserId && !await permissions.HasAsync(callerUserId, "crm.opportunities.view.all", ct))
+                if (!await ContractContinuationRules.CanReadOpportunityAsync(permissions, opportunity, callerUserId, ct))
                     throw new ContractValidationException("Bạn không có quyền xem Cơ hội gốc, hoặc Cơ hội đã bị xoá. Hãy chọn Cơ hội khác.");
                 if (opportunity.Stage == OpportunityStage.Lost)
                     throw new ContractValidationException("A lost continuation opportunity cannot create a contract. Start a new pursuit.");
@@ -1201,8 +1200,7 @@ public class ContractService(
     {
         var opportunity = await db.Opportunities.AsNoTracking().SingleAsync(x => x.Id == opportunityId, ct);
         if (opportunity.SourceContractId is null) return;
-        if (permissions is null || !await permissions.HasAsync(userId, "crm.opportunities.view", ct) ||
-            opportunity.OwnerUserId != userId && !await permissions.HasAsync(userId, "crm.opportunities.view.all", ct))
+        if (!await ContractContinuationRules.CanReadOpportunityAsync(permissions, opportunity, userId, ct))
             throw new ContractValidationException("Bạn không có quyền xem Cơ hội gốc, hoặc Cơ hội đã bị xoá. Hãy chọn Cơ hội khác.");
         if (opportunity.Stage == OpportunityStage.Lost || opportunity.SourceContractId != contract.SourceContractId ||
             opportunity.ContinuationKind != contract.ContinuationKind)
@@ -1211,6 +1209,14 @@ public class ContractService(
 
     private static readonly QuoteStatus[] ContractReadyQuoteStatuses =
         [QuoteStatus.Approved, QuoteStatus.SentToCustomer, QuoteStatus.CustomerApproved];
+
+    public async Task<bool> CanUseLinkedQuoteAsync(int quoteId, int userId, CancellationToken ct)
+    {
+        var opportunity = await db.Quotes.AsNoTracking().Where(quote => quote.Id == quoteId)
+            .Select(quote => quote.Opportunity).SingleOrDefaultAsync(ct);
+        return opportunity is not null && (opportunity.SourceContractId is null ||
+            await ContractContinuationRules.CanReadOpportunityAsync(permissions, opportunity, userId, ct));
+    }
 
     private sealed record ContractQuoteReference(
         int Id, string Code, int OpportunityId, int CustomerId, int? OperationalProjectId);

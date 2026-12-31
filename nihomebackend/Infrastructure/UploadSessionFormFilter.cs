@@ -74,8 +74,8 @@ public sealed class UploadSessionFormFilter(UploadSessionService sessions) : IAs
         }
         // Bind the saved reply to the form that the action authorized, including file field names.
         var fingerprint = await http.RequestServices.GetRequiredService<FingerprintService>()
-            .ComputeAsync(http.Request, ct);
-        var requestFingerprint = $"{fingerprint}:{string.Join(",", fields.OrderBy(item => item.Id)
+            .ComputeAsync(http.Request, ct, preserveFormValueOrder: true);
+        var requestFingerprint = $"{fingerprint}:{Uri.EscapeDataString(http.Request.Headers.IfMatch.ToString())}:{string.Join(",", fields
             .Select(item => $"{Uri.EscapeDataString(item.Field)}={item.Id:D}"))}";
         if (held.Replay is { } replay)
         {

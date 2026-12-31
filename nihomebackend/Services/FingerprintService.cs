@@ -9,13 +9,13 @@ namespace NihomeBackend.Services;
 /// </summary>
 public sealed class FingerprintService
 {
-    public async Task<string> ComputeAsync(HttpRequest request, CancellationToken ct = default)
+    public async Task<string> ComputeAsync(HttpRequest request, CancellationToken ct = default, bool preserveFormValueOrder = false)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         if (request.HasFormContentType)
         {
-            return await ComputeFormAsync(request, ct);
+            return await ComputeFormAsync(request, ct, preserveFormValueOrder);
         }
 
         request.EnableBuffering();
@@ -43,7 +43,7 @@ public sealed class FingerprintService
         ? string.Empty
         : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
 
-    private static async Task<string> ComputeFormAsync(HttpRequest request, CancellationToken ct)
+    private static async Task<string> ComputeFormAsync(HttpRequest request, CancellationToken ct, bool preserveValueOrder)
     {
         request.EnableBuffering();
         var form = await request.ReadFormAsync(ct);
@@ -59,8 +59,9 @@ public sealed class FingerprintService
         };
         foreach (var field in form.OrderBy(item => item.Key, StringComparer.Ordinal))
         {
-            // Model binding uses the first value of a repeated scalar field.
-            foreach (var value in field.Value)
+            // Session replay must check the value the upload originally bound.
+            IEnumerable<string?> values = preserveValueOrder ? field.Value : field.Value.OrderBy(item => item, StringComparer.Ordinal);
+            foreach (var value in values)
             {
                 components.Add($"field:{field.Key.Length}:{field.Key}:{value?.Length ?? 0}:{value}");
             }

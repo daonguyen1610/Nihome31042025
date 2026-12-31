@@ -22,6 +22,7 @@ public interface IDesignReviewService
     Task<DesignReviewResponse?> RecordClientDecisionAsync(int projectId, int reviewId, RecordDesignClientDecisionRequest request, int callerUserId, CancellationToken ct);
     Task<DesignReviewDocumentAccess?> ResolveAccessibleDocumentAsync(int projectId, int reviewId, long documentId, int callerUserId, CancellationToken ct);
     Task<bool> CanCommentAsync(int projectId, int reviewId, int callerUserId, CancellationToken ct);
+    Task<bool> CanWriteAsync(int projectId, int? reviewId, int callerUserId, DesignProjectAction action, CancellationToken ct);
     Task<IReadOnlyList<DesignReviewRecipientResponse>> ListRecipientCandidatesAsync(int projectId, int callerUserId, CancellationToken ct);
 }
 
@@ -448,6 +449,13 @@ public sealed class DesignReviewService(
 
     private Task<bool> CanManageAsync(int projectId, int callerUserId, CancellationToken ct) =>
         HasTeamRightAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
+
+    public async Task<bool> CanWriteAsync(
+        int projectId, int? reviewId, int callerUserId, DesignProjectAction action, CancellationToken ct) =>
+        await HasTeamRightAsync(projectId, callerUserId, action, ct) &&
+        (reviewId is int id
+            ? await db.DesignReviews.AnyAsync(item => item.Id == id && item.DesignProjectId == projectId, ct)
+            : await db.DesignProjects.AnyAsync(item => item.Id == projectId, ct));
 
     public async Task<bool> CanCommentAsync(int projectId, int reviewId, int callerUserId, CancellationToken ct) =>
         await Commentable(db.DesignReviews.AsNoTracking(), callerUserId,

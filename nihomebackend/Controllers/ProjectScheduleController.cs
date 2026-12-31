@@ -67,6 +67,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
     [HttpPost("revisions")]
     [RequirePermission("operations.projects", "manage")]
     [Idempotency("operations.projects.master-schedule.create", requireKey: true)]
+    [ReplayGuard(typeof(ProjectScheduleReplayGuard))]
     public async Task<ActionResult<ProjectScheduleResponse>> CreateRevision(
         int projectId, [FromBody] SaveProjectScheduleRevisionRequest request, CancellationToken ct)
     {
@@ -81,6 +82,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
 
     [HttpPost("import")]
     [RequirePermission("operations.projects", "manage")]
+    [ReplayGuard(typeof(ProjectScheduleReplayGuard))]
     [RequestSizeLimit(ImportMaxBytes + 64 * 1024)]
     public async Task<ActionResult<ProjectScheduleImportResponse>> Import(
         int projectId, [FromForm] IFormFile file, CancellationToken ct)
@@ -125,6 +127,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
     [HttpPut("revisions/{revisionId:int}")]
     [RequirePermission("operations.projects", "manage")]
     [Idempotency("operations.projects.master-schedule.update", requireKey: true)]
+    [ReplayGuard(typeof(ProjectScheduleReplayGuard))]
     public async Task<ActionResult<ProjectScheduleResponse>> UpdateRevision(
         int projectId, int revisionId, [FromBody] SaveProjectScheduleRevisionRequest request, CancellationToken ct)
     {
@@ -141,6 +144,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
     [HttpPost("revisions/{revisionId:int}/submit")]
     [RequirePermission("operations.projects", "manage")]
     [Idempotency("operations.projects.master-schedule.submit", requireKey: true)]
+    [ReplayGuard(typeof(ProjectScheduleReplayGuard))]
     public async Task<ActionResult<ProjectScheduleResponse>> Submit(
         int projectId, int revisionId, [FromBody] SubmitProjectScheduleRevisionRequest request, CancellationToken ct)
     {
@@ -158,6 +162,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
     [HttpPost("revisions/{revisionId:int}/review")]
     [Idempotency("operations.projects.master-schedule.review", requireKey: true)]
     [DelegableDecision(PendingApprovalSources.ProjectSchedule)]
+    [ReplayGuard(typeof(ProjectScheduleReplayGuard), Operation = "Review")]
     public async Task<ActionResult<ProjectScheduleResponse>> Review(
         int projectId, int revisionId, [FromBody] ReviewProjectScheduleRevisionRequest request, CancellationToken ct)
     {
