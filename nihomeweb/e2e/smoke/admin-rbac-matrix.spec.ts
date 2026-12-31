@@ -591,6 +591,22 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
       const allowed = [...new Set<Path>([...c.allowed, "/admin/translations"])];
       const denials = denied(allowed);
 
+      await loginInBrowserAs(page, c.user);
+      await page.goto("/admin");
+      const crmGroup = page.locator("#admin-nav-group-crm");
+      const contractLink = crmGroup.locator('a[href="/admin/contracts"]');
+      const crmToggle = page.locator('button[aria-controls="admin-nav-group-crm"]');
+      if (
+        (await crmToggle.isVisible()) &&
+        (await crmToggle.getAttribute("aria-expanded")) === "false"
+      )
+        await crmToggle.click();
+      if (allowed.includes("/admin/contracts")) {
+        await expect(contractLink).toHaveAccessibleName(/^(Hợp đồng|Contracts|合同|契約)$/i);
+      } else {
+        await expect(contractLink).toHaveCount(0);
+      }
+
       for (const path of allowed) {
         await loginInBrowserAs(page, c.user);
         await page.goto(path);

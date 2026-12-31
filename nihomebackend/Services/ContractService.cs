@@ -57,7 +57,8 @@ public class ContractService(
         string? sortDirection = null,
         bool includeAll = false,
         CancellationToken ct = default,
-        bool overdueOnly = false)
+        bool overdueOnly = false,
+        ContractPhase? phase = null)
     {
         if (page < 1) page = 1;
         if (!includeAll)
@@ -139,10 +140,16 @@ public class ContractService(
         var statusCounts = await query.GroupBy(c => c.Status)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToListAsync(ct);
+        var phaseCounts = await WithLifecycle(query).Where(row => row.Phase != null)
+            .GroupBy(row => row.Phase)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToListAsync(ct);
         var overdue = await StillOwedAsync(query, overdueMilestones, ct);
         var overdueIds = overdue.Keys.ToList();
         var allOverdueCount = overdueIds.Count;
         if (status.HasValue) query = query.Where(c => c.Status == status.Value);
+        if (phase.HasValue)
+            query = WithLifecycle(query).Where(row => row.Phase == phase.Value).Select(row => row.Contract);
         if (overdueOnly)
             query = query.Where(c => overdueIds.Contains(c.Id));
 
@@ -196,10 +203,14 @@ public class ContractService(
             resultQuery = resultQuery.Skip((page - 1) * pageSize).Take(pageSize);
         }
 
-        var rows = await resultQuery
-            .Select(c => new
+        var rows = await (from lifecycle in WithLifecycle(resultQuery)
+            let c = lifecycle.Contract
+            select new
             {
                 Contract = c,
+                lifecycle.Phase,
+                lifecycle.WarrantyEndsOn,
+                lifecycle.GateSixNotApplicable,
                 CustomerName = c.Customer.Name,
                 CustomerArchived = c.Customer.ArchivedAt != null,
                 VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
@@ -279,6 +290,7 @@ public class ContractService(
             OverdueContractCount = overdueContractCount,
             DueSoonContractCount = dueSoonContractCount,
             StatusCounts = statusCounts.ToDictionary(row => row.Key.ToString(), row => row.Count),
+            PhaseCounts = phaseCounts.ToDictionary(row => row.Key!.Value.ToString(), row => row.Count),
             AllOverdueCount = allOverdueCount,
             Items = rows.Select((r, index) => MapToResponse(
                 r.Contract, today, r.CustomerName, r.VendorCode, r.VendorName,
@@ -302,8 +314,46 @@ public class ContractService(
                 nextPaymentAmount: next[index].Amount,
                 outstandingScheduledAmount: next[index].Outstanding,
                 overduePaymentMilestoneCount: overdue.GetValueOrDefault(r.Contract.Id).Count,
-                overdueUnrequestedCount: overdue.GetValueOrDefault(r.Contract.Id).Unrequested)).ToList(),
+                overdueUnrequestedCount: overdue.GetValueOrDefault(r.Contract.Id).Unrequested,
+                phase: r.Phase, warrantyEndsOn: r.WarrantyEndsOn,
+                gateSixNotApplicable: r.GateSixNotApplicable)).ToList(),
         };
+    }
+
+    private sealed class ContractLifecycle
+    {
+        public required Contract Contract { get; init; }
+        public ContractPhase? Phase { get; init; }
+        public DateOnly? WarrantyEndsOn { get; init; }
+        public bool GateSixNotApplicable { get; init; }
+    }
+
+    private IQueryable<ContractLifecycle> WithLifecycle(IQueryable<Contract> query)
+    {
+        var approvals = ProjectClosureService.ApprovedGateSix(db);
+        var siteWork = ProjectClosureService.ProjectsWithSiteWork(db);
+        return query.Select(c => new ContractLifecycle
+        {
+            Contract = c,
+            Phase = c.Status == ContractStatus.Draft || c.Status == ContractStatus.UnderReview || c.Status == ContractStatus.Approved
+                ? ContractPhase.Negotiation
+                : c.Status == ContractStatus.Signed || c.Status == ContractStatus.InProgress || c.Status == ContractStatus.OnHold
+                    ? ContractPhase.Execution
+                    : c.Status == ContractStatus.Settled ? ContractPhase.Completion
+                    : c.Status == ContractStatus.Liquidated ? ContractPhase.Liquidation
+                    : (ContractPhase?)null,
+            WarrantyEndsOn = c.Direction == ContractDirection.Upstream && c.OperationalProjectId != null
+                ? approvals.Where(gate => gate.OperationalProjectId == c.OperationalProjectId)
+                    .Select(gate => gate.WarrantyEndsOn).FirstOrDefault()
+                : null,
+            // For a settled sale, this contract already satisfies the requirement for a live sale.
+            GateSixNotApplicable = c.Direction == ContractDirection.Upstream && c.Status == ContractStatus.Settled
+                && c.OperationalProjectId != null
+                && !db.Contracts.Any(other => other.OperationalProjectId == c.OperationalProjectId
+                    && other.Direction == ContractDirection.Upstream && other.Status != ContractStatus.Cancelled
+                    && !ContractTypes.WithoutConstructionScope.Contains(other.Type))
+                && !siteWork.Any(project => project.Id == c.OperationalProjectId),
+        });
     }
 
     // An instalment with nothing left to collect is neither overdue nor due soon (FR-019). Only the
@@ -412,12 +462,17 @@ public class ContractService(
 
     public async Task<ContractResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
-        var row = await db.Contracts
+        var query = db.Contracts
             .AsNoTracking()
-            .Where(c => c.Id == id)
-            .Select(c => new
+            .Where(c => c.Id == id && (canSeeAll || c.OwnerUserId == callerUserId));
+        var row = await (from lifecycle in WithLifecycle(query)
+            let c = lifecycle.Contract
+            select new
             {
                 Contract = c,
+                lifecycle.Phase,
+                lifecycle.WarrantyEndsOn,
+                lifecycle.GateSixNotApplicable,
                 CustomerName = c.Customer.Name,
                 CustomerArchived = c.Customer.ArchivedAt != null,
                 VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
@@ -459,7 +514,6 @@ public class ContractService(
             .FirstOrDefaultAsync(ct);
 
         if (row == null) return null;
-        if (!canSeeAll && row.Contract.OwnerUserId != callerUserId) return null;
 
         var milestones = await db.ContractPaymentMilestones
             .AsNoTracking()
@@ -503,7 +557,8 @@ public class ContractService(
             sourceTenderCode: row.SourceTender?.Code,
             sourceTenderName: row.SourceTender?.Name,
             sourceTenderArchived: row.SourceTender?.ArchivedAt != null,
-            customerArchived: row.CustomerArchived);
+            customerArchived: row.CustomerArchived, phase: row.Phase,
+            warrantyEndsOn: row.WarrantyEndsOn, gateSixNotApplicable: row.GateSixNotApplicable);
         response.OpportunityStage = row.OpportunityStage;
         response.HasLegalSetup = hasLegalSetup;
         if (row.Contract.Direction == ContractDirection.Downstream)
@@ -2529,7 +2584,10 @@ public class ContractService(
         string? sourceTenderCode = null,
         string? sourceTenderName = null,
         bool sourceTenderArchived = false,
-        bool customerArchived = false)
+        bool customerArchived = false,
+        ContractPhase? phase = null,
+        DateOnly? warrantyEndsOn = null,
+        bool gateSixNotApplicable = false)
     {
         // CurrentValue = base value + approved VO deltas. Milestone Amount
         // still divides the base <c>entity.Value</c> — % refer to the
@@ -2563,6 +2621,9 @@ public class ContractService(
         }
         return new ContractResponse
         {
+            Phase = phase,
+            WarrantyEndsOn = warrantyEndsOn,
+            GateSixNotApplicable = warrantyEndsOn is null && gateSixNotApplicable,
             Id = entity.Id,
             SourceContractId = entity.SourceContractId,
             ContinuationKind = entity.ContinuationKind,

@@ -2,6 +2,14 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Models.DTOs.Responses;
 
+public enum ContractPhase
+{
+    Negotiation,
+    Execution,
+    Completion,
+    Liquidation,
+}
+
 public class ContractSourceLeadResponse
 {
     public int Id { get; set; }
@@ -12,6 +20,9 @@ public class ContractSourceLeadResponse
 
 public class ContractResponse
 {
+    public ContractPhase? Phase { get; set; }
+    public DateOnly? WarrantyEndsOn { get; set; }
+    public bool GateSixNotApplicable { get; set; }
     public bool HasOutstandingHseFines { get; set; }
     public int? SourceContractId { get; set; }
     public string? ContinuationKind { get; set; }
@@ -170,6 +181,7 @@ public class ContractListResponse
 
     /// <summary>Contracts per status under every filter except the status and overdue tabs.</summary>
     public Dictionary<string, int> StatusCounts { get; set; } = new();
+    public Dictionary<string, int> PhaseCounts { get; set; } = new();
 
     /// <summary>The overdue tab's count, under the same filters as <see cref="StatusCounts"/>.</summary>
     public int AllOverdueCount { get; set; }

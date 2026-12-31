@@ -141,15 +141,20 @@ test.describe("CRM workflow navigation", () => {
     await expect
       .poll(async () =>
         crmLinks.evaluateAll((links) =>
-          links.slice(0, 4).map((link) => new URL((link as HTMLAnchorElement).href).pathname),
+          links.slice(0, 9).map((link) => new URL((link as HTMLAnchorElement).href).pathname),
         ),
       )
       // The department overview opens the group (#952), then NICON's working order (row 31).
       .toEqual([
         "/admin/overview/crm",
         "/admin/customers",
-        "/admin/operational-projects",
         "/admin/leads",
+        "/admin/opportunities",
+        "/admin/surveys",
+        "/admin/quotes",
+        "/admin/tenders",
+        "/admin/operational-projects",
+        "/admin/contracts",
       ]);
     // Scope to the sidebar group: the dashboard also links to these lists (sales funnel).
     const crmGroup = page.locator("#admin-nav-group-crm");
@@ -160,7 +165,9 @@ test.describe("CRM workflow navigation", () => {
     await expect(
       crmGroup.getByRole("link", { name: /^(mẫu báo giá|quote templates)$/i }),
     ).toBeVisible();
-    await expect(crmGroup.getByRole("link", { name: /hợp đồng|contract/i })).toBeVisible();
+    await expect(
+      crmGroup.getByRole("link", { name: /^(Hợp đồng|Contracts|合同|契約)$/i }),
+    ).toBeVisible();
 
     expect(jsErrors).toHaveLength(0);
   });

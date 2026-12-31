@@ -78,7 +78,8 @@ public partial class ContractsController(
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
         [FromQuery] bool overdueOnly = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        [FromQuery] ContractPhase? phase = null)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
@@ -89,7 +90,7 @@ public partial class ContractsController(
             userId.Value, canSeeAll, status, direction, type, vendorId,
             ownerUserId, customerId, operationalProjectId, search,
             signedFrom, signedTo, endFrom, endTo, valueMin, valueMax, page, pageSize,
-            sortBy, sortDirection, includeAll: false, ct: ct, overdueOnly: overdueOnly);
+            sortBy, sortDirection, includeAll: false, ct: ct, overdueOnly: overdueOnly, phase: phase);
         return Ok(result);
     }
 
@@ -113,7 +114,8 @@ public partial class ContractsController(
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
         [FromQuery] bool overdueOnly = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        [FromQuery] ContractPhase? phase = null)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
@@ -125,7 +127,7 @@ public partial class ContractsController(
             ownerUserId, customerId, operationalProjectId, search,
             signedFrom, signedTo, endFrom, endTo, valueMin, valueMax,
             page: 1, pageSize: 1, sortBy: sortBy, sortDirection: sortDirection,
-            includeAll: true, ct: ct, overdueOnly: overdueOnly);
+            includeAll: true, ct: ct, overdueOnly: overdueOnly, phase: phase);
         // NICON feedback row 25: the exported file carries the project's site details.
         await svc.IncludeProjectSitesAsync(result, userId.Value, ct);
         return Ok(result);
@@ -1096,7 +1098,7 @@ public partial class ContractsController(
     public async Task<ActionResult<ContractAttachmentResponse>> UploadAttachment(
         int id,
         [FromForm] IFormFile? file,
-        [FromForm] ContractAttachmentKind kind,
+        [FromForm] ContractAttachmentKind? kind,
         [FromForm] string? label,
         CancellationToken ct)
     {
@@ -1116,7 +1118,7 @@ public partial class ContractsController(
         {
             created = await attSvc.CreateAsync(id, new CreateContractAttachmentRequest
             {
-                Kind = kind,
+                Kind = kind ?? ContractAttachmentKind.Supporting,
                 FilePath = stored.Payload!.filePath,
                 OriginalFileName = stored.Payload.originalFileName,
                 FileSize = stored.Payload.fileSize,
@@ -1133,14 +1135,18 @@ public partial class ContractsController(
         // may write to this contract, so CreateAsync should never return
         // null here — but be defensive so a race between the ownership
         // check and the row disappearing doesn't 500.
-        if (created == null) return NotFound();
+        if (created == null)
+        {
+            DeleteUploadedFile(stored.Payload.filePath);
+            return NotFound();
+        }
 
         audit.Log(new AuditEvent
         {
             Action = "contract.attachment.create",
             ResourceType = EntityTypes.Contract,
             ResourceId = id.ToString(),
-            Message = $"Contract #{id} attachment ({kind}) uploaded — {stored.Payload.originalFileName}.",
+            Message = $"Contract #{id} attachment ({created.Kind}) uploaded — {stored.Payload.originalFileName}.",
         });
 
         return CreatedAtAction(nameof(ListAttachments), new { id }, created);

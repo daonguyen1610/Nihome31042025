@@ -23,6 +23,11 @@ public class ContractAttachmentServiceTests : IDisposable
     {
         _db = DbContextFactory.Create();
         _db.Customers.Add(new Customer { Name = "C", Type = CustomerType.Company });
+        _db.Users.Add(new ApplicationUser
+        {
+            Id = 100, FullName = "Contract owner", PhoneNumber = "0900000100",
+            Email = "attachment-owner@nihome.test", PasswordHash = "test",
+        });
         _db.SaveChanges();
         var customerId = _db.Customers.Single().Id;
         var operationalProject = new OperationalProject
@@ -122,6 +127,28 @@ public class ContractAttachmentServiceTests : IDisposable
         Assert.NotNull(rows);
         Assert.Equal(2, rows!.Count);
         Assert.Equal(ContractAttachmentKind.SignedScan, rows[0].Kind);
+    }
+
+    [Theory]
+    [InlineData(ContractStatus.Draft)]
+    [InlineData(ContractStatus.UnderReview)]
+    [InlineData(ContractStatus.Approved)]
+    [InlineData(ContractStatus.Signed)]
+    [InlineData(ContractStatus.InProgress)]
+    [InlineData(ContractStatus.OnHold)]
+    [InlineData(ContractStatus.Settled)]
+    [InlineData(ContractStatus.Liquidated)]
+    [InlineData(ContractStatus.Cancelled)]
+    public async Task Create_AllowsSupportingFileForOwnerThroughoutLifecycle(ContractStatus status)
+    {
+        _contract.Status = status;
+        await _db.SaveChangesAsync();
+
+        Assert.Null(await _sut.CreateAsync(_contract.Id, Req(), callerUserId: 999, canSeeAll: false));
+        var created = await _sut.CreateAsync(_contract.Id, Req(), callerUserId: 100, canSeeAll: false);
+        Assert.NotNull(created);
+        Assert.Equal(ContractAttachmentKind.Supporting, created.Kind);
+        Assert.Single(_db.ContractAttachments);
     }
 
     [Fact]

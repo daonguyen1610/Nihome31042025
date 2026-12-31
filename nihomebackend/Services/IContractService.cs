@@ -29,7 +29,8 @@ public interface IContractService
         string? sortDirection = null,
         bool includeAll = false,
         CancellationToken ct = default,
-        bool overdueOnly = false);
+        bool overdueOnly = false,
+        ContractPhase? phase = null);
 
     Task<ContractFilterOptionsResponse> GetFilterOptionsAsync(
         int callerUserId,

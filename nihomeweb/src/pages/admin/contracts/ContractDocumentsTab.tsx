@@ -1,11 +1,13 @@
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
+import { randomId } from "@/lib/randomId";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import { useMemo, useState } from "react";
 import { Loader2, Trash2, Upload } from "lucide-react";
+import { Link } from "react-router-dom";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
@@ -26,6 +28,7 @@ import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import {
   adminApi,
+  type ContractAppendixResponse,
   type ContractAttachmentKind,
   type ContractAttachmentResponse,
   type ContractResponse,
@@ -35,25 +38,43 @@ import { formatBytes, formatInstantDate } from "./contractDetailShared";
 export interface DocumentsTabProps {
   contract: ContractResponse;
   rows: ContractAttachmentResponse[];
+  appendices: ContractAppendixResponse[];
+  appendixUrl: (id: number) => string;
   canManage: boolean;
   error: string | null;
   refresh: () => Promise<void>;
 }
 
-export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: DocumentsTabProps) => {
+interface AttachmentUpload {
+  id: string;
+  file: File;
+  kind: ContractAttachmentKind;
+  label: string;
+}
+
+export const DocumentsTab = ({
+  contract,
+  rows,
+  appendices,
+  appendixUrl,
+  canManage,
+  error,
+  refresh,
+}: DocumentsTabProps) => {
   const uiError = useUiError();
   const confirmAction = useConfirm();
   const { t } = useI18n();
   // The per-file limit from Settings, so the picker refuses what the server would.
   const uploadLimitMb = useUploadLimit("contracts");
   const { toast } = useToast();
-  const [uploadKind, setUploadKind] = useState<ContractAttachmentKind>(
-    contract.hasSignedScan ? "Supporting" : "SignedScan",
-  );
+  const [uploadKind, setUploadKind] = useState<ContractAttachmentKind>("Supporting");
   const [label, setLabel] = useState("");
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [uploadResults, setUploadResults] = useState<
+    (AttachmentUpload & { error: string | null })[]
+  >([]);
 
   const visibleIds = useMemo(() => rows.map((a) => a.id), [rows]);
   const bulk = useBulkSelection<number>({
@@ -62,36 +83,35 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
     onAfter: () => refresh(),
   });
 
-  const handleFiles = async (files: File[]) => {
-    if (files.length === 0) return;
+  const upload = async (files: AttachmentUpload[]) => {
+    if (files.length === 0 || uploading) return;
 
     setUploading(true);
-    let uploadedCount = 0;
-    for (const file of files) {
+    const results: typeof uploadResults = [];
+    for (const entry of files) {
       try {
         await adminApi.uploadContractAttachment(
           contract.id,
-          file,
-          uploadKind,
-          label.trim() || undefined,
+          entry.file,
+          entry.kind,
+          entry.label || undefined,
         );
-        uploadedCount += 1;
+        results.push({ ...entry, error: null });
       } catch (err) {
-        toast({
-          variant: "destructive",
-          title: file.name,
-          description: uiError(err),
-        });
+        results.push({ ...entry, error: uiError(err) });
       }
     }
+    const attempted = new Set(results.map((entry) => entry.id));
+    setUploadResults((current) => [
+      ...current.filter((entry) => entry.error && !attempted.has(entry.id)),
+      ...results,
+    ]);
 
     try {
-      if (uploadedCount > 0) await refresh();
+      if (results.some((entry) => entry.error === null)) await refresh();
     } catch (err) {
       toast({ variant: "destructive", title: uiError(err) });
     } finally {
-      if (uploadedCount === files.length) setLabel("");
-      setPendingFiles([]);
       setUploading(false);
     }
   };
@@ -119,6 +139,7 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
               <Select
                 value={uploadKind}
                 onValueChange={(v) => setUploadKind(v as ContractAttachmentKind)}
+                disabled={uploading}
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -141,7 +162,11 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
             </FieldScope>
             <FieldScope>
               <Label>{t("contracts.documents.label")}</Label>
-              <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="..." />
+              <Input
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                disabled={uploading}
+              />
             </FieldScope>
             <div className="space-y-2 sm:col-span-2">
               <MultiFilePicker
@@ -156,7 +181,18 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
               <Button
                 className="w-full sm:w-auto"
                 disabled={uploading || pendingFiles.length === 0}
-                onClick={() => void handleFiles(pendingFiles)}
+                onClick={() => {
+                  void upload(
+                    pendingFiles.map((file) => ({
+                      id: randomId(),
+                      file,
+                      kind: uploadKind,
+                      label: label.trim(),
+                    })),
+                  );
+                  setPendingFiles([]);
+                  setLabel("");
+                }}
               >
                 {uploading ? (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
@@ -167,8 +203,54 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
               </Button>
             </div>
           </div>
+          {uploadResults.length > 0 && (
+            <ul className="mt-3 space-y-2 text-sm" aria-live="polite">
+              {uploadResults.map((result) => (
+                <li key={result.id} className="flex flex-wrap items-center gap-x-2">
+                  <span className="break-all font-medium">{result.file.name}</span>
+                  {result.error ? (
+                    <>
+                      <span className="text-destructive">{result.error}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={uploading}
+                        onClick={() => void upload([result])}
+                      >
+                        {t("common.retry")}
+                      </Button>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {t("contracts.documents.uploaded")}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : null}
+
+      {appendices.length > 0 && (
+        <section className="erp-surface space-y-2 rounded-xl border border-border bg-card p-4">
+          <h3 className="text-sm font-semibold">{t("contracts.documents.linkedAppendices")}</h3>
+          <ul className="space-y-2">
+            {appendices.map((appendix) => (
+              <li key={appendix.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <Link
+                  className="min-w-0 break-words text-primary underline"
+                  to={appendixUrl(appendix.id)}
+                >
+                  #{appendix.voNumber} · {appendix.title}
+                </Link>
+                <Badge variant="outline">{t(`contracts.appendix.status.${appendix.status}`)}</Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {error ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-destructive/40 p-6 text-center text-sm text-destructive">

@@ -203,6 +203,10 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const requestedTab = searchParams.get("tab");
   const [tab, setTab] = useState<TabId>(isContractTab(requestedTab) ? requestedTab : "info");
+  const appendixId = searchParams.get("appendix");
+  useEffect(() => {
+    setTab(isContractTab(requestedTab) ? requestedTab : "info");
+  }, [requestedTab, appendixId]);
   const [transitionBusy, setTransitionBusy] = useState<ContractStatus | null>(null);
   const [legalWizardOpen, setLegalWizardOpen] = useState(false);
   const [busyMilestoneId, setBusyMilestoneId] = useState<number | null>(null);
@@ -761,7 +765,24 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
             )}
           </aside>
           <div className="min-w-0 xl:order-1">
-            <Tabs className="min-w-0" value={tab} onValueChange={(v) => setTab(v as TabId)}>
+            <Tabs
+              className="min-w-0"
+              value={tab}
+              onValueChange={(v) => {
+                setTab(v as TabId);
+                if (appendixId) {
+                  setSearchParams(
+                    (current) => {
+                      const next = new URLSearchParams(current);
+                      next.set("tab", v);
+                      next.delete("appendix");
+                      return next;
+                    },
+                    { replace: true },
+                  );
+                }
+              }}
+            >
               <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
                 <TabsTrigger value="info">{t("contracts.detail.tab.info")}</TabsTrigger>
                 <TabsTrigger value="progress">{t("contracts.detail.tab.progress")}</TabsTrigger>
@@ -919,6 +940,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                 <VoTab
                   contract={contract}
                   rows={appendices}
+                  targetId={appendixId}
                   canManage={canManageMaster}
                   canDecide={canDecideVo}
                   canArchive={canChangeAppendices && has(ADMIN_PERMS.contractAppendixArchive)}
@@ -931,6 +953,13 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                 <DocumentsTab
                   contract={contract}
                   rows={attachments}
+                  appendices={appendices}
+                  appendixUrl={(appendixId) => {
+                    const next = new URLSearchParams(searchParams);
+                    next.set("tab", "appendices");
+                    next.set("appendix", String(appendixId));
+                    return `?${next.toString()}`;
+                  }}
                   canManage={canManageMaster}
                   error={attachmentsError}
                   refresh={refreshContract}

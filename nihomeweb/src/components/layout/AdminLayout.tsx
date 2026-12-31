@@ -264,19 +264,11 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         label: t("nav.crm"),
         icon: UserPlus,
         items: [
-          // The order NICON works in (feedback row 31): customer, project, lead, opportunity,
-          // survey, quote, tender, contract, then reports and reference material.
           {
             to: "/admin/customers",
             label: t("nav.customers"),
             icon: UserRound,
             permission: ADMIN_PERMS.customers,
-          },
-          {
-            to: "/admin/operational-projects",
-            label: t("nav.operationalProjects"),
-            icon: BriefcaseBusiness,
-            permission: ADMIN_PERMS.operationalProjects,
           },
           {
             to: "/admin/leads",
@@ -309,8 +301,14 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             permission: ADMIN_PERMS.tenders,
           },
           {
+            to: "/admin/operational-projects",
+            label: t("nav.operationalProjects"),
+            icon: BriefcaseBusiness,
+            permission: ADMIN_PERMS.operationalProjects,
+          },
+          {
             to: "/admin/contracts",
-            label: t("nav.contracts"),
+            label: t("nav.crmContracts"),
             icon: FileText,
             permission: ADMIN_PERMS.contracts,
           },

@@ -1,5 +1,5 @@
 import { ArchivedBadge } from "@/components/admin/RecordArchive";
-import { contractStatusTone } from "@/lib/contractStatus";
+import { contractPhaseKey, contractStatusTone, contractWarrantyText } from "@/lib/contractStatus";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Loader2, Pencil, Save } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
@@ -106,9 +106,17 @@ export const ContractHeader = ({
                 <h1 className="text-xl font-semibold tracking-tight sm:text-2xl [overflow-wrap:anywhere] font-mono text-foreground">
                   {contract.contractNumber}
                 </h1>
+                {contract.phase && (
+                  <span className="text-sm font-medium">
+                    {t(contractPhaseKey(contract.phase, contract.direction))}
+                  </span>
+                )}
                 <StatusPill tone={contractStatusTone[contract.status]}>
                   {t(`contracts.status.${contract.status}`)}
                 </StatusPill>
+                <span className="text-xs text-muted-foreground empty:hidden">
+                  {contractWarrantyText(contract, t)}
+                </span>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="font-medium text-foreground">{contract.customerName ?? "—"}</span>

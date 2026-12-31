@@ -3,7 +3,7 @@ import type { TaskPriority } from "@/lib/taskPriority";
 import type { WorkPackageBoqWorkbook } from "./procurement";
 import type { OpportunityStage } from "./opportunities";
 import type { QuoteStatus, QuoteMethod, QuoteApprovalStep } from "./quotes";
-import type { ContractStatus } from "./contracts";
+import type { ContractPhase, ContractStatus } from "./contracts";
 import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 import type { DesignReviewStage } from "./designProjects";
 import type { PersonIdentity } from "@/lib/people";
@@ -1910,6 +1910,9 @@ export interface ContractExecutionProgressResponse {
 }
 
 export interface ContractResponse {
+  phase?: ContractPhase | null;
+  warrantyEndsOn?: string | null;
+  gateSixNotApplicable?: boolean;
   hasOutstandingHseFines?: boolean;
   warrantyMonths?: number | null;
   sourceContractId?: number | null;
@@ -2051,6 +2054,7 @@ export interface ContractListResponse {
   overdueContractCount: number;
   dueSoonContractCount: number;
   statusCounts?: Record<string, number>;
+  phaseCounts?: Partial<Record<ContractPhase, number>>;
   allOverdueCount?: number;
 }
 
@@ -2063,6 +2067,7 @@ export interface ContractFilterOptionsResponse {
 export interface ContractListParams {
   overdueOnly?: boolean;
   status?: ContractStatus;
+  phase?: ContractPhase;
   direction?: ContractDirection;
   type?: ContractType;
   vendorId?: number;

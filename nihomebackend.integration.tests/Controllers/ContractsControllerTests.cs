@@ -407,6 +407,139 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task PhaseFilters_CountWithinOwnerAndDirection_AndKeepStatusAndExportFilters()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        var otherOwnerId = UserIdOf(Client);
+        var ownerId = await SeededUserIdAsync("SALE");
+        await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(row => row.CustomerId == customerId);
+            var vendor = new Vendor
+            {
+                VendorCode = $"PHASE-{Guid.NewGuid():N}"[..20],
+                CompanyName = "Phase filter supplier",
+                VendorType = VendorType.Supplier,
+            };
+            var inputs = new[]
+            {
+                (ContractStatus.Signed, ContractDirection.Upstream, ownerId),
+                (ContractStatus.InProgress, ContractDirection.Upstream, ownerId),
+                (ContractStatus.Draft, ContractDirection.Upstream, ownerId),
+                (ContractStatus.Cancelled, ContractDirection.Upstream, ownerId),
+                (ContractStatus.Settled, ContractDirection.Upstream, otherOwnerId),
+                (ContractStatus.Liquidated, ContractDirection.Downstream, ownerId),
+            };
+            db.Contracts.AddRange(inputs.Select(item => new Contract
+            {
+                ContractNumber = $"HD-{Guid.NewGuid():N}",
+                CustomerId = customerId,
+                OperationalProject = project,
+                OwnerUserId = item.Item3,
+                Direction = item.Item2,
+                Type = item.Item2 == ContractDirection.Upstream ? ContractType.Construction : ContractType.Supply,
+                Vendor = item.Item2 == ContractDirection.Downstream ? vendor : null,
+                Status = item.Item1,
+            }));
+            await db.SaveChangesAsync();
+        });
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var scope = $"customerId={customerId}&direction=Upstream";
+        var list = await ReadJsonAsync(await Client.GetAsync($"/api/contracts?{scope}&phase=Execution&pageSize=1"));
+        list.GetProperty("total").GetInt32().Should().Be(2);
+        list.GetProperty("items").GetArrayLength().Should().Be(1);
+        var counts = list.GetProperty("phaseCounts");
+        counts.EnumerateObject().Select(item => item.Name).Should().BeEquivalentTo("Execution", "Negotiation");
+        counts.GetProperty("Execution").GetInt32().Should().Be(2);
+        counts.GetProperty("Negotiation").GetInt32().Should().Be(1);
+        list.GetProperty("statusCounts").GetProperty("Cancelled").GetInt32().Should().Be(1);
+
+        var status = await ReadJsonAsync(await Client.GetAsync($"/api/contracts?{scope}&status=Cancelled"));
+        status.GetProperty("items").EnumerateArray().Single().GetProperty("phase").ValueKind
+            .Should().Be(JsonValueKind.Null);
+        var export = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/contracts/export-data?{scope}&phase=Execution&status=Signed"));
+        export.GetProperty("items").EnumerateArray().Single().GetProperty("status").GetString().Should().Be("Signed");
+    }
+
+    [Fact]
+    public async Task Warranty_ReadsLatestApprovedGateSixDateAndRespectsExemptProjects()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        var ownerId = UserIdOf(Client);
+        var (contractId, projectId) = await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(row => row.CustomerId == customerId);
+            var contract = new Contract
+            {
+                ContractNumber = $"HD-{Guid.NewGuid():N}",
+                CustomerId = customerId,
+                OperationalProject = project,
+                OwnerUserId = ownerId,
+                Type = ContractType.Construction,
+                Status = ContractStatus.Settled,
+            };
+            db.Contracts.Add(contract);
+            await db.SaveChangesAsync();
+            return (contract.Id, project.Id);
+        });
+        var route = $"/api/contracts/{contractId}";
+        var date = new DateOnly(2027, 12, 15);
+
+        Task AddGateAsync(ProjectClosureGateKind kind, ProjectClosureGateStatus status, DateOnly? warrantyEndsOn) =>
+            WithDbAsync(async db =>
+            {
+                db.ProjectClosureGates.Add(new ProjectClosureGate
+                {
+                    OperationalProjectId = projectId,
+                    Gate = kind,
+                    Status = status,
+                    SubmittedByUserId = ownerId,
+                    ApproverUserId = ownerId,
+                    DecidedByUserId = status == ProjectClosureGateStatus.Pending ? null : ownerId,
+                    DecidedAt = status == ProjectClosureGateStatus.Pending ? null : DateTime.UtcNow,
+                    WarrantyEndsOn = warrantyEndsOn,
+                });
+                await db.SaveChangesAsync();
+            });
+
+        await AddGateAsync(ProjectClosureGateKind.HandoverSettlement, ProjectClosureGateStatus.Rejected, date);
+        await AddGateAsync(ProjectClosureGateKind.ProjectClose, ProjectClosureGateStatus.Approved, date);
+        await AddGateAsync(ProjectClosureGateKind.HandoverSettlement, ProjectClosureGateStatus.Approved, null);
+        var pending = await ReadJsonAsync(await Client.GetAsync(route));
+        pending.GetProperty("warrantyEndsOn").ValueKind.Should().Be(JsonValueKind.Null);
+        pending.GetProperty("gateSixNotApplicable").GetBoolean().Should().BeFalse();
+
+        await WithDbAsync(async db =>
+        {
+            var contract = await db.Contracts.SingleAsync(row => row.Id == contractId);
+            contract.Type = ContractType.Design;
+            await db.SaveChangesAsync();
+        });
+        var exempt = await ReadJsonAsync(await Client.GetAsync(route));
+        exempt.GetProperty("gateSixNotApplicable").GetBoolean().Should().BeTrue();
+
+        await WithDbAsync(async db =>
+        {
+            var contract = await db.Contracts.SingleAsync(row => row.Id == contractId);
+            contract.Type = ContractType.Construction;
+            var gate = await db.ProjectClosureGates.SingleAsync(row =>
+                row.OperationalProjectId == projectId && row.Gate == ProjectClosureGateKind.HandoverSettlement
+                && row.Status == ProjectClosureGateStatus.Approved);
+            gate.WarrantyEndsOn = date;
+            await db.SaveChangesAsync();
+        });
+        var approved = await ReadJsonAsync(await Client.GetAsync(route));
+        approved.GetProperty("warrantyEndsOn").GetString().Should().Be("2027-12-15");
+        var list = await ReadJsonAsync(await Client.GetAsync($"/api/contracts?customerId={customerId}&phase=Completion"));
+        list.GetProperty("items").EnumerateArray().Single().GetProperty("warrantyEndsOn")
+            .GetString().Should().Be("2027-12-15");
+    }
+
+    [Fact]
     public async Task List_AsAccountant_ReturnsContractsAcrossSalesOwners()
     {
         await AuthTestHelper.AuthenticateAsync(
@@ -897,6 +1030,25 @@ public class ContractsControllerTests : IntegrationTestBase
         var upstream = await Client.GetAsync("/api/contracts/classification-options?direction=Upstream");
         upstream.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(upstream)).GetProperty("vendors").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ContractAttachment_RejectsUnsupportedFilesAndWritesOutsideContractScope()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        var contractId = await CreateContractAsync(customerId);
+        var route = $"/api/contracts/{contractId}/attachments";
+        using var invalidForm = CreateFileForm("Unsupported extension", "notes.txt");
+        (await Client.PostAsync(route, invalidForm)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        using var outOfScope = CreateFileForm("Other owner's meeting notes", "notes.pdf");
+        (await Client.PostAsync(route, outOfScope)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
+        using var forbidden = CreateFileForm("Meeting notes", "notes.pdf");
+        (await Client.PostAsync(route, forbidden)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -1917,6 +2069,10 @@ public class ContractsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         await ApproveContractReviewAsync(contractId);
+        using var supportingFile = CreateFileForm("Meeting notes", "notes.pdf");
+        var uploaded = await Client.PostAsync($"/api/contracts/{contractId}/attachments", supportingFile);
+        uploaded.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await ReadJsonAsync(uploaded)).GetProperty("kind").GetString().Should().Be("Supporting");
         var before = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contractId));
 
         var response = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new

@@ -38,7 +38,9 @@
 | Gợi ý mẫu checklist theo loại và quy mô công trình | Implemented | Xem `004-permits` FR-012, FR-016 và FR-017 (#746). Pháp lý quyết định nội dung theo FR-013. |
 | Lưu trữ, khôi phục, xóa vĩnh viễn Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu, Hồ sơ năng lực (#739 đợt 5) | Implemented | User Story 8, FR-046 đến FR-052; `010-platform` FR-022 |
 | Lưu trữ, khôi phục và xóa vĩnh viễn Khách hàng ([#739](https://github.com/daonguyen1610/Nihome31042025/issues/739), PR đầu của đợt 6) | Partial | User Story 9, FR-053 đến FR-057. Còn kiểm tra trên hệ thống chạy. |
+| Thứ tự Dự án và nhãn Hợp đồng trong menu CRM (#954) | Implemented | Phần menu độc lập của FR-060. Các tab Khách hàng và Báo giá thuộc các đợt sau. |
 | Menu CRM, lập Báo giá từ Khách hàng, nhóm khách hàng, Khảo sát, Hợp đồng và hồ sơ năng lực (#954) | Target | FR-058 đến FR-066, User Story 10. |
+| Giai đoạn, bộ lọc và tài liệu hợp đồng (#954) | Implemented | FR-063 và FR-064, User Story 10. |
 
 ## Clarifications
 
@@ -357,20 +359,24 @@ flowchart LR
   Names --> Export["Đưa hai tên vào bản xuất hiện có"]
 ```
 
-### Xem giai đoạn và hồ sơ hợp đồng (Target, #954, FR-063, FR-064)
+### Xem giai đoạn và hồ sơ hợp đồng (Implemented, #954, FR-063, FR-064)
 
 ```mermaid
 flowchart TD
   Open["Mở hợp đồng theo quyền xem"] --> Phase["Máy chủ tính giai đoạn từ trạng thái chi tiết"]
-  Phase --> Warranty{"Đầu ra đã quyết toán?"}
+  Phase --> Warranty{"Hợp đồng đầu ra?"}
   Warranty -->|Có| Gate{"Cổng 6 đã duyệt và có ngày hết bảo hành?"}
   Gate -->|Có| Date["Hiện ngày hết bảo hành"]
-  Gate -->|Không| Pending["Chưa bắt đầu bảo hành"]
+  Gate -->|Không| Settled{"Đã quyết toán?"}
+  Settled -->|Có| Applies{"Dự án áp dụng Cổng 6?"}
+  Applies -->|Có| Pending["Chưa bắt đầu bảo hành"]
+  Applies -->|Không| Exempt["Không áp dụng"]
   Open --> Docs["Tab Tài liệu: tệp và đường dẫn phụ lục"]
   Docs --> Manage{"Có quyền quản lý hợp đồng?"}
   Manage -->|Có| Kind["Chọn nhiều tệp, mặc định là tài liệu hỗ trợ"]
   Kind --> Validate["Máy chủ kiểm định dạng và dung lượng"]
-  Validate --> Store["Lưu tệp theo loại đã chọn"]
+  Validate -->|Hợp lệ| Store["Lưu tệp theo loại đã chọn"]
+  Validate -->|Lỗi| Retry["Thử lại riêng tệp lỗi với loại đã chọn"]
   Store --> Evidence["Bước ký, quyết toán và thanh lý kiểm đúng loại bằng chứng"]
 ```
 
@@ -766,7 +772,7 @@ Các quyết định chốt ngày 31/12/2026. Số ô và số dòng dưới đ�
   - Góp ý B6 dòng 32, chia năm nhóm. Kết luận **điều chỉnh**. Hợp đồng đang chạy được ưu tiên hơn dự án cũ đã xong. Tính từ toàn bộ hồ sơ để người chỉ có quyền xem khách vẫn nhận đúng nhóm. [Procore, default project stages](https://v2.support.procore.com/faq-what-are-the-default-project-stages-in-procore), [Odoo 19, CRM `res_partner.py`](https://raw.githubusercontent.com/odoo/odoo/19.0/addons/crm/models/res_partner.py), [Odoo 19, Sales `res_partner.py`](https://raw.githubusercontent.com/odoo/odoo/19.0/addons/sale/models/res_partner.py).
 - **FR-062** (Implemented, #954): Danh sách, thẻ điện thoại và chi tiết Khảo sát MUST hiện tên dự án và tên khách hàng từ Dự án mà phiếu thuộc về (FR-014). Bản xuất hiện có MUST có hai trường này. Mọi người được xem phiếu MUST thấy hai tên. API Khảo sát MUST chỉ trả thêm mã định danh và tên khách hàng, giới hạn dữ liệu khách ở hai trường đó. Tên khách có đường dẫn chỉ khi người xem mở được đúng hồ sơ khách đó.
   - Góp ý B8 dòng 33, thêm tên khách hàng và dự án. Kết luận **giữ**. Người đi hiện trường được xem phiếu cần hai tên để nhận ra công việc. [Procore, Project Inspections permissions](https://support.procore.com/products/online/user-guide/project-level/inspections/permissions), [Odoo 19, tên hiển thị của bản ghi liên kết](https://raw.githubusercontent.com/odoo/odoo/19.0/addons/web/models/models.py).
-- **FR-063** (Target, #954): Danh sách và chi tiết hợp đồng MUST hiện trạng thái chi tiết cạnh giai đoạn do máy chủ tính theo bảng dưới. Đã hủy đứng ngoài bốn giai đoạn và có bộ lọc riêng. Máy chủ MUST lọc và đếm theo giai đoạn trong phạm vi xem hợp đồng hiện hành. Bộ lọc trạng thái cũ MUST vẫn dùng được. Giai đoạn chỉ đọc. Giữ vòng đời, điều kiện chuyển trạng thái, luồng thu và luồng đóng dự án.
+- **FR-063** (Implemented, #954): Danh sách và chi tiết hợp đồng MUST hiện trạng thái chi tiết cạnh giai đoạn do máy chủ tính theo bảng dưới. Đã hủy đứng ngoài bốn giai đoạn và có bộ lọc riêng. Máy chủ MUST lọc và đếm theo giai đoạn trong phạm vi xem hợp đồng hiện hành. Bộ lọc trạng thái cũ MUST vẫn dùng được. Giai đoạn chỉ đọc. Giữ vòng đời, điều kiện chuyển trạng thái, luồng thu và luồng đóng dự án.
 
   | Giai đoạn | Trạng thái chi tiết |
   |---|---|
@@ -777,7 +783,7 @@ Các quyết định chốt ngày 31/12/2026. Số ô và số dòng dưới đ�
 
   - Ngày hết bảo hành của dự án MUST chỉ hiện khi Cổng 6 đã duyệt và có ngày hết bảo hành (`001-projects` FR-056). Hợp đồng đầu ra đã quyết toán trước mốc đó MUST hiện “Chưa bắt đầu bảo hành”. Dự án không áp dụng Cổng 6 (`001-projects` FR-053, FR-057) MUST hiện “Không áp dụng” thay cho nhãn đó.
   - Góp ý B11 dòng 34, hiện bốn giai đoạn. Kết luận **điều chỉnh**. Bốn giai đoạn tóm tắt trạng thái hiện có. Bảo hành đầu ra tính từ Cổng 6 của Dự án theo `001-projects`. [Procore, Edit Prime Contracts](https://v2.support.procore.com/product-manuals/prime-contracts-project/tutorials/edit-prime-contracts), [Procore, default project stages](https://v2.support.procore.com/faq-what-are-the-default-project-stages-in-procore).
-- **FR-064** (Target, #954): Tab Tài liệu MUST cho người có `crm.contracts.manage` trong phạm vi hiện hành tải nhiều tệp một lần ở mọi trạng thái. Loại mặc định là tài liệu hỗ trợ. Người dùng MUST chọn đúng loại khi tải bản scan đã ký, HD-04 hoặc HD-05. Máy chủ MUST kiểm định dạng PDF, DOC, DOCX, XLS, XLSX, PNG, JPG (gồm `.jpg` và `.jpeg`) và giới hạn dung lượng do ADMIN cấu hình. Tệp được nhận theo định dạng và dung lượng, nội dung không cần theo mẫu chung.
+- **FR-064** (Implemented, #954): Tab Tài liệu MUST cho người có `crm.contracts.manage` trong phạm vi hiện hành tải nhiều tệp một lần ở mọi trạng thái. Loại mặc định là tài liệu hỗ trợ. Người dùng MUST chọn đúng loại khi tải bản scan đã ký, HD-04 hoặc HD-05. Máy chủ MUST kiểm định dạng PDF, DOC, DOCX, XLS, XLSX, PNG, JPG (gồm `.jpg` và `.jpeg`) và giới hạn dung lượng do ADMIN cấu hình. Tệp được nhận theo định dạng và dung lượng, nội dung không cần theo mẫu chung.
   - Tab MUST liệt kê phụ lục đã lập kèm trạng thái và đường dẫn tới bản gốc theo quyền hiện hành. Phụ lục giữ vòng đời riêng và không sinh bản sao dưới dạng tệp đính kèm. Khi chuyển sang Đã ký, Đã quyết toán hoặc Đã thanh lý, máy chủ MUST kiểm đúng loại bằng chứng theo FR-017 và FR-018. Tài liệu hỗ trợ không đáp ứng điều kiện đó. Máy chủ MUST chặn xóa biên bản cuối cùng đang bắt buộc của hợp đồng đã đóng.
   - Góp ý B11 dòng 34, tải mọi hồ sơ hợp đồng tại đây, không theo mẫu chung. Kết luận **giữ**. Phân loại giúp máy chủ nhận đúng bằng chứng và đường dẫn giữ một bản phụ lục theo `007-finance` FR-040. [Procore, Edit Prime Contracts](https://v2.support.procore.com/product-manuals/prime-contracts-project/tutorials/edit-prime-contracts).
 - **FR-065** (Target, #954): Mục Mẫu báo giá MUST rời menu. Tab Đơn giá trong trang Báo giá MUST mở danh mục đơn giá và thư viện mẫu BOQ theo quyền `crm.material-rates.*` hiện hành. Các đường dẫn `/admin/material-rates/*` MUST vẫn dùng được. Hộp tải BOQ của Dự án và gói giá đầu vào MUST giữ nút tải mẫu đang chọn. Khi chọn Mẫu BOQ khác, nút MUST tắt và lời giải thích MUST hiện ngay dưới ô chọn.

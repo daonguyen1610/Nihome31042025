@@ -6,7 +6,7 @@ import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
   FileText,
@@ -67,6 +67,7 @@ export interface VoDraft {
 export interface VoTabProps {
   contract: ContractResponse;
   rows: ContractAppendixResponse[];
+  targetId: string | null;
   canManage: boolean;
   canDecide: boolean;
   canArchive: boolean;
@@ -94,6 +95,7 @@ const needsApprover = (status: ContractAppendixResponse["status"] | null | undef
 export const VoTab = ({
   contract,
   rows,
+  targetId,
   canManage,
   canDecide,
   canArchive,
@@ -102,6 +104,10 @@ export const VoTab = ({
   refresh,
 }: VoTabProps) => {
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
+  useEffect(() => {
+    if (!targetId) return;
+    document.getElementById(`contract-appendix-${targetId}`)?.focus();
+  }, [targetId]);
   const uiError = useUiError();
   const confirmAction = useConfirm();
   const { t } = useI18n();
@@ -346,6 +352,8 @@ export const VoTab = ({
             return (
               <div
                 key={vo.id}
+                id={`contract-appendix-${vo.id}`}
+                tabIndex={-1}
                 className={cn(
                   "erp-surface rounded-xl border border-border p-4",
                   archived ? "bg-muted" : "erp-surface-interactive bg-card",

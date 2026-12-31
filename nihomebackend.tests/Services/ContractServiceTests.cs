@@ -100,6 +100,41 @@ public class ContractServiceTests : IDisposable
         if (Directory.Exists(_contentRoot)) Directory.Delete(_contentRoot, recursive: true);
     }
 
+    [Theory]
+    [InlineData(ContractStatus.Draft, ContractPhase.Negotiation)]
+    [InlineData(ContractStatus.UnderReview, ContractPhase.Negotiation)]
+    [InlineData(ContractStatus.Approved, ContractPhase.Negotiation)]
+    [InlineData(ContractStatus.Signed, ContractPhase.Execution)]
+    [InlineData(ContractStatus.InProgress, ContractPhase.Execution)]
+    [InlineData(ContractStatus.OnHold, ContractPhase.Execution)]
+    [InlineData(ContractStatus.Settled, ContractPhase.Completion)]
+    [InlineData(ContractStatus.Liquidated, ContractPhase.Liquidation)]
+    [InlineData(ContractStatus.Cancelled, null)]
+    public async Task ListAndDetail_DerivePhaseFromStatus(ContractStatus status, ContractPhase? phase)
+    {
+        var contract = new Contract
+        {
+            ContractNumber = "HD-PHASE",
+            CustomerId = _customerA,
+            OperationalProjectId = _projectA,
+            OwnerUserId = _accountantId,
+            Type = ContractType.Construction,
+            Status = status,
+        };
+        _db.Contracts.Add(contract);
+        await _db.SaveChangesAsync();
+
+        var detail = await _sut.GetAsync(contract.Id, _accountantId, canSeeAll: false);
+        var list = await _sut.ListAsync(_accountantId, canSeeAll: false, status: status, phase: phase);
+        Assert.NotNull(detail);
+        Assert.Equal(phase, detail.Phase);
+        Assert.Equal(phase, Assert.Single(list.Items).Phase);
+        if (phase.HasValue)
+            Assert.Equal(1, list.PhaseCounts[phase.Value.ToString()]);
+        else
+            Assert.Empty(list.PhaseCounts);
+    }
+
     private UpsertContractRequest Req(
         int? customerId = null,
         string? number = null,

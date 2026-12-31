@@ -1,5 +1,9 @@
 import { ArchivedBadge } from "@/components/admin/RecordArchive";
-import { contractStatusClass as STATUS_VARIANT } from "@/lib/contractStatus";
+import {
+  contractPhaseKey,
+  contractStatusClass as STATUS_VARIANT,
+  contractWarrantyText,
+} from "@/lib/contractStatus";
 import { cn } from "@/lib/utils";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { WarrantyMonthsField } from "@/pages/admin/contracts/WarrantyMonthsField";
@@ -29,13 +33,16 @@ import { formatVnd, formatVndWithSymbol, groupNumber } from "@/lib/numberFormat"
 import { useToast } from "@/hooks/use-toast";
 import {
   adminApi,
+  CONTRACT_PHASES,
   CONTRACT_STATUSES,
   QUOTE_TYPES,
   type ContractClassificationOptions,
   type ContractDirection,
   type ContractFilterOptionsResponse,
   type ContractListParams,
+  type ContractListResponse,
   type ContractPaymentMilestoneRequest,
+  type ContractPhase,
   type ContractResponse,
   type ContractStatus,
   type ContractType,
@@ -324,6 +331,9 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       ? (searchParams.get("status") as ContractStatus)
       : "all",
   );
+  const [phaseFilter, setPhaseFilter] = useState<ContractPhase | "all">(
+    CONTRACT_PHASES.find((phase) => phase === searchParams.get("phase")) ?? "all",
+  );
   const fixedDirection: ContractDirection | null =
     mode === "upstream" ? "Upstream" : mode === "downstream" ? "Downstream" : null;
   const [directionFilter, setDirectionFilter] = useState<ContractDirection | "all">(
@@ -382,10 +392,16 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       "valueMin",
       "valueMax",
       "sortBy",
+      "status",
     ].some((key) => searchParams.has(key)),
   );
-  const [tabCounts, setTabCounts] = useState<{ status: Record<string, number>; overdue: number }>({
+  const [tabCounts, setTabCounts] = useState<{
+    status: Record<string, number>;
+    phase: NonNullable<ContractListResponse["phaseCounts"]>;
+    overdue: number;
+  }>({
     status: {},
+    phase: {},
     overdue: 0,
   });
   const columns = useHiddenColumns("nicon_columns_contracts");
@@ -416,6 +432,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
         sortDirection,
       };
       if (statusFilter !== "all") params.status = statusFilter;
+      if (phaseFilter !== "all") params.phase = phaseFilter;
       if (overdueOnly) params.overdueOnly = true;
       const effectiveDirection = fixedDirection ?? directionFilter;
       if (effectiveDirection !== "all") params.direction = effectiveDirection;
@@ -440,6 +457,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       sortBy,
       sortDirection,
       statusFilter,
+      phaseFilter,
       overdueOnly,
       fixedDirection,
       directionFilter,
@@ -470,6 +488,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       setTotal(contractsRes.data.total);
       setTabCounts({
         status: contractsRes.data.statusCounts ?? {},
+        phase: contractsRes.data.phaseCounts ?? {},
         overdue: contractsRes.data.allOverdueCount ?? 0,
       });
       setSummary({
@@ -548,10 +567,20 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   }, [canManageMaster, canViewOperationalProjects, customers.length, referenceRevision, t]);
 
   useEffect(() => {
-    if (mode === "all") return;
+    if (mode === "all") {
+      const params = new URLSearchParams(location.search);
+      if (phaseFilter === "all") params.delete("phase");
+      else params.set("phase", phaseFilter);
+      if (statusFilter === "all") params.delete("status");
+      else params.set("status", statusFilter);
+      if (params.toString() !== location.search.slice(1))
+        setSearchParams(params, { replace: true });
+      return;
+    }
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     if (statusFilter !== "all") params.set("status", statusFilter);
+    if (phaseFilter !== "all") params.set("phase", phaseFilter);
     if (overdueOnly) params.set("overdue", "1");
     if (customerFilter !== "all") params.set("customer", String(customerFilter));
     if (projectFilter !== "all") params.set("project", String(projectFilter));
@@ -567,11 +596,13 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     if (sortBy !== "signedDate") params.set("sortBy", sortBy);
     if (sortDirection !== "desc") params.set("sortDirection", sortDirection);
     if (page > 1) params.set("page", String(page));
-    setSearchParams(params, { replace: true });
+    if (params.toString() !== location.search.slice(1)) setSearchParams(params, { replace: true });
   }, [
     mode,
+    location.search,
     search,
     statusFilter,
+    phaseFilter,
     overdueOnly,
     customerFilter,
     projectFilter,
@@ -592,6 +623,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
 
   const resetFilters = () => {
     setStatusFilter("all");
+    setPhaseFilter("all");
     setOverdueOnly(false);
     setDirectionFilter(fixedDirection ?? "all");
     setTypeFilter("all");
@@ -611,6 +643,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
 
   // Counts the filters a person set in the panel; a date or value range is one filter.
   const filterCount = [
+    statusFilter !== "all" && statusFilter !== "Cancelled",
     fixedDirection === null && directionFilter !== "all",
     typeFilter !== "all",
     vendorFilter !== "all",
@@ -621,10 +654,19 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     endFrom !== "" || endTo !== "",
     valueMin !== "" || valueMax !== "",
   ].filter(Boolean).length;
-  const filtersActive = filterCount > 0 || statusFilter !== "all" || overdueOnly || search !== "";
+  const filtersActive =
+    filterCount > 0 ||
+    statusFilter !== "all" ||
+    phaseFilter !== "all" ||
+    overdueOnly ||
+    search !== "";
 
-  type QuickView = ContractStatus | "all" | "overdue";
-  const quickView: QuickView = overdueOnly ? "overdue" : statusFilter;
+  type QuickView = ContractPhase | "Cancelled" | "all" | "overdue";
+  const quickView: QuickView = overdueOnly
+    ? "overdue"
+    : statusFilter === "Cancelled"
+      ? "Cancelled"
+      : phaseFilter;
   const allCount = Object.values(tabCounts.status).reduce((sum, count) => sum + count, 0);
   const quickViews: ListTab<QuickView>[] = [
     { value: "all", label: t("common.all"), count: allCount },
@@ -640,18 +682,26 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       count: tabCounts.overdue,
       urgent: true,
     },
-    // An empty status adds nothing to choose, unless it is the one being viewed.
-    ...CONTRACT_STATUSES.filter(
-      (status) => (tabCounts.status[status] ?? 0) > 0 || statusFilter === status,
-    ).map((status) => ({
-      value: status,
-      label: t(`contracts.status.${status}`),
-      count: tabCounts.status[status] ?? 0,
+    ...CONTRACT_PHASES.map((phase) => ({
+      value: phase,
+      label: t(
+        contractPhaseKey(
+          phase,
+          fixedDirection ?? (directionFilter === "all" ? null : directionFilter),
+        ),
+      ),
+      count: tabCounts.phase[phase] ?? 0,
     })),
+    {
+      value: "Cancelled",
+      label: t("contracts.status.Cancelled"),
+      count: tabCounts.status.Cancelled ?? 0,
+    },
   ];
   const selectQuickView = (next: QuickView) => {
     setOverdueOnly(next === "overdue");
-    setStatusFilter(next === "overdue" ? "all" : next);
+    setStatusFilter(next === "Cancelled" ? "Cancelled" : "all");
+    setPhaseFilter(next === "overdue" || next === "Cancelled" ? "all" : next);
     setPage(1);
   };
 
@@ -1192,6 +1242,10 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
             value: (r) => r.vendorName ?? r.customerName ?? "",
           },
           { header: t("contracts.field.status"), value: (r) => t(`contracts.status.${r.status}`) },
+          {
+            header: t("contracts.phase.label"),
+            value: (r) => (r.phase ? t(contractPhaseKey(r.phase, r.direction)) : ""),
+          },
           { header: t("contracts.field.signedDate"), value: (r) => exportDate(r.signedDate) },
           { header: t("contracts.field.startDate"), value: (r) => exportDate(r.startDate) },
           { header: t("contracts.field.endDate"), value: (r) => exportDate(r.endDate) },
@@ -1347,7 +1401,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
         <ListPanel
           views={
             <ListTabs
-              label={t("contracts.filter.status")}
+              label={t("contracts.phase.label")}
               tabs={quickViews}
               value={quickView}
               onChange={selectQuickView}
@@ -1403,6 +1457,34 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
           }
           filters={
             <>
+              <div className="space-y-1.5">
+                <Label className="text-xs" htmlFor="c-status">
+                  {t("contracts.field.status")}
+                </Label>
+                <Select
+                  value={statusFilter}
+                  onValueChange={(value) => {
+                    setStatusFilter(value as ContractStatus | "all");
+                    if (value === "Cancelled") {
+                      setPhaseFilter("all");
+                      setOverdueOnly(false);
+                    }
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger id="c-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("contracts.filter.allStatuses")}</SelectItem>
+                    {CONTRACT_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {t(`contracts.status.${status}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="min-w-0 space-y-1">
                 <Label className="text-xs" htmlFor="c-customer">
                   {t("contracts.field.customer")}
@@ -1766,10 +1848,18 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               </h3>
                             </div>
                           </div>
-                          <div className="flex flex-col items-end gap-1">
+                          <div className="flex min-w-0 flex-col items-end gap-1 text-right">
+                            {row.phase && (
+                              <span className="text-xs font-medium">
+                                {t(contractPhaseKey(row.phase, row.direction))}
+                              </span>
+                            )}
                             <Badge variant="outline" className={STATUS_VARIANT[row.status]}>
                               {t(`contracts.status.${row.status}`)}
                             </Badge>
+                            <span className="text-xs text-muted-foreground empty:hidden">
+                              {contractWarrantyText(row, t)}
+                            </span>
                             {deadlineState && (
                               <Badge
                                 variant="outline"
@@ -2075,9 +2165,17 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                             </td>
                           )}
                           <td className="whitespace-nowrap px-3 py-3 align-top">
+                            {row.phase && (
+                              <div className="mb-1 max-w-44 whitespace-normal text-xs font-medium">
+                                {t(contractPhaseKey(row.phase, row.direction))}
+                              </div>
+                            )}
                             <Badge variant="outline" className={STATUS_VARIANT[row.status]}>
                               {t(`contracts.status.${row.status}`)}
                             </Badge>
+                            <div className="mt-1 max-w-44 whitespace-normal text-xs text-muted-foreground empty:hidden">
+                              {contractWarrantyText(row, t)}
+                            </div>
                             <div className="mt-1.5 max-w-44 whitespace-normal">
                               {row.ownerName ? (
                                 <PersonChip name={row.ownerName} size="xs" />

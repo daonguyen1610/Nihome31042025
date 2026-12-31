@@ -62,16 +62,18 @@ public sealed class ContractClosingTests(NihomeWebApplicationFactory factory) : 
         return await Client.SendAsync(request);
     }
 
-    private async Task<int> UploadMinutesAsync(int contractId, string kind)
+    private async Task<int> UploadMinutesAsync(int contractId, string? kind)
     {
         using var form = new MultipartFormDataContent();
         using var file = new ByteArrayContent("%PDF-1.4 bien ban"u8.ToArray());
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-        form.Add(file, "file", $"{kind}.pdf");
-        form.Add(new StringContent(kind), "kind");
+        form.Add(file, "file", $"{kind ?? "Meeting notes"}.pdf");
+        if (kind is not null) form.Add(new StringContent(kind), "kind");
         var response = await Client.PostAsync($"/api/contracts/{contractId}/attachments", form);
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return (await ReadJsonAsync(response)).GetProperty("id").GetInt32();
+        var attachment = await ReadJsonAsync(response);
+        attachment.GetProperty("kind").GetString().Should().Be(kind ?? "Supporting");
+        return attachment.GetProperty("id").GetInt32();
     }
 
     private async Task<string> RowVersionAsync(int contractId) =>
@@ -84,6 +86,7 @@ public sealed class ContractClosingTests(NihomeWebApplicationFactory factory) : 
     {
         var contract = await InProgressContractAsync();
         var route = $"/api/contracts/{contract.Id}";
+        await UploadMinutesAsync(contract.Id, kind: null);
 
         var noMinutes = await PostAsync($"{route}/settlement", new JsonObject
         {
@@ -112,7 +115,16 @@ public sealed class ContractClosingTests(NihomeWebApplicationFactory factory) : 
         deleteMinutes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(deleteMinutes)).GetProperty("code").GetString().Should().Be("CONTRACT_CLOSING_MINUTES_REQUIRED");
 
-        await UploadMinutesAsync(contract.Id, "LiquidationMinutes");
+        await UploadMinutesAsync(contract.Id, kind: null);
+        var wrongEvidence = await PostAsync($"{route}/liquidation", new JsonObject
+        {
+            ["liquidatedDate"] = Day(-1),
+            ["rowVersion"] = await RowVersionAsync(contract.Id),
+        });
+        wrongEvidence.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(wrongEvidence)).GetProperty("code").GetString().Should().Be("CONTRACT_CLOSING_MINUTES_REQUIRED");
+
+        var liquidationMinutesId = await UploadMinutesAsync(contract.Id, "LiquidationMinutes");
         var unpaid = await PostAsync($"{route}/liquidation", new JsonObject
         {
             ["liquidatedDate"] = Day(-1),
@@ -157,6 +169,10 @@ public sealed class ContractClosingTests(NihomeWebApplicationFactory factory) : 
         stored.Status.Should().Be(ContractStatus.Liquidated);
         stored.SettlementValue.Should().Be(998_000_000m);
         stored.LiquidatedDate.Should().Be(DateTime.UtcNow.Date.AddDays(-1));
+        var deleteLiquidationMinutes = await Client.DeleteAsync($"{route}/attachments/{liquidationMinutesId}");
+        deleteLiquidationMinutes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(deleteLiquidationMinutes)).GetProperty("code").GetString()
+            .Should().Be("CONTRACT_CLOSING_MINUTES_REQUIRED");
         var cancel = await Client.PostAsJsonAsync($"{route}/transition", new { newStatus = "Cancelled", rowVersion = await RowVersionAsync(contract.Id) });
         cancel.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }

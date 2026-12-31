@@ -82,7 +82,7 @@ Mọi phân hệ dùng chung một cấu trúc: **một Khách hàng (công ty h
 
 Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu. Hệ thống không ép mã gõ tay theo dạng `PJ-yyyy-nnnn`, vì quy ước mã có thể đổi: mã chỉ cần dài 2 đến 40 ký tự gồm chữ A-Z không dấu, số, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
 
-Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Sổ hợp đồng, Báo cáo dự án, Mẫu báo giá (định mức, đơn giá vật liệu và mẫu BOQ), Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền.
+Menu CRM có Quản lý Khách hàng, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Dự án, Hợp đồng, Phiếu khiếu nại, Báo cáo dự án, Mẫu báo giá và Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền.
 
 | Phân hệ | Phạm vi |
 |---|---|
@@ -651,7 +651,7 @@ Trong thời gian nhắc bảo hành, quản lý dự án và người sở hữ
 
 #### Phiếu khiếu nại và bảo hành (PH-12)
 
-Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** ở nhóm **CRM** trên thanh bên, sau Sổ hợp đồng, hoặc tìm bằng ô **Tìm trang**. Danh sách có các tab trạng thái kèm số phiếu và tab **Chờ tôi** cho phiếu đang chờ bạn. Mỗi dòng cho thấy khách phản ánh gì, dự án và trạng thái; chấm đỏ báo phiếu cần bạn xử lý. Bấm một dòng để mở phiếu ở khung bên phải: dòng đầu khung nói bước tiếp theo và có nút để làm bước đó.
+Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải có một phiếu. Mở **Phiếu khiếu nại** trong **CRM**, ngay sau mục **Hợp đồng**, hoặc tìm qua ô **Tìm trang**. Danh sách có các tab trạng thái kèm số phiếu và tab **Chờ tôi** cho phiếu đang chờ bạn. Mỗi dòng hiện nội dung phản ánh, dự án và trạng thái. Chấm đỏ báo phiếu cần bạn xử lý. Bấm một dòng để mở phiếu và xem bước tiếp theo.
 
 1. Mọi nhân viên bấm **Lập phiếu mới**: chọn dự án (khách hàng hiện theo dự án), loại **Khiếu nại** hoặc **Bảo hành**, ngày nhận, nội dung và ảnh PNG hoặc JPG. Người lập chỉ thấy phiếu mình lập. Thành viên đội dự án (người được cấp quyền xem phiếu của dự án, mặc định là mọi vai trò xem được dự án) thấy phiếu của dự án mình; Trưởng bộ phận Kinh doanh và Ban giám đốc thấy mọi phiếu. Quản trị viên cấp thêm quyền này ở **Phân quyền**.
 2. Ban giám đốc nhận thông báo, chọn phiếu rồi bấm **Giao người xử lý**. Danh sách chỉ có người giữ quyền **Xử lý phiếu khiếu nại**, không có người lập phiếu. Nếu danh sách trống, báo quản trị viên cấp quyền đó cho một vai trò.
@@ -1045,11 +1045,11 @@ Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video 
 
 #### 3.1.7 Hợp đồng
 
-**Sổ hợp đồng** (**CRM → Sổ hợp đồng**) là nơi duy nhất để tạo, sửa, chuyển trạng thái, đính kèm tài liệu và phụ lục, và xóa hợp đồng. Màn hình Tài chính không tạo bản hợp đồng thứ hai: **Theo dõi phải thu** lọc hợp đồng đầu ra (Upstream, với khách hàng), **Theo dõi phải trả** lọc hợp đồng đầu vào (Downstream, với nhà cung cấp/thầu phụ).
+Mở **CRM → Hợp đồng** để tạo, sửa, chuyển trạng thái, thêm tài liệu và phụ lục hoặc xóa hợp đồng. Trong Tài chính, **Theo dõi phải thu** lọc hợp đồng đầu ra với khách hàng, còn **Theo dõi phải trả** lọc hợp đồng đầu vào với nhà cung cấp hoặc thầu phụ.
 
 **Tạo hợp đồng**
 
-1. Chọn **Tạo hợp đồng** từ Cơ hội, từ báo giá đã duyệt, hoặc tạo mới trong Sổ hợp đồng.
+1. Chọn **Tạo hợp đồng** từ Cơ hội, từ báo giá đã duyệt hoặc từ danh sách hợp đồng.
 2. Số hợp đồng được đề xuất theo dạng `HD-YYYY-NNNN`. Có thể sửa theo quy ước bên ngoài (duy nhất, tối đa 40 ký tự). Nếu giữ số đề xuất, số chính thức được cấp khi lưu nên có thể nhảy nếu có người vừa tạo hợp đồng khác.
 3. Chọn Dự án của cùng khách hàng. Hợp đồng tạo từ Cơ hội hoặc báo giá dùng dự án của nguồn. Khách chỉ có một dự án thì hệ thống tự chọn; không có hoặc có nhiều dự án thì phải chọn. Chưa có dự án phù hợp thì chọn **Tạo dự án mới** dưới ô dự án (cần quyền quản lý dự án). Chọn xong, form hiện **Thông tin công trình** mới nhất của dự án (địa chỉ, loại hình Xây mới/Cải tạo, ngành nghề kinh doanh, diện tích; cần quyền xem Dự án), không phải nhập lại. Còn thiếu gì thì bấm **Bổ sung ở trang Dự án**: trang Dự án mở ở tab mới, bản nháp hợp đồng vẫn giữ nguyên. Lĩnh vực đã bị tắt trong danh mục vẫn hiện đúng tên. Tab **Thông tin** của hợp đồng cũng hiện mục này.
    Loại hợp đồng có: Thiết kế, Thi công, Thiết kế và Thi công, Tư vấn, Xin phép, Thiết kế - Xin phép, Thi công - Xin phép, Thiết kế - Xin phép - Thi công, Cung ứng, Thầu phụ.
@@ -1133,7 +1133,11 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 
 Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán hoặc Đã thanh lý; không cần chờ hết hạn, và một hợp đồng có thể có nhiều lần tiếp nối. Chọn Tái ký hoặc Kinh doanh mới, nhập lý do (1–2,000 ký tự). Cơ hội tiếp nối bắt đầu ở Tiếp cận. Hợp đồng mới không chép ngày ký, thanh toán, VO, QS, tệp đã ký, email nhắc hay lịch sử chăm sóc của hợp đồng cũ, và không dùng lại ngầm báo giá cũ. Hợp đồng mới giữ khách hàng của hợp đồng nguồn. Nếu khách đã lưu trữ, khôi phục khách trước. Chọn dự án của khách đó hoặc tạo mới. Hợp đồng mới là Bản nháp riêng; hợp đồng nguồn không đổi. Nếu nguồn thay đổi trước khi lưu, dùng **Cập nhật hợp đồng nguồn** rồi lưu lại; dữ liệu đã nhập vẫn giữ. Cơ hội Thua không tạo được hợp đồng; khách quay lại thì tạo Cơ hội mới. Hợp đồng và Cơ hội tiếp nối không xóa vĩnh viễn được. Đổi điều khoản của hợp đồng đang có thì dùng phụ lục. Nếu Cơ hội đến từ gói thầu trúng, mục Nguồn của hợp đồng hiện mã và tên gói thầu.
 
-**Danh sách và tổng hợp.** Sổ hợp đồng lọc theo dự án, khách hàng, trạng thái, chiều, loại, khoảng ngày ký, khoảng giá trị; sắp theo số, ngày ký, ngày kết thúc, giá trị, cập nhật cuối. **Xuất Excel** gồm mọi dòng khớp bộ lọc trên tất cả các trang, ngày luôn dạng dd/mm/yyyy dù giao diện đang ở ngôn ngữ nào, kèm bốn cột thông tin công trình của dự án (địa chỉ, loại hình, ngành nghề, diện tích) với dự án bạn được xem. Trang Dự án hiện giá trị hiện tại của hợp đồng đầu ra và đầu vào (không tính hợp đồng hủy, có cộng VO đã duyệt) và tiến độ thanh toán (tiền đợt đã thanh toán / tổng tiền các đợt), bấm vào để xem chi tiết. Xem tổng hợp theo quyền dự án; mở chi tiết hợp đồng cần thêm quyền hợp đồng.
+**Giai đoạn và bộ lọc.** Danh sách và chi tiết hiện giai đoạn cạnh trạng thái. Chọn giai đoạn trên danh sách hoặc dùng mục **Đã hủy**. Mở bộ lọc để chọn trạng thái chi tiết. Hợp đồng đã quyết toán hiện **Hoàn thành và bảo hành** với hợp đồng đầu ra, **Hoàn thành** với hợp đồng đầu vào. Ngày hết bảo hành chỉ hiện cho đầu ra khi Cổng 6 của dự án đã duyệt và có ngày. Trước đó, hợp đồng đầu ra đã quyết toán hiện **Chưa bắt đầu bảo hành** hoặc **Không áp dụng** nếu dự án được bỏ qua Cổng 6.
+
+**Tài liệu.** Người có quyền quản lý hợp đồng trong phạm vi được giao có thể chọn nhiều tệp ở mọi trạng thái. Mỗi lượt tải dùng chung một loại tệp, mặc định **Tài liệu bổ sung**. Chọn đúng loại cho bản scan đã ký, HD-04 hoặc HD-05. Hệ thống nhận PDF, DOC, DOCX, XLS, XLSX, PNG, JPG và JPEG theo dung lượng tối đa trong Cài đặt. Nếu một tệp lỗi, bấm **Thử lại** cạnh tên tệp. Danh sách phụ lục hiện trạng thái và mở đúng hồ sơ trong tab **Phụ lục**.
+
+**Xuất và tổng hợp.** Danh sách còn lọc theo dự án, khách hàng, chiều, loại, khoảng ngày ký và khoảng giá trị. Có thể sắp theo số hợp đồng, ngày ký, ngày kết thúc, giá trị hoặc lần cập nhật cuối. **Xuất Excel** gồm mọi dòng khớp bộ lọc trên tất cả các trang. Bản xuất có ngày dạng dd/mm/yyyy và bốn cột thông tin công trình (địa chỉ, loại hình, ngành nghề, diện tích) nếu bạn được xem dự án. Trang Dự án hiện giá trị theo chiều hợp đồng, cộng phần điều chỉnh của phụ lục đã duyệt và bỏ hợp đồng đã hủy. Tiến độ thanh toán là số tiền đã thanh toán chia cho tổng tiền các đợt. Để mở hồ sơ từ trang Dự án, cần quyền xem hợp đồng.
 
 **Kế toán** chỉnh lịch thu/chi, kế toán phụ trách, trạng thái đề nghị và ngày thu/chi thực tế. Không sửa được thông tin chính, trạng thái pháp lý, tài liệu, VO, trừ khi có thêm quyền CRM tương ứng.
 
@@ -2657,7 +2661,7 @@ stateDiagram-v2
   state "Bút toán điều chỉnh: người<br/>lập, người gửi, kế toán<br/>phụ trách không tự duyệt" as BuTru
 ```
 
-Hợp đồng là một bản ghi duy nhất trong **Sổ hợp đồng** ([3.1.7](#317-hợp-đồng)). Tài chính chỉ lọc và theo dõi; bấm một dòng sẽ mở đúng hợp đồng đó, có nút quay lại danh sách đã lọc.
+Hồ sơ gốc nằm ở **CRM → Hợp đồng** ([3.1.7](#317-hợp-đồng)). Bấm một dòng trong Tài chính để mở hồ sơ. Nút quay lại mở danh sách đã lọc.
 
 #### 3.6.1 Theo dõi phải thu
 

@@ -1678,7 +1678,7 @@ WHERE c.OpportunityId IS NULL OR c.OpportunityId <> q.OpportunityId;
 
 ### 8.5 Hợp đồng: danh sách, phạm vi đọc và Finance
 
-`GET /api/contracts` (`crm.contracts.view`) nhận `status`, `direction`, `type`,
+`GET /api/contracts` (`crm.contracts.view`) nhận `status`, `phase`, `direction`, `type`,
 `vendorId`, `ownerUserId`, `customerId`, `operationalProjectId`, `search`,
 `signedFrom`, `signedTo`, `endFrom`, `endTo`, `valueMin`, `valueMax`, `page`,
 `pageSize`, `sortBy` (`signedDate` mặc định, `endDate`, `value`,
@@ -1695,6 +1695,10 @@ hình, ngành nghề kèm tên theo ngôn ngữ, diện tích) cho dự án ngư
 (`IContractService.IncludeProjectSitesAsync`, cùng luật với trang chi tiết; còn lại
 null). Frontend ghi ngày trong file dạng dd/mm/yyyy.
 
+`phase` nhận `Negotiation`, `Execution`, `Completion` hoặc `Liquidation`. Danh sách, chi tiết và bản xuất trả `phase` do máy chủ tính. Hợp đồng `Cancelled` có `phase: null` và lọc bằng `status=Cancelled`. `statusCounts` và `phaseCounts` đếm sau khi áp dụng phạm vi, chiều và các bộ lọc thông tin hợp đồng, trước khi áp dụng `phase`, `status`, `overdueOnly` và phân trang. Khi gửi cả `status` và `phase`, dòng trả về phải khớp cả hai.
+
+`warrantyEndsOn` là ngày trên phiếu Cổng 6 đã duyệt gần nhất của dự án, chỉ trả cho hợp đồng đầu ra. `gateSixNotApplicable` đánh dấu hợp đồng đầu ra đã quyết toán thuộc dự án chỉ bán công việc không thi công và chưa có hồ sơ thi công. Giai đoạn, ngày bảo hành và điều kiện áp dụng đều là trường chỉ đọc.
+
 Phạm vi đọc: không có `crm.contracts.view.all` thì theo owner. Kế toán có
 `crm.contracts.view.upstream.all` và `crm.contracts.view.downstream.all` (chỉ đọc)
 để đối soát phải thu/phải trả trên cùng danh mục dự án của
@@ -1702,11 +1706,14 @@ Phạm vi đọc: không có `crm.contracts.view.all` thì theo owner. Kế toá
 và chỉ có hiệu lực khi list lọc rõ `direction=Upstream`/`Downstream` hoặc detail
 đúng hướng đó; list không lọc hướng vẫn theo owner. Các quyền này không cho sửa.
 
-Sổ hợp đồng chuẩn và mọi thao tác sửa ở `/admin/contracts`. Finance có hai màn chỉ
+Mục **Hợp đồng** trong CRM mở `/admin/contracts`. Finance có hai màn chỉ
 đọc trên cùng ID: `/admin/finance/contracts` (Upstream) và
 `/admin/finance/input-contracts` (Downstream); chọn dòng mở
 `/admin/contracts/{id}` kèm `returnTo` đã validate. URL Finance `/{id}` cũ
 redirect. Header, trạng thái pháp lý, attachment, VO do `crm.contracts.manage`.
+
+`POST /api/contracts/{id}/attachments` nhận từng tệp multipart. Bỏ trường `kind` thì máy chủ lưu `Supporting`. Nêu rõ `SignedScan`, `SettlementMinutes` hoặc `LiquidationMinutes` để gửi bằng chứng. Quyền `crm.contracts.manage` và phạm vi ghi áp dụng ở mọi trạng thái, với định dạng và giới hạn dung lượng do máy chủ kiểm tra. Tab Tài liệu dùng `GET /api/contracts/{id}/appendices` để hiện và mở phụ lục gốc, theo phạm vi đọc hợp đồng.
+
 `PUT /api/contracts/{id}/milestones` (chỉ field lịch) và
 `PATCH /api/contracts/{id}/milestones/{milestoneId}/status` (kế toán phụ trách,
 trạng thái yêu cầu, ngày thu/chi thực tế) nhận `crm.contracts.manage` hoặc

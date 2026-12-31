@@ -358,6 +358,7 @@ test("Contract pagination and CSV export use every filtered API page", async ({
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   const exportRequests: string[] = [];
   const exportSearches: string[] = [];
+  const exportPhases: string[] = [];
   await page.route(/\/api\/(?:v1\/)?contracts(?:\/export-data)?\?.*$/, async (route) => {
     const url = new URL(route.request().url());
     const requestedPage = Number(url.searchParams.get("page") ?? "1");
@@ -367,24 +368,39 @@ test("Contract pagination and CSV export use every filtered API page", async ({
     if (isExport) {
       exportRequests.push(url.pathname);
       exportSearches.push(url.searchParams.get("search") ?? "");
+      exportPhases.push(url.searchParams.get("phase") ?? "");
     }
     const from = isExport ? 0 : (requestedPage - 1) * pageSize;
     const count = isExport ? total : Math.max(0, Math.min(pageSize, total - from));
     const items = Array.from({ length: count }, (_, index) => {
       const id = 700_000 + from + index + 1;
+      const phaseFilter = url.searchParams.get("phase");
+      const statusFilter = url.searchParams.get("status");
+      const settled = !phaseFilter && !statusFilter && index >= 1 && index <= 3;
       return {
         id,
         contractNumber: `HD-PAGE-${String(id).padStart(6, "0")}`,
         customerId: 1,
         customerName: "Pagination customer",
-        direction: "Upstream",
+        direction: settled && index === 2 ? "Downstream" : "Upstream",
         type: "DesignAndBuild",
         operationalProjectId: 1,
         operationalProjectCode: "PJ-PAGE",
         operationalProjectName: "Pagination project",
         ownerUserId: 1,
         ownerName: "Pagination owner",
-        status: index === 0 ? "InProgress" : "Draft",
+        status:
+          statusFilter ??
+          (settled ? "Settled" : index === 0 || phaseFilter ? "InProgress" : "Draft"),
+        phase:
+          statusFilter === "Cancelled"
+            ? null
+            : settled
+              ? "Completion"
+              : index === 0 || phaseFilter
+                ? "Execution"
+                : "Negotiation",
+        warrantyEndsOn: settled && index === 1 ? "2027-12-15" : null,
         signedDate: null,
         startDate: null,
         endDate: index === 0 ? "2020-01-01T00:00:00Z" : null,
@@ -411,11 +427,14 @@ test("Contract pagination and CSV export use every filtered API page", async ({
         total,
         page: requestedPage,
         pageSize: isExport ? total : pageSize,
+        statusCounts: { Cancelled: 1 },
+        phaseCounts: { Execution: 21 },
         items,
       }),
     });
   });
 
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
   await page.goto(`${baseURL}/admin/contracts`, { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("contract-row-700001")).toBeVisible();
   await expect(page.getByTestId("contract-row-700001")).toContainText("700,046");
@@ -425,6 +444,18 @@ test("Contract pagination and CSV export use every filtered API page", async ({
   await expect(page.getByTestId("contract-row-700001")).not.toContainText(
     /Sắp hết hạn|Ending soon|即将到期|終了間近/i,
   );
+  await expect(page.getByTestId("contract-row-700002")).toContainText("Hoàn thành và bảo hành");
+  await expect(page.getByTestId("contract-row-700002")).toContainText("15/12/2027");
+  await expect(
+    page.getByTestId("contract-row-700003").getByText("Hoàn thành", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("contract-row-700004")).toContainText("Chưa bắt đầu bảo hành");
+  const phaseViews = page.getByRole("group", { name: "Giai đoạn" });
+  await phaseViews.getByRole("button", { name: /Đã huỷ/ }).click();
+  await expect(page).toHaveURL(/status=Cancelled/);
+  await expect(page.getByTestId("contract-row-700001")).toContainText("Đã huỷ");
+  await phaseViews.getByRole("button", { name: /Đang thực hiện/ }).click();
+  await expect(page).toHaveURL(/phase=Execution/);
   const filteredListResponse = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (
@@ -449,6 +480,7 @@ test("Contract pagination and CSV export use every filtered API page", async ({
   expect(exportRequests).toHaveLength(1);
   expect(exportRequests[0]).toMatch(/\/contracts\/export-data$/);
   expect(exportSearches).toEqual(["HD-PAGE"]);
+  expect(exportPhases).toEqual(["Execution"]);
 });
 
 /**
@@ -516,12 +548,17 @@ test("SPA renders /admin/contracts without console errors for SUPER_ADMIN", asyn
     page.getByRole("heading", { name: /Hợp đồng|Contracts|销售合同|販売契約/i }),
   ).toBeVisible();
 
-  // Filters row (status select + search input) always renders.
   await expect(page.locator("#c-search")).toBeVisible();
-  await expect(
-    page.getByRole("group", { name: /Trạng thái|Status|状态|ステータス/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("group", { name: /Giai đoạn|Phase|阶段|フェーズ/ })).toBeVisible();
   await openFilters(page);
+  const statusResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith("/api/contracts") &&
+      new URL(response.url()).searchParams.get("status") === "Draft",
+  );
+  await page.locator("#c-status").click();
+  await page.getByRole("option", { name: /^(Bản nháp|Draft|草稿|下書き)$/ }).click();
+  await statusResponse;
   await expect(page.locator("#c-project")).toBeVisible();
   await expect(page.locator("#c-direction")).toBeVisible();
   await expect(page.locator("#c-type")).toBeVisible();
@@ -888,6 +925,7 @@ test("contract documents accept and upload multiple local files", async ({
   baseURL,
 }) => {
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
   await page.goto(`${baseURL}/admin/contracts`, { waitUntil: "domcontentloaded" });
 
   const row = page.locator('[data-testid^="contract-row-"]').first();
@@ -897,6 +935,31 @@ test("contract documents accept and upload multiple local files", async ({
   expect(contractId).toBeGreaterThan(0);
 
   const uploadedFiles: Array<Record<string, unknown>> = [];
+  const attempts: { fileName: string; kind: string | undefined }[] = [];
+  await page.route(`**/api/contracts/${contractId}/appendices`, (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 41,
+          contractId,
+          voNumber: 1,
+          title: "First appendix",
+          reason: "First change",
+          status: "Draft",
+          valueDelta: 10000,
+        },
+        {
+          id: 42,
+          contractId,
+          voNumber: 2,
+          title: "Second appendix",
+          reason: "Approved change",
+          status: "Approved",
+          valueDelta: 20000,
+        },
+      ],
+    }),
+  );
   await page.route(`**/api/contracts/${contractId}/attachments`, async (route) => {
     const request = route.request();
     if (request.method() === "GET") {
@@ -914,10 +977,19 @@ test("contract documents accept and upload multiple local files", async ({
 
     const multipartBody = request.postDataBuffer()?.toString("utf8") ?? "";
     const fileName = multipartBody.match(/filename="([^"]+)"/)?.[1] ?? "unknown.pdf";
+    const kind = multipartBody.match(/name="kind"\r\n\r\n([^\r\n]+)/)?.[1];
+    attempts.push({ fileName, kind });
+    if (
+      fileName === "contract-batch-two.pdf" &&
+      attempts.filter((item) => item.fileName === fileName).length === 1
+    ) {
+      await route.fulfill({ status: 400, json: { message: "Upload failed once" } });
+      return;
+    }
     const attachment = {
       id: uploadedFiles.length + 1,
       contractId,
-      kind: "Supporting",
+      kind,
       filePath: `/files/contracts/${fileName}`,
       originalFileName: fileName,
       fileSize: 32,
@@ -940,6 +1012,13 @@ test("contract documents accept and upload multiple local files", async ({
 
   const fileInput = page.getByTestId("contract-attachment-files");
   await expect(fileInput).toHaveAttribute("multiple", "");
+  await fileInput.setInputFiles({
+    name: "invalid-contract.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("unsupported"),
+  });
+  await expect(page.getByText(/invalid-contract\.txt/)).toBeVisible();
+  expect(attempts).toHaveLength(0);
   await fileInput.setInputFiles([
     {
       name: "contract-batch-one.pdf",
@@ -959,11 +1038,27 @@ test("contract documents accept and upload multiple local files", async ({
     })
     .click();
 
+  const failed = page.getByRole("listitem").filter({ hasText: "contract-batch-two.pdf" });
+  await expect(failed.getByText("Upload failed once")).toBeVisible();
+  await page.getByRole("combobox", { name: "Loại tài liệu" }).click();
+  await page.getByRole("option", { name: "Bản scan hợp đồng đã ký" }).click();
+  await failed.getByRole("button", { name: /Thử lại|Retry|重试|再試行/i }).click();
   await expect.poll(() => uploadedFiles.length).toBe(2);
+  expect(attempts).toEqual([
+    { fileName: "contract-batch-one.pdf", kind: "Supporting" },
+    { fileName: "contract-batch-two.pdf", kind: "Supporting" },
+    { fileName: "contract-batch-two.pdf", kind: "Supporting" },
+  ]);
   await expect(
-    page.locator("main").getByText("contract-batch-one.pdf", { exact: true }),
+    page.getByRole("listitem").filter({ hasText: "contract-batch-two.pdf" }),
   ).toBeVisible();
-  await expect(
-    page.locator("main").getByText("contract-batch-two.pdf", { exact: true }),
-  ).toBeVisible();
+
+  const appendix = page.getByRole("listitem").filter({ hasText: "Second appendix" });
+  await expect(appendix).toContainText(/Đã duyệt|Approved|已批准|承認済み/i);
+  await appendix.getByRole("link").click();
+  await expect(page).toHaveURL(/tab=appendices.*appendix=42/);
+  const source = page.locator("#contract-appendix-42");
+  await expect(source).toBeVisible();
+  await expect(source).toBeFocused();
+  await expect(source).toContainText("Second appendix");
 });
