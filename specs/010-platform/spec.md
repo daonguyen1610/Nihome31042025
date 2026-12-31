@@ -460,7 +460,7 @@ Nhân viên mở một nhóm menu, xem việc cần làm và dự án mình đư
 - Chuyển 16 vai trò (N-05): `SALES_MANAGER`, `DESIGN_LEAD`, `PROCUREMENT_MANAGER` thành `DEPT_HEAD` của phòng tương ứng, ghi từng thay đổi vào nhật ký khởi động.
 - Email lỗi tại hàng đợi email duyệt chung (mọi luồng duyệt, kể cả tiến độ tổng): lỗi gửi được thử lại sau 1, 5, 15, 60 phút; lỗi lần thứ 5, hoặc email không rõ đã đi hay chưa, chuyển Cần xử lý (`NeedsAction`) và không tự gửi lại để tránh trùng. ADMIN bấm Gửi lại ở `/admin/email-queue`.
 - Tệp lớn hơn 8 MB gửi từng phần, tiếp tục trong 24 giờ.
-- Lần gửi đã lưu nhưng mất phản hồi: gửi lại đúng tệp, các ô và phiên bản bản ghi trong 10 phút thì nhận lại kết quả cũ nếu quyền truy cập vẫn còn. Phiên bản mới hoặc phiên tải đã hết hạn tạo lần gửi mới.
+- Lần gửi đã lưu nhưng mất phản hồi: gửi lại đúng tệp, các ô và phiên bản bản ghi trong 10 phút thì nhận lại kết quả cũ nếu quyền truy cập vẫn còn. Phiên bản mới hoặc phiên tải đã hết hạn tạo lần gửi mới. Sau một lần gửi có phản hồi, trình duyệt bỏ phiên tải, nên sửa hoặc xóa bản ghi rồi chọn lại đúng tệp sẽ lưu nội dung mới. Riêng khi phản hồi bị mất, lần gửi lại nhận kết quả đã lưu dù sau đó người khác sửa hoặc xóa bản ghi: máy chủ không tự chạy lại lệnh ghi vì sẽ tạo bản ghi trùng.
 - Máy chủ chỉ trả lại kết quả đã lưu khi người gửi còn xem được dự án trên đường dẫn, hoặc còn qua được kiểm tra riêng của thao tác đó. Nếu không, trả 404 hoặc 403 và không ghi thêm.
 - Đứt kết nối sau khi máy chủ đã nhận đủ yêu cầu có khóa chống trùng hoặc phiên tải tệp: máy chủ vẫn làm xong và giữ kết quả cho lần gửi lại.
 - Đường dẫn cũ `/admin/posts/*`, `/admin/project-categories`, `/admin/slideshow` tự chuyển sang vị trí mới.
