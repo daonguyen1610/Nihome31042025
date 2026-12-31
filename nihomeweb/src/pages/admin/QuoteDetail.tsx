@@ -2739,6 +2739,9 @@ const AdminQuoteDetail = () => {
               placeholder={t("contracts.field.operationalProject")}
             />
           </FieldScope>
+          {!projectLinkBusy && !projectLinkError && projectOptions.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t("quotes.linkProject.empty")}</p>
+          )}
           {projectLinkError && (
             <p role="alert" className="text-sm text-destructive">
               {projectLinkError}
