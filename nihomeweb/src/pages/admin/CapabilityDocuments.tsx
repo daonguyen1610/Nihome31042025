@@ -95,7 +95,7 @@ const formatDate = (iso?: string | null, lang: string = "vi") => {
 const CapabilityDocuments = () => {
   const uiError = useUiError();
   const { t, lang } = useI18n();
-  const { accept, rule, problemFor } = useBusinessFileCheck(null);
+  const { accept, rule, problemFor } = useBusinessFileCheck("capability");
   const checkUpload = useCallback(
     async (file: File) => {
       const limit = await adminApi.getUploadLimit("capability").catch(() => null);

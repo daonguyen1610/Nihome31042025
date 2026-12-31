@@ -10,7 +10,7 @@ import type { UploadLimitKind } from "@/services/adminApi";
  * module's size limit from Settings. `problemFor` returns the reason to show,
  * naming the file, or null when the file may be sent.
  */
-export function useBusinessFileCheck(kind: UploadLimitKind | null) {
+export function useBusinessFileCheck(kind: UploadLimitKind) {
   const { t, lang } = useI18n();
   const limitMb = useUploadLimit(kind);
   const problemFor = useCallback(
