@@ -350,9 +350,9 @@ const OperationalProjects = () => {
       loadPage: (nextPage) =>
         adminApi.listOperationalProjects({ ...listFilters, page: nextPage, pageSize: 100 }),
       columns: [
+        { header: t("operationalProjects.field.customer"), value: "customerName" },
         { header: t("operationalProjects.field.code"), value: "code" },
         { header: t("operationalProjects.field.name"), value: "name" },
-        { header: t("operationalProjects.field.customer"), value: "customerName" },
         { header: t("operationalProjects.field.siteAddress"), value: (p) => p.siteAddress ?? "" },
         {
           header: t("operationalProjects.field.constructionKind"),
@@ -694,6 +694,12 @@ const OperationalProjects = () => {
                       {t("operationalProjects.back")}
                     </Link>
                   </Button>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                    <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <span className="font-medium text-foreground/85">
+                      {detail.customerName} <ArchivedBadge archived={detail.customerArchived} />
+                    </span>
+                  </p>
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h1 className="text-xl font-semibold tracking-tight sm:text-2xl flex flex-wrap items-center gap-2.5 text-foreground">
                       <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium tracking-normal text-foreground">
@@ -705,12 +711,6 @@ const OperationalProjects = () => {
                       {t(`operationalProjects.status.${detail.status}`)}
                     </StatusPill>
                   </div>
-                  <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                    <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span className="font-medium text-foreground/85">
-                      {detail.customerName} <ArchivedBadge archived={detail.customerArchived} />
-                    </span>
-                  </p>
                 </div>
                 {(canManage || canManageWorkPackages || canRename) && (
                   <div className="flex flex-wrap gap-2">
@@ -1792,7 +1792,7 @@ const OperationalProjects = () => {
               )
             ) : (
               // One project per row, read top to bottom (NICON feedback row 34). On phones the
-              // row keeps the name, customer, status and counts; wider screens add the columns.
+              // row keeps the customer, name, status and counts; wider screens add the columns.
               <div
                 role="region"
                 tabIndex={0}
@@ -1804,7 +1804,8 @@ const OperationalProjects = () => {
                   <thead className="border-b bg-workspace/90 text-left text-xs font-semibold text-muted-foreground">
                     <tr>
                       <th scope="col" className="whitespace-nowrap px-4 py-2.5 md:min-w-[14rem]">
-                        {t("operationalProjects.list.projectColumn")}
+                        {t("operationalProjects.field.customer")} ·{" "}
+                        {t("operationalProjects.field.name")}
                       </th>
                       <th scope="col" className="whitespace-nowrap px-4 py-2.5">
                         {t("operationalProjects.field.status")}
@@ -1858,20 +1859,20 @@ const OperationalProjects = () => {
                         className="align-top transition-colors hover:bg-muted/35"
                       >
                         <td className="px-4 py-3">
-                          <span className="inline-flex items-center break-all rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-xs font-semibold text-info-strong">
-                            {project.code}
-                          </span>
-                          {/* Name and customer form one full-width link: a tap target fit for phones. */}
+                          {/* Customer and project form one full-width link for phones. */}
                           <Link
                             to={`/admin/operational-projects/${project.id}`}
                             className="group mt-0.5 block min-h-11 [overflow-wrap:anywhere]"
                           >
-                            <span className="block font-medium text-foreground underline-offset-4 group-hover:underline group-focus-visible:underline">
-                              {project.name}
-                            </span>
-                            <span className="mt-0.5 block text-muted-foreground">
+                            <span className="mb-0.5 block text-muted-foreground">
                               {project.customerName}{" "}
                               <ArchivedBadge archived={project.customerArchived} />
+                            </span>
+                            <span className="inline-flex items-center break-all rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-xs font-semibold text-info-strong">
+                              {project.code}
+                            </span>
+                            <span className="block font-medium text-foreground underline-offset-4 group-hover:underline group-focus-visible:underline">
+                              {project.name}
                             </span>
                           </Link>
                           <p className="mt-1 text-xs text-muted-foreground tabular-nums md:hidden">
@@ -1967,11 +1968,11 @@ const OperationalProjects = () => {
             <DialogDescription>{t("operationalProjects.formHint")}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
-            {/* NICON enters the customer first, then the project. */}
             <div className="sm:col-span-2">
               <FieldScope>
                 <Label>{t("operationalProjects.field.customer")} *</Label>
                 <SearchableSelect
+                  required
                   value={form.customerId ? String(form.customerId) : ""}
                   onChange={(value) =>
                     setForm((current) => ({
@@ -1989,6 +1990,17 @@ const OperationalProjects = () => {
                   placeholder={t("operationalProjects.selectCustomer")}
                 />
               </FieldScope>
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="project-name">{t("operationalProjects.field.name")} *</Label>
+              <Input
+                id="project-name"
+                maxLength={300}
+                value={form.name}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, name: event.target.value }))
+                }
+              />
             </div>
             {!detail && (
               <div className="sm:col-span-2">
@@ -2009,17 +2021,6 @@ const OperationalProjects = () => {
                 </p>
               </div>
             )}
-            <div className="sm:col-span-2">
-              <Label htmlFor="project-name">{t("operationalProjects.field.name")} *</Label>
-              <Input
-                id="project-name"
-                maxLength={300}
-                value={form.name}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, name: event.target.value }))
-                }
-              />
-            </div>
             <div className="sm:col-span-2">
               <FieldScope>
                 <Label>{t("operationalProjects.field.manager")} *</Label>

@@ -277,7 +277,8 @@ const AdminSurveyDetail = () => {
           ],
         ],
         [
-          // The legacy website project is shown only when set; the project below is the real one.
+          [t("surveys.field.customer"), <CustomerName survey={survey} />],
+          [t("surveys.field.operationalProject"), survey.operationalProjectName ?? "—"],
           ...(survey.linkedProjectName
             ? [[t("surveys.field.linkedProject"), survey.linkedProjectName] as [string, ReactNode]]
             : []),
@@ -288,8 +289,6 @@ const AdminSurveyDetail = () => {
               <ArchivedBadge archived={survey.linkedOpportunityArchived} />
             </>,
           ],
-          [t("surveys.field.operationalProject"), survey.operationalProjectName ?? "—"],
-          [t("surveys.field.customer"), <CustomerName survey={survey} />],
         ],
         [
           [t("surveys.detail.info.createdAt"), formatDateTime(survey.createdAt)],

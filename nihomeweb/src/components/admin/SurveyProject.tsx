@@ -27,10 +27,10 @@ export const CustomerName = ({ survey }: { survey: Survey }) =>
 
 export const SurveyProject = ({ survey }: { survey: Survey }) => (
   <>
-    <span className="block">{survey.operationalProjectName ?? "—"}</span>
     <span className="block text-muted-foreground">
       <CustomerName survey={survey} />
     </span>
+    <span className="block">{survey.operationalProjectName ?? "—"}</span>
     {survey.linkedOpportunityArchived && (
       <span className="block text-muted-foreground">
         {survey.linkedOpportunityName}
