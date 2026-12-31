@@ -121,6 +121,7 @@ public class QuoteService(
                 CustomerName = x.Customer.Name,
                 CustomerArchived = x.Customer.ArchivedAt != null,
                 OwnerName = x.Owner != null ? x.Owner.FullName : null,
+                ProjectName = x.OperationalProject == null ? null : x.OperationalProject.Name,
             })
             .ToListAsync(ct);
 
@@ -141,6 +142,7 @@ public class QuoteService(
                 OpportunityId = r.Quote.OpportunityId,
                 CustomerId = r.Quote.CustomerId,
                 ProjectNameText = r.Quote.ProjectNameText,
+                ProjectName = r.ProjectName,
                 OpportunityName = r.OpportunityName,
                 CustomerName = r.CustomerName,
                 CustomerArchived = r.CustomerArchived,
@@ -172,6 +174,7 @@ public class QuoteService(
             .AsSplitQuery()
             .Include(q => q.Opportunity)
             .Include(q => q.Customer)
+            .Include(q => q.OperationalProject)
             .Include(q => q.Owner)
             .Include(q => q.MaterialRateRevision).ThenInclude(revision => revision!.Catalog)
             .Include(q => q.ProjectBoqRevision)
@@ -205,6 +208,11 @@ public class QuoteService(
         }
         return await WithApproverAvailabilityAsync(response, ct);
     }
+
+    public Task<bool> HasFinanceReviewPackageAsync(int quoteId, CancellationToken ct = default) =>
+        db.DepartmentWorkPackages.AsNoTracking().AnyAsync(package => package.SourceQuoteId == quoteId &&
+            package.Purpose == WorkPackagePurpose.FinanceCommercialReview &&
+            package.Status != WorkPackageStatus.Cancelled, ct);
 
     // Sales has no procurement permission, so the quote exposes the BOQ it may apply.
     public async Task<QuoteProjectBoqLookupResponse?> GetProjectBoqAsync(
@@ -2540,6 +2548,7 @@ public class QuoteService(
         CustomerName = q.Customer?.Name,
         CustomerArchived = q.Customer?.ArchivedAt != null,
         ProjectNameText = q.ProjectNameText,
+        ProjectName = q.OperationalProject?.Name,
         OperationalProjectId = q.OperationalProjectId,
         OwnerUserId = q.OwnerUserId,
         CreatedByUserId = q.CreatedByUserId,

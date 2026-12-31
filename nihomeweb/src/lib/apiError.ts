@@ -262,6 +262,7 @@ const CODED_ERRORS: Record<string, string> = {
   QUOTE_DOCUMENT_SUBMITTED_LOCKED: "quotes.error.documentSubmittedLocked",
   QUOTE_ACTIVE_CONTRACT_EXISTS: "quotes.error.activeContractExists",
   QUOTE_LINK_PROJECT_INVALID: "quotes.error.linkProjectInvalid",
+  CONTRACT_QUOTE_NEEDS_PROJECT: "quotes.error.contractNeedsProject",
   CONTRACT_QUOTE_FINANCE_REVIEW_REQUIRED: "contracts.validation.quoteFinanceReviewRequired",
   CONTRACT_QUOTE_OUT_OF_SCOPE: "contracts.validation.quoteOutOfScope",
   TENDER_NAME_INVALID: "tenders.form.nameInvalid",

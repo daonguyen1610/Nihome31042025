@@ -50,8 +50,12 @@ export const getTenderReadiness = (
   const cancelled = tender.status === "Cancelled";
   const passedSubmission = ["Submitted", "Won", "Lost"].includes(tender.status);
   const activePackages = planPackages.filter((item) => item.status !== "Cancelled");
+  const requiredItems = tender.checklistItems.filter((item) => item.isRequired);
   const planningDone =
-    passedSubmission || activePackages.every((item) => item.status === "Completed");
+    passedSubmission ||
+    (requiredItems.length > 0 &&
+      requiredItems.every((item) => item.ownerUserId != null && item.internalDeadline != null) &&
+      activePackages.every((item) => item.status === "Completed"));
   const dossierDone = passedSubmission || isTenderChecklistEvidenceReady(tender);
   const financeDone =
     passedSubmission ||

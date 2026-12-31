@@ -128,6 +128,7 @@ public class QuoteResponse
     public bool CustomerArchived { get; set; }
     public int? OperationalProjectId { get; set; }
     public string? ProjectNameText { get; set; }
+    public string? ProjectName { get; set; }
     public int? OwnerUserId { get; set; }
     public string? OwnerName { get; set; }
 
@@ -255,6 +256,7 @@ public class QuoteListItemResponse
     public bool CustomerArchived { get; set; }
     public int? OperationalProjectId { get; set; }
     public string? ProjectNameText { get; set; }
+    public string? ProjectName { get; set; }
     public int? OwnerUserId { get; set; }
     public string? OwnerName { get; set; }
     public int? ApprovalApproverUserId { get; set; }

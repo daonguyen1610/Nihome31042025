@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -105,6 +107,29 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
             new { operationalProjectId = deal.ProjectId, rowVersion = quote.Version });
         linked.GetProperty("version").GetInt32().Should().Be(1);
         linked.GetProperty("status").GetString().Should().Be("Approved");
+        linked.GetProperty("projectName").GetString().Should().NotBeNullOrWhiteSpace();
+
+        // Finance reads the quote only once a review package quotes it (FR-070).
+        await LoginAsync("ACCOUNTANT");
+        (await Client.GetAsync($"/api/quotes/{quote.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await LoginAsync("SUPER_ADMIN");
+        var (financeGroupId, accountantId) = await WithDbAsync(async db => (
+            await db.RoleGroups.Where(group => group.Code == RoleGroupCodes.Finance).Select(group => group.Id).SingleAsync(),
+            await PendingApprovalFixture.UserIdAsync(db, "ACCOUNTANT")));
+        await WriteAsync(HttpMethod.Post, "/api/work-packages", new
+        {
+            kind = "Project",
+            purpose = "FinanceCommercialReview",
+            name = "Rà soát thương mại báo giá tệp",
+            operationalProjectId = deal.ProjectId,
+            sourceQuoteId = quote.Id,
+            departmentRoleGroupId = financeGroupId,
+            leadUserId = accountantId,
+        });
+        await LoginAsync("ACCOUNTANT");
+        (await Client.GetAsync($"/api/quotes/{quote.Id}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.GetAsync($"/api/quotes/{quote.Id}/documents")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await LoginAsync("SUPER_ADMIN");
         (await SendAsync(HttpMethod.Post, link,
             new { operationalProjectId = deal.ProjectId, rowVersion = Version(linked) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 

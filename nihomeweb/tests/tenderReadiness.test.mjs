@@ -11,7 +11,13 @@ const { countOpenChecklistItems, getTenderReadiness } = await import(
   `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`
 );
 
-const item = (status, extra = {}) => ({ isRequired: true, status, ...extra });
+const item = (status, extra = {}) => ({
+  isRequired: true,
+  status,
+  ownerUserId: 1,
+  internalDeadline: "2026-12-20",
+  ...extra,
+});
 const doneItem = () =>
   item("Submitted", {
     verifiedAt: "2026-12-01",
@@ -50,6 +56,8 @@ test("the first unmet condition is the only active one, in the order the work ha
   const key = (t, plan, finance, estimate) =>
     activeKey(getTenderReadiness(t, plan, finance, estimate));
   assert.equal(key(tender(items), [], [], false), "finance");
+  assert.equal(key(tender([item("Preparing", { ownerUserId: null })]), [], [], false), "planning");
+  assert.equal(key(tender([]), [], [], false), "planning");
   assert.equal(key(tender(items), [pkg("Cancelled")], [], false), "finance");
   assert.equal(key(tender(items), [pkg("InProgress")], [], false), "planning");
   assert.equal(key(tender([item("Preparing")]), [pkg("Completed")], [], false), "dossier");

@@ -1711,24 +1711,20 @@ const AdminQuoteDetail = () => {
                         />
                       </FormField>
                     )}
-                    {!fileQuote && (
-                      <>
-                        <ReminderDaysField
-                          id="quote-expiry-reminder-days"
-                          labelClassName={FORM_FIELD_LABEL}
-                          value={form.expiryReminderDays ?? DEFAULT_REMINDER_DAYS}
-                          disabled={!editing}
-                          onChange={(days) => setForm({ ...form, expiryReminderDays: days })}
-                        />
-                        <FormField label={t("quotes.field.note")}>
-                          <Input
-                            value={form.note ?? ""}
-                            disabled={!editing}
-                            onChange={(e) => setForm({ ...form, note: e.target.value })}
-                          />
-                        </FormField>
-                      </>
-                    )}
+                    <ReminderDaysField
+                      id="quote-expiry-reminder-days"
+                      labelClassName={FORM_FIELD_LABEL}
+                      value={form.expiryReminderDays ?? DEFAULT_REMINDER_DAYS}
+                      disabled={!editing}
+                      onChange={(days) => setForm({ ...form, expiryReminderDays: days })}
+                    />
+                    <FormField label={t("quotes.field.note")}>
+                      <Input
+                        value={form.note ?? ""}
+                        disabled={!editing}
+                        onChange={(e) => setForm({ ...form, note: e.target.value })}
+                      />
+                    </FormField>
                   </div>
                 </section>
                 <div className="p-5">
@@ -2389,7 +2385,12 @@ const AdminQuoteDetail = () => {
                         total: currentApproval!.total,
                         name: nextApprover.approverName,
                       })
-                    : t(`quotes.decide.${workflow}Hint`, { code: quote.code })
+                    : t(
+                        fileQuote && workflow === "approve"
+                          ? "quotes.decide.fileApproveHint"
+                          : `quotes.decide.${workflow}Hint`,
+                        { code: quote.code },
+                      )
                 : t(
                     workflow === "submit"
                       ? "quotes.approval.chainHint"

@@ -1966,6 +1966,8 @@ public sealed partial class DepartmentWorkPackageService(
                 rights.ManagesDepartment && item.DepartmentRoleGroupId == callerGroupId ||
                 (item.Kind == WorkPackageKind.Internal && item.CreatedByUserId == callerUserId &&
                     item.LeadUserId == callerUserId) ||
+                item.Purpose == WorkPackagePurpose.FinanceCommercialReview &&
+                    item.SourceQuote is { OpportunityId: null } quote && quote.OwnerUserId == callerUserId ||
                 item.OperationalProject?.ProjectManagerUserId == callerUserId ||
                 item.SourceOpportunity?.OwnerUserId == callerUserId ||
                 item.SourceTender != null &&

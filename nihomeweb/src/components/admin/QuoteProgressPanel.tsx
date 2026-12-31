@@ -84,7 +84,13 @@ export function QuoteProgressPanel({
           ? t(fileQuote ? "quotes.progress.fileContract" : "quotes.progress.doneWithContract", {
               number: contractNumber,
             })
-          : t(fileQuote ? "quotes.progress.fileApproved" : "quotes.progress.done")
+          : t(
+              !fileQuote
+                ? "quotes.progress.done"
+                : hasProject
+                  ? "quotes.progress.fileApproved"
+                  : "quotes.progress.fileApprovedNoProject",
+            )
         : t("quotes.progress.stopped", { status: t(quoteStatusLabelKey(props.status)) });
 
   const hasList = progress.kind !== "stopped";

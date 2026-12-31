@@ -28,6 +28,7 @@ import {
   ChevronDown,
   ClipboardList,
   Clock,
+  Pencil,
   FileSpreadsheet,
   History,
   Library,
@@ -374,6 +375,16 @@ const InfoTab = ({
           </div>
         ))}
       </dl>
+      {editable && (
+        <div className="p-5">
+          <Button variant="outline" asChild>
+            <Link to={`/admin/tenders?edit=${tender.id}`}>
+              <Pencil className="mr-1.5 h-4 w-4" />
+              {t("tenders.detail.editInfo")}
+            </Link>
+          </Button>
+        </div>
+      )}
       <div className="grid gap-3 p-5 sm:grid-cols-2 sm:items-end">
         <FieldScope className="space-y-1">
           <Label>{t("tenders.field.preparer")}</Label>
@@ -833,6 +844,9 @@ const ChecklistTab = ({
         tender.checklistItems.some(
           (item) => item.isRequired && (item.ownerUserId == null || item.internalDeadline == null),
         ) && <p className="text-sm text-muted-foreground">{t("tenders.plan.assignRequired")}</p>}
+      {canManage && !isTerminal && (
+        <p className="text-xs text-muted-foreground">{t("tenders.plan.assigneeHint")}</p>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-base font-semibold text-foreground">
@@ -2554,19 +2568,23 @@ const AdminTenderDetail = () => {
   const [markWonOpen, setMarkWonOpen] = useState(false);
   const [markLostOpen, setMarkLostOpen] = useState(false);
 
-  const fetchTender = useCallback(async () => {
-    if (!Number.isFinite(tenderId)) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await adminApi.getTender(tenderId);
-      setTender(data);
-    } catch (err) {
-      setError(uiError(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [tenderId, uiError, setTender]);
+  // silent keeps the page mounted, so typed notes and open forms survive a reload.
+  const fetchTender = useCallback(
+    async (silent = false) => {
+      if (!Number.isFinite(tenderId)) return;
+      if (!silent) setLoading(true);
+      setError(null);
+      try {
+        const { data } = await adminApi.getTender(tenderId);
+        setTender(data);
+      } catch (err) {
+        if (!silent) setError(uiError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [tenderId, uiError, setTender],
+  );
 
   const fetchTimeline = useCallback(async () => {
     if (!Number.isFinite(tenderId)) return;
@@ -2683,7 +2701,7 @@ const AdminTenderDetail = () => {
         return true;
       } catch (err) {
         toast({ title: t("common.error"), description: uiError(err), variant: "destructive" });
-        if (isAxiosError(err) && err.response?.status === 409) await fetchTender();
+        if (isAxiosError(err) && err.response?.status === 409) await fetchTender(true);
         return false;
       }
     });

@@ -64,7 +64,7 @@ public class QuotesController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
+        var canSeeAll = await CanReadAnyOwnerAsync(userId.Value, id, ct);
         var found = await svc.GetAsync(id, userId.Value, canSeeAll, ct);
         if (found is null) return NotFound();
         CrmConcurrency.SetResponseEntityTag(Response, found.RowVersion);
@@ -77,7 +77,7 @@ public class QuotesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
+        var canSeeAll = await CanReadAnyOwnerAsync(userId.Value, id, ct);
         var found = await svc.GetProjectBoqAsync(id, userId.Value, canSeeAll, ct);
         return found is null ? NotFound() : Ok(found);
     }
@@ -88,7 +88,7 @@ public class QuotesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
+        var canSeeAll = await CanReadAnyOwnerAsync(userId.Value, id, ct);
         var found = await svc.GetVersionsAsync(id, userId.Value, canSeeAll, ct);
         return found is null ? NotFound() : Ok(found);
     }
@@ -100,7 +100,7 @@ public class QuotesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
+        var canSeeAll = await CanReadAnyOwnerAsync(userId.Value, id, ct);
         try
         {
             var workbook = await svc.ExportSpreadsheetAsync(id, userId.Value, canSeeAll, lang, ct);
@@ -121,7 +121,7 @@ public class QuotesController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
+        var canSeeAll = await CanReadAnyOwnerAsync(userId.Value, id, ct);
         var documents = await documentSvc.ListAsync(id, userId.Value, canSeeAll, ct);
         return documents is null ? NotFound() : Ok(documents);
     }
@@ -133,7 +133,7 @@ public class QuotesController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
+        var canSeeAll = await CanReadAnyOwnerAsync(userId.Value, id, ct);
         var document = await documentSvc.GetContentAsync(id, documentId, userId.Value, canSeeAll, ct);
         return document is null
             ? NotFound()
@@ -588,6 +588,12 @@ public class QuotesController(
     /// </summary>
     private async Task<bool> MayReadAsync(int id, int userId, CancellationToken ct) =>
         await svc.GetAsync(id, userId, await permissions.HasAsync(userId, "crm.quotes.view.all", ct), ct) is not null;
+
+    // A Finance reviewer reads the quote of a review package (002 FR-070). Reads only.
+    private async Task<bool> CanReadAnyOwnerAsync(int userId, int quoteId, CancellationToken ct) =>
+        await permissions.HasAsync(userId, "crm.quotes.view.all", ct) ||
+        await permissions.HasAsync(userId, WorkPackageApprovalEmailService.FinanceReviewPermission, ct) &&
+        await svc.HasFinanceReviewPackageAsync(quoteId, ct);
 
     private async Task<ActionResult<QuoteResponse>> Workflow(
         int id,

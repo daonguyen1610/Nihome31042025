@@ -1329,11 +1329,13 @@ public class ContractService(
 
         RecordArchiving.EnsureActive(quote.ArchivedAt);
         if (quote.Method == QuoteMethod.File && !quote.OperationalProjectId.HasValue)
-            throw new ContractValidationException("QUOTE_LINK_PROJECT_INVALID", "QUOTE_LINK_PROJECT_INVALID");
+            throw new ContractValidationException("CONTRACT_QUOTE_NEEDS_PROJECT", "CONTRACT_QUOTE_NEEDS_PROJECT");
         if (quote.Method == QuoteMethod.File ? quote.Status != QuoteStatus.Approved : !ContractReadyQuoteStatuses.Contains(quote.Status))
         {
             throw new ContractValidationException(
-                $"Báo giá {quote.Code} chưa được duyệt. Chỉ gắn báo giá ở trạng thái Đã duyệt, Đã gửi khách hoặc Khách đã đồng ý vào hợp đồng.");
+                quote.Method == QuoteMethod.File
+                    ? $"Báo giá {quote.Code} chưa được duyệt. Chỉ gắn báo giá tệp ở trạng thái Đã duyệt vào hợp đồng."
+                    : $"Báo giá {quote.Code} chưa được duyệt. Chỉ gắn báo giá ở trạng thái Đã duyệt, Đã gửi khách hoặc Đã chốt vào hợp đồng.");
         }
         if (quote.Status != QuoteStatus.CustomerApproved
             && (!quote.ValidUntil.HasValue || quote.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct))))

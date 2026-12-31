@@ -18,6 +18,10 @@ namespace nihomebackend.Migrations
 
         private static readonly Rename[] Renames =
         [
+            new("quoteLink.fromContract.description", "en", "Only quotes of the same customer (and opportunity, if set) that are Approved, Sent to customer, or Customer approved are listed.", "Only quotes of the same customer (and opportunity, if set) that are Approved, Sent to customer, or Closed are listed. A file quote only needs to be Approved."),
+            new("quoteLink.fromContract.description", "ja", "同じ顧客（設定済みなら同じ商談）で、承認済み・顧客送付済み・顧客承認済みの見積のみ表示されます。", "同じ顧客（設定済みなら同じ商談）で、承認済み・顧客送付済み・成約の見積のみ表示されます。ファイル見積は承認済みのみで利用できます。"),
+            new("quoteLink.fromContract.description", "vi", "Chỉ hiện báo giá của cùng khách hàng (và cùng cơ hội nếu hợp đồng đã có) ở trạng thái Đã duyệt, Đã gửi khách hoặc Khách đã đồng ý.", "Chỉ hiện báo giá của cùng khách hàng (và cùng cơ hội nếu hợp đồng đã có) ở trạng thái Đã duyệt, Đã gửi khách hoặc Đã chốt. Báo giá tệp chỉ cần Đã duyệt."),
+            new("quoteLink.fromContract.description", "zh", "仅列出同一客户（及同一商机，如已设置）且状态为已批准、已发送客户或客户已同意的报价。", "仅列出同一客户（及同一商机，如已设置）且状态为已批准、已发送客户或已成交的报价。文件报价只需已批准。"),
             new("quotes.progress.done", "en", "The customer approved this quote. You can create a contract from it.", "The quote is closed."),
             new("quotes.progress.done", "ja", "顧客がこの見積を承認しました。この見積から契約を作成できます。", "見積は確定済みです。"),
             new("quotes.progress.done", "vi", "Khách đã duyệt báo giá. Có thể tạo hợp đồng từ báo giá này.", "Báo giá đã chốt."),

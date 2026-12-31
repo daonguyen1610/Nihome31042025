@@ -655,7 +655,7 @@ const AdminQuotes = () => {
                   cell: (r) => (
                     <>
                       <span className="block break-words font-semibold text-foreground">
-                        {r.opportunityName ?? "—"}
+                        {r.opportunityName ?? r.projectName ?? r.projectNameText ?? "—"}
                       </span>
                       <span className="mt-1 block break-words text-xs text-muted-foreground">
                         <Link
@@ -771,6 +771,7 @@ const AdminQuotes = () => {
               onClick={() => {
                 const file = !fileMode;
                 setFileMode(file);
+                setMainFile(null);
                 setCreateError(null);
                 void loadPicker({
                   customerId: createForm.customerId,
@@ -783,7 +784,7 @@ const AdminQuotes = () => {
             </Button>
             {fileMode && (
               <FieldScope className="min-w-0">
-                <Label htmlFor="quote-main-file">{t("quotes.documents.main")}</Label>
+                <Label htmlFor="quote-main-file">{t("quotes.documents.main")} *</Label>
                 <Input
                   id="quote-main-file"
                   type="file"
@@ -797,7 +798,7 @@ const AdminQuotes = () => {
               </FieldScope>
             )}
             <FieldScope className="min-w-0">
-              <Label>{t("quotes.field.customer")}</Label>
+              <Label>{t("quotes.field.customer")} *</Label>
               <SearchableSelect
                 required
                 data-testid="quote-create-customer"
@@ -862,7 +863,10 @@ const AdminQuotes = () => {
               </FieldScope>
             )}
             <FieldScope className="min-w-0">
-              <Label>{t("quotes.field.opportunity")}</Label>
+              <Label>
+                {t("quotes.field.opportunity")}
+                {!fileMode && " *"}
+              </Label>
               <SearchableSelect
                 required={!fileMode}
                 data-testid="quote-create-opportunity"

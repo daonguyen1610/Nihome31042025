@@ -1092,7 +1092,7 @@ public class TenderService(
         var approver = await (await StageApproverCandidatesAsync(ruleKey, callerUserId, tender, ct))
             .FirstOrDefaultAsync(user => user.Id == request.ApproverUserId, ct)
             ?? throw new TenderOperationException(
-                "Người duyệt phải đang hoạt động, thuộc vai trò duyệt của bước này, có quyền xem gói thầu, và khác người gửi, người phụ trách gói thầu.");
+                "Người duyệt phải đang hoạt động, thuộc vai trò duyệt của bước này, có quyền xem gói thầu, và khác người gửi, người tạo, người phụ trách gói thầu.");
         CrmConcurrency.Apply(db, tender, request.RowVersion);
         await approvalEmails.EnsureReachableAsync(approver.Id, ct);
         var now = DateTime.UtcNow;
@@ -1942,7 +1942,9 @@ public class TenderService(
             var deadline = tender.SubmissionDeadline is DateTime dueAt
                 ? DisplaySettings.LocalIn(dueAt, await DisplaySettings.ZoneAsync(db, ct))
                 : (DateTime?)null;
-            var body = $"Gói thầu: {tender.Name}. Deadline nộp: {deadline:dd/MM/yyyy HH:mm}.";
+            var body = deadline is null
+                ? $"Gói thầu: {tender.Name}. Chưa có hạn nộp."
+                : $"Gói thầu: {tender.Name}. Hạn nộp: {deadline:dd/MM/yyyy HH:mm}.";
             var linkUrl = $"/admin/tenders/{tender.Id}";
             await notifications.CreateAsync(tender.PreparerUserId.Value, "crm.tenders.assigned", title, body, linkUrl);
         }

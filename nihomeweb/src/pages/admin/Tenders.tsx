@@ -295,6 +295,20 @@ const AdminTenders = () => {
     setDialogOpen(true);
   };
 
+  const openEditRef = useRef<(id: number) => Promise<void>>();
+  const editId = Number(searchParams.get("edit"));
+  useEffect(() => {
+    if (!(editId > 0)) return;
+    void openEditRef.current?.(editId);
+    setSearchParams(
+      (params) => {
+        params.delete("edit");
+        return params;
+      },
+      { replace: true },
+    );
+  }, [editId, setSearchParams]);
+
   const openEdit = async (id: number) => {
     setSaving(true);
     try {
@@ -326,6 +340,7 @@ const AdminTenders = () => {
       setSaving(false);
     }
   };
+  openEditRef.current = openEdit;
 
   const validateForm = useCallback((): TenderFieldErrors => {
     const errors: TenderFieldErrors = {};

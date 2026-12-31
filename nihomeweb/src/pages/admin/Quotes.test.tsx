@@ -116,7 +116,7 @@ it("opens file upload first and submits a file without an opportunity or project
   expect(dialog.getByRole("heading", { name: "quotes.create.upload" })).toBeTruthy();
   await choosePickerOption("quote-create-customer", "Customer A");
   const file = new File(["quote"], "quote.pdf", { type: "application/pdf" });
-  await userEvent.upload(dialog.getByLabelText("quotes.documents.main"), file);
+  await userEvent.upload(dialog.getByLabelText("quotes.documents.main *"), file);
   await userEvent.type(dialog.getByLabelText("quotes.field.projectNameText"), "Workshop");
   await userEvent.click(dialog.getByTestId("quote-create-save"));
   await waitFor(() =>

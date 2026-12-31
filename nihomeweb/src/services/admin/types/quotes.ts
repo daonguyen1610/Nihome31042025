@@ -114,6 +114,7 @@ export interface QuoteResponse extends RecordArchiveFields {
   code: string;
   opportunityId: number | null;
   projectNameText?: string | null;
+  projectName?: string | null;
   operationalProjectId?: number | null;
   opportunityName?: string;
   customerId?: number;
@@ -197,6 +198,8 @@ export interface QuoteDocumentResponse {
 }
 
 export interface QuoteListItemResponse extends RecordArchiveFields {
+  projectName?: string | null;
+  projectNameText?: string | null;
   operationalProjectId?: number | null;
   id: number;
   code: string;

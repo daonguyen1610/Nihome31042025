@@ -31,6 +31,9 @@ public interface IQuoteService
         Func<int, int?, Task<bool>> canOpenOpportunity, string? customerSearch, CancellationToken ct,
         QuoteMethod? method = null, IProjectAccessService? projectAccess = null,
         bool canViewOpportunities = false, bool canSeeAllOpportunities = false);
+    /// <summary>A live Finance review package quotes this quote.</summary>
+    Task<bool> HasFinanceReviewPackageAsync(int quoteId, CancellationToken ct = default);
+
     Task<QuoteProjectBoqLookupResponse?> GetProjectBoqAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 
     Task<QuoteResponse> CreateAsync(
