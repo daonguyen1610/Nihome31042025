@@ -58,6 +58,15 @@ namespace nihomebackend.Migrations
             new("tenders.plan.assignDepartment", "ja", "部門に割り当て", "部門に作業を割り当てる"),
             new("tenders.plan.assignDepartment", "vi", "Giao hồ sơ cho phòng ban", "Giao việc cho phòng ban"),
             new("tenders.plan.assignDepartment", "zh", "分配部门", "向部门分配工作"),
+            new("tenders.detail.checklist.header.deadline", "vi", "Deadline nội bộ", "Hạn nội bộ"),
+            new("tenders.detail.checklist.setDeadline", "vi", "Đặt deadline nội bộ", "Đặt hạn nội bộ"),
+            new("tenders.detail.checklist.clearDeadline", "vi", "Bỏ deadline", "Bỏ hạn"),
+            new("tenders.next.dossier.action", "vi", "Mở checklist", "Mở kế hoạch đấu thầu"),
+            new("tenders.detail.checklist.deadlinePast", "vi", "Deadline nội bộ không được trước ngày hiện tại.", "Hạn nội bộ không được trước ngày hiện tại."),
+            new("tenders.detail.checklist.deadlineAfterSubmission", "vi", "Deadline nội bộ không được sau deadline nộp thầu.", "Hạn nội bộ không được sau hạn nộp thầu."),
+            new("tenders.form.deadlineRequired", "vi", "Deadline nộp phải là ngày trong tương lai.", "Hạn nộp phải là ngày trong tương lai."),
+            new("tenders.form.invitationReceivedBeforeDeadline", "vi", "Ngày nhận hồ sơ mời thầu phải trước deadline nộp thầu.", "Ngày nhận hồ sơ mời thầu phải trước hạn nộp thầu."),
+            new("tenders.detail.alert.deadlineNear", "vi", "Deadline nộp còn {days} ngày và checklist chưa hoàn tất ({percent}%). Ưu tiên hoàn thiện hồ sơ.", "Hạn nộp còn {days} ngày và kế hoạch đấu thầu chưa hoàn tất ({percent}%). Ưu tiên hoàn thiện hồ sơ."),
         ];
 
         protected override void Up(MigrationBuilder migrationBuilder)

@@ -382,7 +382,7 @@ const InfoTab = ({
             onChange={setPreparer}
             disabled={!editable || saving}
             options={[
-              { value: "none", label: t("tenders.detail.checklist.clearOwner") },
+              { value: "none", label: t("tenders.detail.checklist.noOwner") },
               ...withCurrentPerson(personOptions, tender.preparerUserId, tender.preparerName),
             ]}
           />
@@ -1004,7 +1004,7 @@ const ChecklistTab = ({
                           options={[
                             {
                               value: "unassigned",
-                              label: t("tenders.detail.checklist.clearOwner"),
+                              label: t("tenders.detail.checklist.noOwner"),
                             },
                             ...assignees.map((person) => personOption(person, t)),
                           ]}
@@ -1163,6 +1163,9 @@ const ChecklistTab = ({
                       )}
                     </Badge>
                     <ArchivedBadge archived={item.capabilityDocumentArchived} />
+                    <div className="mt-2 text-xs text-muted-foreground" aria-hidden="true">
+                      {t("tenders.detail.checklist.header.owner")}
+                    </div>
                     {canEdit(item) && assignees ? (
                       <SearchableSelect
                         value={item.ownerUserId == null ? "unassigned" : String(item.ownerUserId)}
@@ -1171,7 +1174,7 @@ const ChecklistTab = ({
                         ariaLabel={t("tenders.detail.checklist.assign")}
                         data-testid={`tender-checklist-owner-${item.templateCode ?? item.id}-mobile`}
                         options={[
-                          { value: "unassigned", label: t("tenders.detail.checklist.clearOwner") },
+                          { value: "unassigned", label: t("tenders.detail.checklist.noOwner") },
                           ...assignees.map((person) => personOption(person, t)),
                         ]}
                       />
@@ -1214,7 +1217,11 @@ const ChecklistTab = ({
                   </Badge>
                 </div>
                 {rowDetails(item)}
-                <div className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="mt-2 grid min-w-0 grid-cols-2 gap-2 text-xs text-muted-foreground">
+                  <span aria-hidden="true">{t("tenders.detail.checklist.header.status")}</span>
+                  <span aria-hidden="true">{t("tenders.detail.checklist.header.deadline")}</span>
+                </div>
+                <div className="mt-1 grid min-w-0 grid-cols-2 gap-2">
                   <Select
                     value={item.status}
                     disabled={!canProgress(item) || savingId === item.id}
