@@ -17,6 +17,8 @@ export interface JumpNavEntry {
   label: string;
   groupLabel?: string;
   icon: LucideIcon;
+  /** Further addresses of the same page, so the breadcrumb can name it there too. */
+  also?: string[];
 }
 
 /**

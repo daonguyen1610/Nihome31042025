@@ -133,8 +133,11 @@ function matchesNavRoute(to: string, pathname: string, search: string, end = fal
   );
 }
 
-const matchesNavItem = (item: NavItem, pathname: string, search: string) =>
-  [item.to, ...(item.also ?? [])].some((to) => matchesNavRoute(to, pathname, search, item.end));
+const matchesNavItem = (
+  item: Pick<NavItem, "to" | "also" | "end">,
+  pathname: string,
+  search: string,
+) => [item.to, ...(item.also ?? [])].some((to) => matchesNavRoute(to, pathname, search, item.end));
 
 /** Distinct jewel-toned icon colors for each module group on the deep navy sidebar. */
 const GROUP_ICON_COLOR: Record<string, string> = {
@@ -925,7 +928,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
     for (const g of groups) {
       for (const it of g.items) {
-        all.push({ to: it.to, label: it.label, groupLabel: g.label, icon: it.icon });
+        all.push({ to: it.to, also: it.also, label: it.label, groupLabel: g.label, icon: it.icon });
       }
     }
     return all;

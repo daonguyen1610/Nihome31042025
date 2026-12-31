@@ -17,6 +17,10 @@ test("legacy rates and BOQ links open the Rates tab and keep the quote return pa
 
   await page.goto("/admin/material-rates");
   await expect(page.getByTestId("material-rates-page")).toBeVisible();
+  // The tab has no menu entry of its own; the breadcrumb still names Quotes.
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(
+    /Báo giá|Quotes|报价|見積/,
+  );
 
   const returnTo = "/admin/quotes?create=1&opportunityId=7";
   await page.goto(`/admin/material-rates/investment?returnTo=${encodeURIComponent(returnTo)}`);
