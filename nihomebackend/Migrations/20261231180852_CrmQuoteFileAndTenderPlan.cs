@@ -159,9 +159,9 @@ namespace nihomebackend.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""
-                IF EXISTS (SELECT 1 FROM [quotes] WHERE [OpportunityId] IS NULL OR [Method] = 2)
-                    OR EXISTS (SELECT 1 FROM [tenders] WHERE [SubmissionDeadline] IS NULL)
-                    THROW 51000, 'Cannot downgrade CRM quote and tender schema while file quotes, quotes without opportunities, or tenders without deadlines exist.', 1;
+                IF EXISTS (SELECT 1 FROM [quotes] WHERE [OpportunityId] IS NULL OR [Method] = N'File')
+                    OR EXISTS (SELECT 1 FROM [tenders] WHERE [SubmissionDeadline] IS NULL OR [InvitationReceivedByUserId] IS NULL)
+                    THROW 51000, 'Cannot downgrade CRM quote and tender schema while file quotes, quotes without opportunities, or tenders without a deadline or receiver exist.', 1;
                 """);
 
             migrationBuilder.DropForeignKey(

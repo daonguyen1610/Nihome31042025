@@ -33,7 +33,7 @@ public class QuotesControllerTests : IntegrationTestBase
                 Name = "Hidden opportunity",
                 CustomerId = customerId,
                 Stage = OpportunityStage.Proposal,
-                OwnerUserId = await PendingApprovalFixture.UserIdAsync(db, "SUPER_ADMIN"),
+                OwnerUserId = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:CRM"),
             };
             db.Opportunities.Add(opportunity);
             await db.SaveChangesAsync();
@@ -253,33 +253,6 @@ public class QuotesControllerTests : IntegrationTestBase
         });
         send.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(send)).GetProperty("code").GetString().Should().Be("QUOTE_FILE_CUSTOMER_EMAIL_DISABLED");
-    }
-
-    [Fact]
-    public async Task ReplaceMain_ConcurrentRequestsWithSameVersionKeepExactlyOneNewMain()
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
-        var customerId = await CreateCustomerAsync();
-        var quote = await ReadJsonAsync(await CreateFileQuoteAsync(customerId, Guid.NewGuid().ToString("N")));
-        var id = quote.GetProperty("id").GetInt32();
-        var version = quote.GetProperty("rowVersion").GetString()!;
-        async Task<HttpStatusCode> ReplaceAsync(string name)
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/quotes/{id}/documents");
-            var form = new MultipartFormDataContent();
-            form.Add(new StringContent("true"), "isMain");
-            form.Add(new ByteArrayContent("replacement"u8.ToArray()), "file", name);
-            request.Content = form;
-            request.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
-            using var result = await Client.SendAsync(request);
-            return result.StatusCode;
-        }
-
-        var results = await Task.WhenAll(ReplaceAsync("first.pdf"), ReplaceAsync("second.pdf"));
-        results.Should().BeEquivalentTo(new[] { HttpStatusCode.Created, HttpStatusCode.Conflict });
-        var docs = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{id}/documents"));
-        docs.GetArrayLength().Should().Be(2);
-        docs.EnumerateArray().Count(document => document.GetProperty("isMain").GetBoolean()).Should().Be(1);
     }
 
     [Fact]

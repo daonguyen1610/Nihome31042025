@@ -118,23 +118,7 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
                     item.VerifiedByUserId = verifierUserId;
                 }
             }
-            await db.SaveChangesAsync();
-        });
-
-        var missingPlan = await SubmitTenderAsync(tenderId);
-        missingPlan.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        // M-03: the tender already handed plan packages to the departments; none is finished yet.
-        (await missingPlan.Content.ReadAsStringAsync()).Should().Contain("nhóm việc kế hoạch chưa hoàn thành");
-        (await WithDbAsync(db => db.Tenders.AsNoTracking().SingleAsync(item => item.Id == tenderId)))
-            .Status.Should().Be(TenderStatus.Preparing);
-
-        await WithDbAsync(async db =>
-        {
             var group = await db.RoleGroups.OrderBy(item => item.Id).FirstAsync();
-            var user = await db.Users.OrderBy(item => item.Id).FirstAsync();
-            foreach (var planned in await db.DepartmentWorkPackages
-                .Where(item => item.SourceTenderId == tenderId && item.Purpose == WorkPackagePurpose.TenderPlanning).ToListAsync())
-                planned.Status = WorkPackageStatus.Completed;
             db.DepartmentWorkPackages.Add(new DepartmentWorkPackage
             {
                 Code = UniqueSlug("WP-TENDER").ToUpperInvariant(),
@@ -144,11 +128,26 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
                 OperationalProjectId = tenderProjectId,
                 SourceTenderId = tenderId,
                 DepartmentRoleGroupId = group.Id,
-                LeadUserId = user.Id,
-                Status = WorkPackageStatus.Completed,
-                CreatedByUserId = user.Id,
-                UpdatedByUserId = user.Id,
+                LeadUserId = preparerUserId,
+                Status = WorkPackageStatus.Active,
+                CreatedByUserId = preparerUserId,
+                UpdatedByUserId = preparerUserId,
             });
+            await db.SaveChangesAsync();
+        });
+
+        var missingPlan = await SubmitTenderAsync(tenderId);
+        missingPlan.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // M-03: a plan package handed to a department blocks submission until it is finished.
+        (await missingPlan.Content.ReadAsStringAsync()).Should().Contain("nhóm việc kế hoạch chưa hoàn thành");
+        (await WithDbAsync(db => db.Tenders.AsNoTracking().SingleAsync(item => item.Id == tenderId)))
+            .Status.Should().Be(TenderStatus.Preparing);
+
+        await WithDbAsync(async db =>
+        {
+            foreach (var planned in await db.DepartmentWorkPackages
+                .Where(item => item.SourceTenderId == tenderId).ToListAsync())
+                planned.Status = WorkPackageStatus.Completed;
             await db.SaveChangesAsync();
         });
 

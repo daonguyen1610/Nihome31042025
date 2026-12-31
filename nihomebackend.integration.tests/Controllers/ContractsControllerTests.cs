@@ -3589,11 +3589,12 @@ public class ContractsControllerTests : IntegrationTestBase
 
     [Theory]
     [InlineData(false, false, false, QuoteStatus.Approved)]
+    [InlineData(false, false, false, QuoteStatus.Approved, true)]
     [InlineData(false, true, false, QuoteStatus.Expired)]
     [InlineData(false, false, true, QuoteStatus.CustomerApproved)]
     [InlineData(true, false, false, QuoteStatus.Approved)]
     public async Task LosingLastSignedContractUpdatesStandaloneFileQuote(
-        bool delete, bool expired, bool otherSigned, QuoteStatus expected)
+        bool delete, bool expired, bool otherSigned, QuoteStatus expected, bool ordinaryCancel = false)
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         var (contractId, quoteId) = await WithDbAsync(async db =>
@@ -3616,6 +3617,7 @@ public class ContractsControllerTests : IntegrationTestBase
                 Customer = customer,
                 Quote = quote,
                 Direction = ContractDirection.Upstream,
+                Type = ContractType.DesignAndBuild,
                 Status = ContractStatus.Signed,
                 SignedDate = DateTime.UtcNow.Date,
                 OwnerUserId = owner,
@@ -3632,6 +3634,12 @@ public class ContractsControllerTests : IntegrationTestBase
             impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
                 item.GetProperty("key").GetString() == "contract.quoteReopens");
             var result = await ConfirmDeleteAsync(contractId, impact);
+            result.IsSuccessStatusCode.Should().BeTrue(await result.Content.ReadAsStringAsync());
+        }
+        else if (ordinaryCancel)
+        {
+            var result = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition",
+                new { newStatus = "Cancelled" });
             result.IsSuccessStatusCode.Should().BeTrue(await result.Content.ReadAsStringAsync());
         }
         else

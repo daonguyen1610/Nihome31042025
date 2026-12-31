@@ -1478,13 +1478,22 @@ public class ContractService(
         var releasedBoqs = new List<ProjectBoqRevision>();
         if (newStatus == ContractStatus.Cancelled)
         {
-            AddCancellationNote(entity, CleanCancelReason(reason, required: false), DateTime.UtcNow);
+            var cancelReason = CleanCancelReason(reason, required: false);
+            // FR-045: the ordinary cancel of a signed contract reopens its quote too.
+            await closureInvariant.ReopenQuoteWithoutContractAsync(entity,
+                string.IsNullOrEmpty(cancelReason)
+                    ? $"Hợp đồng {entity.ContractNumber} đã huỷ."
+                    : $"Hợp đồng {entity.ContractNumber}: {cancelReason}",
+                callerUserId, DateTime.UtcNow, ct);
+            AddCancellationNote(entity, cancelReason, DateTime.UtcNow);
             releasedBoqs = await ReleaseContractBoqAsync(entity, ct);
         }
         entity.Status = newStatus;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        // A cancel may reopen an archived quote, as the signed-contract cancel does.
+        using (newStatus == ContractStatus.Cancelled ? db.AllowArchivedChanges() : null)
+            await CrmConcurrency.SaveChangesAsync(db, ct);
 
         // M-04: the project dates follow the signed sale contracts, also after a cancel.
         if (entity.Direction == ContractDirection.Upstream)

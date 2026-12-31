@@ -883,6 +883,8 @@ public class TenderService(
 
         foreach (var item in items)
             await EnsureChecklistWriteAsync(item, callerUserId, progressOnly: true, ct);
+        // A locked checklist says so before it judges the chosen file.
+        EnsureChecklistGate(tender, items.Any(item => item.IsRequired));
 
         var docs = await db.CapabilityDocuments
             .Where(d => docIds.Contains(d.Id) && d.ArchivedAt == null)

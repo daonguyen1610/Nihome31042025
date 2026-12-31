@@ -664,6 +664,7 @@ public class TendersControllerTests : IntegrationTestBase
             var groupId = await db.Users.Where(item => item.Id == leadId).Select(item => item.DepartmentRoleGroupId).SingleAsync();
             return (Lead: leadId, Group: groupId);
         });
+        Client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
         var manual = await Client.PostAsJsonAsync("/api/work-packages", new
         {
             kind = "Project",
@@ -822,7 +823,8 @@ public class TendersControllerTests : IntegrationTestBase
         foreach (var attempt in attempts)
         {
             using var response = await SendChecklistAsync(attempt.Method, attempt.Url, attempt.Content);
-            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict, "{0} {1} is locked at Gate 2, body {2}",
+                attempt.Method, attempt.Url, await response.Content.ReadAsStringAsync());
             (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("TENDER_GATE_TWO_CHECKLIST_LOCKED");
         }
         (await WithDbAsync(db => db.TenderChecklistEvidence.CountAsync(item => item.ChecklistItemId == itemId))).Should().Be(before);
@@ -1398,8 +1400,11 @@ public class TendersControllerTests : IntegrationTestBase
         {
             Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf") },
         }, "file", "boq-supplement.pdf");
+        // Someone else uploads, so the head's confirmation is independent.
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         var uploaded = await UploadChecklistAsync($"/api/tenders/{tenderId}/checklist/{boqItemId}/upload", upload);
         uploaded.StatusCode.Should().Be(HttpStatusCode.OK, await uploaded.Content.ReadAsStringAsync());
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var verified = await PatchChecklistAsync($"/api/tenders/{tenderId}/checklist/{boqItemId}",
             new { status = "Submitted" });
         verified.StatusCode.Should().Be(HttpStatusCode.OK, await verified.Content.ReadAsStringAsync());

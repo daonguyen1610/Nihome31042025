@@ -107,11 +107,7 @@ public class TenderServiceTests : IDisposable
         OperationalProjectId = _projectId,
         OpeningDate = DateTime.UtcNow.AddDays(7),
         InvitationReceivedAt = DateTime.UtcNow.AddDays(-1),
-        InvitationSource = "Cổng đấu thầu quốc gia",
-        InvitationReceivedByUserId = _userId,
         SubmissionDeadline = deadline ?? DateTime.UtcNow.AddDays(14),
-        PreparerUserId = _userId,
-        InfoSource = "Website",
         Note = "Ghi chú",
     };
 
@@ -313,7 +309,6 @@ public class TenderServiceTests : IDisposable
             Name = "Gói thầu số 1 - v2",
             OpeningDate = DateTime.UtcNow.AddDays(21),
             SubmissionDeadline = newDeadline,
-            PreparerUserId = _userId,
             InfoSource = "Referral",
             Note = "Updated note",
         }, _userId);
@@ -333,7 +328,6 @@ public class TenderServiceTests : IDisposable
         {
             Name = "   ",
             SubmissionDeadline = DateTime.UtcNow.AddDays(30),
-            PreparerUserId = _userId,
         }, _userId));
 
         var saved = await _db.Tenders.AsNoTracking().SingleAsync(tender => tender.Id == created.Id);
@@ -726,9 +720,6 @@ public class TenderServiceTests : IDisposable
             CustomerId = _customerId,
             OperationalProjectId = _projectId,
             InvitationReceivedAt = DateTime.UtcNow.AddDays(-1),
-            InvitationSource = "Email khách hàng",
-            InvitationReceivedByUserId = _userId,
-            PreparerUserId = _userId,
             SubmissionDeadline = deadline,
         }, _userId);
 

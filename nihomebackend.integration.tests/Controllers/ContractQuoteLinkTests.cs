@@ -129,6 +129,9 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
         await LoginAsync("ACCOUNTANT");
         (await Client.GetAsync($"/api/quotes/{quote.Id}")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await Client.GetAsync($"/api/quotes/{quote.Id}/documents")).StatusCode.Should().Be(HttpStatusCode.OK);
+        // The grant opens the quote under review, not every quote of the project.
+        var projectPage = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{deal.ProjectId}"));
+        projectPage.GetProperty("quotes").GetArrayLength().Should().Be(0);
         await LoginAsync("SUPER_ADMIN");
         (await SendAsync(HttpMethod.Post, link,
             new { operationalProjectId = deal.ProjectId, rowVersion = Version(linked) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);

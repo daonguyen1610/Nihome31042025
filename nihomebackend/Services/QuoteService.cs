@@ -2348,7 +2348,8 @@ public class QuoteService(
     {
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         if (!quote.ValidUntil.HasValue || quote.ValidUntil < today)
-            throw new QuoteOperationException("Hãy nhập hạn hiệu lực còn hạn trước khi gửi duyệt.");
+            throw new QuoteOperationException("Hãy nhập hạn hiệu lực còn hạn trước khi gửi duyệt.",
+                "QUOTE_VALIDITY_REQUIRED", new Dictionary<string, object> { ["field"] = "validUntil" });
         if (quote.Method == QuoteMethod.File)
         {
             var mainFiles = await db.QuoteDocuments.AsNoTracking()
@@ -2369,16 +2370,19 @@ public class QuoteService(
                 throw FileQuoteError("QUOTE_FILE_MAIN_UPDATE_REQUIRED", "file");
         }
         if (quote.Subtotal <= 0 || quote.GrandTotal <= 0)
-            throw new QuoteOperationException("Báo giá phải có tổng > 0.");
+            throw new QuoteOperationException("Báo giá phải có tổng > 0.",
+                "QUOTE_TOTAL_REQUIRED", new Dictionary<string, object> { ["field"] = "subtotal" });
 
         await EnsureProjectBoqCurrentAsync(db, quote, ct);
         if (quote.Method == QuoteMethod.Boq && !await db.QuoteItems.AnyAsync(item => item.QuoteId == quote.Id, ct))
             throw new QuoteOperationException("Báo giá BOQ phải có ít nhất 1 dòng hạng mục.");
         if (quote.Type is null)
-            throw new QuoteOperationException("Chọn loại báo giá trước khi gửi duyệt.");
+            throw new QuoteOperationException("Chọn loại báo giá trước khi gửi duyệt.",
+                "QUOTE_TYPE_REQUIRED", new Dictionary<string, object> { ["field"] = "type" });
         EnsureQuoteType(quote.Type);
         if (quote.ExpectedCost is not >= 0m)
-            throw new QuoteOperationException("Nhập chi phí dự kiến (từ 0 trở lên) trước khi gửi duyệt.");
+            throw new QuoteOperationException("Nhập chi phí dự kiến (từ 0 trở lên) trước khi gửi duyệt.",
+                "QUOTE_EXPECTED_COST_REQUIRED", new Dictionary<string, object> { ["field"] = "expectedCost" });
         var threshold = await SiteSettingsService.GetQuoteMinMarginPercentAsync(db, ct);
         var margin = ExpectedMarginPercent(quote.Subtotal, quote.DiscountPercent, quote.ExpectedCost);
         if (threshold is { } minimum && margin is { } actual && actual < minimum)

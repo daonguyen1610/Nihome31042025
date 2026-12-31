@@ -196,7 +196,8 @@ public class OperationalProjectService(
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         var canReadOpportunities = permissions is not null &&
             await permissions.HasAsync(callerUserId, "crm.opportunities.view", ct);
-        var canReadQuotes = permissions is not null && await permissions.HasAsync(callerUserId, "crm.quotes.view", ct);
+        var canReadQuotes = permissions is not null &&
+            await QuoteListVisibility.CanListProjectQuotesAsync(permissions, callerUserId, ct);
         var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate, today,
             canReadContracts, canReadOpportunities, canReadQuotes);
         response.ContractCount = allContracts.Count;

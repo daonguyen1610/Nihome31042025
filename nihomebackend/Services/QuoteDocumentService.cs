@@ -84,6 +84,9 @@ public class QuoteDocumentService(
                 if (previousMain is not null)
                 {
                     previousMain.IsMain = false;
+                    // The quote goes in this save too, so a stale version is refused before anything is written.
+                    quote.UpdatedAt = now;
+                    quote.UpdatedByUserId = callerUserId;
                     await CrmConcurrency.SaveChangesAsync(db, ct);
                 }
             }

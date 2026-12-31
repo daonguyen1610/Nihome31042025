@@ -16,29 +16,8 @@ public class CreateTenderRequest
 
     public DateTime? InvitationReceivedAt { get; set; }
 
-    [StringLength(120)]
-    public string? InvitationReference { get; set; }
-
-    [StringLength(200)]
-    public string? InvitationSource { get; set; }
-
-    public int? InvitationReceivedByUserId { get; set; }
-
-    [Url]
-    [StringLength(1000)]
-    public string? InvitationPortalUrl { get; set; }
-
     /// <summary>Submission deadline — must be strictly &gt; now on create.</summary>
     public DateTime? SubmissionDeadline { get; set; }
-
-    /// <summary>Days before the deadline to remind (0 = on the day). Omit to keep the current value.</summary>
-    [Range(0, ReminderDefaults.MaxDaysBefore)]
-    public int? DeadlineReminderDays { get; set; }
-
-    public int? PreparerUserId { get; set; }
-
-    [StringLength(200)]
-    public string? InfoSource { get; set; }
 
     [StringLength(4000)]
     public string? Note { get; set; }
