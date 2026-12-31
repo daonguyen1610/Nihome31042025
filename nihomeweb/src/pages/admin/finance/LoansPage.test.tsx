@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
+
+import { applyDisplaySettings } from "@/lib/displaySettings";
 
 import LoansPage from "./LoansPage";
 
 const permissions = vi.hoisted(() => ({ codes: [] as string[] }));
+const reverse = vi.hoisted(() => vi.fn(async () => ({})));
 const loan = {
   id: 4,
   number: "VAY-1",
@@ -29,7 +32,12 @@ const loan = {
   nextDueAmount: 0,
 };
 
-vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key, lang: "vi" }) }));
+vi.mock("@/lib/i18n", () => ({
+  useI18n: () => ({
+    t: (key: string, params?: { amount: string }) => (params ? `${key} ${params.amount}` : key),
+    lang: "vi",
+  }),
+}));
 vi.mock("@/components/layout/AdminLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -39,6 +47,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 }));
 vi.mock("@/services/admin/financeApi", () => ({
   loansApi: {
+    reverse,
     list: async () => ({
       data: { items: [loan], outstandingVnd: 500, dueSoonVnd: 0, overdueVnd: 50 },
     }),
@@ -80,11 +89,12 @@ vi.mock("@/services/admin/financeApi", () => ({
 afterEach(() => {
   cleanup();
   permissions.codes = [];
+  applyDisplaySettings({});
 });
 
-const show = () =>
+const show = (client = new QueryClient()) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/admin/finance/loans"]}>
         <LoansPage />
       </MemoryRouter>
@@ -94,12 +104,51 @@ const show = () =>
 const openLoan = async () => fireEvent.click(await screen.findByRole("button", { name: /VAY-1/ }));
 
 it("gives a viewer the figures and no write action", async () => {
+  applyDisplaySettings({ currency: "USD" });
   show();
 
+  expect(await screen.findByText("500 ₫")).toBeTruthy();
   await openLoan();
 
   expect(await screen.findByText("KU-1")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /loans.(create|repay|reverse|settle)/ })).toBeNull();
+});
+
+it("previews the full excess and reverses using the version shown when opened", async () => {
+  permissions.codes = ["finance.corrections.reverse"];
+  const client = new QueryClient();
+  show(client);
+  await openLoan();
+  await screen.findByText("KU-1");
+
+  const key = ["loan", loan.id];
+  const original = client.getQueryData<{ loan: typeof loan; rowVersion: string }>(key)!;
+  act(() =>
+    client.setQueryData(key, {
+      ...original,
+      loan: { ...loan, amount: 400, available: 0 },
+    }),
+  );
+  await waitFor(() => expect(screen.getByText("400 VND")).toBeTruthy());
+  fireEvent.click(screen.getByRole("button", { name: "loans.reverse" }));
+  expect(screen.getByText(/loans.reverseOutstanding 600 VND/).textContent).toContain("200 VND");
+
+  act(() =>
+    client.setQueryData(key, {
+      ...original,
+      loan: { ...loan, lender: "Updated lender" },
+      rowVersion: "new-version",
+    }),
+  );
+  await screen.findByRole("heading", { name: /Updated lender/ });
+  fireEvent.change(screen.getByLabelText(/loans.field.reason/), {
+    target: { value: "Correction" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "loans.reverse" }));
+  expect(reverse).toHaveBeenCalledWith(
+    3,
+    expect.objectContaining({ rowVersion: original.rowVersion }),
+  );
 });
 
 it("lets the reverser undo a repayment without the right to record one", async () => {

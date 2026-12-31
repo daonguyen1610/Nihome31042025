@@ -12,6 +12,8 @@ namespace NihomeBackend.Controllers;
 [Route("api/finance/loans")]
 [Route("api/v1/finance/loans")]
 [Authorize]
+// Every answer shows the records, so managing them also needs the right to see them.
+[RequirePermission("finance.loans", "view")]
 public sealed class LoansController(ILoanService service) : ControllerBase
 {
     [HttpGet]

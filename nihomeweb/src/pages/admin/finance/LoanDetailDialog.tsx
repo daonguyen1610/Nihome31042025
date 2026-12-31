@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type ReactNode } from "react";
+import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ListSkeleton, PageError } from "@/components/PageState";
@@ -152,7 +152,8 @@ export function LoanDetailDialog({
   const { toast } = useToast();
   const { has } = usePermissions();
   const queryClient = useQueryClient();
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [mode, setMode] = useState<(Mode & { detail: LoanDetail }) | null>(null);
+  const fileRowVersion = useRef<string>();
 
   const query = useQuery({
     queryKey: ["loan", loanId],
@@ -185,9 +186,11 @@ export function LoanDetailDialog({
   const upload = async (event: ChangeEvent<HTMLInputElement>, drawdownId?: number) => {
     const input = event.target;
     const file = input.files?.[0];
-    if (!file || !query.data) return;
+    const rowVersion = fileRowVersion.current ?? query.data?.rowVersion;
+    fileRowVersion.current = undefined;
+    if (!file || !rowVersion) return;
     try {
-      await loansApi.addFile(loanId, file, query.data.rowVersion, drawdownId);
+      await loansApi.addFile(loanId, file, rowVersion, drawdownId);
       await done("loans.fileAdded");
     } catch (failure) {
       fail(failure);
@@ -208,9 +211,13 @@ export function LoanDetailDialog({
   const active = loan?.status === "Active";
   const canManage = has(ADMIN_PERMS.financeLoansManage) && active;
   const canReverse = has(ADMIN_PERMS.financeCorrectionsReverse);
+  const openForm = (action: Mode) => {
+    if (detail) setMode({ ...action, detail });
+  };
 
   const renderForm = (current: LoanDetail, editing: Mode) => {
     const rowVersion = current.rowVersion;
+    const { currency } = current.loan;
     const back = () => setMode(null);
     const drawdown =
       "drawdownId" in editing
@@ -312,11 +319,13 @@ export function LoanDetailDialog({
           item.repayments.some((row) => row.id === editing.repaymentId),
         );
         const repayment = owner?.repayments.find((row) => row.id === editing.repaymentId);
-        const excess = (repayment?.principal ?? 0) - current.loan.available;
+        const projected = current.loan.outstanding + (repayment?.principal ?? 0);
+        const excess = Number((projected - current.loan.amount).toFixed(2));
         const notes = [
+          t("loans.reverseOutstanding", { amount: money(projected, currency) }),
           current.loan.status === "Settled" ? t("loans.reverseReopens") : "",
           current.loan.method === "CreditLine" && excess > 0
-            ? t("loans.reverseOverLimit").replace("{amount}", money(excess, currency))
+            ? t("loans.reverseOverLimit", { amount: money(excess, currency) })
             : "",
           t("loans.reverseNote"),
         ];
@@ -385,7 +394,7 @@ export function LoanDetailDialog({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setMode({ kind: "removeFile", fileId: file.id })}
+                onClick={() => openForm({ kind: "removeFile", fileId: file.id })}
               >
                 {t("loans.removeFile")}
               </Button>
@@ -399,6 +408,7 @@ export function LoanDetailDialog({
               type="file"
               className="sr-only"
               accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+              onClick={() => (fileRowVersion.current = current.rowVersion)}
               onChange={(event) => void upload(event, drawdownId ?? undefined)}
             />
           </label>
@@ -480,7 +490,7 @@ export function LoanDetailDialog({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setMode({ kind: "reverse", repaymentId: row.id })}
+                  onClick={() => openForm({ kind: "reverse", repaymentId: row.id })}
                 >
                   {t("loans.reverse")}
                 </Button>
@@ -493,28 +503,28 @@ export function LoanDetailDialog({
       {canManage && !item.cancelled && (
         <div className="flex flex-wrap gap-2">
           {item.outstanding > 0 || item.scheduledInterest > item.interestPaid ? (
-            <Button size="sm" onClick={() => setMode({ kind: "repay", drawdownId: item.id })}>
+            <Button size="sm" onClick={() => openForm({ kind: "repay", drawdownId: item.id })}>
               {t("loans.repay")}
             </Button>
           ) : null}
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setMode({ kind: "schedule", drawdownId: item.id })}
+            onClick={() => openForm({ kind: "schedule", drawdownId: item.id })}
           >
             {t("loans.editSchedule")}
           </Button>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setMode({ kind: "drawdown", drawdownId: item.id })}
+            onClick={() => openForm({ kind: "drawdown", drawdownId: item.id })}
           >
             {t("common.edit")}
           </Button>
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setMode({ kind: "cancelDrawdown", drawdownId: item.id })}
+            onClick={() => openForm({ kind: "cancelDrawdown", drawdownId: item.id })}
           >
             {t("loans.cancelDrawdown")}
           </Button>
@@ -534,12 +544,12 @@ export function LoanDetailDialog({
             {mode ? t(`loans.mode.${mode.kind}`) : (detail?.purpose ?? "")}
           </DialogDescription>
         </DialogHeader>
-        {query.isError ? (
+        {mode ? (
+          renderForm(mode.detail, mode)
+        ) : query.isError ? (
           <PageError message={uiError(query.error)} onRetry={() => void query.refetch()} />
         ) : !detail || !loan ? (
           <ListSkeleton rows={5} />
-        ) : mode ? (
-          renderForm(detail, mode)
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -584,17 +594,21 @@ export function LoanDetailDialog({
             {fileList(detail, null)}
             {canManage && (
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => setMode({ kind: "drawdown" })}>
+                <Button size="sm" onClick={() => openForm({ kind: "drawdown" })}>
                   {t("loans.addDrawdown")}
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setMode({ kind: "edit" })}>
+                <Button variant="outline" size="sm" onClick={() => openForm({ kind: "edit" })}>
                   {t("common.edit")}
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setMode({ kind: "settle" })}>
+                <Button variant="outline" size="sm" onClick={() => openForm({ kind: "settle" })}>
                   {t("loans.settle")}
                 </Button>
                 {detail.drawdowns.every((item) => item.cancelled) && (
-                  <Button variant="ghost" size="sm" onClick={() => setMode({ kind: "cancelLoan" })}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openForm({ kind: "cancelLoan" })}
+                  >
                     {t("loans.cancelLoan")}
                   </Button>
                 )}

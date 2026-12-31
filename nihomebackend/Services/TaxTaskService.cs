@@ -194,20 +194,20 @@ public sealed class TaxTaskService(AppDbContext db, IDepartmentWorkPackageServic
 
     private static UpsertDepartmentWorkTaskRequest ToWorkTask(
         UpsertTaxTaskRequest request, int groupId, string wbsCode, DateTime start, DateTime end) => new()
-    {
-        WbsCode = wbsCode,
-        Title = request.Title,
-        Description = request.Description,
-        AssigneeUserId = request.AssigneeUserId,
-        ApproverUserId = request.ApproverUserId,
-        DepartmentRoleGroupId = groupId,
-        PlannedStart = start,
-        PlannedEnd = end,
-        Priority = request.Priority,
-        PriorityReason = request.PriorityReason,
-        CcUserIds = request.CcUserIds,
-        RowVersion = request.RowVersion,
-    };
+        {
+            WbsCode = wbsCode,
+            Title = request.Title,
+            Description = request.Description,
+            AssigneeUserId = request.AssigneeUserId,
+            ApproverUserId = request.ApproverUserId,
+            DepartmentRoleGroupId = groupId,
+            PlannedStart = start,
+            PlannedEnd = end,
+            Priority = request.Priority,
+            PriorityReason = request.PriorityReason,
+            CcUserIds = request.CcUserIds,
+            RowVersion = request.RowVersion,
+        };
 
     private static string NextCode(IEnumerable<string> codes)
     {

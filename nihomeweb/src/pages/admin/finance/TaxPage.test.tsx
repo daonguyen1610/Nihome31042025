@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -22,20 +22,60 @@ const task = (id: number, extra: object) => ({
 });
 
 const permissions = vi.hoisted(() => ({ manage: false }));
+const { create, update, upload } = vi.hoisted(() => ({
+  create: vi.fn(),
+  update: vi.fn(),
+  upload: vi.fn(),
+}));
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key, lang: "vi" }) }));
 vi.mock("@/store", () => ({ useAppSelector: () => 1 }));
 vi.mock("@/components/layout/AdminLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/hooks/useUiError", () => ({ useUiError: () => () => "error" }));
+vi.mock("@/hooks/useUploadLimit", () => ({ useUploadLimit: () => 5 }));
+vi.mock("@/components/ui/searchable-select", () => ({
+  SearchableSelect: ({
+    id,
+    value,
+    onChange,
+    options,
+  }: {
+    id: string;
+    value: string;
+    onChange: (value: string) => void;
+    options: { value: string; label: string }[];
+  }) => (
+    <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="" />
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  ),
+}));
+vi.mock("@/services/admin/operationalProjectsApi", () => ({
+  operationalProjectsApi: { uploadWorkTaskAttachment: upload },
+}));
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ has: () => permissions.manage }),
 }));
 vi.mock("@/services/admin/financeApi", () => ({
   taxTasksApi: {
+    create,
+    update,
+    people: async () => ({
+      data: {
+        assignees: [{ id: 3, name: "Assignee" }],
+        approvers: [{ id: 4, name: "Approver" }],
+        viewers: [],
+      },
+    }),
     list: async () => ({
       data: [
-        task(1, { isOverdue: true, daysToDue: -2 }),
+        task(1, { isOverdue: true, daysToDue: -2, approverUserId: 4 }),
         task(2, { isDueSoon: true, daysToDue: 3 }),
         task(3, { status: "Verified", daysToDue: null }),
       ],
@@ -46,6 +86,50 @@ vi.mock("@/services/admin/financeApi", () => ({
 afterEach(() => {
   cleanup();
   permissions.manage = false;
+  vi.resetAllMocks();
+});
+
+it.each(["create", "edit"])("uploads after %s and retries only the failed file", async (mode) => {
+  permissions.manage = true;
+  const save = mode === "create" ? create : update;
+  save.mockResolvedValue({ data: { id: 12, workPackageId: 8 } });
+  upload
+    .mockResolvedValueOnce({})
+    .mockRejectedValueOnce(new Error("Upload failed"))
+    .mockResolvedValueOnce({});
+  show("/admin/finance/tax?overdue=1");
+  await screen.findByRole("link", { name: /1$/ });
+  fireEvent.click(
+    screen.getByRole("button", { name: mode === "create" ? "taxTasks.create" : "common.edit" }),
+  );
+
+  const picker = await screen.findByLabelText("workPackages.attachments.addFiles");
+  if (mode === "create") {
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(/taxTasks.field.title/), {
+      target: { value: "Tax return" },
+    });
+    fireEvent.change(dialog.getByLabelText(/taxTasks.field.assignee/), { target: { value: "3" } });
+    fireEvent.change(dialog.getByLabelText(/taxTasks.field.approver/), { target: { value: "4" } });
+    fireEvent.change(dialog.getByLabelText(/taxTasks.field.dueDate/), {
+      target: { value: "2026-05-01" },
+    });
+  }
+  const receipt = new File(["receipt"], "receipt.pdf");
+  const proof = new File(["proof"], "payment.pdf");
+  fireEvent.change(picker, { target: { files: [receipt, proof] } });
+  fireEvent.click(screen.getByRole("button", { name: "taxTasks.save" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe("taxTasks.error.upload");
+  expect(screen.getByText("taxTasks.saved")).toBeTruthy();
+  expect(upload.mock.calls[0]).toEqual([8, 12, receipt, expect.any(String)]);
+  expect(upload.mock.calls[1]).toEqual([8, 12, proof, expect.any(String)]);
+  fireEvent.click(screen.getByRole("button", { name: "workPackages.attachments.upload" }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(upload).toHaveBeenCalledTimes(3);
+  expect(upload.mock.calls[2]).toEqual(upload.mock.calls[1]);
 });
 
 const show = (url = "/admin/finance/tax") =>

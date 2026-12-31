@@ -37,6 +37,19 @@ public sealed class LoanMathTests
     }
 
     [Fact]
+    public void TheNextInstalmentAddsUpEverythingDueOnThatDay()
+    {
+        var drawdown = Drawdown();
+        drawdown.MaturesOn = Today.AddDays(31);
+        drawdown.Schedule.RemoveAll(line => line.DueOn <= Today);
+
+        var position = LoanMath.Position(drawdown, Today);
+
+        // The scheduled line and the principal left without a date both fall due on maturity.
+        Assert.Equal(new LoanDue(Today.AddDays(31), 1000, 10), position.NextDue);
+    }
+
+    [Fact]
     public void PrincipalWithoutADueDateIsLateAfterMaturity_AndAReversedPaymentDoesNotCount()
     {
         var drawdown = Drawdown(opening: 200);

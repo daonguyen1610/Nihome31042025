@@ -171,7 +171,8 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
             var floor = drawdown.OpeningPrincipalPaid + Math.Max(repaid, drawdown.Schedule.Sum(item => item.Principal));
             if (drawdown.Amount < floor)
                 throw Refuse($"Số tiền khế ước không được thấp hơn {Money(floor)}.", "LOAN_AMOUNT_BELOW_USED", ("used", Money(floor)));
-            if (drawdown.Schedule.Any(item => item.DueOn < drawdown.ReceivedOn || item.DueOn > drawdown.MaturesOn))
+            if (drawdown.Schedule.Any(item => item.DueOn < drawdown.ReceivedOn || item.DueOn > drawdown.MaturesOn) ||
+                drawdown.Repayments.Any(item => item.ReversedOn is null && item.PaidOn < drawdown.ReceivedOn))
                 throw DateOrder();
             if (drawdownId is null) loan.Drawdowns.Add(drawdown);
 
@@ -294,6 +295,7 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
     public async Task<LoanDetail?> AddFileAsync(int id, IFormFile? file, int? drawdownId, string rowVersion, int userId, CancellationToken ct)
     {
         BusinessDocumentUploadResponse? stored = null;
+        var saved = false;
         try
         {
             return await WriteAsync(id, rowVersion, userId, "FileAdded", async loan =>
@@ -312,12 +314,12 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
                     CreatedByUserId = userId,
                 });
                 return new Change(null, JsonSerializer.Serialize(new { file = stored.OriginalFileName }), null);
-            }, ct);
+            }, ct, () => saved = true);
         }
         catch
         {
             // The record was not saved, so the stored file would be an orphan.
-            if (stored is not null) storage.Delete(stored.Path, BusinessDocumentArea.Loans);
+            if (stored is not null && !saved) storage.Delete(stored.Path, BusinessDocumentArea.Loans);
             throw;
         }
     }
@@ -347,7 +349,7 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
 
     /// <summary>Loads the loan, checks the version, applies one change and writes its history.</summary>
     private async Task<LoanDetail?> WriteAsync(int id, string? rowVersion, int userId, string action,
-        Func<LoanContract, Task<Change>> change, CancellationToken ct)
+        Func<LoanContract, Task<Change>> change, CancellationToken ct, Action? saved = null)
     {
         var loan = await Query().FirstOrDefaultAsync(item => item.Id == id, ct);
         if (loan is null) return null;
@@ -368,6 +370,7 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
             throw new CrmConcurrencyException("Hợp đồng vay đã được người khác cập nhật. Hãy tải lại rồi thử lại.");
         }
 
+        saved?.Invoke();
         return await DetailAsync(loan, ct);
     }
 
@@ -483,19 +486,38 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
 
     private static string Snapshot(LoanContract loan) => JsonSerializer.Serialize(new
     {
-        loan.Number, loan.Lender, loan.SignedOn, method = loan.Method.ToString(), loan.Amount, loan.Currency,
-        loan.Purpose, loan.ExpiresOn, loan.InterestTerms, loan.Collateral, loan.Note, loan.FollowerUserId,
+        loan.Number,
+        loan.Lender,
+        loan.SignedOn,
+        method = loan.Method.ToString(),
+        loan.Amount,
+        loan.Currency,
+        loan.Purpose,
+        loan.ExpiresOn,
+        loan.InterestTerms,
+        loan.Collateral,
+        loan.Note,
+        loan.FollowerUserId,
     });
 
     private static string Snapshot(LoanDrawdown item) => JsonSerializer.Serialize(new
     {
-        item.Number, item.ReceivedOn, item.Amount, item.MaturesOn, item.RateText, item.OpeningPrincipalPaid,
+        item.Number,
+        item.ReceivedOn,
+        item.Amount,
+        item.MaturesOn,
+        item.RateText,
+        item.OpeningPrincipalPaid,
         item.OpeningNote,
     });
 
     private static string Snapshot(LoanDrawdown drawdown, LoanRepayment repayment) => JsonSerializer.Serialize(new
     {
-        drawdown = drawdown.Number, repayment.PaidOn, repayment.Principal, repayment.Interest, repayment.BankReference,
+        drawdown = drawdown.Number,
+        repayment.PaidOn,
+        repayment.Principal,
+        repayment.Interest,
+        repayment.BankReference,
     });
 
     private static string Lines(LoanDrawdown drawdown) => JsonSerializer.Serialize(new

@@ -271,6 +271,16 @@ public sealed class HrRequestService(
                 : userId == entity.HandoverUserId || await permissions.HasAsync(userId, ManageResignationsPermission, ct)
                     ? work.Where(item => item.Kind != "Approval").ToList()
                     : [];
+            // 007-finance FR-073: a tax task's title reaches only its own people and tax viewers.
+            if (userId != entity.RequesterUserId && listed.Count > 0 &&
+                !await permissions.HasAsync(userId, DepartmentWorkPackageService.TaxViewPermission, ct))
+            {
+                var taxPackages = await db.DepartmentWorkPackages.AsNoTracking()
+                    .Where(x => x.Purpose == WorkPackagePurpose.Tax).Select(x => x.Id).ToListAsync(ct);
+                listed = listed.Where(item => !taxPackages.Exists(package =>
+                    item.LinkUrl?.StartsWith($"/admin/work-packages/{package}?", StringComparison.Ordinal) == true)).ToList();
+            }
+
             response.OpenWork = listed;
             var counts = work.Except(listed).GroupBy(item => item.Kind)
                 .ToDictionary(group => group.Key, group => group.Count());
@@ -713,7 +723,9 @@ public sealed class HrRequestService(
 
         var tasks = await db.DepartmentWorkTasks.Include(x => x.WorkPackage)
             .Where(x => x.AssigneeUserId == leaverId
-                && (x.Status == WorkTaskStatus.Planned || x.Status == WorkTaskStatus.InProgress))
+                && (x.Status == WorkTaskStatus.Planned || x.Status == WorkTaskStatus.InProgress)
+                // A tax task moves only on the tax page, which checks who may hold it (007-finance FR-073).
+                && x.WorkPackage.Purpose != WorkPackagePurpose.Tax)
             .ToListAsync(ct);
         foreach (var task in tasks)
         {

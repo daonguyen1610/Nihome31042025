@@ -925,7 +925,9 @@ public sealed partial class DepartmentWorkPackageService(
         var task = await db.DepartmentWorkTasks.Include(item => item.WorkPackage)
             .SingleOrDefaultAsync(item => item.Id == taskId && item.WorkPackageId == packageId, ct);
         if (task is null) return null;
-        var admin = await IsAdministratorAsync(callerUserId, ct);
+        // Managing every package does not open a tax task to someone without the tax permission.
+        var admin = await IsAdministratorAsync(callerUserId, ct) &&
+            (!IsTax(task.WorkPackage) || await SeesAllTaxAsync(callerUserId, ct));
         var isLegal = task.WorkPackage.Purpose == WorkPackagePurpose.LegalPermitting;
         if (!admin && !ApprovalDecisionRules.IsNamedApprover(task.ApproverUserId, task.WorkPackage.LeadUserId, callerUserId))
             throw Error("Chỉ người duyệt được chỉ định hoặc người phân công của phòng mới được xác nhận đầu việc.");

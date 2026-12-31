@@ -143,9 +143,11 @@ export const taxTasksApi = {
   list: () => api.get<TaxTask[]>("/finance/tax-tasks"),
   people: () => api.get<TaxTaskPeople>("/finance/tax-tasks/people"),
   create: (input: TaxTaskInput, idempotencyKey: string) =>
-    api.post("/finance/tax-tasks", input, { headers: { "Idempotency-Key": idempotencyKey } }),
+    api.post<TaxTask>("/finance/tax-tasks", input, {
+      headers: { "Idempotency-Key": idempotencyKey },
+    }),
   update: (id: number, input: TaxTaskInput) =>
-    api.put(`/finance/tax-tasks/${id}`, input, withIfMatch(input.rowVersion)),
+    api.put<TaxTask>(`/finance/tax-tasks/${id}`, input, withIfMatch(input.rowVersion)),
   archive: (id: number, rowVersion: string) =>
     api.delete(`/finance/tax-tasks/${id}`, withIfMatch(rowVersion)),
 };

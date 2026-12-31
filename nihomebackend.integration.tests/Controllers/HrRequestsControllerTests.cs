@@ -822,6 +822,52 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Resignation_NeverShowsOrMovesATaxTaskOutsideTheTaxPermission()
+    {
+        var leaver = await NewColleagueAsync("ARCHITECT");
+        var receiver = await IdOfAsync("MEP_ENGINEER");
+        var approver = await IdOfAsync("DEPT_HEAD:DESIGN");
+        var today = await TodayAsync();
+
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+        using var create = new HttpRequestMessage(HttpMethod.Post, "/api/finance/tax-tasks")
+        {
+            Content = JsonContent.Create(new
+            {
+                title = "Quyết toán thuế TNDN",
+                assigneeUserId = leaver.Id,
+                approverUserId = approver,
+                dueDate = today.AddDays(5),
+            }),
+        };
+        create.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var made = await Client.SendAsync(create);
+        made.StatusCode.Should().Be(HttpStatusCode.Created, await made.Content.ReadAsStringAsync());
+        var taskId = (await ReadJsonAsync(made)).GetProperty("id").GetInt32();
+
+        await AsAsync(leaver);
+        var id = Id(await OkAsync(HttpMethod.Post, "/api/hr-requests", new
+        {
+            type = "Resignation",
+            reason = "Chuyển chỗ ở",
+            lastWorkingDate = today.AddDays(10),
+            approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
+        }));
+        await DecideAsync(Hr, id, handoverUserId: receiver);
+        await DecideAsync(Board, id);
+
+        await AsAsync(Hr);
+        var seen = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
+        seen.GetProperty("openWork").ToString().Should().NotContain("thuế");
+        seen.GetProperty("openWorkCounts").GetProperty("Task").GetInt32().Should().Be(1);
+
+        await RunWorkerAsync(id, today);
+        (await WithDbAsync(db => db.DepartmentWorkTasks.Where(x => x.Id == taskId)
+            .Select(x => x.AssigneeUserId).SingleAsync())).Should().Be(leaver.Id);
+    }
+
+    [Fact]
     public async Task Resignation_HandsOverWork_RecordsTheDecision_ThenLocksTheAccount()
     {
         var leaver = await NewColleagueAsync("ARCHITECT");

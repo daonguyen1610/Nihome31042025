@@ -800,6 +800,7 @@ Góp ý của nhóm này: `docs/Nicon/MoMs/2026-12-30/Phan_hoi_web_Nicon_30-12-2
   - Người có `finance.tax.manage` tạo việc, chọn người làm, người duyệt, hạn, mức ưu tiên, mô tả và tệp. Không chọn sẵn ai.
   - Người có `finance.tax.view` xem mọi việc thuế; `finance.tax.manage` mới được tạo, sửa, giao lại và lưu trữ. Người làm, người duyệt và người nhận bản sao xem và cập nhật việc của mình ở Việc của tôi, không thấy việc thuế khác. Người cùng phòng ban, người tạo nhóm và người phụ trách nhóm không có thêm quyền nào, kể cả khi mở thẳng nhóm công việc hay lịch sử của nó. Công việc nội bộ là loại công việc của `001-projects` và Việc của tôi (`010-platform`). Công việc nội bộ lưu phòng ban, lấy theo người làm; người chưa thuộc phòng ban nào thì máy chủ chặn và ghi rõ để ADMIN gán. Người duyệt là bắt buộc.
   - Việc thuế dùng trạng thái, tiến độ, bước duyệt, lịch sử và nhắc quá hạn của công việc nội bộ.
+  - Bàn giao khi nghỉ việc (`001-projects`) không tự chuyển việc thuế; người có `finance.tax.manage` giao lại ở trang Quản lý thuế. Tên việc thuế trong danh sách bàn giao chỉ hiện cho người làm và người có `finance.tax.view`.
   - Góp ý: ô C31, "Tạo công việc, Theo dõi công việc".
   - Tham chiếu: chưa tìm thấy trang Procore về thuế của công ty. [Odoo 19, Tax returns](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting/tax_returns.html): mỗi tờ khai là một mục có kỳ, hạn và các bước kiểm tra, nộp, trả tiền; quá hạn hiện màu đỏ.
   - Kết luận: **giữ**. NICON chỉ xin tạo và theo dõi việc, nên không làm tờ khai hay tính thuế.

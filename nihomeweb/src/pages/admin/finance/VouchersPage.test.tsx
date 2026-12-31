@@ -64,5 +64,7 @@ it("splits the total into parts that add up, and hides entry without the right",
   expect(cells("vouchers.part.beforeOpening")).toContain("30");
   expect(cells("vouchers.part.unassigned")).toContain("7");
   expect(cells("vouchers.part.total")).toContain("137");
+  expect(screen.getByText(/PT-1/)).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "PT-1" })).toBeNull();
   expect(screen.queryByRole("button", { name: /vouchers.entry/ })).toBeNull();
 });

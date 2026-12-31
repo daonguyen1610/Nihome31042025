@@ -19,13 +19,14 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatDate, formatMoney, formatNumber } from "@/lib/displaySettings";
+import { formatDate, formatNumber } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { loansApi } from "@/services/admin/financeApi";
 
 import { LoanDetailDialog } from "./LoanDetailDialog";
 import { loanBody, useLoanFields } from "./loanFields";
 import { LoanForm } from "./LoanForm";
+import { vnd } from "./cashFlowFormat";
 
 function CreateDialog({
   onClose,
@@ -108,7 +109,7 @@ const Loans = () => {
                     name === "overdue" && query.data!.overdueVnd > 0 ? "text-destructive" : ""
                   }`}
                 >
-                  {formatMoney(query.data![`${name}Vnd`], "VND")}
+                  {vnd(query.data![`${name}Vnd`])}
                 </dd>
               </div>
             ))}

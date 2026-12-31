@@ -49,9 +49,9 @@ public sealed class FinanceOverviewServiceTests : IDisposable
         if (appendix != 0)
         {
             _db.ContractAppendices.Add(new ContractAppendix
-                { ContractId = contract.Id, ValueDelta = appendix, Status = ContractAppendixStatus.Approved });
+            { ContractId = contract.Id, ValueDelta = appendix, Status = ContractAppendixStatus.Approved });
             _db.ContractAppendices.Add(new ContractAppendix
-                { ContractId = contract.Id, ValueDelta = 50, Status = ContractAppendixStatus.Draft });
+            { ContractId = contract.Id, ValueDelta = 50, Status = ContractAppendixStatus.Draft });
             _db.SaveChanges();
         }
         return contract;
@@ -102,7 +102,7 @@ public sealed class FinanceOverviewServiceTests : IDisposable
     {
         var contract = Contract(ContractDirection.Upstream, 1000, appendix: 200);
         _db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
-            { ContractId = contract.Id, Order = 1, Name = "Đợt 1", PercentValue = 100 });
+        { ContractId = contract.Id, Order = 1, Name = "Đợt 1", PercentValue = 100 });
         _db.SaveChanges();
 
         var row = await Row(contract);

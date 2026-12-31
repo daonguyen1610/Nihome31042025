@@ -15,7 +15,8 @@ export function cashSourceLink(
     return projectId && has(ADMIN_PERMS.constructionHse)
       ? `/admin/construction/hse?projectId=${projectId}&violationId=${line.sourceId}`
       : null;
-  if (line.kind.startsWith("Receipt")) return `/admin/contracts/${line.contractId}?tab=schedule`;
+  if (line.kind.startsWith("Receipt"))
+    return has(ADMIN_PERMS.contracts) ? `/admin/contracts/${line.contractId}?tab=schedule` : null;
   return has(ADMIN_PERMS.financePayments)
     ? `/admin/finance-control?tab=payments&request=${encodeURIComponent(line.sourceCode)}`
     : null;

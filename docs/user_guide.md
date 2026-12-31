@@ -2823,9 +2823,9 @@ Mở **Quản lý thu chi → Phiếu thu chi**, chọn khoảng ngày để xem
 
 #### 3.6.6 Quản lý thuế
 
-Mở **Tài chính kế toán → Quản lý thuế**. Kế toán và Trưởng bộ phận Tài chính tạo việc thuế: tên việc, người làm, người duyệt, hạn và mức ưu tiên. Người duyệt phải khác người làm. Hệ thống không chọn sẵn người nào và không tự tính hạn hay số thuế. Sau khi tạo, mở việc để cập nhật tiến độ, gửi duyệt và đính kèm thông báo tiếp nhận hồ sơ, chứng từ nộp tiền.
+Mở **Tài chính kế toán → Quản lý thuế**. Kế toán và Trưởng bộ phận Tài chính tạo việc thuế: tên việc, người làm, người duyệt, hạn và mức ưu tiên. Người duyệt phải khác người làm. Hệ thống không chọn sẵn người nào và không tự tính hạn hay số thuế. Hộp thoại tạo và sửa cho đính kèm tối đa 10 tệp, ví dụ thông báo tiếp nhận hồ sơ và chứng từ nộp tiền. Mở việc để cập nhật tiến độ, gửi duyệt hoặc đính kèm thêm.
 
-Danh sách đặt việc quá hạn lên đầu và lọc theo người làm, trạng thái, khoảng hạn. Người có quyền xem thuế thấy mọi việc. Người làm, người duyệt và người nhận bản sao chỉ thấy việc của mình. Trưởng nhóm, người tạo gói hoặc người cùng phòng không vì thế mà thấy được việc thuế. Nhắc quá hạn lần đầu gửi người làm; lần hai gửi người giao việc và những người có cả quyền nhận việc quá hạn và quyền xem thuế.
+Danh sách đặt việc quá hạn lên đầu và lọc theo người làm, trạng thái, khoảng hạn. Người có quyền xem thuế thấy mọi việc. Người làm, người duyệt và người nhận bản sao chỉ thấy việc của mình. Trưởng nhóm, người tạo gói hoặc người cùng phòng không vì thế mà thấy được việc thuế. Khi người làm nghỉ việc, hệ thống không tự chuyển việc thuế cho người nhận bàn giao; giao lại ở trang này. Nhắc quá hạn lần đầu gửi người làm; lần hai gửi người giao việc và những người có cả quyền nhận việc quá hạn và quyền xem thuế.
 
 Bảng tham khảo hạn nộp dưới đây theo văn bản hiệu lực từ 01/7/2026. Trước khi nhập hạn, hãy kiểm tra loại khai của công ty và quyết định gia hạn đang áp dụng.
 

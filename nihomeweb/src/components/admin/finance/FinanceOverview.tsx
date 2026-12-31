@@ -16,9 +16,10 @@ import {
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatMoney, todayIsoDate } from "@/lib/displaySettings";
+import { todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
+import { vnd } from "@/pages/admin/finance/cashFlowFormat";
 import {
   financeApi,
   type FinanceContractRow,
@@ -30,7 +31,6 @@ import { useAppSelector } from "@/store";
 import { canSeeCashOverview, canSeeContractOverview } from "./financeSections";
 
 const YEARS_SHOWN = 3;
-const vnd = (value: number) => formatMoney(value, "VND");
 
 type Figure = {
   key: string;

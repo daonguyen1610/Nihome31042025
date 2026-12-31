@@ -52,7 +52,10 @@ public static class LoanMath
             late.Sum(item => item.Principal),
             late.Sum(item => item.Interest),
             soon.Sum(item => item.Principal + item.Interest),
-            open.FirstOrDefault(item => item.DueOn >= today));
+            // Everything owed on the earliest coming date is one instalment.
+            open.Where(item => item.DueOn >= today).GroupBy(item => item.DueOn)
+                .Select(day => new LoanDue(day.Key, day.Sum(item => item.Principal), day.Sum(item => item.Interest)))
+                .FirstOrDefault());
     }
 
     /// <summary>FR-076: what the live drawdowns take from the amount or limit of the contract.</summary>

@@ -12,6 +12,8 @@ namespace NihomeBackend.Controllers;
 [Route("api/finance/tax-tasks")]
 [Route("api/v1/finance/tax-tasks")]
 [Authorize]
+// Every answer shows the records, so managing them also needs the right to see them.
+[RequirePermission("finance.tax", "view")]
 public sealed class TaxTasksController(ITaxTaskService service) : ControllerBase
 {
     [HttpGet]

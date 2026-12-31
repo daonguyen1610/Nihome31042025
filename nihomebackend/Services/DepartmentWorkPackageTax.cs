@@ -15,9 +15,8 @@ public sealed partial class DepartmentWorkPackageService
 
     private static bool IsTax(DepartmentWorkPackage package) => package.Purpose == WorkPackagePurpose.Tax;
 
-    private async Task<bool> SeesAllTaxAsync(int userId, CancellationToken ct) =>
-        await permissions.HasAsync(userId, TaxViewPermission, ct) ||
-        await permissions.HasAsync(userId, TaxManagePermission, ct);
+    private Task<bool> SeesAllTaxAsync(int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, TaxViewPermission, ct);
 
     private Task<bool> CanRemoveTaskAsync(DepartmentWorkTask task, int callerUserId, CancellationToken ct) =>
         IsTax(task.WorkPackage)

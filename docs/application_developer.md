@@ -1900,7 +1900,7 @@ Quyền nằm trên từng endpoint; không endpoint nào xét vai trò hay phò
 | `POST /api/finance/loans/repayments/{r}/reverse` | `finance.loans.view` và `finance.corrections.reverse` | |
 | `POST /{id}/files`, `POST /{id}/files/{fileId}/remove` | `finance.loans.manage` | multipart `file`, `rowVersion`, `drawdownId`; tệp 20 MB |
 
-Mọi lần ghi khoản vay gửi `rowVersion` của hợp đồng vay; dữ liệu cũ trả `409` mã `LOAN_STALE`. Lỗi nghiệp vụ trả `400` với mã `LOAN_*` và `params` đã định dạng sẵn. Tạo hợp đồng, khế ước, khoản trả, đảo và tạo việc thuế yêu cầu `Idempotency-Key`. Tệp khoản vay nằm ở `files/business-documents/loans`, không phục vụ tĩnh.
+Ghi thuế và ghi khoản vay cần cả quyền `.view` tương ứng, vì câu trả lời chứa bản ghi. Mọi lần ghi khoản vay gửi `rowVersion` của hợp đồng vay; dữ liệu cũ trả `409` mã `LOAN_STALE`. Lỗi nghiệp vụ trả `400` với mã `LOAN_*` và `params` đã định dạng sẵn. Tạo hợp đồng, khế ước, khoản trả, đảo và tạo việc thuế yêu cầu `Idempotency-Key`. Tệp khoản vay nằm ở `files/business-documents/loans`, không phục vụ tĩnh.
 
 Việc thuế là việc nội bộ trong một gói duy nhất `Purpose = Tax`. Gói và lịch sử gói chỉ mở cho người có `finance.tax.view` hoặc `.manage`, hoặc người có việc trong đó, và khi đó chỉ thấy việc của mình. Màn hình không đóng và không xóa được gói này.
 
