@@ -29,7 +29,6 @@ public sealed class WorkPackageBoqWorkbooksController(
     [HttpPost("preview"), Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("work.packages", "progress")]
-    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "BoqUpload")]
     public Task<IActionResult> Preview(int id, [FromForm] string? templateCode, IFormFile? file, CancellationToken ct) =>
         Run("preview", id, async userId =>
         {
@@ -40,7 +39,6 @@ public sealed class WorkPackageBoqWorkbooksController(
     [HttpPost, Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("work.packages", "progress")]
-    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "BoqUpload")]
     public Task<IActionResult> Import(int id, [FromForm] string? templateCode, IFormFile? file, [FromForm] string? sourceHash,
         [FromForm] bool acceptWarnings, [FromForm] string? manualTotal, CancellationToken ct) => Run("import", id, async userId =>
         {
@@ -96,7 +94,6 @@ public sealed class WorkPackageBoqWorkbooksController(
     [HttpPost("{revisionId:int}/submit")]
     [RequirePermission("work.packages", "progress")]
     [Idempotency("work.packages.boq-workbooks.submit", requireKey: true)]
-    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "InputPrices")]
     public Task<IActionResult> Submit(int id, int revisionId, [FromBody] SubmitBusinessRecordRequest request, CancellationToken ct) =>
         Run("submit", id, async userId =>
         {

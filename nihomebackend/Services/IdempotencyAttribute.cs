@@ -43,9 +43,7 @@ public sealed class IdempotencyAttribute(
         }
         if (IdempotencyService.IsValidKey(key))
         {
-            var deferProjectGuard = RequestGuardType == typeof(RfqIdempotencyGuard) &&
-                ReplayScope.IsDecision(context.HttpContext);
-            if (RequestGuardType is not null && !deferProjectGuard)
+            if (RequestGuardType is not null)
             {
                 var rejection = await ReplayScope.GuardAsync(
                     RequestGuardType, context.HttpContext, context.HttpContext.RequestAborted);
@@ -68,8 +66,8 @@ public sealed class IdempotencyAttribute(
             {
                 var hit = await service.TryGetCachedAsync(
                     Scope, key, fingerprint, userId, context.HttpContext.RequestAborted);
-                if (await ReplayScope.ValidateAsync(context, RequestGuardType, context.HttpContext.RequestAborted,
-                        requestGuardAlreadyChecked: RequestGuardType is not null && !deferProjectGuard) is { } outOfScope)
+                if (RequestGuardType is null && await ReplayScope.ProjectAsync(
+                        context, context.HttpContext.RequestAborted) is { } outOfScope)
                 {
                     context.Result = outOfScope;
                     return;
@@ -110,13 +108,6 @@ public sealed class IdempotencyAttribute(
             if (atomic) context.HttpContext.Items[typeof(AtomicReservation)] = new AtomicReservation(key!, fingerprint, userId);
             try
             {
-                if (deferProjectGuard && await ReplayScope.GuardAsync(
-                        RequestGuardType!, context.HttpContext, CancellationToken.None) is { } refusal)
-                {
-                    await service.AbandonAsync(Scope, key, fingerprint, userId, CancellationToken.None);
-                    context.Result = refusal;
-                    return;
-                }
                 var executed = await next();
                 if (!atomic && (executed.Exception is null || executed.ExceptionHandled) &&
                     TryGetCacheableResult(executed.Result, out var statusCode, out var value))
@@ -223,7 +214,7 @@ public sealed class IdempotencyAttribute(
 
     private static int? ResolveUserId(ClaimsPrincipal user)
     {
-        var raw = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("uid") ?? user.FindFirstValue("sub");
+        var raw = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
         return int.TryParse(raw, out var userId) ? userId : null;
     }
 }

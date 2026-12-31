@@ -41,12 +41,10 @@ public sealed class ProjectComplaintsController(IProjectComplaintService service
     // No permission attribute: the service lets only the author (a new ticket) or the assigned handler add a file.
     [HttpPost("{id:int}/files"), Consumes("multipart/form-data")]
     [RequestSizeLimit(25 * 1024 * 1024)]
-    [ReplayGuard(typeof(ComplaintReplayGuard), Operation = "Upload")]
     public Task<IActionResult> AddFile(int id, [FromForm] string kind, [FromForm] IFormFile? file, CancellationToken ct) =>
         Run(uid => service.AddFileAsync(id, kind, file, uid, ct));
 
     [HttpPost("{id:int}/assign"), RequirePermission(Module, "assign"), Idempotency("complaints.assign", requireKey: true)]
-    [ReplayGuard(typeof(ComplaintReplayGuard))]
     public Task<IActionResult> Assign(int id, ComplaintAssignRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
@@ -61,7 +59,6 @@ public sealed class ProjectComplaintsController(IProjectComplaintService service
     }
 
     [HttpPost("{id:int}/close"), RequirePermission(Module, "handle"), Idempotency("complaints.close", requireKey: true)]
-    [ReplayGuard(typeof(ComplaintReplayGuard), Operation = "Handle")]
     public Task<IActionResult> Close(int id, ComplaintCloseRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
@@ -70,7 +67,6 @@ public sealed class ProjectComplaintsController(IProjectComplaintService service
 
     // No permission attribute: the service lets the assigned handler or a holder of the assign permission reopen.
     [HttpPost("{id:int}/reopen"), Idempotency("complaints.reopen", requireKey: true)]
-    [ReplayGuard(typeof(ComplaintReplayGuard), Operation = "Reopen")]
     public Task<IActionResult> Reopen(int id, ComplaintReopenRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);

@@ -96,7 +96,6 @@ public class KpiController(
     [HttpPost("calculate")]
     [RequirePermission("analytics.kpi", "view")]
     [Idempotency("analytics.kpi.calculate")]
-    [ReplayGuard(typeof(KpiReplayGuard))]
     public async Task<ActionResult<KpiDashboardResponse>> Calculate(
         [FromBody] CalculateKpiPeriodRequest request,
         CancellationToken ct) =>

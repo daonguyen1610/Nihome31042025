@@ -30,7 +30,6 @@ public sealed class PermitDesignQueueController(IPermitDesignTaskService service
     }
 
     [HttpPost("{id:int}/assign"), RequirePermission(Module, "view"), Idempotency("permits.design-task.assign", requireKey: true)]
-    [ReplayGuard(typeof(PermitDesignAssignmentReplayGuard))]
     public async Task<IActionResult> Assign(int id, RfiAssignRequest request, CancellationToken ct)
     {
         if (UserId is not int userId) return Unauthorized();

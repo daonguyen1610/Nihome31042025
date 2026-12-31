@@ -131,7 +131,6 @@ public class OpportunitiesController(
     [HttpPost]
     [RequirePermission("crm.opportunities", "manage")]
     [Idempotency("crm.opportunities.create", typeof(ContinuationCreateIdempotencyGuard))]
-    [ReplayGuard(typeof(OpportunityReplayGuard), Operation = "References")]
     public async Task<ActionResult<OpportunityResponse>> Create(
         [FromBody] CreateOpportunityRequest request,
         CancellationToken ct)
@@ -175,7 +174,6 @@ public class OpportunitiesController(
     [HttpPut("{id:int}")]
     [RequirePermission("crm.opportunities", "manage")]
     [Idempotency("crm.opportunities.update")]
-    [ReplayGuard(typeof(OpportunityReplayGuard), Operation = "Update")]
     public async Task<ActionResult<OpportunityResponse>> Update(
         int id,
         [FromBody] UpdateOpportunityRequest request,
@@ -222,7 +220,6 @@ public class OpportunitiesController(
     [HttpPatch("{id:int}/stage")]
     [RequirePermission("crm.opportunities", "manage")]
     [Idempotency("crm.opportunities.stage")]
-    [ReplayGuard(typeof(OpportunityReplayGuard))]
     public async Task<ActionResult<OpportunityResponse>> ChangeStage(
         int id,
         [FromBody] ChangeOpportunityStageRequest request,
@@ -431,7 +428,6 @@ public class OpportunitiesController(
     [HttpPut("{id:int}/assessment")]
     [RequirePermission("crm.opportunities", "manage")]
     [Idempotency("crm.opportunities.assessment-save")]
-    [ReplayGuard(typeof(OpportunityReplayGuard))]
     public Task<ActionResult<OpportunityAssessmentResponse>> SaveAssessment(int id,
         [FromBody] SaveOpportunityAssessmentRequest req, CancellationToken ct) =>
         AssessmentActionAsync(id, req, "save", async userId =>
@@ -440,7 +436,6 @@ public class OpportunitiesController(
     [HttpPost("{id:int}/assessment/submit")]
     [RequirePermission("crm.opportunities", "manage")]
     [Idempotency("crm.opportunities.assessment-submit")]
-    [ReplayGuard(typeof(OpportunityReplayGuard))]
     public Task<ActionResult<OpportunityAssessmentResponse>> SubmitAssessment(int id,
         [FromBody] SubmitOpportunityAssessmentRequest req, CancellationToken ct) =>
         AssessmentActionAsync(id, req, "submit", async userId =>

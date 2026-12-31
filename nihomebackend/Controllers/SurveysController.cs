@@ -281,7 +281,6 @@ public class SurveysController(
     [RequirePermission("crm.surveys", "manage")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(3 * 1024 * 1024)]
-    [ReplayGuard(typeof(SurveyReplayGuard))]
     public async Task<ActionResult<SurveySiteConditionImportResponse>> ImportConditions(
         int id, [FromForm] IFormFile? file, CancellationToken ct)
     {
@@ -331,7 +330,6 @@ public class SurveysController(
     [RequirePermission("crm.surveys", "manage")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(106 * 1024 * 1024)]
-    [ReplayGuard(typeof(SurveyReplayGuard))]
     public async Task<ActionResult<SurveyMediaResponse>> AddMedia(
         int id, [FromForm] SurveyMediaUploadRequest request, CancellationToken ct)
     {
@@ -495,7 +493,7 @@ public class SurveysController(
         permissions.HasAsync(userId, "crm.surveys.view.all", ct);
 
     private Task<bool> CanManageAllAsync(int userId, CancellationToken ct) =>
-        SurveyReplayGuard.CanManageAllAsync(permissions, userId, ct);
+        permissions.HasAsync(userId, "crm.surveys.manage.all", ct);
 
     private IActionResult AcceptedOperation(HardDeleteOperationResult result)
     {

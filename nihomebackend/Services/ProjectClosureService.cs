@@ -22,7 +22,6 @@ public interface IProjectClosureService
 {
     Task<ProjectClosureResponse?> GetAsync(int projectId, ProjectClosureGateKind gate, int userId, CancellationToken ct);
     Task<IReadOnlyList<ClosureApproverResponse>?> ListApproversAsync(int projectId, int userId, CancellationToken ct);
-    Task<bool> CanReplayDecisionAsync(int projectId, int gateId, CancellationToken ct);
     Task<ProjectClosureResponse?> SubmitAsync(int projectId, ClosureSubmitRequest request, int userId, CancellationToken ct);
     Task<ProjectClosureResponse?> DecideAsync(int projectId, int gateId, ClosureDecisionRequest request, int actor, CancellationToken ct,
         int? actedByUserId = null);
@@ -181,11 +180,6 @@ public sealed class ProjectClosureService(
             entry.Item.Source == PendingApprovalSources.ProjectClosure && entry.Key == pending.Id, ct));
 
     /// <summary>The person the submitter picked, still holding the approve permission and never the submitter.</summary>
-    public async Task<bool> CanReplayDecisionAsync(int projectId, int gateId, CancellationToken ct) =>
-        await db.ProjectClosureGates.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.OperationalProjectId == projectId && item.Id == gateId, ct) is { DecidedByUserId: int actor } row &&
-        await IsChosenApproverAsync(row, actor, ct);
-
     private async Task<bool> IsChosenApproverAsync(ProjectClosureGate row, int userId, CancellationToken ct) =>
         row.ApproverUserId == userId && row.SubmittedByUserId != userId && await permissions.HasAsync(userId, ApprovePermission, ct);
 

@@ -38,7 +38,7 @@ public class UploadSessionServiceTests : IDisposable
 
     private static byte[] Bytes(int length, byte value) => Enumerable.Repeat(value, length).ToArray();
 
-    private static readonly UploadReplay Stored = new(201, "application/json; charset=utf-8", "{\"id\":7}", "request-identity");
+    private static readonly UploadReplay Stored = new(201, "application/json; charset=utf-8", "{\"id\":7}");
 
     /// <summary>Uses the finished file like a successful upload request: reads it, then closes.</summary>
     private async Task<Tuple<byte[], string>?> CompleteAsync(Guid id, int user = Owner, string target = Target)

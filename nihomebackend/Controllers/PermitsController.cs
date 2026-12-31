@@ -226,7 +226,6 @@ public class PermitsController(
 
     [HttpPost("{id:int}/documents/{kind}")]
     [RequirePermission("permit.checklists", "view")]
-    [ReplayGuard(typeof(PermitReplayGuard))]
     public async Task<ActionResult<PermitChecklistItemResponse>> UploadDocument(
         int id,
         PermitDocumentKind kind,
@@ -236,7 +235,9 @@ public class PermitsController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await db.PermitChecklistItems.AsNoTracking().AnyAsync(item => item.Id == id, ct)) return NotFound();
-        if (!await PermitUploadAccess.CanUploadAsync(db, projectAccess, permissions, userId.Value, id, kind, ct))
+        if (!await CanOperateResourceAsync(userId.Value, id, ct)) return Forbid();
+        if (kind == PermitDocumentKind.IssuedPermit &&
+            !await permissions.HasAsync(userId.Value, "permit.checklists.mark-issued", ct))
             return Forbid();
         try
         {
@@ -321,9 +322,23 @@ public class PermitsController(
         return int.TryParse(raw, out var id) ? id : null;
     }
 
-    private Task<bool> CanAccessResourceAsync(int userId, int resourceId, CancellationToken ct) =>
-        PermitUploadAccess.CanAccessAsync(db, projectAccess, userId, resourceId, ct);
+    private async Task<bool> CanAccessResourceAsync(int userId, int resourceId, CancellationToken ct)
+    {
+        var projectId = await db.PermitChecklistItems.AsNoTracking()
+            .Where(item => item.Id == resourceId)
+            .Select(item => (int?)item.OperationalProjectId)
+            .SingleOrDefaultAsync(ct);
+        return projectId.HasValue &&
+            await projectAccess.CanViewOperationalProjectAsync(userId, projectId.Value, ct);
+    }
 
-    private Task<bool> CanOperateResourceAsync(int userId, int resourceId, CancellationToken ct) =>
-        PermitUploadAccess.CanOperateAsync(db, projectAccess, permissions, userId, resourceId, ct);
+    private async Task<bool> CanOperateResourceAsync(int userId, int resourceId, CancellationToken ct)
+    {
+        if (!await CanAccessResourceAsync(userId, resourceId, ct)) return false;
+        if (await permissions.HasAsync(userId, "permit.all-checklists.manage", ct)) return true;
+        return await db.PermitChecklistItems.AsNoTracking().AnyAsync(item => item.Id == resourceId &&
+            (item.OperationalProject.ProjectManagerUserId == userId ||
+             item.WorkTask != null && (item.WorkTask.AssigneeUserId == userId ||
+                 item.WorkTask.WorkPackage.LeadUserId == userId)), ct);
+    }
 }

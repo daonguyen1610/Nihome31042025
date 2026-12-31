@@ -21,8 +21,6 @@ public interface IRfiService
     Task<IReadOnlyList<RfiQueueItem>> ListQueueAsync(int userId, CancellationToken ct, ConstructionProjectPage? page = null);
     /// <summary>Active members of the design department the head can assign.</summary>
     Task<IReadOnlyList<RfiResponderOption>> GetDesignersAsync(CancellationToken ct);
-    Task<bool> CanAssignAsync(int id, int userId, CancellationToken ct);
-    Task<bool> CanAnswerAsync(int projectId, int id, int userId, CancellationToken ct);
     Task<RfiResponse?> AssignAsync(int id, RfiAssignRequest request, int userId, CancellationToken ct);
     Task<RfiResponse> CreateAsync(int projectId, RfiCreateRequest request, int userId, CancellationToken ct);
     Task<RfiResponse?> AnswerAsync(int projectId, int id, RfiMessageRequest request, int userId, CancellationToken ct);
@@ -135,7 +133,7 @@ public sealed class RfiService(
     {
         var entity = await LoadAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
-        if (!await CanAnswerAsync(entity, userId, ct))
+        if (entity.AssignedToUserId != userId && !await permissions.HasAsync(userId, AssignPermission, ct))
             throw Error("Chỉ người thực hiện hoặc người phân RFI được trả lời RFI này.");
         if (entity.AwaitingAssignment) throw Error("RFI đang chờ người có quyền Phân người trả lời RFI chọn người thực hiện.");
         if (entity.Status != RfiStatus.Open) throw Error("RFI không ở trạng thái chờ trả lời.");
@@ -198,20 +196,6 @@ public sealed class RfiService(
             .ToListAsync(ct);
     }
 
-    public async Task<bool> CanAnswerAsync(int projectId, int id, int userId, CancellationToken ct) =>
-        await access.CanViewOperationalProjectAsync(userId, projectId, ct) &&
-        await db.Rfis.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId, ct) is { } entity &&
-        await CanAnswerAsync(entity, userId, ct);
-
-    private async Task<bool> CanAnswerAsync(Rfi entity, int userId, CancellationToken ct) =>
-        entity.AssignedToUserId == userId || await permissions.HasAsync(userId, AssignPermission, ct);
-
-    public async Task<bool> CanAssignAsync(int id, int userId, CancellationToken ct) =>
-        await db.Rfis.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) is { } entity && CanAssign(entity, userId);
-
-    private static bool CanAssign(Rfi entity, int userId) =>
-        entity.AssignedToUserId == userId && entity.AwaitingAssignment && entity.Status == RfiStatus.Open;
-
     /// <summary>
     /// The queue owner assigns a queued RFI to someone who may answer it. A person outside the project
     /// team is added to it first, so they can open and answer the RFI.
@@ -221,7 +205,7 @@ public sealed class RfiService(
         var entity = await db.Rfis.Include(x => x.Entries).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return null;
         await EnsureOpenProjectAsync(entity.OperationalProjectId, ct);
-        if (!CanAssign(entity, userId))
+        if (entity.AssignedToUserId != userId || !entity.AwaitingAssignment || entity.Status != RfiStatus.Open)
             throw Error("RFI không nằm trong hàng chờ phân người của bạn.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var designer = await db.Users.AsNoTracking()

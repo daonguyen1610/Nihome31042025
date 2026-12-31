@@ -1,20 +1,23 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
+using NihomeBackend.Infrastructure;
 
 namespace NihomeBackend.Services;
 
 /// <summary>A review recipient outside the design team may comment, so a replay lets them in as well.</summary>
-public sealed class DesignReviewCommentIdempotencyGuard(IDesignReviewService reviews) : ReplayRecordGuard
+public sealed class DesignReviewCommentIdempotencyGuard(AppDbContext db, IProjectAccessService access)
+    : IIdempotencyRequestGuard
 {
-    protected override async Task<IActionResult?> CheckAsync(HttpContext context, int userId, CancellationToken ct)
+    public async Task<IActionResult?> ValidateAsync(HttpContext context, CancellationToken ct = default)
     {
-        if (Id(context, "projectId") is not int projectId) return new NotFoundResult();
-        var reviewId = Id(context, "reviewId");
-        return Operation(context) switch
-        {
-            "Create" => Visible(await reviews.CanWriteAsync(projectId, null, userId, DesignProjectAction.Create, ct)),
-            "Update" => Visible(reviewId is int id &&
-                await reviews.CanWriteAsync(projectId, id, userId, DesignProjectAction.Update, ct)),
-            _ => Visible(reviewId is int id && await reviews.CanCommentAsync(projectId, id, userId, ct)),
-        };
+        if (UploadSessionFormFilter.UserId(context.User) is not { } userId) return new UnauthorizedResult();
+        if (!int.TryParse(context.Request.RouteValues["projectId"]?.ToString(), out var projectId) ||
+            !int.TryParse(context.Request.RouteValues["reviewId"]?.ToString(), out var reviewId))
+            return new NotFoundResult();
+        var allowed = await access.CanViewDesignProjectAsync(userId, projectId, ct) ||
+            await db.DesignReviews.AnyAsync(review => review.Id == reviewId && review.DesignProjectId == projectId &&
+                review.Recipients.Any(recipient => recipient.UserId == userId), ct);
+        return allowed ? null : new NotFoundResult();
     }
 }

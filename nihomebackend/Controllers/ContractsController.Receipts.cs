@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
 using NihomeBackend.Models.DTOs.Requests;
@@ -22,7 +23,6 @@ public partial class ContractsController
     [HttpPost("{id:int}/receipts")]
     [RequirePermission("finance.payments", "manage")]
     [Idempotency("finance.receipts.record", requireKey: true, atomic: true)]
-    [ReplayGuard(typeof(ContractReplayGuard), Operation = "Receipts")]
     public Task<IActionResult> RecordReceipt(int id, RecordReceiptRequest request,
         [FromServices] IContractReceiptService receipts, CancellationToken ct) =>
         ChangeReceipt(id, "record", (userId, canChange) => receipts.RecordAsync(id, request, userId, canChange, ct), ct);
@@ -30,7 +30,6 @@ public partial class ContractsController
     [HttpPost("{id:int}/receipts/{receiptId:int}/verify")]
     [RequirePermission("finance.payments", "manage")]
     [Idempotency("finance.receipts.verify", requireKey: true)]
-    [ReplayGuard(typeof(ContractReplayGuard), Operation = "Receipts")]
     public Task<IActionResult> VerifyReceipt(int id, int receiptId, VerifyReceiptRequest request,
         [FromServices] IContractReceiptService receipts, CancellationToken ct) =>
         ChangeReceipt(id, "verify", (userId, canChange) => receipts.VerifyAsync(id, receiptId, request with
@@ -41,7 +40,6 @@ public partial class ContractsController
     [HttpPost("{id:int}/receipts/{receiptId:int}/reverse")]
     [RequirePermission("finance.corrections", "reverse")]
     [Idempotency("finance.receipts.reverse", requireKey: true)]
-    [ReplayGuard(typeof(ContractReplayGuard), Operation = "Receipts")]
     public Task<IActionResult> ReverseReceipt(int id, int receiptId, CashReversalRequest request,
         [FromServices] IContractReceiptService receipts, CancellationToken ct) =>
         ChangeReceipt(id, "reverse", (userId, canChange) => receipts.ReverseAsync(id, receiptId, request with
@@ -56,7 +54,8 @@ public partial class ContractsController
         if (!await permissions.HasAsync(userId, "crm.contracts.view", ct)) return Forbid();
         async Task<bool> CanChange(CancellationToken token)
         {
-            return await ContractAccess.CanChangeReceiptsAsync(db, projectAccess, id, userId, token);
+            var contracts = await db.Contracts.AsNoTracking().Where(contract => contract.Id == id).ToListAsync(token);
+            return (await projectAccess.ReceiptContractIdsAsync(userId, contracts, token)).Contains(id);
         }
         try
         {

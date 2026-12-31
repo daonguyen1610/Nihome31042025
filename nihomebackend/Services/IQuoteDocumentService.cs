@@ -4,7 +4,6 @@ namespace NihomeBackend.Services;
 
 public interface IQuoteDocumentService
 {
-    Task<bool> CanWriteAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct);
     Task<List<QuoteDocumentResponse>?> ListAsync(
         int quoteId, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 

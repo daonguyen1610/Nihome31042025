@@ -339,7 +339,8 @@ public class OpportunityService(
             .FirstOrDefaultAsync(c => c.Id == request.CustomerId, ct)
             ?? throw new OpportunityOperationException($"Không tìm thấy khách hàng #{request.CustomerId}.");
         EnsureCustomerAccess(customer, callerUserId, canSeeAllCustomers);
-        if (!await CanUseProjectAsync(request.OperationalProjectId, callerUserId, ct))
+        if (request.OperationalProjectId.HasValue &&
+            !await projectAccess.CanViewOperationalProjectAsync(callerUserId, request.OperationalProjectId.Value, ct))
         {
             throw new OpportunityOperationException("Dự án không tồn tại hoặc nằm ngoài phạm vi của bạn.");
         }
@@ -421,7 +422,7 @@ public class OpportunityService(
         EnsureCustomerAccess(customer, callerUserId, canSeeAllCustomers);
         var operationalProjectId = request.OperationalProjectId ?? op.OperationalProjectId;
         if (operationalProjectId.HasValue && operationalProjectId != op.OperationalProjectId &&
-            !await CanUseProjectAsync(operationalProjectId, callerUserId, ct))
+            !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct))
         {
             throw new OpportunityOperationException("Dự án không tồn tại hoặc nằm ngoài phạm vi của bạn.");
         }
@@ -1010,21 +1011,9 @@ public class OpportunityService(
 
     private static void EnsureCustomerAccess(Customer customer, int callerUserId, bool canSeeAllCustomers)
     {
-        if (!CanUseCustomer(customer, callerUserId, canSeeAllCustomers))
+        if (!canSeeAllCustomers && customer.OwnerUserId != callerUserId)
         {
             throw new OpportunityOperationException("Khách hàng nằm ngoài phạm vi phụ trách của bạn.");
         }
     }
-
-    private static bool CanUseCustomer(Customer customer, int userId, bool canSeeAllCustomers) =>
-        canSeeAllCustomers || customer.OwnerUserId == userId;
-
-    private async Task<bool> CanUseProjectAsync(int? projectId, int userId, CancellationToken ct) =>
-        projectId is null || await projectAccess.CanViewOperationalProjectAsync(userId, projectId.Value, ct);
-
-    public async Task<bool> CanUseReferencesAsync(
-        int customerId, int? projectId, int userId, bool canSeeAllCustomers, CancellationToken ct) =>
-        await db.Customers.AsNoTracking().SingleOrDefaultAsync(c => c.Id == customerId, ct) is { } customer &&
-        CanUseCustomer(customer, userId, canSeeAllCustomers) &&
-        await CanUseProjectAsync(projectId, userId, ct);
 }

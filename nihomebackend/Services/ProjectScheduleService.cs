@@ -24,8 +24,6 @@ public interface IProjectScheduleService
     /// <summary>The caller can read something of the project: a member, a task person or a schedule approver.</summary>
     Task<bool> CanReadAsync(int projectId, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse?> GetAsync(int projectId, int callerUserId, CancellationToken ct);
-    Task<bool> CanReplayReviewAsync(int projectId, int revisionId, CancellationToken ct);
-    Task<bool> CanAuthorScheduleAsync(int userId, CancellationToken ct);
     Task<ProjectScheduleResponse> CreateRevisionAsync(int projectId, SaveProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse?> UpdateRevisionAsync(int projectId, int revisionId, SaveProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse?> SubmitAsync(int projectId, int revisionId, SubmitProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
@@ -101,7 +99,7 @@ public sealed class ProjectScheduleService(
 
     // The master frame belongs to CRM: sales staff author it, other departments
     // only detail inside it (MoM 2026-10-31).
-    public async Task<bool> CanAuthorScheduleAsync(int userId, CancellationToken ct) =>
+    private async Task<bool> CanAuthorScheduleAsync(int userId, CancellationToken ct) =>
         await permissions.HasAsync(userId, "operations.projects.manage", ct) &&
         await permissions.HasAsync(userId, "crm.opportunities.manage", ct);
 
@@ -351,14 +349,6 @@ public sealed class ProjectScheduleService(
         var canManage = await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct) &&
             await CanAuthorScheduleAsync(callerUserId, ct);
         return await BuildResponseAsync(projectId, ct, callerUserId, canManage);
-    }
-
-    public async Task<bool> CanReplayReviewAsync(int projectId, int revisionId, CancellationToken ct)
-    {
-        var reviewer = await db.ProjectScheduleRevisions.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId && item.Id == revisionId)
-            .Select(item => item.ReviewedByUserId).SingleOrDefaultAsync(ct);
-        return reviewer is int actor && await IsEligibleApproverAsync(projectId, actor, ct);
     }
 
     private Task<bool> IsEligibleApproverAsync(int projectId, int userId, CancellationToken ct) =>

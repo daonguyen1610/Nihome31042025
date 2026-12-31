@@ -1234,14 +1234,9 @@ public class TenderService(
         }
     }
 
-    private Task<DateTime?[]> ArchiveStateAsync(int tenderId, CancellationToken ct) =>
-        db.Tenders.AsNoTracking().Where(item => item.Id == tenderId).Select(item => item.ArchivedAt).ToArrayAsync(ct);
-
     public async Task EnsureNotArchivedAsync(int tenderId, CancellationToken ct = default) =>
-        RecordArchiving.EnsureActive((await ArchiveStateAsync(tenderId, ct)).SingleOrDefault());
-
-    public async Task<bool> IsActiveAsync(int tenderId, CancellationToken ct = default) =>
-        await ArchiveStateAsync(tenderId, ct) is [null];
+        RecordArchiving.EnsureActive(await db.Tenders.Where(item => item.Id == tenderId)
+            .Select(item => item.ArchivedAt).SingleOrDefaultAsync(ct));
 
     public async Task<TenderReadinessResponse?> GetReadinessAsync(
         int tenderId, int callerUserId, CancellationToken ct = default)

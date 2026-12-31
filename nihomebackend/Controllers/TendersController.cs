@@ -258,7 +258,6 @@ public class TendersController(
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MaxFileSize)]
     [RequirePermission("crm.tenders", "manage")]
-    [ReplayGuard(typeof(TenderReplayGuard))]
     public async Task<ActionResult<TenderResponse>> UploadInvitationDocument(
         int id, [FromForm] IFormFile? file, CancellationToken ct)
     {
@@ -388,7 +387,6 @@ public class TendersController(
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MaxFileSize)]
     [RequirePermission("crm.tenders", "manage")]
-    [ReplayGuard(typeof(TenderReplayGuard))]
     public async Task<ActionResult<TenderResponse>> UploadChecklistFile(
         int id, int itemId, [FromForm] IFormFile? file, CancellationToken ct)
     {
@@ -625,7 +623,6 @@ public class TendersController(
     [HttpPost("{id:int}/submit")]
     [RequirePermission("crm.tenders", "submit")]
     [Idempotency("crm.tenders.submit", requireKey: true)]
-    [ReplayGuard(typeof(TenderReplayGuard))]
     public async Task<ActionResult<TenderResponse>> Submit(
         int id, [FromBody] SubmitTenderRequest request, CancellationToken ct)
     {

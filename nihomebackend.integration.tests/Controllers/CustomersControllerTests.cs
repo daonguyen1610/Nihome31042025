@@ -1269,11 +1269,11 @@ public class CustomersControllerTests : IntegrationTestBase
             }
             return id;
         }
-        async Task<HttpResponseMessage> Send(string path, string sessionId, string label = "Giấy phép")
+        async Task<HttpResponseMessage> Send(string path, string sessionId)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, path);
             request.Headers.Add("X-Upload-Sessions", $"file={sessionId}");
-            request.Content = new MultipartFormDataContent { { new StringContent(label), "label" } };
+            request.Content = new MultipartFormDataContent { { new StringContent("Giấy phép"), "label" } };
             return await Client.SendAsync(request);
         }
 
@@ -1306,7 +1306,6 @@ public class CustomersControllerTests : IntegrationTestBase
         (await stored.Content.ReadAsByteArrayAsync()).Should().Equal(content);
         // The reply got lost and the same request is sent again: it gets the same document
         // back instead of a second copy, and no byte is uploaded again.
-        (await Send(target, sessionId, "Nhãn khác")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var resent = await Send(target, sessionId);
         resent.StatusCode.Should().Be(HttpStatusCode.Created);
         (await ReadJsonAsync(resent)).GetProperty("id").GetInt32().Should().Be(document.GetProperty("id").GetInt32());

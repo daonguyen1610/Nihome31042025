@@ -27,7 +27,6 @@ public interface ITenderService
 {
     /// <summary>Refuses an archived tender before an upload is stored.</summary>
     Task EnsureNotArchivedAsync(int tenderId, CancellationToken ct = default);
-    Task<bool> IsActiveAsync(int tenderId, CancellationToken ct = default);
 
     Task<TenderStatisticsResponse> StatisticsAsync(TenderStatisticsParams parameters, CancellationToken ct = default);
     Task<IReadOnlyList<TenderAssigneeOptionResponse>> ListReportPreparersAsync(CancellationToken ct = default);

@@ -342,7 +342,8 @@ public sealed partial class DepartmentWorkPackageService(
             if (request.OperationalProjectId.HasValue || request.ContractId.HasValue || request.SourceOpportunityId.HasValue ||
                 request.SourceQuoteId.HasValue || request.SourceTenderId.HasValue)
                 throw Error("Công việc nội bộ không được gắn Dự án, Hợp đồng, Cơ hội, Báo giá hoặc Gói thầu.");
-            if (!await CanCreateInternalAsync(request, callerUserId, admin, ct))
+            var callerGroup = await UserRoleGroupIdAsync(callerUserId, ct);
+            if (!admin && (callerGroup != request.DepartmentRoleGroupId || request.LeadUserId != callerUserId))
                 throw Error("Công việc nội bộ phải do người phân công của chính phòng ban tạo.");
         }
         else
@@ -644,7 +645,12 @@ public sealed partial class DepartmentWorkPackageService(
         var task = await db.DepartmentWorkTasks
             .SingleOrDefaultAsync(item => item.Id == taskId && item.WorkPackageId == packageId, ct);
         if (task is null) return null;
-        await EnsureCanSetPriorityAsync(package, task, callerUserId, ct);
+        // The assignee re-ranks their own task; anyone else needs the right to edit it.
+        if (task.AssigneeUserId != callerUserId || !await permissions.HasAsync(callerUserId, ProgressPermission, ct))
+        {
+            if (!await permissions.HasAsync(callerUserId, AssignPermission, ct)) throw ScopeError();
+            await EnsureCanAssignAsync(package, callerUserId, ct);
+        }
         await EnsureTenderIsMutableAsync(package, ct);
         if (package.Status is WorkPackageStatus.Completed or WorkPackageStatus.Cancelled)
             throw Error("Nhóm công việc đã kết thúc và không thể chỉnh sửa đầu việc.");
@@ -1095,64 +1101,6 @@ public sealed partial class DepartmentWorkPackageService(
                 item.SourceQuoteId == request.SourceQuoteId &&
                 item.Status != WorkPackageStatus.Cancelled, ct))
             throw Error("Báo giá này đã có một yêu cầu giá đầu vào đang hoạt động.");
-    }
-
-    private async Task<bool> CanCreateInternalAsync(
-        CreateDepartmentWorkPackageRequest request, int userId, bool admin, CancellationToken ct) =>
-        admin || (request.LeadUserId == userId && await UserRoleGroupIdAsync(userId, ct) == request.DepartmentRoleGroupId);
-
-    public async Task<bool> CanCreateAsync(CreateDepartmentWorkPackageRequest request, int userId, CancellationToken ct)
-    {
-        if (!Enum.TryParse<WorkPackageKind>(request.Kind, true, out var kind) ||
-            !Enum.TryParse<WorkPackagePurpose>(request.Purpose, true, out var purpose)) return false;
-        var admin = await IsAdministratorAsync(userId, ct);
-        if (kind == WorkPackageKind.Internal) return await CanCreateInternalAsync(request, userId, admin, ct);
-        await ValidateProjectScopeAsync(request, purpose, userId, admin, ct);
-        return true;
-    }
-
-    public async Task<bool> CanWritePackageAsync(int id, int userId, string? operation, CancellationToken ct)
-    {
-        switch (operation)
-        {
-            case "BoqUpload":
-                await RequireBoqUploadProjectAsync(id, userId, ct);
-                return true;
-            case "InputPrices":
-                await EnsureCanWorkInDepartmentAsync(
-                    await RequireBusinessPackageAsync(id, WorkPackagePurpose.ProcurementInputPricing, ct), userId, ct);
-                return true;
-            case "Finance":
-                await EnsureCanWorkInDepartmentAsync(await RequireFinancePackageAsync(id, ct), userId, ct);
-                return true;
-        }
-
-        var package = await db.DepartmentWorkPackages.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
-        if (package is null) return false;
-        if (operation != "Assign")
-            return await CanManagePackageAsync(package, userId, await IsAdministratorAsync(userId, ct), ct);
-        await EnsureCanAssignAsync(package, userId, ct);
-        return true;
-    }
-
-    public async Task<bool> CanWriteTaskAsync(int packageId, int taskId, int userId, string? operation, CancellationToken ct)
-    {
-        var task = await db.DepartmentWorkTasks.AsNoTracking().Include(item => item.WorkPackage)
-            .SingleOrDefaultAsync(item => item.Id == taskId && item.WorkPackageId == packageId, ct);
-        if (task is null) return false;
-        if (operation == "Remove") return await CanRemoveTaskAsync(task, userId, ct);
-        if (operation != "Priority") return await CanOperateOrAdministerAsync(task, userId, ct);
-        await EnsureCanSetPriorityAsync(task.WorkPackage, task, userId, ct);
-        return true;
-    }
-
-    private async Task EnsureCanSetPriorityAsync(
-        DepartmentWorkPackage package, DepartmentWorkTask task, int userId, CancellationToken ct)
-    {
-        // The assignee re-ranks their own task; anyone else needs the right to edit it.
-        if (task.AssigneeUserId == userId && await permissions.HasAsync(userId, ProgressPermission, ct)) return;
-        if (!await permissions.HasAsync(userId, AssignPermission, ct)) throw ScopeError();
-        await EnsureCanAssignAsync(package, userId, ct);
     }
 
     private async Task ValidateProjectScopeAsync(

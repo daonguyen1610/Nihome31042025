@@ -611,7 +611,8 @@ public class ContractService(
             var opportunity = await db.Opportunities.AsNoTracking().SingleOrDefaultAsync(x => x.Id == continuationOpportunityId, ct);
             if (opportunity?.SourceContractId is not null)
             {
-                if (!await ContractContinuationRules.CanReadOpportunityAsync(permissions, opportunity, callerUserId, ct))
+                if (permissions is null || !await permissions.HasAsync(callerUserId, "crm.opportunities.view", ct) ||
+                    opportunity.OwnerUserId != callerUserId && !await permissions.HasAsync(callerUserId, "crm.opportunities.view.all", ct))
                     throw new ContractValidationException("Bạn không có quyền xem Cơ hội gốc, hoặc Cơ hội đã bị xoá. Hãy chọn Cơ hội khác.");
                 if (opportunity.Stage == OpportunityStage.Lost)
                     throw new ContractValidationException("A lost continuation opportunity cannot create a contract. Start a new pursuit.");
@@ -638,9 +639,9 @@ public class ContractService(
         }
         var operationalProjectId = ResolveOperationalProjectId(req, projectLink);
         if (req.SourceContractId.HasValue && operationalProjectId.HasValue &&
-            !await CanUseContinuationProjectAsync(operationalProjectId, callerUserId, ct))
+            (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
-        if (!CanUseCustomer(customerOwnerUserId, callerUserId, canReassignOwner))
+        if (!canReassignOwner && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
             throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
         await EnsureMayJoinProjectAsync(operationalProjectId, null, ct);
 
@@ -896,10 +897,10 @@ public class ContractService(
             await EnsureSourceQuoteFinanceReviewAsync(req.QuoteId.Value, ct);
         var operationalProjectId = ResolveOperationalProjectId(req, projectLink);
         if (entity.SourceContractId.HasValue && operationalProjectId != entity.OperationalProjectId && operationalProjectId.HasValue &&
-            !await CanUseContinuationProjectAsync(operationalProjectId, callerUserId, ct))
+            (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
         var customerChanged = entity.CustomerId != req.CustomerId;
-        if (customerChanged && !CanUseCustomer(customerOwnerUserId, callerUserId, canReassignOwner))
+        if (!canReassignOwner && customerChanged && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
             throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
         await EnsureMayJoinProjectAsync(operationalProjectId, entity.OperationalProjectId, ct);
         var receipts = db.ContractReceipts.Where(x => x.Milestone.ContractId == id);
@@ -1200,7 +1201,8 @@ public class ContractService(
     {
         var opportunity = await db.Opportunities.AsNoTracking().SingleAsync(x => x.Id == opportunityId, ct);
         if (opportunity.SourceContractId is null) return;
-        if (!await ContractContinuationRules.CanReadOpportunityAsync(permissions, opportunity, userId, ct))
+        if (permissions is null || !await permissions.HasAsync(userId, "crm.opportunities.view", ct) ||
+            opportunity.OwnerUserId != userId && !await permissions.HasAsync(userId, "crm.opportunities.view.all", ct))
             throw new ContractValidationException("Bạn không có quyền xem Cơ hội gốc, hoặc Cơ hội đã bị xoá. Hãy chọn Cơ hội khác.");
         if (opportunity.Stage == OpportunityStage.Lost || opportunity.SourceContractId != contract.SourceContractId ||
             opportunity.ContinuationKind != contract.ContinuationKind)
@@ -1209,14 +1211,6 @@ public class ContractService(
 
     private static readonly QuoteStatus[] ContractReadyQuoteStatuses =
         [QuoteStatus.Approved, QuoteStatus.SentToCustomer, QuoteStatus.CustomerApproved];
-
-    public async Task<bool> CanUseLinkedQuoteAsync(int quoteId, int userId, CancellationToken ct)
-    {
-        var opportunity = await db.Quotes.AsNoTracking().Where(quote => quote.Id == quoteId)
-            .Select(quote => quote.Opportunity).SingleOrDefaultAsync(ct);
-        return opportunity is not null && (opportunity.SourceContractId is null ||
-            await ContractContinuationRules.CanReadOpportunityAsync(permissions, opportunity, userId, ct));
-    }
 
     private sealed record ContractQuoteReference(
         int Id, string Code, int OpportunityId, int CustomerId, int? OperationalProjectId);
@@ -2150,29 +2144,6 @@ public class ContractService(
 
     private static CrmConcurrencyException ContractProjectChanged() =>
         new("Dự án của hợp đồng đã thay đổi. Tải lại rồi chọn lại Dự án.");
-
-    private static bool CanUseCustomer(int? customerOwnerId, int userId, bool canReassignOwner) =>
-        canReassignOwner || customerOwnerId is null || customerOwnerId == userId;
-
-    private Task<bool> CanUseContinuationProjectAsync(int? projectId, int userId, CancellationToken ct) =>
-        projectId is null ? Task.FromResult(true) :
-        projectAccess?.CanViewOperationalProjectAsync(userId, projectId.Value, ct) ?? Task.FromResult(false);
-
-    public async Task<bool> CanUseReferencesAsync(
-        UpsertContractRequest request, int? id, int userId, bool canSeeAll, CancellationToken ct)
-    {
-        var customer = await db.Customers.AsNoTracking().SingleOrDefaultAsync(x => x.Id == request.CustomerId, ct);
-        var existing = id is int contractId
-            ? await db.Contracts.AsNoTracking().SingleOrDefaultAsync(x => x.Id == contractId, ct)
-            : null;
-        if ((id is null || existing?.CustomerId != request.CustomerId) &&
-            !CanUseCustomer(customer?.OwnerUserId, userId, canSeeAll)) return false;
-        var link = await ReadProjectLinkAsync(request, existing?.OperationalProjectId, ct);
-        var projectId = ResolveOperationalProjectId(request, link);
-        var isContinuation = request.SourceContractId.HasValue || existing?.SourceContractId is not null ||
-            await db.Opportunities.AsNoTracking().AnyAsync(x => x.Id == link.OpportunityId && x.SourceContractId != null, ct);
-        return !isContinuation || await CanUseContinuationProjectAsync(projectId, userId, ct);
-    }
 
     private sealed record ContractProjectLink(
         int? ProjectId, int? ProjectCustomerId, int? OpportunityId, int? OpportunityProjectId, int? QuoteProjectId);

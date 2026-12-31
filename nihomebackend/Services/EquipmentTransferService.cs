@@ -12,8 +12,6 @@ public interface IEquipmentTransferService
     /// <param name="userId">Whose decision this is: the picked person, also when a delegate acts for them.</param>
     /// <param name="callerId">Who is signed in, when a delegate acts; the answer is shown with that person's rights.</param>
     Task<EquipmentDetailResponse?> ConfirmAsync(int transferId, EquipmentTransferConfirmRequest request, int userId, CancellationToken ct, int? callerId = null);
-    Task<bool> CanReplayConfirmationAsync(int id, CancellationToken ct);
-    Task<bool> CanCancelAsync(int id, int userId, CancellationToken ct);
     Task<EquipmentDetailResponse?> CancelAsync(int transferId, EquipmentVersionRequest request, int userId, CancellationToken ct);
 }
 
@@ -64,7 +62,8 @@ public sealed class EquipmentTransferService(
         if (transfer is null) return null;
         if (transfer.Status != EquipmentTransferStatus.Pending)
             throw EquipmentRules.Error("EQUIPMENT_STATE_INVALID", "Phiếu điều chuyển này đã xong hoặc đã hủy.");
-        if (!await CanConfirmAsync(transfer, userId, ct))
+        if (transfer.ConfirmerUserId != userId || transfer.CreatedByUserId == userId
+            || !await permissions.HasAsync(userId, EquipmentRules.ConfirmPermission, ct))
             throw EquipmentRules.Error("EQUIPMENT_NOT_CONFIRMER", "Chỉ người được chọn xác nhận phiếu này mới xác nhận được.");
         if (transfer.Equipment.Status != EquipmentStatus.Active || await EquipmentRules.OpenRequests(db).AnyAsync(x => x.EquipmentId == transfer.EquipmentId, ct))
             throw EquipmentRules.Error("EQUIPMENT_REQUEST_OPEN", "Máy đang sửa, đã ngừng dùng hoặc còn phiếu sửa chữa chưa xong nên chưa xác nhận nhận máy được.");
@@ -92,29 +91,13 @@ public sealed class EquipmentTransferService(
         return await equipment.GetAsync(item.Id, callerId ?? userId, ct);
     }
 
-    public async Task<bool> CanReplayConfirmationAsync(int id, CancellationToken ct) =>
-        await db.EquipmentTransfers.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct)
-            is { Status: EquipmentTransferStatus.Confirmed } transfer &&
-        await CanConfirmAsync(transfer, transfer.ConfirmerUserId, ct);
-
-    private async Task<bool> CanConfirmAsync(EquipmentTransfer transfer, int userId, CancellationToken ct) =>
-        transfer.ConfirmerUserId == userId && transfer.CreatedByUserId != userId &&
-        await permissions.HasAsync(userId, EquipmentRules.ConfirmPermission, ct);
-
-    public async Task<bool> CanCancelAsync(int id, int userId, CancellationToken ct) =>
-        await db.EquipmentTransfers.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) is { } transfer &&
-        await CanCancelAsync(transfer, userId, ct);
-
-    private async Task<bool> CanCancelAsync(EquipmentTransfer transfer, int userId, CancellationToken ct) =>
-        transfer.CreatedByUserId == userId || await permissions.HasAsync(userId, EquipmentRules.ManagePermission, ct);
-
     public async Task<EquipmentDetailResponse?> CancelAsync(int transferId, EquipmentVersionRequest request, int userId, CancellationToken ct)
     {
         var transfer = await db.EquipmentTransfers.Include(x => x.Equipment).SingleOrDefaultAsync(x => x.Id == transferId, ct);
         if (transfer is null) return null;
         if (transfer.Status != EquipmentTransferStatus.Pending)
             throw EquipmentRules.Error("EQUIPMENT_STATE_INVALID", "Phiếu điều chuyển này đã xong hoặc đã hủy.");
-        if (!await CanCancelAsync(transfer, userId, ct))
+        if (transfer.CreatedByUserId != userId && !await permissions.HasAsync(userId, EquipmentRules.ManagePermission, ct))
             throw EquipmentRules.Error("EQUIPMENT_NOT_OWNER", "Chỉ người lập phiếu hoặc người quản lý máy mới hủy được phiếu này.");
         CrmConcurrency.Apply(db, transfer, request.RowVersion);
         transfer.Status = EquipmentTransferStatus.Cancelled;

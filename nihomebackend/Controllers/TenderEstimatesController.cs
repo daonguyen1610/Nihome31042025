@@ -50,7 +50,6 @@ public sealed class TenderEstimatesController(ITenderEstimateService service, IA
     [HttpPost("import")]
     [Consumes("multipart/form-data")]
     [RequirePermission("crm.tenders", "manage")]
-    [ReplayGuard(typeof(TenderReplayGuard))]
     public async Task<ActionResult<TenderEstimateImportResponse>> Import(
         int tenderId,
         [FromForm] IFormFile? file,

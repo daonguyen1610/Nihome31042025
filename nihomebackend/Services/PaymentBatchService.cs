@@ -19,7 +19,6 @@ public interface IPaymentBatchService
     /// <param name="actedByUserId">Who pressed the button.</param>
     Task<PaymentBatchResponse?> DecideAsync(int id, int itemId, PaymentBatchDecisionRequest request, int actor, int actedByUserId,
         CancellationToken ct = default);
-    Task<bool> CanReplayDecisionAsync(int id, int itemId, int userId, CancellationToken ct);
     Task<(byte[] Content, string FileName)?> ExportAsync(int id, int userId, CancellationToken ct = default);
 }
 
@@ -368,16 +367,6 @@ public sealed class PaymentBatchService(
         await IsChosenApproverAsync(batch, userId, ct) ||
         (batch.SubmittedByUserId != userId && await access.ReachesDelegatedRecordAsync(userId, entry =>
             entry.Item.Source == PendingApprovalSources.PaymentBatch && entry.Key == batch.Id, ct));
-
-    public async Task<bool> CanReplayDecisionAsync(int id, int itemId, int userId, CancellationToken ct)
-    {
-        var item = await db.PaymentBatchItems.AsNoTracking().Include(x => x.PaymentBatch)
-            .SingleOrDefaultAsync(x => x.Id == itemId && x.PaymentBatchId == id, ct);
-        // A replay is bound to the original caller, including when a delegate saved it.
-        // The decider's approve permission is checked here because the action has no permission filter.
-        return item?.DecidedByUserId is int actor && item.PaymentBatch.SubmittedByUserId != userId &&
-            await IsChosenApproverAsync(item.PaymentBatch, actor, ct);
-    }
 
     private void Notify(PaymentBatch batch, int recipientUserId, string titleKey) =>
         db.Notifications.Add(new Notification

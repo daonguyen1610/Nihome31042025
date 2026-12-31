@@ -15,7 +15,6 @@ public sealed class ProjectComplaintException(string code, string message) : Exc
 public interface IProjectComplaintService
 {
     Task<IReadOnlyList<ComplaintResponse>> ListAsync(int userId, int? projectId, string? status, CancellationToken ct);
-    Task<bool> CanChangeAsync(int id, int userId, string operation, string? fileKind, CancellationToken ct);
     Task<bool> CanViewAsync(int userId, int id, CancellationToken ct);
     Task<ComplaintResponse?> GetAsync(int userId, int id, CancellationToken ct);
     Task<ComplaintReferencesResponse> GetReferencesAsync(int userId, CancellationToken ct);
@@ -121,8 +120,10 @@ public sealed class ProjectComplaintService(
             throw Error("COMPLAINT_FILE_KIND_INVALID", "Loại tệp không hợp lệ. Chọn Ảnh hoặc Xác nhận của khách.");
         var entity = await LoadAsync(userId, id, ct);
         if (entity is null) return null;
-        var (canUpload, standIn) = await UploadAccessAsync(entity, fileKind, userId, ct);
-        if (!canUpload)
+        var isOwnerUpload = fileKind == ComplaintFileKind.Photo && entity.CreatedByUserId == userId
+            && entity.Status == ComplaintStatus.New;
+        var (handles, standIn) = isOwnerUpload ? (false, null) : await HandlingAsync(entity, userId, ct);
+        if (!isOwnerUpload && (!handles || entity.Status == ComplaintStatus.Closed))
             throw Error("COMPLAINT_FILE_NOT_ALLOWED",
                 "Chỉ người lập thêm ảnh khi phiếu còn Mới, hoặc người được giao thêm tệp khi phiếu chưa đóng.");
         if (await db.ProjectComplaintFiles.CountAsync(x => x.ComplaintId == id, ct) >= MaxFilesPerComplaint)
@@ -285,9 +286,13 @@ public sealed class ProjectComplaintService(
         if (entity is null) return null;
         // The assigned handler (or their delegate) reopens; so does whoever assigns, because a handler who left or lost
         // the right would leave the ticket stuck.
-        var (canReopen, standIn) = await ReopenAccessAsync(entity, userId, ct);
-        if (!canReopen)
-            throw Error("COMPLAINT_NOT_HANDLER", "Chỉ người được giao xử lý hoặc người phân công mới mở lại được phiếu này.");
+        ActiveApprovalDelegation? standIn = null;
+        if (!await permissions.HasAsync(userId, AssignPermission, ct))
+        {
+            (var handles, standIn) = await HandlingAsync(entity, userId, ct);
+            if (!handles)
+                throw Error("COMPLAINT_NOT_HANDLER", "Chỉ người được giao xử lý hoặc người phân công mới mở lại được phiếu này.");
+        }
         if (entity.Status != ComplaintStatus.Closed)
             throw Error("COMPLAINT_NOT_CLOSED", "Chỉ mở lại được phiếu đã đóng.");
         if (request.Reason.Trim().Length < MinNoteLength)
@@ -387,37 +392,6 @@ public sealed class ProjectComplaintService(
         return query.Where(x => x.CreatedByUserId == userId || x.AssigneeUserId == userId
             || (x.AssigneeUserId != null && handlerIds.Contains(x.AssigneeUserId.Value))
             || projectIds.Contains(x.OperationalProjectId));
-    }
-
-    public async Task<bool> CanChangeAsync(int id, int userId, string operation, string? fileKind, CancellationToken ct)
-    {
-        var entity = await LoadAsync(userId, id, ct);
-        if (entity is null) return false;
-        switch (operation)
-        {
-            case "Handle":
-                return (await HandlingAsync(entity, userId, ct)).Handles;
-            case "Reopen":
-                return (await ReopenAccessAsync(entity, userId, ct)).Allowed;
-            case "Upload":
-                return Enum.TryParse<ComplaintFileKind>(fileKind, out var kind) &&
-                    Enum.IsDefined(kind) && (await UploadAccessAsync(entity, kind, userId, ct)).Allowed;
-            default:
-                return false;
-        }
-    }
-
-    private async Task<(bool Allowed, ActiveApprovalDelegation? StandIn)> ReopenAccessAsync(
-        ProjectComplaint entity, int userId, CancellationToken ct) =>
-        await permissions.HasAsync(userId, AssignPermission, ct) ? (true, null) : await HandlingAsync(entity, userId, ct);
-
-    private async Task<(bool Allowed, ActiveApprovalDelegation? StandIn)> UploadAccessAsync(
-        ProjectComplaint entity, ComplaintFileKind kind, int userId, CancellationToken ct)
-    {
-        if (kind == ComplaintFileKind.Photo && entity.CreatedByUserId == userId && entity.Status == ComplaintStatus.New)
-            return (true, null);
-        var (handles, standIn) = await HandlingAsync(entity, userId, ct);
-        return (handles && entity.Status != ComplaintStatus.Closed, standIn);
     }
 
     private async Task<ProjectComplaint?> LoadAsync(int userId, int id, CancellationToken ct) =>

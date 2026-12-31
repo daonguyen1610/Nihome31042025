@@ -220,7 +220,6 @@ public class BasicDesignDocsController(
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MaxFileSize)]
     [RequirePermission("design.basic", "view")]
-    [ReplayGuard(typeof(BasicDesignDocReplayGuard))]
     public async Task<ActionResult<BasicDesignDocResponse>> UploadFile(
         int id, [FromForm] IFormFile file, CancellationToken ct)
     {

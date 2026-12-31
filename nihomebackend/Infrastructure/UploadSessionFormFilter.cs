@@ -2,7 +2,6 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Net.Http.Headers;
@@ -54,11 +53,7 @@ public sealed class UploadSessionFormFilter(UploadSessionService sessions) : IAs
             return;
         }
         var fields = Parse(header.ToString());
-        if (fields is null || fields.Count == 0 || !http.Request.HasFormContentType ||
-            !context.ActionDescriptor.Parameters.Any(parameter =>
-                IsFile(parameter.ParameterType) ||
-                (parameter.BindingInfo?.BindingSource == BindingSource.Form &&
-                    parameter.ParameterType.GetProperties().Any(property => IsFile(property.PropertyType)))))
+        if (fields is null || fields.Count == 0 || !http.Request.HasFormContentType)
         {
             context.Result = NotReady();
             return;
@@ -72,21 +67,13 @@ public sealed class UploadSessionFormFilter(UploadSessionService sessions) : IAs
             context.Result = NotReady();
             return;
         }
-        // Bind the saved reply to the form that the action authorized, including file field names.
-        var fingerprint = await http.RequestServices.GetRequiredService<FingerprintService>()
-            .ComputeAsync(http.Request, ct, preserveFormValueOrder: true);
-        var requestFingerprint = $"{fingerprint}:{Uri.EscapeDataString(http.Request.Headers.IfMatch.ToString())}:{string.Join(",", fields
-            .Select(item => $"{Uri.EscapeDataString(item.Field)}={item.Id:D}"))}";
         if (held.Replay is { } replay)
         {
-            if (replay.Fingerprint != requestFingerprint)
-            {
-                context.Result = NotReady();
-                return;
-            }
             // Already stored by this same request; its reply was lost on the way back.
             var guardType = context.Filters.OfType<IdempotencyAttribute>().FirstOrDefault()?.RequestGuardType;
-            var outOfScope = await ReplayScope.ValidateAsync(context, guardType, ct);
+            var outOfScope = guardType is null
+                ? await ReplayScope.ProjectAsync(context, ct)
+                : await ReplayScope.GuardAsync(guardType, http, ct);
             if (outOfScope is not null)
             {
                 context.Result = outOfScope;
@@ -157,7 +144,7 @@ public sealed class UploadSessionFormFilter(UploadSessionService sessions) : IAs
                 if (!completed || KeepsSessions(status)) return;
                 if (status is >= 200 and < 300)
                     await held.SucceededAsync(new UploadReplay(status, http.Response.ContentType,
-                        System.Text.Encoding.UTF8.GetString(captured.ToArray()), requestFingerprint));
+                        System.Text.Encoding.UTF8.GetString(captured.ToArray())));
                 else
                     // Refused for good (wrong type, over the module's limit): the staged copy is
                     // of no further use and should not hold disk space for a day.
@@ -175,9 +162,6 @@ public sealed class UploadSessionFormFilter(UploadSessionService sessions) : IAs
             foreach (var stream in streams) await stream.DisposeAsync();
         }
     }
-
-    private static bool IsFile(Type type) =>
-        typeof(IFormFile).IsAssignableFrom(type) || typeof(IEnumerable<IFormFile>).IsAssignableFrom(type);
 
     /// <summary>"field=id,field=id"; field names are URL-encoded. Null when malformed.</summary>
     private static List<(string Field, Guid Id)>? Parse(string header)

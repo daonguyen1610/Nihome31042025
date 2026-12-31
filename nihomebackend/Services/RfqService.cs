@@ -343,24 +343,15 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         return file is null ? null : (file, invitation.Id);
     }
 
-    public async Task<bool> CanSubmitPortalBidAsync(string token, CancellationToken ct) =>
-        await FindPortalBidInvitationAsync(token, ct) is not null;
-
-    private async Task<RfqInvitation?> FindPortalBidInvitationAsync(string token, CancellationToken ct)
+    public async Task<VendorPortalRfqResponse?> SubmitPortalBidAsync(string token,
+        VendorPortalBidRequest request, CancellationToken ct)
     {
         var hash = HashPortalToken(token);
         var invitation = await db.RfqInvitations.AsNoTracking().Include(x => x.Rfq).Include(x => x.Vendor)
             .SingleOrDefaultAsync(x => x.PortalTokenHash == hash, ct);
         // Answer like a dead link, so the supplier never sees the internal approval status.
-        return invitation is null || invitation.PortalTokenExpiresAt < DateTime.UtcNow ||
-            invitation.Rfq.Status != RfqStatus.Issued || !invitation.Vendor.IsUsable ? null : invitation;
-    }
-
-    public async Task<VendorPortalRfqResponse?> SubmitPortalBidAsync(string token,
-        VendorPortalBidRequest request, CancellationToken ct)
-    {
-        var invitation = await FindPortalBidInvitationAsync(token, ct);
-        if (invitation is null) return null;
+        if (invitation is null || invitation.PortalTokenExpiresAt < DateTime.UtcNow ||
+            invitation.Rfq.Status != RfqStatus.Issued || !invitation.Vendor.IsUsable) return null;
         var bidRequest = new RfqBidRequest
         {
             VendorId = invitation.VendorId,

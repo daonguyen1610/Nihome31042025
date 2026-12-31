@@ -21,8 +21,6 @@ public interface IDesignReviewService
     Task<DesignReviewResponse?> ReturnInternallyAsync(int projectId, int reviewId, ReturnDesignReviewRequest request, int callerUserId, CancellationToken ct);
     Task<DesignReviewResponse?> RecordClientDecisionAsync(int projectId, int reviewId, RecordDesignClientDecisionRequest request, int callerUserId, CancellationToken ct);
     Task<DesignReviewDocumentAccess?> ResolveAccessibleDocumentAsync(int projectId, int reviewId, long documentId, int callerUserId, CancellationToken ct);
-    Task<bool> CanCommentAsync(int projectId, int reviewId, int callerUserId, CancellationToken ct);
-    Task<bool> CanWriteAsync(int projectId, int? reviewId, int callerUserId, DesignProjectAction action, CancellationToken ct);
     Task<IReadOnlyList<DesignReviewRecipientResponse>> ListRecipientCandidatesAsync(int projectId, int callerUserId, CancellationToken ct);
 }
 
@@ -198,10 +196,11 @@ public sealed class DesignReviewService(
     public async Task<DesignReviewResponse?> AddCommentAsync(
         int projectId, int reviewId, AddDesignReviewCommentRequest request, int callerUserId, CancellationToken ct)
     {
-        var canManage = await CanManageAsync(projectId, callerUserId, ct);
-        var review = await Commentable(QueryTracked(projectId), callerUserId, canManage)
-            .SingleOrDefaultAsync(item => item.Id == reviewId, ct);
+        var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
         if (review is null) return null;
+        var canManage = await CanManageAsync(projectId, callerUserId, ct);
+        var isRecipient = review.Recipients.Any(item => item.UserId == callerUserId);
+        if (!canManage && !isRecipient) return null;
         EnsureDossierOpen(await db.DesignProjects.AsNoTracking()
             .Where(item => item.Id == projectId).Select(item => item.Status).SingleAsync(ct));
         if (review.Status != DesignReviewStatus.InternalReview)
@@ -449,22 +448,6 @@ public sealed class DesignReviewService(
 
     private Task<bool> CanManageAsync(int projectId, int callerUserId, CancellationToken ct) =>
         HasTeamRightAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
-
-    public async Task<bool> CanWriteAsync(
-        int projectId, int? reviewId, int callerUserId, DesignProjectAction action, CancellationToken ct) =>
-        await HasTeamRightAsync(projectId, callerUserId, action, ct) &&
-        (reviewId is int id
-            ? await db.DesignReviews.AnyAsync(item => item.Id == id && item.DesignProjectId == projectId, ct)
-            : await db.DesignProjects.AnyAsync(item => item.Id == projectId, ct));
-
-    public async Task<bool> CanCommentAsync(int projectId, int reviewId, int callerUserId, CancellationToken ct) =>
-        await Commentable(db.DesignReviews.AsNoTracking(), callerUserId,
-                await CanManageAsync(projectId, callerUserId, ct))
-            .AnyAsync(item => item.Id == reviewId && item.DesignProjectId == projectId, ct);
-
-    private static IQueryable<DesignReview> Commentable(
-        IQueryable<DesignReview> reviews, int callerUserId, bool canManage) =>
-        reviews.Where(review => canManage || review.Recipients.Any(item => item.UserId == callerUserId));
 
     private async Task<bool> HasTeamRightAsync(
         int projectId, int callerUserId, DesignProjectAction action, CancellationToken ct) =>

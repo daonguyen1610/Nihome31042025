@@ -102,7 +102,6 @@ public sealed class EquipmentController(
 
     // A delegate confirms for the picked person, so the service checks the confirm right of the person decided for.
     [HttpPost("transfers/{transferId:int}/confirm"), RequirePermission(Module, "view"), Idempotency("proc.equipment.transfer.confirm", requireKey: true)]
-    [ReplayGuard(typeof(EquipmentTransferReplayGuard), Operation = "Confirm")]
     [DelegableDecision(PendingApprovalSources.EquipmentTransfer)]
     public Task<IActionResult> ConfirmTransfer(int transferId, EquipmentTransferConfirmRequest request, CancellationToken ct)
     {
@@ -113,7 +112,6 @@ public sealed class EquipmentController(
 
     // The service allows the sender and people who manage equipment, so the permission here is only the right to see it.
     [HttpPost("transfers/{transferId:int}/cancel"), RequirePermission(Module, "view"), Idempotency("proc.equipment.transfer.cancel", requireKey: true)]
-    [ReplayGuard(typeof(EquipmentTransferReplayGuard))]
     public Task<IActionResult> CancelTransfer(int transferId, EquipmentVersionRequest request, CancellationToken ct) =>
         Run(uid => transfers.CancelAsync(transferId, Versioned(request), uid, ct));
 
@@ -122,13 +120,11 @@ public sealed class EquipmentController(
         Run(uid => requests.CreateAsync(id, request, uid, ct));
 
     [HttpPost("requests/{requestId:int}/accept"), RequirePermission(Module, "handle"), Idempotency("proc.equipment.request.accept", requireKey: true)]
-    [ReplayGuard(typeof(EquipmentRequestReplayGuard), Operation = "Accept")]
     public Task<IActionResult> AcceptRequest(int requestId, EquipmentVersionRequest request, CancellationToken ct) =>
         Run(uid => requests.AcceptAsync(requestId, Versioned(request), uid, ct));
 
     // Only the person who raised the request may close it; the service checks that.
     [HttpPost("requests/{requestId:int}/complete"), RequirePermission(Module, "view"), Idempotency("proc.equipment.request.complete", requireKey: true)]
-    [ReplayGuard(typeof(EquipmentRequestReplayGuard), Operation = "Complete")]
     public Task<IActionResult> CompleteRequest(int requestId, EquipmentRequestCompleteRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
@@ -136,7 +132,6 @@ public sealed class EquipmentController(
     }
 
     [HttpPost("requests/{requestId:int}/cancel"), RequirePermission(Module, "view"), Idempotency("proc.equipment.request.cancel", requireKey: true)]
-    [ReplayGuard(typeof(EquipmentRequestReplayGuard))]
     public Task<IActionResult> CancelRequest(int requestId, EquipmentVersionRequest request, CancellationToken ct) =>
         Run(uid => requests.CancelAsync(requestId, Versioned(request), uid, ct));
 

@@ -16,7 +16,7 @@ public sealed class LegalActivationService(
     ILogger<LegalActivationService> logger) : ILegalActivationService
 {
     private const string PermitTypeCategory = "permit_type";
-    internal const string ManageLegalPermission = "permit.checklists.manage";
+    private const string ManageLegalPermission = "permit.checklists.manage";
 
     public async Task<LegalActivationPreviewResponse?> PreviewContractAsync(
         int contractId, int callerUserId, string lang = "vi", CancellationToken ct = default)

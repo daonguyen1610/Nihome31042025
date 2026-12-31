@@ -7,11 +7,6 @@ namespace NihomeBackend.Services;
 /// <summary>Immutable commercial provenance, distinct from amendments to an existing contract.</summary>
 public static class ContractContinuationRules
 {
-    internal static async Task<bool> CanReadOpportunityAsync(
-        IPermissionService? permissions, Opportunity opportunity, int userId, CancellationToken ct) =>
-        permissions is not null && await permissions.HasAsync(userId, "crm.opportunities.view", ct) &&
-        (opportunity.OwnerUserId == userId || await permissions.HasAsync(userId, "crm.opportunities.view.all", ct));
-
     public static async Task ValidateAsync(AppDbContext db, IPermissionService? permissions,
         int? sourceId, string? kind, string? reason, string? version, int customerId,
         int userId, CancellationToken ct)

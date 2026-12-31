@@ -78,7 +78,6 @@ public sealed class DesignReviewsController(
     [HttpPost]
     [RequirePermission("design.projects", "view")]
     [Idempotency("design.reviews.create", requireKey: true)]
-    [ReplayGuard(typeof(DesignReviewCommentIdempotencyGuard), Operation = "Create")]
     public async Task<ActionResult<DesignReviewResponse>> Create(
         int projectId, [FromBody] CreateDesignReviewRequest request, CancellationToken ct)
     {
@@ -96,7 +95,6 @@ public sealed class DesignReviewsController(
     [HttpPost("{reviewId:int}/submit-internal")]
     [RequirePermission("design.projects", "view")]
     [Idempotency("design.reviews.submit-internal", requireKey: true)]
-    [ReplayGuard(typeof(DesignReviewCommentIdempotencyGuard), Operation = "Update")]
     public Task<ActionResult<DesignReviewResponse>> SubmitInternal(
         int projectId, int reviewId, [FromBody] SubmitDesignReviewRequest request, CancellationToken ct) =>
         Mutate(projectId, reviewId, request.RowVersion,
@@ -123,7 +121,6 @@ public sealed class DesignReviewsController(
     [HttpPost("{reviewId:int}/consolidate")]
     [RequirePermission("design.projects", "view")]
     [Idempotency("design.reviews.consolidate", requireKey: true)]
-    [ReplayGuard(typeof(DesignReviewCommentIdempotencyGuard), Operation = "Update")]
     public async Task<ActionResult<DesignReviewResponse>> Consolidate(
         int projectId, int reviewId, [FromBody] ConsolidateDesignReviewRequest request, CancellationToken ct)
     {
@@ -144,7 +141,6 @@ public sealed class DesignReviewsController(
     [HttpPost("{reviewId:int}/return-internal")]
     [RequirePermission("design.projects", "view")]
     [Idempotency("design.reviews.return-internal", requireKey: true)]
-    [ReplayGuard(typeof(DesignReviewCommentIdempotencyGuard), Operation = "Update")]
     public async Task<ActionResult<DesignReviewResponse>> ReturnInternally(
         int projectId, int reviewId, [FromBody] ReturnDesignReviewRequest request, CancellationToken ct)
     {
@@ -165,7 +161,6 @@ public sealed class DesignReviewsController(
     [HttpPost("{reviewId:int}/submit-client")]
     [RequirePermission("design.projects", "view")]
     [Idempotency("design.reviews.submit-client", requireKey: true)]
-    [ReplayGuard(typeof(DesignReviewCommentIdempotencyGuard), Operation = "Update")]
     public Task<ActionResult<DesignReviewResponse>> SubmitClient(
         int projectId, int reviewId, [FromBody] SubmitDesignReviewRequest request, CancellationToken ct) =>
         Mutate(projectId, reviewId, request.RowVersion,
@@ -175,7 +170,6 @@ public sealed class DesignReviewsController(
     [HttpPost("{reviewId:int}/client-decision")]
     [RequirePermission("design.projects", "view")]
     [Idempotency("design.reviews.client-decision", requireKey: true)]
-    [ReplayGuard(typeof(DesignReviewCommentIdempotencyGuard), Operation = "Update")]
     public async Task<ActionResult<DesignReviewResponse>> ClientDecision(
         int projectId, int reviewId, [FromBody] RecordDesignClientDecisionRequest request, CancellationToken ct)
     {

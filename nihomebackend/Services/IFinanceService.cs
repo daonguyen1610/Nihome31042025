@@ -5,8 +5,6 @@ namespace NihomeBackend.Services;
 
 public interface IFinanceService
 {
-    Task<bool> CanAccessPaymentRequestAsync(int id, int userId, CancellationToken ct);
-    Task<bool> CanUsePaymentContractAsync(int id, int vendorId, int userId, CancellationToken ct);
     Task<PaymentReferencesResponse> GetPaymentReferencesAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlyList<PaymentRequestResponse>> ListPaymentRequestsAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlyList<AccountingPeriodResponse>> ListPeriodsAsync(CancellationToken ct = default);
