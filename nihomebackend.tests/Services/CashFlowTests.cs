@@ -56,6 +56,50 @@ public sealed class CashFlowTests
         new(First.Id, amount, new DateOnly(2026, month, 10), "PT-001");
 
     [Fact]
+    public async Task SeparateFineCollections_AreReceipts_AndOnlyDatedOnesReachTheBooks()
+    {
+        var fine = new HseFine
+        {
+            Contract = new Contract
+            {
+                ContractNumber = "HD-TP-01",
+                Customer = _sale.Customer,
+                OperationalProject = _project,
+                Direction = ContractDirection.Downstream,
+                Vendor = new Vendor { CompanyName = "Thầu phụ Minh An", TaxCode = "0312345678" },
+                Currency = "VND",
+            },
+            HseViolation = new HseViolation { OperationalProjectId = _project.Id, Code = "HSE-01" },
+            Currency = "VND",
+            Events =
+            [
+                new() { Action = HseFineAction.Collect, DocumentId = 1, Amount = 5_000_000m, Reference = "BC-01",
+                    BookedOn = new DateOnly(2026, 3, 10), ExchangeRateToVnd = 1m },
+                new() { Action = HseFineAction.Reverse, DocumentId = 1, Amount = -5_000_000m, Reference = "BC-01",
+                    BookedOn = new DateOnly(2026, 4, 2), ExchangeRateToVnd = 1m },
+                new() { Action = HseFineAction.Collect, DocumentId = 2, Amount = 1_000_000m,
+                    CreatedAt = new DateTime(2026, 5, 5, 3, 0, 0, DateTimeKind.Utc) },
+            ],
+        };
+        _db.HseFines.Add(fine);
+        await _db.SaveChangesAsync();
+
+        var report = await CashFlow.GetAsync(_project.Id, 2026, Accountant, default);
+
+        Assert.Equal(["ReceiptFine", "ReceiptFineReversal", "ReceiptFine"], report!.Transactions.Select(x => x.Kind));
+        Assert.All(report.Transactions, x => Assert.Equal(fine.HseViolationId, x.SourceId));
+        Assert.Equal(5_000_000m, report.Months[2].Totals.In);
+        Assert.Equal(-5_000_000m, report.Months[3].Totals.In);
+        Assert.Equal(1_000_000m, report.Months[4].Totals.UnverifiedIn);
+
+        var vouchers = await CashFlow.VouchersAsync(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 30), Accountant, default);
+
+        Assert.Equal(["BC-01", "BC-01-DAO"], vouchers.Select(x => x.VoucherNumber));
+        Assert.All(vouchers, x => Assert.True(x.IsReceipt));
+        Assert.All(vouchers, x => Assert.Equal("0312345678", x.TaxCode));
+    }
+
+    [Fact]
     public async Task Record_PartThenRest_MarksTheInstalmentPaid_AndReversalReopensIt()
     {
         await Receipts.RecordAsync(_sale.Id, Money(150_000m), Accountant, Allow, default);

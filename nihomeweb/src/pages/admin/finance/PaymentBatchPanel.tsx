@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Download, Lock } from "lucide-react";
 import { ListPanelFrame } from "@/components/admin/ListLayout";
-import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
+import { InlineWarning, ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,8 @@ import {
 } from "@/services/adminApi";
 
 // Staff read the cut-off to the minute, not to the second.
+import { BudgetPosition } from "./BudgetPosition";
+
 const TO_THE_MINUTE: Intl.DateTimeFormatOptions = {
   year: "numeric",
   month: "numeric",
@@ -232,6 +234,8 @@ export function PaymentBatchPanel({
 
 function BatchLine({ item }: { item: PaymentBatchItemResponse }) {
   const { t } = useI18n();
+  const [showBudget, setShowBudget] = useState(false);
+  const { qs } = item;
   return (
     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
@@ -246,6 +250,41 @@ function BatchLine({ item }: { item: PaymentBatchItemResponse }) {
             invoice: item.supplierInvoiceNumber,
           })}
         </p>
+        {/* Loaded on demand: one batch can hold dozens of lines. */}
+        <details onToggle={(event) => setShowBudget(event.currentTarget.open)}>
+          <summary className="cursor-pointer py-1 text-sm font-medium pointer-coarse:min-h-11">
+            {t("budgetPosition.title")}
+          </summary>
+          {showBudget && <BudgetPosition contractId={item.contractId} />}
+        </details>
+        {qs && (
+          <div className="mt-2 space-y-1.5 text-sm [overflow-wrap:anywhere]">
+            <p className="font-medium">
+              {qs.code ? t("finance.qs.linked", { code: qs.code }) : t("finance.qs.noBatch")}
+            </p>
+            {!qs.code && qs.noQsReason && (
+              <p className="text-muted-foreground">
+                {t("finance.qs.reason", { reason: qs.noQsReason })}
+              </p>
+            )}
+            {qs.pendingCodes.length > 0 && (
+              <InlineWarning
+                message={t("finance.qs.pending", { codes: qs.pendingCodes.join(", ") })}
+              />
+            )}
+            {qs.otherBasisTotals.map(({ currency, amount }) => (
+              <InlineWarning
+                key={currency}
+                message={t(
+                  qs.code ? "finance.qs.countedWithoutBatch" : "finance.qs.countedWithBatch",
+                  {
+                    amount: formatMoney(amount, currency),
+                  },
+                )}
+              />
+            ))}
+          </div>
+        )}
       </div>
       <p className="font-semibold tabular-nums">{formatMoney(item.amount, item.currency)}</p>
     </div>
@@ -501,8 +540,15 @@ function BatchDialog({
                 <li key={item.id} className="space-y-2 p-3">
                   <BatchLine item={item} />
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline" className={DECISION_CLASSES[item.decision]}>
-                      {["Paid", "Reversed", "Cancelled"].includes(item.paymentStatus)
+                    <Badge
+                      variant="outline"
+                      className={
+                        item.paymentStatus === "Superseded"
+                          ? STATUS_TONE_CLASSES.neutral
+                          : DECISION_CLASSES[item.decision]
+                      }
+                    >
+                      {["Paid", "Reversed", "Cancelled", "Superseded"].includes(item.paymentStatus)
                         ? t(`finance.status.${item.paymentStatus}`)
                         : t(`finance.batch.decision.${item.decision}`)}
                     </Badge>

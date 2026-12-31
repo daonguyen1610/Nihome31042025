@@ -94,7 +94,8 @@ public sealed class ProjectReportService(
     AppDbContext db,
     IProjectAccessService projectAccess,
     ILogger<ProjectReportService> logger,
-    CmPortfolioService cmPortfolio) : IProjectReportService
+    CmPortfolioService cmPortfolio,
+    IPermissionService permissions) : IProjectReportService
 {
     private const int PermitWarningWindowDays = 30;
 
@@ -110,7 +111,8 @@ public sealed class ProjectReportService(
             ? new HashSet<int> { query.ProjectId.Value }
             : accessibleIds.ToHashSet();
         var generatedAtUtc = DateTime.UtcNow;
-        var asOfDate = DateOnly.FromDateTime(generatedAtUtc);
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var asOfDate = DateOnly.FromDateTime(DisplaySettings.TodayIn(zone));
 
         var projects = await db.OperationalProjects.AsNoTracking()
             .Where(project => scopedIds.Contains(project.Id))
@@ -140,15 +142,17 @@ public sealed class ProjectReportService(
         var permits = await db.PermitChecklistItems.AsNoTracking()
             .Where(permit => projectIds.Contains(permit.OperationalProjectId))
             .ToListAsync(ct);
-        var quotes = await db.Quotes.AsNoTracking()
-            .Where(quote => quote.OperationalProjectId.HasValue &&
+        var canReadQuotes = await permissions.HasAsync(callerUserId, "crm.quotes.view", ct);
+        var canReadContracts = await permissions.HasAsync(callerUserId, "crm.contracts.view", ct);
+        var quotes = !canReadQuotes ? null : await db.Quotes.AsNoTracking()
+            .Where(quote => quote.ArchivedAt == null && quote.OperationalProjectId.HasValue &&
                 projectIds.Contains(quote.OperationalProjectId.Value))
             .ToListAsync(ct);
-        var contracts = await db.Contracts.AsNoTracking()
+        var contracts = !canReadContracts ? null : await db.Contracts.AsNoTracking()
             .Where(contract => contract.OperationalProjectId.HasValue &&
                 projectIds.Contains(contract.OperationalProjectId.Value))
             .ToListAsync(ct);
-        var contractIds = contracts.Select(contract => contract.Id).ToList();
+        var contractIds = contracts?.Select(contract => contract.Id).ToList() ?? [];
         var appendices = await db.ContractAppendices.AsNoTracking()
             .Where(appendix => contractIds.Contains(appendix.ContractId))
             .ToListAsync(ct);
@@ -197,6 +201,7 @@ public sealed class ProjectReportService(
                 ContractualFinance = BuildContractualFinance(
                     project.Id,
                     query,
+                    zone,
                     quotes,
                     contracts,
                     appendices,
@@ -385,22 +390,26 @@ public sealed class ProjectReportService(
     private static ProjectReportContractualFinanceResponse BuildContractualFinance(
         int projectId,
         ProjectReportQuery query,
-        IReadOnlyCollection<Quote> allQuotes,
-        IReadOnlyCollection<Contract> allContracts,
+        TimeZoneInfo zone,
+        IReadOnlyCollection<Quote>? allQuotes,
+        IReadOnlyCollection<Contract>? allContracts,
         IReadOnlyCollection<ContractAppendix> allAppendices,
         IReadOnlyCollection<ContractPaymentMilestone> allMilestones,
         string displayCurrency,
         decimal usdVndRate)
     {
-        var quotes = allQuotes.Where(item => item.OperationalProjectId == projectId)
-            .Where(item => InRange(DateOnly.FromDateTime(item.CreatedAt), query)).ToList();
-        var projectContracts = allContracts.Where(item => item.OperationalProjectId == projectId).ToList();
+        // The picked range holds company calendar days; signed and due dates are stored as days already.
+        DateOnly CompanyDay(DateTime instant) => DateOnly.FromDateTime(DisplaySettings.DateIn(instant, zone));
+        var quotes = allQuotes?.Where(item => item.OperationalProjectId == projectId)
+            .Where(item => InRange(CompanyDay(item.CreatedAt), query)).ToList();
+        var projectContracts = allContracts?.Where(item => item.OperationalProjectId == projectId).ToList() ?? [];
         var contracts = projectContracts
-            .Where(item => InRange(DateOnly.FromDateTime(item.SignedDate ?? item.CreatedAt), query)).ToList();
+            .Where(item => InRange(item.SignedDate is DateTime signed
+                ? DateOnly.FromDateTime(signed) : CompanyDay(item.CreatedAt), query)).ToList();
         var projectContractIds = projectContracts.Select(item => item.Id).ToHashSet();
         var appendices = allAppendices.Where(item => projectContractIds.Contains(item.ContractId) &&
                 item.Status == ContractAppendixStatus.Approved)
-            .Where(item => InRange(DateOnly.FromDateTime(item.DecidedAt ?? item.UpdatedAt), query)).ToList();
+            .Where(item => InRange(CompanyDay(item.DecidedAt ?? item.UpdatedAt), query)).ToList();
         var milestones = allMilestones.Where(item =>
                 projectContractIds.Contains(item.ContractId) && item.DueDate.HasValue)
             .Where(item => InRange(DateOnly.FromDateTime(item.DueDate!.Value), query)).ToList();
@@ -414,15 +423,17 @@ public sealed class ProjectReportService(
 
         return new ProjectReportContractualFinanceResponse
         {
-            QuoteGrandTotal = quotes.Sum(item => InDisplayCurrency(item.Currency, item.GrandTotal)),
-            QuoteTotalsByStatus = Enum.GetValues<QuoteStatus>()
+            Availability = allContracts is null && allQuotes is null
+                ? ProjectReportAvailability.Unavailable : ProjectReportAvailability.Available,
+            QuoteGrandTotal = quotes?.Sum(item => InDisplayCurrency(item.Currency, item.GrandTotal)),
+            QuoteTotalsByStatus = quotes is null ? [] : Enum.GetValues<QuoteStatus>()
                 .ToDictionary(status => status.ToString(),
                     status => quotes.Where(item => item.Status == status)
                         .Sum(item => InDisplayCurrency(item.Currency, item.GrandTotal))),
-            ContractBaseValue = contractBaseValue,
-            ApprovedVariationOrderDelta = approvedDelta,
-            ContractCurrentValue = contractBaseValue + approvedDelta,
-            MilestoneScheduledValuesByStatus = Enum.GetValues<PaymentMilestoneStatus>()
+            ContractBaseValue = allContracts is null ? null : contractBaseValue,
+            ApprovedVariationOrderDelta = allContracts is null ? null : approvedDelta,
+            ContractCurrentValue = allContracts is null ? null : contractBaseValue + approvedDelta,
+            MilestoneScheduledValuesByStatus = allContracts is null ? [] : Enum.GetValues<PaymentMilestoneStatus>()
                 .ToDictionary(status => status.ToString(), status => milestones
                     .Where(item => item.Status == status)
                     .Sum(item => InDisplayCurrency(
@@ -561,6 +572,7 @@ public sealed class ProjectReportService(
         ILogger<ProjectReportService> logger)
     {
         var labels = ExportLabels.For(language);
+        string Amount(decimal? value) => value?.ToString("#,##0.##") ?? labels.Unavailable;
         var lines = new List<string>
         {
             labels.Title,
@@ -585,7 +597,11 @@ public sealed class ProjectReportService(
             lines.Add($"{labels.Permits}: {labels.Overdue.ToLowerInvariant()} {project.Permits.OverdueCount:#,##0}; {labels.DueSoon.ToLowerInvariant()} {project.Permits.DueSoonCount:#,##0}; {labels.Expiring.ToLowerInvariant()} {project.Permits.ExpiringCount:#,##0}");
             foreach (var item in project.Permits.Items)
                 lines.Add($"  {item.PermitTypeCode}; {labels.Status} {item.Status}; {labels.TargetDeadline} {item.TargetDeadline?.ToString("yyyy-MM-dd") ?? "-"}; {labels.ExpiresAt} {item.ExpiresAt?.ToString("yyyy-MM-dd") ?? "-"}; {AlertFlags(item, labels)}");
-            lines.Add($"{labels.ContractualFinance}: {labels.Quotes.ToLowerInvariant()} {project.ContractualFinance.QuoteGrandTotal:#,##0.##}; {labels.ContractBase.ToLowerInvariant()} {project.ContractualFinance.ContractBaseValue:#,##0.##}; {labels.ApprovedVo.ToLowerInvariant()} {project.ContractualFinance.ApprovedVariationOrderDelta:#,##0.##}; {labels.Current.ToLowerInvariant()} {project.ContractualFinance.ContractCurrentValue:#,##0.##}");
+            var finance = project.ContractualFinance;
+            lines.Add($"{labels.ContractualFinance}: {labels.Quotes.ToLowerInvariant()} {Amount(finance.QuoteGrandTotal)}; " +
+                $"{labels.ContractBase.ToLowerInvariant()} {Amount(finance.ContractBaseValue)}; " +
+                $"{labels.ApprovedVo.ToLowerInvariant()} {Amount(finance.ApprovedVariationOrderDelta)}; " +
+                $"{labels.Current.ToLowerInvariant()} {Amount(finance.ContractCurrentValue)}");
             foreach (var status in project.ContractualFinance.QuoteTotalsByStatus)
                 lines.Add($"  {labels.Quotes} - {status.Key}: {status.Value:#,##0.##}");
             foreach (var status in project.ContractualFinance.MilestoneScheduledValuesByStatus)

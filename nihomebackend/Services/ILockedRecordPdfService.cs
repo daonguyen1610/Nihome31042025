@@ -18,6 +18,13 @@ public static class LockedRecordPdfs
         [nameof(HseViolation)] = "construction.hse.view",
         [nameof(ConstructionQsBatch)] = "construction.qs.view",
         [nameof(HandoverRecord)] = "construction.handover.view",
+        [nameof(WarehouseReceipt)] = "proc.warehouse.view",
+        [nameof(WarehouseIssue)] = "proc.warehouse.view",
+        [nameof(EquipmentTransfer)] = "proc.equipment.view",
+        [nameof(VendorRating)] = "proc.vendor-ratings.view",
+        // Uploaded evidence of a material sample slip, locked the same way as a PDF copy (FR-023c).
+        [nameof(MaterialSampleFile)] = "construction.material-samples.view",
+        [nameof(MaterialSampleRound)] = "construction.material-samples.view",
     };
 
     /// <summary>Server files of a record's PDF copies, for the deletion preview.</summary>
@@ -40,6 +47,14 @@ public interface ILockedRecordPdfService
     Task<LockedRecordPdfFile> StageAsync(QaQcDossier dossier, int userId, CancellationToken ct);
     Task<LockedRecordPdfFile> StageAsync(HseViolation violation, int userId, CancellationToken ct);
     Task<LockedRecordPdfFile> StageAsync(ConstructionQsBatch batch, int userId, CancellationToken ct);
+
+    Task<LockedRecordPdfFile> StageAsync(WarehouseReceipt receipt, int userId, CancellationToken ct);
+    Task<LockedRecordPdfFile> StageAsync(WarehouseIssue issue, int userId, CancellationToken ct);
+    Task<LockedRecordPdfFile> StageAsync(VendorRating rating, int userId, CancellationToken ct);
+
+    /// <summary>One PDF per project the machine leaves or reaches, none for the company warehouse.</summary>
+    /// <param name="signedInUserId">Differs from <paramref name="userId"/> when a delegate confirms.</param>
+    Task<LockedRecordPdfFile> StageAsync(EquipmentTransfer transfer, int userId, int signedInUserId, CancellationToken ct);
 
     /// <summary>
     /// For the permanent deletion of the record: stages its PDF copies for removal and returns the action that

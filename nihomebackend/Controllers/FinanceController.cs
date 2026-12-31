@@ -32,6 +32,17 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
         return userId is null ? Unauthorized() : Ok(await service.ListPaymentRequestsAsync(userId.Value, ct));
     }
 
+    [HttpGet("contracts/{contractId:int}/budget-position")]
+    [RequirePermission("finance.payments", "view")]
+    public async Task<ActionResult<BudgetPositionResponse>> BudgetPosition(int contractId,
+        [FromServices] IProjectProfitService profit, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var position = await profit.BudgetPositionAsync(contractId, userId.Value, ct);
+        return position is null ? NotFound() : Ok(position);
+    }
+
     [HttpGet("periods")]
     [RequirePermission("finance.periods", "view")]
     public async Task<ActionResult<IReadOnlyList<AccountingPeriodResponse>>> ListPeriods(CancellationToken ct) =>

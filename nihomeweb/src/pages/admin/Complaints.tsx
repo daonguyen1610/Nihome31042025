@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
@@ -407,7 +408,8 @@ function ComplaintRow({
             <span className="whitespace-nowrap font-mono tabular-nums text-foreground/80">
               {item.code}
             </span>
-            {` · ${t(`complaints.kind.${item.kind}`)} · ${item.projectCode} · ${item.projectName} · ${item.customerName}`}
+            {` · ${t(`complaints.kind.${item.kind}`)} · ${item.projectCode} · ${item.projectName} · ${item.customerName}`}{" "}
+            <ArchivedBadge archived={item.customerArchived} />
           </span>
         </span>
         <span className="flex min-w-0 flex-col items-start gap-1">
@@ -427,6 +429,11 @@ function ComplaintRow({
           <span>
             {t("complaints.row.receivedDate", { date: formatDate(item.receivedOn, lang) })}
           </span>
+          {item.lateEntryDays > 0 ? (
+            <StatusPill tone="warning">
+              {t("complaints.lateEntry", { days: item.lateEntryDays })}
+            </StatusPill>
+          ) : null}
           {item.dueOn ? (
             <span>{t("complaints.row.dueDate", { date: formatDate(item.dueOn, lang) })}</span>
           ) : null}
@@ -593,12 +600,15 @@ function CreateDialog({
           options={references.projects.map((item) => ({
             value: String(item.id),
             label: `${item.code} · ${item.name}`,
-            hint: item.customerName,
+            hint: item.customerArchived
+              ? `${item.customerName} · ${t("recordArchive.status.archived")}`
+              : item.customerName,
           }))}
         />
         {project ? (
           <p className="text-xs text-muted-foreground">
-            {t("complaints.field.customer")}: {project.customerName}
+            {t("complaints.field.customer")}: {project.customerName}{" "}
+            <ArchivedBadge archived={project.customerArchived} />
           </p>
         ) : null}
       </div>

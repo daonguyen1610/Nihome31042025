@@ -24,7 +24,8 @@ public static class ReplayScope
         var template = context.ActionDescriptor.AttributeRouteInfo?.Template ?? string.Empty;
         var design = Names("design-projects/{projectId");
         // Reopening is granted by permission alone, to people who may not be on the project.
-        if (!design && !Names("operational-projects/{") || Names("/reopen")) return null;
+        if ((!design && !Names("operational-projects/{")) ||
+            template.EndsWith("operational-projects/{id:int}/reopen", StringComparison.OrdinalIgnoreCase)) return null;
         var routeKey = Names("operational-projects/{id") ? "id" : "projectId";
         if (!int.TryParse(context.RouteData.Values[routeKey]?.ToString(), out var projectId)) return null;
         if (UploadSessionFormFilter.UserId(context.HttpContext.User) is not { } userId) return new UnauthorizedResult();

@@ -5,7 +5,7 @@ public sealed record RfqListItemResponse(int Id, int OperationalProjectId, strin
     string ProjectCode, string ProjectName, string CustomerName, int SourceBoqRevisionId, int BoqRevision,
     RfqStatus Status, int OwnerUserId, string OwnerName, int InvitedCount, int ReceivedCount,
     DateTime? IssuedAt, DateTime DueAt, DateTime UpdatedAt, bool Overdue, string RowVersion,
-    int? SourceTenderId = null, string? SourceTenderCode = null);
+    int? SourceTenderId = null, string? SourceTenderCode = null, bool SourceTenderArchived = false);
 
 public sealed record RfqDetailResponse(RfqListItemResponse Header, string Currency, string? Note,
     IReadOnlyList<RfqLineResponse> Lines, IReadOnlyList<RfqVendorResponse> Vendors,
@@ -16,7 +16,19 @@ public sealed record RfqDetailResponse(RfqListItemResponse Header, string Curren
     IReadOnlyList<RfqMaterialRequestOptionResponse>? MaterialRequests = null,
     bool TenderBoq = false, RfqFewQuotesReason? FewQuotesReasonType = null,
     string? FewQuotesExplanation = null, IReadOnlyList<RfqFileResponse>? AwardEvidence = null,
-    int MinimumQuotedVendors = 0, int QuotedVendorCount = 0);
+    int MinimumQuotedVendors = 0, int QuotedVendorCount = 0, RfqSelectionResponse? Selection = null);
+
+public sealed record RfqSelectionResponse(decimal AmountVnd, decimal? LimitVnd, bool Checked,
+    string Reason, string? OverrideReason, string? FewQuotesExplanation, RfqFewQuotesReason? FewQuotesReasonType,
+    IReadOnlyList<RfqSelectionLineResponse> Lines, IReadOnlyList<RfqFileResponse> Evidence,
+    string ApproverName, bool CanDecide, bool CanWithdraw, string? BlockedCode,
+    string? AdvanceBlockedCode, object? AdvanceBlockedParams);
+
+public sealed record RfqSelectionPreviewResponse(decimal AmountVnd, decimal? LimitVnd,
+    IReadOnlyList<QuoteApprovalChainStepResponse> Steps);
+
+public sealed record RfqSelectionLineResponse(int RfqLineId, int BidId, ContractType ContractType,
+    decimal Quantity, IReadOnlyList<RfqMaterialRequestAllocationResponse> MaterialRequests);
 
 public sealed record RfqLineResponse(int Id, int ProjectBoqLineId, string ItemCode, string Description,
     string Unit, decimal Quantity, decimal BudgetUnitPrice, decimal? LowestUnitPrice);

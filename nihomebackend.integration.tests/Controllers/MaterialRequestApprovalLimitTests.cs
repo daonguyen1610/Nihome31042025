@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
 using NihomeBackend.Data;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
@@ -12,12 +15,15 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 
 /// <summary>
 /// Limit A of the NICON approval matrix (section 6): a material request up to it is approved by the
-/// project's PM, above it by BGĐ. Admin sets the limit; Cung ứng raises and sends the request.
+/// project's PM; above it, or while A is blank, by BGĐ. Admin sets the limit; Cung ứng raises and sends
+/// the request.
 /// </summary>
 public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
     private const string LimitUrl = "/api/site-settings/procurement-limit";
     private const decimal UnitPrice = 1_000_000m;
+    // Above every request these tests raise, so the PM decides.
+    private const decimal HighLimit = 1_000_000_000m;
 
     [Fact]
     public async Task WithLimitA_ThePmApprovesARequestWithinIt_AndOnlyBgdApprovesOneAboveIt()
@@ -91,7 +97,54 @@ public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicati
     }
 
     [Fact]
-    public async Task WithoutLimitA_ThePmApprovesAnyRequest()
+    public async Task LegacySubmission_ExcludesOutsiderFromNotificationsAndEmailIncludingCc()
+    {
+        (await AdminSetsLimitAsync(null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var fixture = await SeedProjectAsync();
+        var draft = await DraftRequestAsync(fixture, 10m);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var eligible = await PendingApprovalFixture.UserIdAsync(db, "BGD");
+        string[] codes = ["proc.material-requests.view", "proc.material-requests.approve", ApprovalDecisionRules.OverLimitPermission];
+        var grants = await db.Permissions.Where(p => codes.Contains(p.Module + RbacConventions.CodeSeparator + p.Action)).ToListAsync();
+        var outsider = new ApplicationUser
+        {
+            Email = "mr-outsider@nicon.vn",
+            PhoneNumber = "0900911911",
+            PasswordHash = "unused",
+            RoleEntity = new Role
+            {
+                Code = "MR_OUTSIDER",
+                Name = "MR outsider",
+                RolePermissions = grants.Select(p => new RolePermission { Permission = p }).ToList(),
+            },
+        };
+        db.Users.Add(outsider);
+        await db.SaveChangesAsync();
+        var http = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        var previous = http.HttpContext;
+        try
+        {
+            var permissions = scope.ServiceProvider.GetRequiredService<IPermissionService>();
+            (await permissions.FilterByRolePermissionsAsync([outsider.Id], codes)).Should().Contain(outsider.Id);
+            http.HttpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+            http.HttpContext.Request.Scheme = "https";
+            http.HttpContext.Request.Host = new HostString("nicon.example.test");
+            await scope.ServiceProvider.GetRequiredService<IProcurementService>().SubmitLegacyConstructionMaterialRequestAsync(
+                fixture.ProjectId, Id(draft), new ProcurementTransitionRequest { RowVersion = Version(draft) }, fixture.ProcurementUserId);
+
+            (await NotifiedAsync(Id(draft))).Should().Contain(eligible).And.NotContain(outsider.Id);
+            (await EmailedAsync(Id(draft), ProcurementEmails.RequestRequested)).Should().Contain(eligible).And.NotContain(outsider.Id);
+        }
+        finally
+        {
+            http.HttpContext = previous;
+            await SetActiveAsync([outsider.Id], false);
+        }
+    }
+
+    [Fact]
+    public async Task WithoutLimitA_BgdApprovesEveryRequest()
     {
         (await AdminSetsLimitAsync(null)).StatusCode.Should().Be(HttpStatusCode.OK);
         var fixture = await SeedProjectAsync();
@@ -110,16 +163,18 @@ public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicati
         (await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/buyers"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        request.GetProperty("requiresBoardApproval").GetBoolean().Should().BeFalse();
+        request.GetProperty("requiresBoardApproval").GetBoolean().Should().BeTrue();
         request.GetProperty("approvalLimit").ValueKind.Should().Be(JsonValueKind.Null);
-        using var approved = await DecideAsync("PM", fixture, request);
+        using (var refused = await DecideAsync("PM", fixture, request))
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_WRONG_DECIDER");
+        using var approved = await DecideAsync("BGD", fixture, request);
         (await ReadJsonAsync(approved)).GetProperty("status").GetString().Should().Be("Approved");
     }
 
     [Fact]
     public async Task AnApproverWithoutEmail_BlocksTheSend_AndKeepsTheDraft()
     {
-        (await AdminSetsLimitAsync(null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);
         var fixture = await SeedProjectAsync();
         var pm = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "PM"));
         var email = await SetEmailAsync(pm, "");
@@ -138,6 +193,7 @@ public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicati
         finally
         {
             await SetEmailAsync(pm, email);
+            await AdminSetsLimitAsync(null);
         }
     }
 
@@ -171,46 +227,232 @@ public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicati
     [Fact]
     public async Task Cancel_EmailsTheRequester_AndTheDecidersOnlyWhenTheRequesterWithdrawsASentRequest()
     {
-        (await AdminSetsLimitAsync(null)).StatusCode.Should().Be(HttpStatusCode.OK);
-        var fixture = await SeedProjectAsync();
-        var pm = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "PM"));
+        (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);
+        try
+        {
+            var fixture = await SeedProjectAsync();
+            var pm = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "PM"));
 
-        var draft = await DraftRequestAsync(fixture, 5m);
-        using (var cancelled = await CancelAsync(fixture, draft))
-            cancelled.StatusCode.Should().Be(HttpStatusCode.OK, await cancelled.Content.ReadAsStringAsync());
-        (await EmailedAsync(Id(draft), ProcurementEmails.RequestCancelled)).Should().BeEmpty("the requester cancelled their own draft");
+            var draft = await DraftRequestAsync(fixture, 5m);
+            using (var cancelled = await CancelAsync(fixture, draft))
+                cancelled.StatusCode.Should().Be(HttpStatusCode.OK, await cancelled.Content.ReadAsStringAsync());
+            (await EmailedAsync(Id(draft), ProcurementEmails.RequestCancelled)).Should().BeEmpty("the requester cancelled their own draft");
 
-        var sent = await SendRequestAsync(fixture, 5m);
-        using (var cancelled = await CancelAsync(fixture, sent))
-            cancelled.StatusCode.Should().Be(HttpStatusCode.OK, await cancelled.Content.ReadAsStringAsync());
-        (await EmailedAsync(Id(sent), ProcurementEmails.RequestCancelled)).Should().Contain([fixture.ProcurementUserId, pm]);
+            var sent = await SendRequestAsync(fixture, 5m);
+            using (var cancelled = await CancelAsync(fixture, sent))
+                cancelled.StatusCode.Should().Be(HttpStatusCode.OK, await cancelled.Content.ReadAsStringAsync());
+            (await EmailedAsync(Id(sent), ProcurementEmails.RequestCancelled)).Should().Contain([fixture.ProcurementUserId, pm]);
+        }
+        finally
+        {
+            await AdminSetsLimitAsync(null);
+        }
     }
 
     [Fact]
     public async Task SiteCheckReturn_SavesTheReason_AndAllowsTheOwnerToResubmit()
     {
-        (await AdminSetsLimitAsync(null)).StatusCode.Should().Be(HttpStatusCode.OK);
-        var fixture = await SeedProjectAsync();
-        var draft = await DraftRequestAsync(fixture, 10m);
-        using var submit = await SubmitAsync(fixture, draft);
-        submit.StatusCode.Should().Be(HttpStatusCode.OK, await submit.Content.ReadAsStringAsync());
-        var pending = await ReadJsonAsync(submit);
-        var path = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{Id(draft)}/site-check";
-        using (var selfCheck = await PostAsync(path, new { approved = true, rowVersion = Version(pending) }))
-            selfCheck.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await LoginAsync("SITE_COMMANDER");
-        using (var missingReason = await PostAsync(path, new { approved = false, rowVersion = Version(pending) }))
-            missingReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        using var returned = await PostAsync(path, new { approved = false, reason = "Recheck the quantity", rowVersion = Version(pending) });
-        returned.StatusCode.Should().Be(HttpStatusCode.OK, await returned.Content.ReadAsStringAsync());
-        var result = await ReadJsonAsync(returned);
-        result.GetProperty("status").GetString().Should().Be("ReturnedForRevision");
-        result.GetProperty("decisionReason").GetString().Should().Be("Recheck the quantity");
-        await LoginAsync("PROCUREMENT");
-        using var resubmitted = await SubmitAsync(fixture, result);
-        resubmitted.StatusCode.Should().Be(HttpStatusCode.OK, await resubmitted.Content.ReadAsStringAsync());
-        (await ReadJsonAsync(resubmitted)).GetProperty("status").GetString().Should().Be("PendingSiteCheck");
+        (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);
+        try
+        {
+            var fixture = await SeedProjectAsync();
+            var draft = await DraftRequestAsync(fixture, 10m);
+            using var submit = await SubmitAsync(fixture, draft);
+            submit.StatusCode.Should().Be(HttpStatusCode.OK, await submit.Content.ReadAsStringAsync());
+            var pending = await ReadJsonAsync(submit);
+            var path = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{Id(draft)}/site-check";
+            using (var selfCheck = await PostAsync(path, new { approved = true, rowVersion = Version(pending) }))
+                selfCheck.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            await LoginAsync("SITE_COMMANDER");
+            using (var missingReason = await PostAsync(path, new { approved = false, rowVersion = Version(pending) }))
+                missingReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            using var returned = await PostAsync(path,
+                new { approved = false, reason = "Recheck the quantity", rowVersion = Version(pending) });
+            returned.StatusCode.Should().Be(HttpStatusCode.OK, await returned.Content.ReadAsStringAsync());
+            var result = await ReadJsonAsync(returned);
+            result.GetProperty("status").GetString().Should().Be("ReturnedForRevision");
+            result.GetProperty("decisionReason").GetString().Should().Be("Recheck the quantity");
+            await LoginAsync("PROCUREMENT");
+            using var resubmitted = await SubmitAsync(fixture, result);
+            resubmitted.StatusCode.Should().Be(HttpStatusCode.OK, await resubmitted.Content.ReadAsStringAsync());
+            (await ReadJsonAsync(resubmitted)).GetProperty("status").GetString().Should().Be("PendingSiteCheck");
+        }
+        finally
+        {
+            await AdminSetsLimitAsync(null);
+        }
     }
+
+    [Fact]
+    public async Task WithLimitAZero_AnyPricedRequestGoesToBgd()
+    {
+        try
+        {
+            (await AdminSetsLimitAsync(0m)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var fixture = await SeedProjectAsync();
+
+            var sent = await SendRequestAsync(fixture, 1m);
+
+            sent.GetProperty("requiresBoardApproval").GetBoolean().Should().BeTrue();
+            sent.GetProperty("approvalLimit").GetDecimal().Should().Be(0m);
+        }
+        finally
+        {
+            await AdminSetsLimitAsync(null);
+        }
+    }
+
+    [Fact]
+    public async Task APartlyUnpricedRequest_ComparesThePricedLines_AndCountsTheOthers()
+    {
+        try
+        {
+            (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var fixture = await SeedProjectAsync();
+            var unpriced = await WithDbAsync(async db =>
+            {
+                var revisionId = await db.ProjectBoqLines.Where(x => x.Id == fixture.BoqLineId)
+                    .Select(x => x.ProjectBoqRevisionId).SingleAsync();
+                var line = new ProjectBoqLine
+                {
+                    ProjectBoqRevisionId = revisionId,
+                    ItemCode = "SAND",
+                    Description = "Cát vàng",
+                    Unit = "m3",
+                    ApprovedQuantity = 100m,
+                    PriceMissing = true,
+                };
+                db.ProjectBoqLines.Add(line);
+                await db.SaveChangesAsync();
+                return line.Id;
+            });
+            await LoginAsync("PROCUREMENT");
+            using var created = await PostAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests", new
+            {
+                responsibleSiteUserId = fixture.ProcurementUserId,
+                assignedProcurementUserId = fixture.ProcurementUserId,
+                requiredAt = DateTime.UtcNow.AddDays(30),
+                lines = new[]
+                {
+                    new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 2m },
+                    new { projectBoqLineId = unpriced, requestedQuantity = 5m },
+                },
+            });
+            created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+            using var submitted = await SubmitAsync(fixture, await ReadJsonAsync(created));
+            submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+            var sent = await ReadJsonAsync(submitted);
+
+            sent.GetProperty("requestedAmount").GetDecimal().Should().Be(2m * UnitPrice);
+            sent.GetProperty("unpricedLineCount").GetInt32().Should().Be(1);
+            sent.GetProperty("requiresBoardApproval").GetBoolean().Should().BeFalse();
+        }
+        finally
+        {
+            await AdminSetsLimitAsync(null);
+        }
+    }
+
+    [Fact]
+    public async Task ASelectedPmWhoIsReplaced_CanNoLongerDecide_AndAChangeOfAKeepsTheBranch()
+    {
+        try
+        {
+            (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var fixture = await SeedProjectAsync();
+            // A team membership keeps the project open to the PM after someone else takes it over.
+            var pm = await WithDbAsync(async db =>
+            {
+                var userId = await PendingApprovalFixture.UserIdAsync(db, "PM");
+                db.OperationalProjectMembers.Add(new OperationalProjectMember
+                {
+                    OperationalProjectId = fixture.ProjectId,
+                    UserId = userId,
+                    Position = "Former PM",
+                    StartedAt = DateTime.UtcNow.AddMinutes(-1),
+                    CreatedByUserId = userId,
+                    UpdatedByUserId = userId,
+                });
+                await db.SaveChangesAsync();
+                return userId;
+            });
+            var draft = await DraftRequestAsync(fixture, 10m);
+            using var submitted = await SubmitAsync(fixture, draft);
+            submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+            var pending = await ReadJsonAsync(submitted);
+            var siteCheck = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{Id(draft)}/site-check";
+
+            await SetProjectManagerAsync(fixture, fixture.ProcurementUserId);
+            await LoginAsync("SITE_COMMANDER");
+            using (var refused = await PostAsync(siteCheck, new { approved = true, rowVersion = Version(pending) }))
+                (await refused.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_DECIDER_INVALID");
+            (await StatusAsync(Id(draft))).Should().Be(MaterialRequestStatus.PendingSiteCheck);
+
+            // The branch was fixed at submission, so lowering A afterwards does not send it to BGĐ.
+            await SetProjectManagerAsync(fixture, pm);
+            (await AdminSetsLimitAsync(1m)).StatusCode.Should().Be(HttpStatusCode.OK);
+            await LoginAsync("SITE_COMMANDER");
+            using var checkedAtSite = await PostAsync(siteCheck, new { approved = true, rowVersion = Version(pending) });
+            checkedAtSite.StatusCode.Should().Be(HttpStatusCode.OK, await checkedAtSite.Content.ReadAsStringAsync());
+            var sent = await ReadJsonAsync(checkedAtSite);
+            sent.GetProperty("requiresBoardApproval").GetBoolean().Should().BeFalse();
+            (await PmSeesAsync(Id(draft))).Should().BeTrue();
+
+            await SetProjectManagerAsync(fixture, fixture.ProcurementUserId);
+            (await PmSeesAsync(Id(draft))).Should().BeFalse();
+            (await DetailAsync("PM", fixture, Id(draft))).GetProperty("canDecide").GetBoolean().Should().BeFalse();
+            using var denied = await DecideAsync("PM", fixture, sent);
+            (await denied.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_WRONG_DECIDER");
+        }
+        finally
+        {
+            await AdminSetsLimitAsync(null);
+        }
+    }
+
+    [Theory]
+    [InlineData(1_000_000_000, null)]
+    [InlineData(1_000_000, "MATERIAL_REQUEST_BOARD_ONLY")]
+    [InlineData(null, "BOARD_APPROVAL_LIMIT_UNSET")]
+    public async Task ARequestSentBeforeApprovalChains_KeepsTheGroupFixedAtSubmission(int? limit, string? pmRefusal)
+    {
+        try
+        {
+            (await AdminSetsLimitAsync(limit)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var fixture = await SeedProjectAsync();
+            var sent = await SendRequestAsync(fixture, 10m);
+            await WithDbAsync(async db =>
+            {
+                var request = await db.MaterialRequests.SingleAsync(x => x.Id == Id(sent));
+                request.ApprovalStepsJson = null;
+                await db.SaveChangesAsync();
+                return true;
+            });
+            var legacy = await DetailAsync("PM", fixture, Id(sent));
+
+            using var byPm = await DecideAsync("PM", fixture, legacy);
+
+            if (pmRefusal is null)
+            {
+                byPm.StatusCode.Should().Be(HttpStatusCode.OK, await byPm.Content.ReadAsStringAsync());
+                return;
+            }
+            (await byPm.Content.ReadAsStringAsync()).Should().Contain(pmRefusal);
+            using var byBoard = await DecideAsync("BGD", fixture, legacy);
+            byBoard.StatusCode.Should().Be(HttpStatusCode.OK, await byBoard.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            await AdminSetsLimitAsync(null);
+        }
+    }
+
+    private Task SetProjectManagerAsync(Fixture fixture, int userId) => WithDbAsync(async db =>
+    {
+        (await db.OperationalProjects.SingleAsync(x => x.Id == fixture.ProjectId)).ProjectManagerUserId = userId;
+        await db.SaveChangesAsync();
+        return true;
+    });
 
     private Task<string> SetEmailAsync(int userId, string email) => WithDbAsync(async db =>
     {
@@ -341,7 +583,7 @@ public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicati
         var selected = await WithDbAsync(async db =>
         {
             var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, CancellationToken.None);
-            var over = limit.HasValue && draft.GetProperty("requestedAmount").GetDecimal() > limit.Value;
+            var over = ApprovalDecisionRules.RequiresBoardApproval(draft.GetProperty("requestedAmount").GetDecimal(), limit);
             return new[]
             {
                 await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER"),

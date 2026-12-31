@@ -117,6 +117,7 @@ internal static class DeletionImpactPlanner
         // Their place in quote approval chains only gave them sight of those quotes.
         await AddAsync(items, "user.approvalChains", DeletionImpactActions.Delete,
             db.QuoteChainApprovers.Where(item => item.UserId == id), item => item.Id, item => item.QuoteId.ToString(), ct);
+        await AddDriveAccessAsync(items, "user.driveAccess", db.ProjectDriveAccessGrants.Where(item => item.UserId == id), ct);
         var label = user.FullName ?? user.Email;
         return Build("User", id, label, user.Email, items);
     }
@@ -586,6 +587,8 @@ internal static class DeletionImpactPlanner
             .Where(item => item.OperationalProjectId == projectId)
             .Select(item => item.Id)
             .ToListAsync(ct);
+        await AddDriveAccessAsync(items, "operations.driveAccess",
+            db.ProjectDriveAccessGrants.Where(item => item.OperationalProjectId == projectId), ct);
         await AddAsync(items, "operations.designProjects", DeletionImpactActions.Delete,
             db.DesignProjects.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.ProjectCode, ct);
@@ -640,9 +643,20 @@ internal static class DeletionImpactPlanner
         await AddTranslationsAsync(items, db, EntityTypes.AsBuiltDocument,
             db.AsBuiltDocuments.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
         await AddTranslationsAsync(items, db, EntityTypes.HandoverRecord, handoverRecordIds, ct);
+        // Each survey is listed once: active ones and Gate 1 evidence block, the other archived ones are deleted
+        // with the project (002-crm-sales FR-052).
+        var surveys = db.Surveys.Where(item => item.OperationalProjectId == projectId);
+        var gateOpportunityIds = db.OpportunityAssessments
+            .Where(item => item.Status == OpportunityAssessmentStatus.Approved).Select(item => item.OpportunityId);
+        var gateSurveys = surveys.Where(item => item.ArchivedAt != null && item.Status == SurveyStatus.Completed &&
+            item.LinkedOpportunityId != null && gateOpportunityIds.Contains(item.LinkedOpportunityId.Value));
+        await AddAsync(items, "operations.activeSurveys", DeletionImpactActions.Block,
+            surveys.Where(item => item.ArchivedAt == null), item => item.Id, item => item.Code, ct);
+        await AddAsync(items, "operations.gateEvidenceSurveys", DeletionImpactActions.Block,
+            gateSurveys, item => item.Id, item => item.Code, ct);
         await AddAsync(items, "operations.surveys", DeletionImpactActions.Delete,
-            db.Surveys.Where(item => item.OperationalProjectId == projectId), item => item.Id,
-            item => item.Code, ct);
+            surveys.Where(item => item.ArchivedAt != null && !gateSurveys.Any(gate => gate.Id == item.Id)),
+            item => item.Id, item => item.Code, ct);
         await AddAsync(items, "operations.surveyChecklistResults", DeletionImpactActions.Delete,
             db.SurveyChecklistResults.Where(item => item.Survey.OperationalProjectId == projectId), item => item.Id,
             item => item.TemplateTitle, ct);
@@ -690,12 +704,21 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.legalActivations", DeletionImpactActions.Delete,
             db.ContractLegalActivations.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Contract.ContractNumber, ct);
+        await AddAsync(items, "construction.hseFines", DeletionImpactActions.Block,
+            db.HseFines.Where(x => x.HseViolation.OperationalProjectId == projectId || x.Contract.OperationalProjectId == projectId),
+            x => x.Id, x => x.HseViolation.Code, ct);
         await AddAsync(items, "operations.hseViolations", DeletionImpactActions.Delete,
             db.HseViolations.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);
+        await AddAsync(items, "construction.hseEvidence", DeletionImpactActions.Delete,
+            db.HseViolationEvidences.Where(item => item.HseViolation.OperationalProjectId == projectId), item => item.Id,
+            item => item.HseViolation.Code, ct);
         await AddAsync(items, "operations.hseViolationEvents", DeletionImpactActions.Delete,
             db.HseViolationEvents.Where(item => item.HseViolation.OperationalProjectId == projectId), item => item.Id,
             item => item.Type.ToString(), ct);
+        await AddAsync(items, "construction.hseDeclarations", DeletionImpactActions.Delete,
+            db.HseIncidentDeclarations.Where(item => item.HseViolation.OperationalProjectId == projectId), item => item.Id,
+            item => item.HseViolation.Code, ct);
         await AddAsync(items, "operations.rfqs", DeletionImpactActions.Delete,
             db.Rfqs.Where(item => item.OperationalProjectId == projectId), item => item.Id, item => item.Code, ct);
         await AddAsync(items, "operations.materialAlerts", DeletionImpactActions.Delete,
@@ -715,6 +738,9 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.qaQcDossiers", DeletionImpactActions.Delete,
             db.QaQcDossiers.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);
+        await AddAsync(items, "operations.requiredQaQcTemplates", DeletionImpactActions.Delete,
+            db.ProjectRequiredQaQcTemplates.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.TemplateCode, ct);
         await AddAsync(items, "operations.rfis", DeletionImpactActions.Delete,
             db.Rfis.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Subject, ct);
@@ -731,6 +757,9 @@ internal static class DeletionImpactPlanner
             item => item.ProjectBoqLine.ItemCode, ct);
         await AddApprovalEmailsAsync(items, "operations.scheduleEmails", ScheduleApprovalEmails(db, projectId), ct,
             "operations.scheduleEmailsInFlight");
+        await AddAsync(items, "operations.preparationChanges", DeletionImpactActions.Delete,
+            db.ConstructionPreparationChanges.Where(x => x.OperationalProjectId == projectId),
+            x => x.Id, x => x.Reason, ct);
         await AddAsync(items, "operations.cmScheduleBaselines", DeletionImpactActions.Delete,
             db.CmScheduleBaselines.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Version.ToString(), ct);
         await AddAsync(items, "operations.scheduleExtensionRequests", DeletionImpactActions.Delete,
@@ -1062,6 +1091,9 @@ internal static class DeletionImpactPlanner
     public static IQueryable<ApprovalEmail> ScheduleApprovalEmails(AppDbContext db, int projectId) => db.ApprovalEmails.Where(email =>
         email.RefEntityType == ProjectScheduleNotifier.RefType &&
             db.ProjectScheduleRevisions.Any(revision => revision.Id == email.RefEntityId && revision.OperationalProjectId == projectId) ||
+        email.RefEntityType == ConstructionPreparationChangeNotifier.RefType &&
+            db.ConstructionPreparationChanges.Any(x => x.Id == email.RefEntityId &&
+                x.OperationalProjectId == projectId) ||
         email.RefEntityType == CmScheduleNotifier.RefType &&
             db.CmScheduleBaselines.Any(baseline => baseline.Id == email.RefEntityId && baseline.OperationalProjectId == projectId));
 
@@ -1106,6 +1138,19 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, blockGroup ?? group + "Pending", DeletionImpactActions.Block,
             emails.Where(email => email.Status == ApprovalEmail.Pending || email.Status == ApprovalEmail.Sending),
             email => email.Id, email => NoExample, ct);
+    }
+
+    // The rows outlive the deletion: the Drive worker takes the permissions back and then drops them.
+    // Outside the token, so that the worker finishing a revoke does not stop a running delete.
+    private static async Task AddDriveAccessAsync(
+        List<PlanItem> items, string key, IQueryable<ProjectDriveAccessGrant> grants, CancellationToken ct)
+    {
+        await AddAsync(items, key, DeletionImpactActions.Delete,
+            grants.Where(item => item.Status == DriveAccessStatus.Granting || item.Status == DriveAccessStatus.Granted ||
+                item.Status == DriveAccessStatus.Revoking),
+            item => item.Id, item => item.UserName + " · " + item.ProjectCode, ct);
+        var index = items.FindIndex(item => item.Key == key);
+        if (index >= 0) items[index] = items[index] with { OutsideToken = true };
     }
 
     internal static async Task AddAsync<TEntity, TKey>(
@@ -1182,7 +1227,7 @@ internal static class DeletionImpactPlanner
         List<PlanItem> items)
     {
         items.Sort((left, right) => string.CompareOrdinal(left.Key, right.Key));
-        var tokenSource = string.Join('|', items.Select(item =>
+        var tokenSource = string.Join('|', items.Where(item => !item.OutsideToken).Select(item =>
             $"{item.Key}:{item.Action}:{string.Join(',', item.Ids)}"));
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{resourceType}:{resourceId}:{resourceLabel}:{requiredConfirmation}:{tokenSource}"))).ToLowerInvariant();
@@ -1215,6 +1260,9 @@ internal static class DeletionImpactPlanner
     {
         /// <summary>The first records by id with their own label, so a link can name the record it opens.</summary>
         public List<(string Id, string Label)> Records { get; init; } = [];
+
+        /// <summary>Shown in the preview but left out of the plan token, for rows a worker changes on its own.</summary>
+        public bool OutsideToken { get; init; }
     }
 
     /// <param name="OwnerId">The design dossier of a design file, or the Project of an acceptance, as-built or handover file (Q-16).</param>

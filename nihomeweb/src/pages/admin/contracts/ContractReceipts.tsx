@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { HandCoins } from "lucide-react";
 import { PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
@@ -42,11 +42,13 @@ const MilestoneReceipts = ({
   contract,
   milestone,
   receipts,
+  target,
   onChanged,
 }: {
   contract: ContractResponse;
   milestone: ContractPaymentMilestoneResponse;
   receipts: ReturnType<typeof useContractReceipts>;
+  target?: string | null;
   onChanged: () => Promise<void>;
 }) => {
   const { t, lang } = useI18n();
@@ -55,6 +57,13 @@ const MilestoneReceipts = ({
   const canRecord = has(ADMIN_PERMS.financePaymentsManage);
   const canReverse = has(ADMIN_PERMS.financeCorrectionsReverse);
   const rows = receipts.items.filter((item) => item.contractPaymentMilestoneId === milestone.id);
+  const targetRef = useRef<HTMLElement>(null);
+  const hasTarget = rows.some(
+    (row) => target === `receipt-${row.id}` || (row.reversedOn && target === `reversal-${row.id}`),
+  );
+  useEffect(() => {
+    if (hasTarget) targetRef.current?.focus();
+  }, [hasTarget, target]);
   const close = () => setAction(null);
 
   return (
@@ -93,7 +102,15 @@ const MilestoneReceipts = ({
           {rows.map((row) => (
             <li
               key={row.id}
-              className="flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:justify-between"
+              ref={
+                target === `receipt-${row.id}`
+                  ? (node) => {
+                      targetRef.current = node;
+                    }
+                  : undefined
+              }
+              tabIndex={target === `receipt-${row.id}` ? -1 : undefined}
+              className="flex scroll-mt-24 flex-col gap-2 p-2.5 focus-visible:outline-ring sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 text-sm">
                 <p className="break-words">
@@ -107,7 +124,17 @@ const MilestoneReceipts = ({
                   <Badge variant="outline">{t("cashFlow.unverified")}</Badge>
                 )}
                 {row.reversedOn && (
-                  <p className="break-words text-destructive">
+                  <p
+                    ref={
+                      target === `reversal-${row.id}`
+                        ? (node) => {
+                            targetRef.current = node;
+                          }
+                        : undefined
+                    }
+                    tabIndex={target === `reversal-${row.id}` ? -1 : undefined}
+                    className="scroll-mt-24 break-words text-destructive focus-visible:outline-ring"
+                  >
                     {t("cashFlow.reversedNote", {
                       date: formatDate(row.reversedOn, lang),
                       reason: row.reversalReason ?? "",

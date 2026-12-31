@@ -280,7 +280,6 @@ public sealed class OperationalProjectDocumentsControllerTests(
             synced.SyncStatus.Should().Be(ProjectDocumentSyncStatus.Synced);
             synced.LocalPath.Should().BeEmpty();
             File.Exists(FullPath(staged.LocalPath)).Should().BeFalse();
-            ProjectFiles(projectId).Should().BeEmpty();
             var downloaded = await Client.GetAsync($"/api/operational-projects/{projectId}/documents/{documentId}/content");
             (await downloaded.Content.ReadAsByteArrayAsync()).Should().Equal(PdfBytes);
         }
@@ -649,7 +648,8 @@ public sealed class OperationalProjectDocumentsControllerTests(
             body.GetProperty("message").GetString().Should().NotBeNullOrWhiteSpace();
         }
         (await CountDocumentsAsync(projectId)).Should().Be(0);
-        ProjectFiles(projectId).Should().Equal(filesBefore);
+        ProjectFiles(projectId).Except(filesBefore)
+            .Should().NotContain(path => File.ReadAllBytes(path).SequenceEqual(PdfBytes));
     }
 
     [Fact]
@@ -683,7 +683,7 @@ public sealed class OperationalProjectDocumentsControllerTests(
         }
         Snapshot(await LoadDocumentAsync(document.Id)).Should().Be(before);
         (await CountDocumentsAsync(projectId)).Should().Be(1);
-        ProjectFiles(projectId).Should().ContainSingle();
+        ProjectFiles(projectId).Should().Contain(path => path.Replace('\\', '/').EndsWith(document.LocalPath));
     }
 
     [Fact]
@@ -715,6 +715,69 @@ public sealed class OperationalProjectDocumentsControllerTests(
         mutations.Should().OnlyContain(response => response.StatusCode == HttpStatusCode.Forbidden);
         Snapshot(await LoadDocumentAsync(document.Id)).Should().Be(before);
         (await CountDocumentsAsync(projectId)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DepartmentHeadWithViewAll_DoesNotReadTheContractOrFinanceFolders()
+    {
+        var projectId = await CreateProjectAsync();
+        var drawing = await AddDocumentAsync(projectId, ProjectDocumentCategory.DesignBasic);
+        var financial = await AddDocumentAsync(projectId, ProjectDocumentCategory.FinanceContracts);
+        await AuthenticateAsAsync("DEPT_HEAD:DESIGN");
+
+        using var list = await Client.GetAsync($"/api/operational-projects/{projectId}/documents");
+
+        list.StatusCode.Should().Be(HttpStatusCode.OK, await list.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(list)).EnumerateArray().Select(item => item.GetProperty("id").GetInt64())
+            .Should().Equal(drawing.Id);
+        (await Client.GetAsync($"/api/operational-projects/{projectId}/documents/{financial.Id}/content"))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Theory]
+    [InlineData("FinanceContracts")]
+    [InlineData("Finance")]
+    public async Task ProjectCreatorWithoutPaymentView_CannotUploadIntoTheFinanceFolders(string category)
+    {
+        var saleId = await WithDbAsync(db => db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])
+            .Select(user => user.Id).SingleAsync());
+        var projectId = await CreateProjectAsync();
+        await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(item => item.Id == projectId);
+            project.CreatedByUserId = saleId;
+            await db.SaveChangesAsync();
+            return saleId;
+        });
+        await AuthenticateAsAsync("SALE");
+
+        using var content = CreateUploadContent(category, "money.pdf", PdfBytes);
+        var upload = await SendUploadAsync(projectId, content);
+
+        upload.StatusCode.Should().Be(HttpStatusCode.BadRequest, await upload.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(upload)).GetProperty("code").GetString().Should().Be("PROJECT_DOCUMENT_FINANCE_FOLDER");
+        (await CountDocumentsAsync(projectId)).Should().Be(0);
+        using var folders = await Client.GetAsync($"/api/operational-projects/document-categories?projectId={projectId}");
+        (await ReadJsonAsync(folders)).EnumerateArray()
+            .Where(item => !item.GetProperty("canUpload").GetBoolean())
+            .Select(item => item.GetProperty("value").GetString())
+            .Should().BeEquivalentTo("FinanceContracts", "Finance");
+    }
+
+    [Fact]
+    public async Task ProjectManagerWithoutPaymentView_UploadsIntoTheFinanceFolders()
+    {
+        var pmId = await WithDbAsync(db => db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
+            .Select(user => user.Id).SingleAsync());
+        var projectId = await CreateProjectAsync(pmId);
+        await AuthenticateAsAsync("PM");
+
+        using var content = CreateUploadContent("Finance", "payment.pdf", PdfBytes);
+        var upload = await SendUploadAsync(projectId, content);
+
+        upload.StatusCode.Should().Be(HttpStatusCode.Created, await upload.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -883,6 +946,41 @@ public sealed class OperationalProjectDocumentsControllerTests(
     }
 
     [Fact]
+    public async Task Classify_ProjectFolderMovedOutsideRoot_ReturnsDriveFolderMisplaced()
+    {
+        var saleUserId = await WithDbAsync(async db => await db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])
+            .Select(user => user.Id)
+            .SingleAsync());
+        var projectId = await CreateProjectAsync(saleUserId);
+        var imported = await AddDocumentAsync(projectId, ProjectDocumentCategory.Unclassified,
+            ProjectDocumentOrigin.GoogleDrive, ProjectDocumentSyncStatus.Synced);
+        var before = Snapshot(imported);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var project = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+                .OperationalProjects.SingleAsync(item => item.Id == projectId);
+            var folder = await scope.ServiceProvider.GetRequiredService<IProjectDriveFolderService>()
+                .EnsureAsync(project, ProjectDocumentCategory.ConstructionAcceptance);
+            factory.MoveDriveFolderOutsideRoot(folder.DriveFolderId);
+        }
+        await AuthenticateAsAsync("SALE");
+
+        factory.DriveOptions.SyncFolderAccess = true;
+        try
+        {
+            var response = await Client.PostAsJsonAsync(
+                $"/api/operational-projects/{projectId}/documents/{imported.Id}/classify",
+                new { category = "ConstructionAcceptance" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("DRIVE_FOLDER_MISPLACED");
+            Snapshot(await LoadDocumentAsync(imported.Id)).Should().Be(before);
+        }
+        finally { factory.DriveOptions.SyncFolderAccess = false; }
+    }
+
+    [Fact]
     public async Task ResolveConflict_RequiresPendingConflictAndConfirmation_ThenKeepsBoth()
     {
         await AuthenticateAsAsync("SUPER_ADMIN");
@@ -1023,6 +1121,117 @@ public sealed class OperationalProjectDocumentsControllerTests(
             await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
             (await Client.PutAsJsonAsync(settingsPath, new { maxFileSizeMb = originalMb })).EnsureSuccessStatusCode();
         }
+    }
+
+    [Fact]
+    public async Task MaterialSampleFile_SurvivesADriveFailureAndAReplayWithoutASecondCopy()
+    {
+        await AuthenticateAsAsync("SUPER_ADMIN");
+        var projectId = await CreateProjectAsync();
+        await WithDbAsync(async db =>
+        {
+            var phone = TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"];
+            var userId = await db.Users.Where(user => user.PhoneNumber == phone).Select(user => user.Id).SingleAsync();
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = projectId,
+                UserId = userId,
+                Position = "SITE_COMMANDER",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = userId,
+                UpdatedByUserId = userId,
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await AuthenticateAsAsync("SITE_COMMANDER");
+        var samples = $"/api/operational-projects/{projectId}/construction/material-samples";
+        var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        using var create = new HttpRequestMessage(HttpMethod.Post, samples)
+        {
+            Content = JsonContent.Create(new
+            {
+                lines = new[]
+                {
+                    new
+                    {
+                        name = "Thép cuộn D16",
+                        specification = "CB400-V",
+                        brand = "Hòa Phát",
+                        origin = "Việt Nam",
+                        supplier = "Công ty Thép Miền Nam",
+                        usageLocation = "Cột tầng 3",
+                        plannedSubmitDate = today,
+                    },
+                },
+            }),
+        };
+        create.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var createdResponse = await Client.SendAsync(create);
+        createdResponse.StatusCode.Should().Be(HttpStatusCode.Created, await createdResponse.Content.ReadAsStringAsync());
+        var created = await ReadJsonAsync(createdResponse);
+        var slipUrl = $"{samples}/{created.GetProperty("id").GetInt32()}";
+
+        var key = Guid.NewGuid().ToString();
+        async Task<JsonElement> SubmitAsync()
+        {
+            var file = new ByteArrayContent(PdfBytes);
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+            using var submit = new HttpRequestMessage(HttpMethod.Post, $"{slipUrl}/submit")
+            {
+                Content = new MultipartFormDataContent
+                {
+                    { new StringContent(created.GetProperty("rowVersion").GetString()!), "rowVersion" },
+                    { new StringContent(today), "submittedDate" },
+                    { new StringContent("Owner"), "recipient" },
+                    { new StringContent(today), "needByDate" },
+                    { file, "files", "chung-chi.pdf" },
+                },
+            };
+            submit.Headers.Add("Idempotency-Key", key);
+            var response = await Client.SendAsync(submit);
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            return await ReadJsonAsync(response);
+        }
+        var submitted = await SubmitAsync();
+        await SubmitAsync();
+
+        var documentId = await WithDbAsync(async db =>
+        {
+            var documents = await db.ProjectDocuments.Where(item => item.OperationalProjectId == projectId).ToListAsync();
+            var filed = documents.Should().ContainSingle(item => item.SourceEntityType == nameof(MaterialSampleFile)).Subject;
+            foreach (var other in await db.ProjectDocuments.Where(item => item.Id != filed.Id).ToListAsync())
+                other.NextSyncAttemptAt = DateTime.UtcNow.AddDays(1);
+            await db.SaveChangesAsync();
+            return filed.Id;
+        });
+        var driveFiles = factory.DriveFileCount;
+        factory.FailDriveUploadFor(documentId);
+        using (var scope = Factory.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<IProjectDriveSyncProcessor>()
+                .ProcessNextOutboundAsync()).Should().BeTrue();
+        var failed = await LoadDocumentAsync(documentId);
+        failed.SyncStatus.Should().Be(ProjectDocumentSyncStatus.Pending);
+        failed.SyncError.Should().NotBeNullOrWhiteSpace();
+
+        await AuthenticateAsAsync("SUPER_ADMIN");
+        (await Client.PostAsync($"/api/operational-projects/{projectId}/documents/{documentId}/retry", null))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        // Drive is back: the fake keeps failing a document until another one is named.
+        factory.FailDriveUploadFor(0);
+        using (var scope = Factory.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<IProjectDriveSyncProcessor>()
+                .ProcessNextOutboundAsync()).Should().BeTrue();
+        (await LoadDocumentAsync(documentId)).SyncStatus.Should().Be(ProjectDocumentSyncStatus.Synced);
+        factory.DriveFileCount.Should().Be(driveFiles + 1);
+
+        // The slip still owns its file: the sync must not have removed the copy on the server.
+        await AuthenticateAsAsync("SITE_COMMANDER");
+        var round = submitted.GetProperty("rounds")[0];
+        var download = await Client.GetAsync(
+            $"{slipUrl}/rounds/{round.GetProperty("id").GetInt32()}/files/{round.GetProperty("files")[0].GetProperty("id").GetInt32()}");
+        download.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await download.Content.ReadAsByteArrayAsync()).Should().Equal(PdfBytes);
     }
 
     private async Task AuthenticateAsAsync(string role) =>
@@ -1224,7 +1433,7 @@ public sealed class OperationalProjectDocumentsControllerTests(
         string LocalPath);
 }
 
-public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWebApplicationFactory
+public class OperationalProjectDocumentsWebApplicationFactory : NihomeWebApplicationFactory
 {
     private readonly string databasePath = Path.Combine(
         Path.GetTempPath(), $"nihome-project-documents-{Guid.NewGuid():N}.db");
@@ -1240,6 +1449,8 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
     }
 
 
+    public IReadOnlyList<string> DriveViewers(string folderId) => driveAdapter.Viewers(folderId);
+
     public GoogleDriveOptions DriveOptions { get; } = new()
     { Enabled = true, InstanceId = "integration-tests", RootFolderId = "root" };
     public bool CorruptDownloads { get => driveAdapter.CorruptDownloads; set => driveAdapter.CorruptDownloads = value; }
@@ -1247,6 +1458,8 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
 
     /// <summary>What a person does in Drive: move a file to the trash, or restore it.</summary>
     public void SetDriveTrashed(string fileId, bool trashed) => driveAdapter.SetTrashed(fileId, trashed);
+
+    public void MoveDriveFolderOutsideRoot(string folderId) => driveAdapter.MoveFolderOutsideRoot(folderId);
 
     public void FailDriveUploadFor(long documentId) =>
         driveAdapter.FailUploadFor($"project-document:{documentId}");
@@ -1342,9 +1555,14 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
     private sealed class InMemoryGoogleDriveAdapter : IGoogleDriveAdapter
     {
         private readonly ConcurrentDictionary<string, DriveEntry> files = new();
-        private readonly ConcurrentDictionary<string, string> folderNamesById = new();
+        private readonly ConcurrentDictionary<string, (string Name, string? ParentId)> foldersById = new()
+        {
+            ["root"] = ("root", null),
+        };
 
         public void SetTrashed(string fileId, bool trashed) => files[fileId] = files[fileId] with { IsTrashed = trashed };
+        public void MoveFolderOutsideRoot(string folderId) =>
+            foldersById[folderId] = (foldersById[folderId].Name, null);
         private string? failedReplicaKey;
 
         public bool CorruptDownloads { get; set; }
@@ -1353,6 +1571,29 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
 
         public void FailUploadFor(string replicaKey) =>
             Interlocked.Exchange(ref failedReplicaKey, replicaKey);
+
+        private readonly ConcurrentDictionary<string, List<DrivePermission>> permissions = new();
+
+        public IReadOnlyList<string> Viewers(string folderId) =>
+            Permissions(folderId).Select(permission => permission.Email!).Order().ToList();
+
+        private List<DrivePermission> Permissions(string folderId) => permissions.GetOrAdd(folderId, _ => []);
+
+        public Task<IReadOnlyList<DrivePermission>> ListPermissionsAsync(string folderId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<DrivePermission>>(Permissions(folderId).ToList());
+
+        public Task<DrivePermission> GrantReaderAsync(string folderId, string email, CancellationToken ct = default)
+        {
+            var permission = new DrivePermission(Guid.NewGuid().ToString("N"), "user", email, "reader");
+            Permissions(folderId).Add(permission);
+            return Task.FromResult(permission);
+        }
+
+        public Task RevokePermissionAsync(string folderId, string permissionId, CancellationToken ct = default)
+        {
+            Permissions(folderId).RemoveAll(permission => permission.Id == permissionId);
+            return Task.CompletedTask;
+        }
 
         public Task<DriveConnection> CheckConnectionAsync(CancellationToken ct = default) => Task.FromResult(
             new DriveConnection("integration@nicon.test", "root", "https://drive.test/root", true, false, false, true));
@@ -1400,9 +1641,9 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
         public Task<DriveItem?> GetMetadataAsync(string fileId, CancellationToken ct = default) =>
             Task.FromResult(files.TryGetValue(fileId, out var entry)
                 ? Item(fileId, entry)
-                : folderNamesById.TryGetValue(fileId, out var name)
-                    ? new DriveItem(fileId, name, "application/vnd.google-apps.folder", null, "1", DateTime.UtcNow,
-                        null, new Dictionary<string, string>(), false)
+                : foldersById.TryGetValue(fileId, out var folder)
+                    ? new DriveItem(fileId, folder.Name, "application/vnd.google-apps.folder", null, "1", DateTime.UtcNow,
+                        null, new Dictionary<string, string>(), false, folder.ParentId is string parent ? [parent] : [])
                     : null);
 
         public Task UpdateFileNameAsync(string fileId, string fileName, CancellationToken ct = default)
@@ -1423,17 +1664,24 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
             return Task.CompletedTask;
         }
 
-        public Task PermanentDeleteOwnedAsync(
+        public Task<bool> PermanentDeleteOwnedAsync(
             DrivePermanentDeleteRequest request,
             CancellationToken ct = default) =>
             throw new NotSupportedException("This document-sync fake does not model permanent ownership checks.");
 
         private DriveFolder Folder(IEnumerable<string> names)
         {
-            var key = string.Join('/', names);
-            var id = $"folder-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant()[..16]}";
-            folderNamesById[id] = key;
-            return new DriveFolder(id, $"https://drive.test/folders/{id}");
+            var path = new List<string>();
+            var parent = "root";
+            foreach (var name in names)
+            {
+                path.Add(name);
+                var key = string.Join('/', path);
+                var id = $"folder-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant()[..16]}";
+                foldersById[id] = (key, parent);
+                parent = id;
+            }
+            return new DriveFolder(parent, $"https://drive.test/folders/{parent}");
         }
 
         private static DriveItem Item(string id, DriveEntry entry) => new(

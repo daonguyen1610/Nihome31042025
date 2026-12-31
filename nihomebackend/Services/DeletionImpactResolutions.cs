@@ -23,6 +23,8 @@ internal static class DeletionImpactResolutions
 
     private static readonly Target Tenders = new(_ => "/admin/tenders");
 
+    private static readonly Target Surveys = new(_ => "/admin/surveys", (_, id) => $"/admin/surveys/{id}");
+
     private static readonly Target WarehouseReceipts = new(
         project => $"/admin/procurement-control?projectId={project}",
         (project, id) => $"/admin/procurement-control/projects/{project}/warehouse/receipt/{id}");
@@ -39,6 +41,8 @@ internal static class DeletionImpactResolutions
         ["operations.financeReceipts"] = FinanceControl,
         ["operations.financeCashOpening"] = FinanceControl,
         ["operations.financePostedCorrections"] = FinanceControl,
+        ["operations.activeSurveys"] = Surveys,
+        ["operations.gateEvidenceSurveys"] = Surveys,
         ["operations.pendingDocuments"] = ProjectDetail,
         ["operations.driveFolders"] = ProjectDetail,
         ["design.filesPendingCleanup"] = new(design => $"/admin/design-projects/{design}"),

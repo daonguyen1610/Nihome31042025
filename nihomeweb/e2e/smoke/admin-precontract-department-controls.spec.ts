@@ -82,7 +82,8 @@ const permissionsOf = async (call: Call, account: keyof typeof TEST_USERS) => {
 
 /**
  * Pick the two people the flow needs. The lead chairs the work package — the
- * server accepts only a member who may assign work — and decides the record.
+ * server accepts only a member who may assign work — and decides the record,
+ * which for input prices also takes the price approval right.
  * The maker records it, so it must be a different member whose own role may
  * both record work-package records and read the master data the offer dialog
  * needs (`/work-packages/options` is limited to manage/assign); otherwise the
@@ -90,8 +91,14 @@ const permissionsOf = async (call: Call, account: keyof typeof TEST_USERS) => {
  * account instead of assuming seeded names.
  */
 const pickLeadAndMaker = async (call: Call, groupCode: string, members: DepartmentMember[]) => {
-  const lead = members.find((member) => member.canLead);
-  expect(lead, `a member of ${groupCode} may lead work packages`).toBeTruthy();
+  let lead: DepartmentMember | undefined;
+  for (const member of members.filter((item) => item.canLead)) {
+    if ((await permissionsOf(call, member.account)).includes("work.packages.approve-price")) {
+      lead = member;
+      break;
+    }
+  }
+  expect(lead, `a member of ${groupCode} may lead work packages and approve prices`).toBeTruthy();
   let maker: DepartmentMember | undefined;
   for (const member of members) {
     if (member.userId === lead!.userId) continue;

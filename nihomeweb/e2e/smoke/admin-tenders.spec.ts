@@ -65,8 +65,8 @@ test("tender form names every missing required field and takes the user to the f
 
   await dialog.getByRole("button", { name: "Tạo gói thầu" }).click();
 
+  await expect(dialog.locator('[data-form-field="customer"] [role="combobox"]')).toBeFocused();
   const name = dialog.getByLabel("Tên gói thầu *");
-  await expect(name).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(dialog.getByText("Vui lòng nhập nguồn nhận HSMT", { exact: false })).toBeVisible();
   await expect(dialog.getByText("Nhập deadline nộp hồ sơ thầu.")).toBeVisible();

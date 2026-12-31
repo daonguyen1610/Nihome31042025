@@ -33,8 +33,10 @@ public static class ApprovalDelegationRules
     /// <summary>A right to decide something: an approval step, the concept finalise step, an equipment receipt or an approve action.</summary>
     public static bool IsApprovalRight(string code) =>
         code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals(RfqService.SelectionOver, StringComparison.OrdinalIgnoreCase) ||
         code.Equals("design.concepts.finalize", StringComparison.OrdinalIgnoreCase) ||
         code.Equals(EquipmentRules.ConfirmPermission, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals("construction.qs.cm-review", StringComparison.OrdinalIgnoreCase) ||
         code.EndsWith(".approve", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -54,11 +56,15 @@ public static class ApprovalDelegationRules
         (PendingApprovalSources.TaskConfirmation, "work.packages.view"),
         (PendingApprovalSources.BoqRevision, "proc.boq.view"),
         (PendingApprovalSources.MaterialRequest, "proc.material-requests.view"),
+        (PendingApprovalSources.RfqSelection, RfqService.SelectionView),
         (PendingApprovalSources.VariationOrderCheck, "construction.variation-orders.view"),
         (PendingApprovalSources.VariationOrder, "construction.variation-orders.view"),
         (PendingApprovalSources.ScheduleExtension, "construction.schedule-extensions.view"),
         (PendingApprovalSources.DesignTask, "operations.projects.view"),
         (PendingApprovalSources.QuantityPlan, "construction.qs.view"),
+        (PendingApprovalSources.QsBatch, "construction.qs.view"),
+        (PendingApprovalSources.CmPreparationChange, ConstructionPreparationChangeService.View),
+        (PendingApprovalSources.HseFine, "construction.hse.view"),
         (PendingApprovalSources.CmSchedule, "construction.tasks.view"),
         (PendingApprovalSources.ProjectSchedule, "operations.projects.view"),
         (PendingApprovalSources.IfcRelease, "design.ifc.view"),

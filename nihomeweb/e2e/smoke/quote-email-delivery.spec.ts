@@ -499,7 +499,13 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     // Hard delete is fixture cleanup, an administrator task, not a sales step.
     const cleanup = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
     if (contractId) await hardDeleteBusinessRoot(api, cleanup, `/api/contracts/${contractId}`);
-    if (quoteId) await hardDeleteBusinessRoot(api, cleanup, `/api/quotes/${quoteId}`);
+    if (quoteId) {
+      // Open department work blocks archiving the quote.
+      execSql(`SET QUOTED_IDENTIFIER ON;
+        UPDATE department_work_packages SET Status='Cancelled'
+          WHERE SourceQuoteId=${quoteId} AND Status IN ('Planned','Active');`);
+      await hardDeleteBusinessRoot(api, cleanup, `/api/quotes/${quoteId}`);
+    }
     if (opportunityId)
       await hardDeleteBusinessRoot(api, cleanup, `/api/opportunities/${opportunityId}`);
     if (projectId)

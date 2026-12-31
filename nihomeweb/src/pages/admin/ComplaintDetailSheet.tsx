@@ -1,7 +1,9 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { FileText, Image as ImageIcon, Info } from "lucide-react";
 import { PersonChip } from "@/components/admin/PersonChip";
+import { StatusPill } from "@/components/admin/StatusPill";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { DelegatedDecisionHistory } from "@/components/admin/DelegatedDecisions";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
@@ -155,6 +157,11 @@ function Detail({
         <SheetDescription>
           {t(`complaints.kind.${complaint.kind}`)} ·{" "}
           {t("complaints.receivedOnDate", { date: formatDate(complaint.receivedOn, lang) })}
+          {complaint.lateEntryDays > 0 ? (
+            <StatusPill tone="warning" className="ml-2">
+              {t("complaints.lateEntry", { days: complaint.lateEntryDays })}
+            </StatusPill>
+          ) : null}
         </SheetDescription>
       </SheetHeader>
 
@@ -204,7 +211,9 @@ function Detail({
           <span className="font-mono text-xs text-info-strong">{complaint.projectCode}</span> ·{" "}
           {complaint.projectName}
         </Fact>
-        <Fact label={t("complaints.field.customer")}>{complaint.customerName}</Fact>
+        <Fact label={t("complaints.field.customer")}>
+          {complaint.customerName} <ArchivedBadge archived={complaint.customerArchived} />
+        </Fact>
         <Fact label={t("complaints.createdBy")}>
           {complaint.createdByName ? <PersonChip name={complaint.createdByName} size="xs" /> : "—"}
         </Fact>

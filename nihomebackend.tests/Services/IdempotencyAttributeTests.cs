@@ -61,7 +61,8 @@ public sealed class IdempotencyAttributeTests : IDisposable
 
     [Theory]
     [InlineData("api/operational-projects/{projectId:int}/construction/material-samples", "projectId")]
-    [InlineData("api/v1/operational-projects/{id:int}/reopen", "id")]
+    [InlineData("api/v1/operational-projects/{id:int}/code", "id")]
+    [InlineData("api/operational-projects/{projectId:int}/hse-violations/{id:int}/reopen", "projectId")]
     [InlineData("api/design-projects/{projectId:int}/reviews", "projectId")]
     public async Task ASavedAnswerIsNotReplayed_ToSomeoneWhoNoLongerSeesTheProject(string template, string routeKey)
     {

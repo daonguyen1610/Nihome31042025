@@ -89,6 +89,12 @@ public sealed class GlobalExceptionHandler(
             problem.Extensions["code"] = recordArchiveEx.Code;
             if (recordArchiveEx.Parameters is not null) problem.Extensions["params"] = recordArchiveEx.Parameters;
         }
+        else if (exception is ProjectCancelledException cancelledEx)
+        {
+            problem.Extensions["message"] = cancelledEx.Message;
+            problem.Extensions["code"] = cancelledEx.Code;
+            problem.Extensions["params"] = cancelledEx.Params;
+        }
         else if (exception is LockedRecordPdfException)
         {
             problem.Extensions["code"] = LockedRecordPdfException.Code;
@@ -168,6 +174,9 @@ public sealed class GlobalExceptionHandler(
 
             RecordArchiveException archiveEx => (
                 archiveEx.Status, "Record archive operation rejected.", archiveEx.Message),
+
+            ProjectCancelledException cancelledEx => (
+                StatusCodes.Status400BadRequest, "Project cancelled.", cancelledEx.Message),
 
             _ when SqlErrors.IsDeadlock(exception) => (
                 StatusCodes.Status409Conflict, "Concurrent update conflict.", SqlErrors.RetryMessage),

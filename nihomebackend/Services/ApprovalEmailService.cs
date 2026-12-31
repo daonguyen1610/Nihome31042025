@@ -2,8 +2,10 @@ using System.Data;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
 
@@ -72,7 +74,7 @@ public static class ApprovalEmailErrors
 /// emails commit together. The worker sends, retries and reports failures.
 /// </summary>
 public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, INotificationService notifications,
-    ILogger<ApprovalEmailService> logger)
+    ILogger<ApprovalEmailService> logger, IPermissionService? permissions = null)
 {
     public const int MaxAttempts = 5;
     public static readonly TimeSpan[] Backoff = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(60)];
@@ -221,7 +223,14 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         foreach (var approverId in approverIds.Distinct())
             ids.AddRange((await ApprovalDelegationRules.ActiveForDelegatorAsync(db, approverId, today, ct))
                 .Where(d => ApprovalDelegationRules.Covers(d.Sources, source)).Select(d => d.DelegateUserId));
-        return ids.Distinct().ToList();
+        if (source != PendingApprovalSources.MaterialRequest || ids.Count == 0) return ids.Distinct().ToList();
+
+        var access = permissions ?? new PermissionService(db);
+        var visible = new List<int>();
+        foreach (var id in ids.Distinct())
+            if (await ResourceApprovalChain.CanViewMaterialRequestAsync(access, id, ct))
+                visible.Add(id);
+        return visible;
     }
 
     private async Task<ApprovalEmail?> BuildResultAsync(string code, string refType, int refId, int submitterId,
@@ -432,6 +441,8 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
     /// <summary>Puts a NeedsAction row back in the queue once its recipient has a valid email.</summary>
     public async Task ResendAsync(long id, CancellationToken ct)
     {
+        // Serializable: the record must not be archived between the check and the queue save.
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var message = await db.ApprovalEmails.FirstOrDefaultAsync(e => e.Id == id, ct)
             ?? throw new ApprovalEmailException("APPROVAL_EMAIL_NOT_FOUND", "Không tìm thấy email này.", 404);
         var current = await db.Users.AsNoTracking().Where(u => u.Id == message.ToUserId).Select(u => u.Email).FirstOrDefaultAsync(ct);
@@ -439,12 +450,20 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
             throw new ApprovalEmailException("APPROVAL_EMAIL_NOT_RESENDABLE",
                 message.Status != ApprovalEmail.NeedsAction ? "Chỉ gửi lại được email đang ở trạng thái Cần xử lý."
                     : "Người nhận chưa có email hợp lệ. Nhờ quản trị viên bổ sung email trong hồ sơ người dùng rồi gửi lại.", 409);
+        RecordArchiving.EnsureActive(message.RefEntityType switch
+        {
+            nameof(Quote) => await db.Quotes.Where(x => x.Id == message.RefEntityId).Select(x => x.ArchivedAt).FirstOrDefaultAsync(ct),
+            nameof(Opportunity) => await db.Opportunities.Where(x => x.Id == message.RefEntityId).Select(x => x.ArchivedAt).FirstOrDefaultAsync(ct),
+            EntityTypes.Tender => await db.Tenders.Where(x => x.Id == message.RefEntityId).Select(x => x.ArchivedAt).FirstOrDefaultAsync(ct),
+            _ => null,
+        });
         message.ToEmail = current!.Trim();
         message.Status = ApprovalEmail.Pending;
         message.AttemptCount = 0;
         message.NextAttemptAt = DateTime.UtcNow;
         message.LastErrorCode = null;
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
     }
 
     private async Task NotifyAdminsAsync(ApprovalEmail message, CancellationToken ct)

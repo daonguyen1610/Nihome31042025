@@ -68,6 +68,11 @@ public class VendorsControllerTests : IntegrationTestBase
         Task<HttpResponseMessage> Decide(string action, string note, string? rowVersion) =>
             Client.PostAsJsonAsync($"/api/vendors/{id}/{action}", new { note, rowVersion });
 
+        // The creator cannot approve their own supplier, even with the approve permission.
+        var own = await Decide("approve", "Profile checked", version);
+        own.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await own.Content.ReadAsStringAsync()).Should().Contain("VENDOR_SELF_APPROVAL");
+
         await LoginAsRoleAsync("PROCUREMENT");
         (await Decide("approve", "Profile checked", version)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 

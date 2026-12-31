@@ -28,6 +28,7 @@ public class OperationalProjectsController(
     IGoogleDriveSettingsStore driveSettings,
     SiteSettingsService siteSettings,
     IProjectDriveSyncProcessor driveSync,
+    IProjectDriveAccessSync folderAccess,
     ILogger<OperationalProjectsController> logger) : ControllerBase
 {
     [HttpGet("code-suggestion")]
@@ -51,8 +52,16 @@ public class OperationalProjectsController(
     [HttpGet("document-categories")]
     [RequirePermission("operations.projects", "view")]
     public async Task<ActionResult<IReadOnlyList<ProjectDocumentCategoryResponse>>> GetDocumentCategories(
-        CancellationToken ct)
+        [FromQuery] int? projectId, CancellationToken ct)
     {
+        ProjectDocumentCategory[] closed = [];
+        if (projectId is { } id)
+        {
+            var scope = await ResolveScopeAsync(ct);
+            if (scope is null) return Unauthorized();
+            if (!await documents.CanOpenFinanceFoldersAsync(id, scope.Value.UserId, ct))
+                closed = ProjectDocumentService.FinanceFolders;
+        }
         var driveOptions = await driveSettings.GetRuntimeAsync(ct);
         var categories = Enum.GetValues<ProjectDocumentCategory>()
             .Where(category => category != ProjectDocumentCategory.Unclassified)
@@ -61,6 +70,8 @@ public class OperationalProjectsController(
                 Value = category.ToString(),
                 FolderPath = driveOptions.Folders.For(category),
                 TranslationKey = $"operationalProjects.documents.category.{category}",
+                // Listed all the same: files already there keep their folder name.
+                CanUpload = !closed.Contains(category),
             })
             // Sorted by path, so pickers follow the folder tree even after a folder is renamed.
             .OrderBy(item => item.FolderPath, StringComparer.Ordinal)
@@ -396,6 +407,14 @@ public class OperationalProjectsController(
                 request.SourceEntityType, request.SourceRecordId, ct);
         if (!operationsManager && !designManager) return Forbid();
         if (await service.GetAsync(id, scope.Value.UserId, scope.Value.CanSeeAll || designManager, ct) is null) return NotFound();
+        // Only the direct upload is refused: source records keep filing into these folders (FR-010).
+        if (ProjectDocumentService.FinanceFolders.Contains(request.Category) &&
+            !await documents.CanOpenFinanceFoldersAsync(id, scope.Value.UserId, ct))
+            return BadRequest(new
+            {
+                code = ProjectDocumentService.FinanceFolderCode,
+                message = ProjectDocumentService.FinanceFolderMessage,
+            });
         if (!IdempotencyService.IsValidKey(Request.Headers["Idempotency-Key"].FirstOrDefault()))
         {
             return BadRequest(new
@@ -494,7 +513,7 @@ public class OperationalProjectsController(
         }
         catch (ProjectDocumentValidationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new { code = exception.Code, message = exception.Message });
         }
         catch (ProjectDocumentConflictException exception)
         {
@@ -523,7 +542,8 @@ public class OperationalProjectsController(
         if (!designManager && !await permissions.HasAsync(scope.Value.UserId, "operations.projects.manage", ct)) return Forbid();
         if (await projectAccess.IsClosedDesignDocumentAsync(documentId, ct)) return ClosedDossier();
         return await MutateDocumentAsync("project-document.classify", id, documentId,
-            () => documents.ClassifyAsync(id, documentId, request, scope.Value.UserId, scope.Value.CanSeeAll || designManager, ct));
+            () => documents.ClassifyAsync(id, documentId, request, scope.Value.UserId, scope.Value.CanSeeAll || designManager,
+                folderAccess.ClearForUploadAsync, ct));
     }
 
     [HttpPost("{id:int}/documents/{documentId:long}/resolve-conflict")]
@@ -554,7 +574,7 @@ public class OperationalProjectsController(
         }
         catch (ProjectDocumentValidationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new { code = exception.Code, message = exception.Message });
         }
         catch (ProjectDocumentConflictException exception)
         {
@@ -563,6 +583,10 @@ public class OperationalProjectsController(
         catch (ProjectDriveFolderMissingException exception)
         {
             return Conflict(new { code = "DRIVE_FOLDER_MISSING", message = exception.Message });
+        }
+        catch (ProjectDriveFolderMisplacedException exception)
+        {
+            return Conflict(new { code = "DRIVE_FOLDER_MISPLACED", message = exception.Message });
         }
     }
 

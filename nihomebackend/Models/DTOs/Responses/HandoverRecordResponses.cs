@@ -18,7 +18,13 @@ public class HandoverReadinessResponse
     public bool CommissioningCompleted { get; set; }
     public bool ChecklistCompleted { get; set; }
     public bool IsReady { get; set; }
+    /// <summary>False when the Project has no approved list of required templates: a warning, not a block.</summary>
+    public bool HasRequiredTemplateList { get; set; }
+    /// <summary>Required templates with no approved dossier yet.</summary>
+    public List<MissingTemplateResponse> MissingRequiredTemplates { get; set; } = [];
 }
+
+public sealed record MissingTemplateResponse(string Code, string NameVi, string Name, string NameZh, string NameJa);
 
 public class HandoverStatusHistoryResponse
 {

@@ -1,7 +1,8 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, FileText, FolderOpen, Loader2, Search, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { matchesAllTerms } from "@/lib/searchMatch";
@@ -13,6 +14,9 @@ import {
   useProjectDocumentActions,
 } from "@/hooks/useProjectDocumentActions";
 import { ListTabs, type ListTab } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
+import { useListPage } from "@/hooks/useListPage";
+import { lastPageForTotal } from "@/lib/pagination";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
@@ -26,14 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { useProjectDocumentSync } from "@/hooks/useProjectDocumentSync";
 import { newIdempotencyKey } from "@/lib/api";
@@ -47,6 +43,7 @@ import {
 import { formatDateTime as formatDateTimeInZone, DATE_TIME_2DIGIT } from "@/lib/displaySettings";
 
 const MAX_FILES = 20;
+const PAGE_SIZE = 6;
 const BLOCKED_EXTENSIONS = new Set([
   "exe",
   "dll",
@@ -137,7 +134,7 @@ export default function ProjectDocumentsPanel({
     try {
       const [documentResponse, categoryResponse] = await Promise.all([
         adminApi.listProjectDocuments(projectId, designProjectId),
-        adminApi.listProjectDocumentCategories(),
+        adminApi.listProjectDocumentCategories(projectId),
       ]);
       const nextDocuments = documentResponse.data ?? [];
       setDocuments(nextDocuments);
@@ -286,6 +283,12 @@ export default function ProjectDocumentsPanel({
     onCountChange?.(nextDocuments.length);
   });
 
+  // Files already in a closed folder keep their name and filter; only the pickers leave it out.
+  const uploadCategories = useMemo(
+    () => categories.filter((item) => item.canUpload !== false),
+    [categories],
+  );
+
   const categoryLabel = useCallback(
     (value: string) => {
       if (value === "Unclassified") return t("operationalProjects.documents.category.Unclassified");
@@ -393,6 +396,13 @@ export default function ProjectDocumentsPanel({
     [documents, folderFilter, statusView, searchQuery, categoryLabel, t],
   );
 
+  const [page, setPage] = useListPage(
+    JSON.stringify([projectId, designProjectId, folderFilter, statusView, searchQuery]),
+  );
+  const lastPage = lastPageForTotal(filteredDocuments.length, PAGE_SIZE);
+  if (page > lastPage) setPage(lastPage);
+  const pageDocuments = filteredDocuments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   const hasActiveFilter =
     searchQuery.trim().length > 0 || folderFilter !== "all" || statusView !== "all";
 
@@ -417,6 +427,12 @@ export default function ProjectDocumentsPanel({
         {t("operationalProjects.documents.field.origin")}:{" "}
         {t(`operationalProjects.documents.origin.${document.origin}`)}
       </p>
+      {document.customerName && (
+        <p>
+          {document.customerName}
+          <ArchivedBadge archived={document.customerArchived} />
+        </p>
+      )}
       <p className="tabular-nums">
         {t("operationalProjects.documents.field.modifiedAt")}:{" "}
         {formatDateTime(document.driveModifiedAt ?? document.updatedAt)}
@@ -473,13 +489,13 @@ export default function ProjectDocumentsPanel({
     );
   };
 
-  const actions = (document: ProjectDocumentResponse, variant: "ghost" | "outline") => (
+  const actions = (document: ProjectDocumentResponse) => (
     <SyncedFileActions
       document={document}
       controller={documentActions}
       canManage={canManage}
       canVerify={canVerify}
-      variant={variant}
+      variant="outline"
       showRecovery={!hasNotice(document)}
     />
   );
@@ -568,13 +584,18 @@ export default function ProjectDocumentsPanel({
                 <SelectValue placeholder={t("operationalProjects.documents.selectCategory")} />
               </SelectTrigger>
               <SelectContent>
-                {categories.map((item) => (
+                {uploadCategories.map((item) => (
                   <SelectItem key={item.value} value={item.value}>
                     {t(item.translationKey)} · {item.folderPath}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {uploadCategories.length < categories.length ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("operationalProjects.documents.financeFolderHint")}
+              </p>
+            ) : null}
           </div>
           <Button onClick={() => void upload()} disabled={uploading || files.length === 0}>
             {uploading ? (
@@ -602,7 +623,7 @@ export default function ProjectDocumentsPanel({
       ) : documents.length === 0 ? (
         <PageEmpty message={t("operationalProjects.documents.empty")} />
       ) : (
-        <div className="space-y-3" data-testid="project-documents-list">
+        <div className="space-y-3 [&>[role=group]]:flex-wrap" data-testid="project-documents-list">
           {documents.some(isLostOnDrive) && (
             <div
               role="alert"
@@ -678,7 +699,7 @@ export default function ProjectDocumentsPanel({
                 aria-label={t("operationalProjects.documents.field.category")}
                 className="hidden xl:block"
               >
-                <ul className="space-y-0.5 rounded-md border bg-muted/20 p-2">
+                <ul className="max-h-80 space-y-0.5 overflow-y-auto rounded-md border bg-muted/20 p-2">
                   <li>
                     <button
                       type="button"
@@ -728,13 +749,21 @@ export default function ProjectDocumentsPanel({
               </aside>
             )}
 
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-3">
               {filteredDocuments.length === 0 ? (
                 <PageNoMatches onClear={clearDocumentFilters} />
               ) : (
                 <>
-                  <div className="divide-y rounded-md border xl:hidden">
-                    {filteredDocuments.map((document) => (
+                  {lastPage > 1 && (
+                    <ListPagination
+                      page={page}
+                      pageSize={PAGE_SIZE}
+                      total={filteredDocuments.length}
+                      onPageChange={setPage}
+                    />
+                  )}
+                  <div className="divide-y rounded-md border">
+                    {pageDocuments.map((document) => (
                       <article key={document.id} className="space-y-3 p-4">
                         <div className="flex items-start gap-2">
                           <FileText
@@ -776,7 +805,7 @@ export default function ProjectDocumentsPanel({
                                 />
                               </SelectTrigger>
                               <SelectContent>
-                                {categories.map((item) => (
+                                {uploadCategories.map((item) => (
                                   <SelectItem key={item.value} value={item.value}>
                                     {t(item.translationKey)}
                                   </SelectItem>
@@ -792,96 +821,9 @@ export default function ProjectDocumentsPanel({
                             </Button>
                           </div>
                         )}
-                        {actions(document, "outline")}
+                        {actions(document)}
                       </article>
                     ))}
-                  </div>
-                  <div className="hidden overflow-hidden rounded-md border xl:block">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>{t("operationalProjects.documents.field.fileName")}</TableHead>
-                          <TableHead>{t("operationalProjects.documents.field.category")}</TableHead>
-                          <TableHead>{t("operationalProjects.documents.field.status")}</TableHead>
-                          <TableHead>{t("operationalProjects.documents.field.actions")}</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {filteredDocuments.map((document) => (
-                          <Fragment key={document.id}>
-                            <TableRow
-                              className={cn(
-                                "align-top",
-                                (hasNotice(document) || document.unsupportedReason) && "border-b-0",
-                              )}
-                            >
-                              <TableCell className="min-w-56 font-medium [overflow-wrap:anywhere]">
-                                {document.originalFileName}
-                                {fileMeta(document)}
-                              </TableCell>
-                              <TableCell>
-                                {document.category === "Unclassified" && canManage ? (
-                                  <div className="min-w-48 space-y-2">
-                                    <Select
-                                      value={classifications[document.id] ?? ""}
-                                      onValueChange={(value) =>
-                                        setClassifications((current) => ({
-                                          ...current,
-                                          [document.id]: value,
-                                        }))
-                                      }
-                                    >
-                                      <SelectTrigger
-                                        aria-label={t(
-                                          "operationalProjects.documents.classifyAria",
-                                          {
-                                            name: document.originalFileName,
-                                          },
-                                        )}
-                                      >
-                                        <SelectValue
-                                          placeholder={t(
-                                            "operationalProjects.documents.selectCategory",
-                                          )}
-                                        />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {categories.map((item) => (
-                                          <SelectItem key={item.value} value={item.value}>
-                                            {t(item.translationKey)}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => void classify(document)}
-                                      disabled={busyId === document.id}
-                                    >
-                                      {t("operationalProjects.documents.classify")}
-                                    </Button>
-                                  </div>
-                                ) : (
-                                  categoryLabel(document.category)
-                                )}
-                              </TableCell>
-                              <TableCell>{statusBadge(document)}</TableCell>
-                              <TableCell className="w-px whitespace-nowrap">
-                                {actions(document, "ghost")}
-                              </TableCell>
-                            </TableRow>
-                            {(hasNotice(document) || document.unsupportedReason) && (
-                              <TableRow className="hover:bg-transparent">
-                                <TableCell colSpan={4} className="space-y-2 pt-0 pb-3">
-                                  {notice(document)}
-                                </TableCell>
-                              </TableRow>
-                            )}
-                          </Fragment>
-                        ))}
-                      </TableBody>
-                    </Table>
                   </div>
                 </>
               )}

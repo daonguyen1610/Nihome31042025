@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Download, HandCoins, Wallet } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet, HandCoins, Wallet } from "lucide-react";
 import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { FinanceTabs } from "@/components/admin/finance/FinanceTabs";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,8 @@ import {
   type CashFlowTotals,
   type CashFlowTransaction,
 } from "@/services/adminApi";
-import { vnd } from "./cashFlowFormat";
+import { AccountingExportDialog } from "./AccountingExportDialog";
+import { cashSourceLink, vnd } from "./cashFlowFormat";
 
 const ALL_MONTHS = 0;
 const FIGURES = ["opening", "in", "out", "closing"] as const;
@@ -62,6 +64,7 @@ const CashFlowPage = () => {
   const [report, setReport] = useState<CashFlowReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exportDialog, setExportDialog] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -112,6 +115,10 @@ const CashFlowPage = () => {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {yearSelect}
+              <Button variant="outline" onClick={() => setExportDialog(true)}>
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                {t("cashFlow.accounting.open")}
+              </Button>
               {has(ADMIN_PERMS.financePaymentsManage) && (
                 <Button asChild variant="outline">
                   <Link to="/admin/finance/contracts">
@@ -123,6 +130,7 @@ const CashFlowPage = () => {
             </div>
           }
         />
+        <FinanceTabs section="cash" />
         <p className="text-sm text-muted-foreground">{t("cashFlow.basis")}</p>
 
         {error ? (
@@ -166,6 +174,7 @@ const CashFlowPage = () => {
             </ul>
           </div>
         )}
+        {exportDialog && <AccountingExportDialog onClose={() => setExportDialog(false)} />}
       </div>
     </AdminLayout>
   );
@@ -331,8 +340,12 @@ const ProjectCashFlow = ({
           <PageEmpty message={t("cashFlow.noTransactions")} />
         ) : (
           <ul className="divide-y rounded-xl border bg-card">
-            {documents.map((line) => (
-              <DocumentLine key={`${line.kind}-${line.sourceId}`} line={line} />
+            {documents.map((line, index) => (
+              <DocumentLine
+                key={`${line.kind}-${line.sourceId}-${index}`}
+                line={line}
+                projectId={project.projectId}
+              />
             ))}
           </ul>
         )}
@@ -352,22 +365,17 @@ const ProjectCashFlow = ({
   );
 };
 
-const sourceLink = (line: CashFlowTransaction): string =>
-  line.kind.startsWith("Receipt")
-    ? `/admin/contracts/${line.contractId}?tab=schedule`
-    : `/admin/finance-control?tab=payments&request=${encodeURIComponent(line.sourceCode)}`;
-
-const DocumentLine = ({ line }: { line: CashFlowTransaction }) => {
+const DocumentLine = ({ line, projectId }: { line: CashFlowTransaction; projectId: number }) => {
   const { t, lang } = useI18n();
   const { has } = usePermissions();
-  const canOpen = line.kind.startsWith("Receipt") || has(ADMIN_PERMS.financePayments);
+  const sourceLink = cashSourceLink(line, projectId, has);
   return (
     <li className="flex flex-col gap-1 p-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         <p className="break-words font-medium">
           {t(`cashFlow.kind.${line.kind}`)} ·{" "}
-          {canOpen ? (
-            <Link className="text-primary underline-offset-2 hover:underline" to={sourceLink(line)}>
+          {sourceLink ? (
+            <Link className="text-primary underline-offset-2 hover:underline" to={sourceLink}>
               {line.sourceCode}
             </Link>
           ) : (

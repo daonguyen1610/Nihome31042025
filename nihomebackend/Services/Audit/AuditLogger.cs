@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Http;
 using NihomeBackend.Infrastructure.Logging;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services.Audit;
 
@@ -22,6 +23,8 @@ public sealed class AuditLogger(
     IHttpContextAccessor accessor,
     ILogger<AuditLogger> logger) : IAuditLogger
 {
+    internal static readonly object ActorRoleKey = new();
+
     public void Log(string action, string resourceType, string? resourceId, string message)
         => Log(new AuditEvent
         {
@@ -54,7 +57,7 @@ public sealed class AuditLogger(
                                  ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                     if (int.TryParse(uidStr, out var uid)) userId = uid;
                     phone = user.FindFirst("phone")?.Value;
-                    role = user.FindFirst(ClaimTypes.Role)?.Value;
+                    role = ctx.Items[ActorRoleKey] as string ?? user.FindFirst(ClaimTypes.Role)?.Value;
                     actorType = AuditActorType.User;
                 }
 
@@ -77,7 +80,7 @@ public sealed class AuditLogger(
                 Message = Trim(evt.Message, 500),
                 ActorUserId = userId,
                 ActorPhone = TrimNullable(phone, 30),
-                ActorRole = TrimNullable(role, 30),
+                ActorRole = TrimNullable(role, Role.MaxCodeLength),
                 ActorType = actorType,
                 SourceSystem = "nihomebackend",
                 TargetSystem = TrimNullable(evt.TargetSystem, 40),

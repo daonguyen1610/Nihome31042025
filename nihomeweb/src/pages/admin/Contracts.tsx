@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { contractStatusClass as STATUS_VARIANT } from "@/lib/contractStatus";
 import { cn } from "@/lib/utils";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
+import { FinanceTabs } from "@/components/admin/finance/FinanceTabs";
 import { customerSelectOptions } from "@/lib/customerOptions";
 import { formatVnd, formatVndWithSymbol, groupNumber } from "@/lib/numberFormat";
 import { useToast } from "@/hooks/use-toast";
@@ -836,7 +838,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     const selectedProject =
       projectFilter === "all"
         ? null
-        : (projects.find((project) => project.id === projectFilter) ?? null);
+        : (projects.find((project) => project.id === projectFilter && !project.customerArchived) ??
+          null);
     const direction =
       fixedDirection ?? (directionFilter === "all" ? emptyForm.direction : directionFilter);
     setForm({
@@ -1212,14 +1215,23 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
             ),
             value: (r) => r.nextPaymentAmount ?? "",
           },
-          {
-            header: t(
-              mode === "downstream"
-                ? "contracts.input.outstandingScheduledAmount"
-                : "contracts.field.outstandingScheduledAmount",
-            ),
-            value: "outstandingScheduledAmount",
-          },
+          ...(mode === "all"
+            ? [
+                {
+                  header: t("contracts.field.outstandingScheduledAmount"),
+                  value: "outstandingScheduledAmount" as const,
+                },
+              ]
+            : [
+                {
+                  header: t(
+                    mode === "downstream"
+                      ? "financeOverview.figure.payable"
+                      : "financeOverview.figure.receivable",
+                  ),
+                  value: "contractRemaining" as const,
+                },
+              ]),
           { header: t("contracts.field.owner"), value: (r) => r.ownerName ?? "" },
         ],
         rows,
@@ -1257,9 +1269,9 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
         <PageHeader
           title={t(
             mode === "upstream"
-              ? "contracts.primary.title"
+              ? "financeNav.receivableTitle"
               : mode === "downstream"
-                ? "contracts.input.title"
+                ? "financeNav.payableTitle"
                 : "contracts.title",
           )}
           count={allCount}
@@ -1290,6 +1302,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
             </>
           }
         />
+
+        {isFinanceWorkspace && <FinanceTabs section="contracts" />}
 
         {isFinanceWorkspace && (
           <div className="flex flex-col gap-2 rounded-lg border border-info/40 bg-info-soft px-4 py-3 text-sm text-info-strong sm:flex-row sm:items-center sm:justify-between">
@@ -1759,7 +1773,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 <ExternalLink className="h-3 w-3 opacity-75" />
                               </Link>
                               <h3 className="mt-1.5 break-words text-sm font-semibold leading-tight text-foreground">
-                                {row.customerName ?? "—"}
+                                {row.customerName ?? "—"}{" "}
+                                <ArchivedBadge archived={row.customerArchived} />
                               </h3>
                             </div>
                           </div>
@@ -1865,12 +1880,18 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               <dt className="text-muted-foreground">
                                 {t(
                                   mode === "downstream"
-                                    ? "contracts.input.outstandingScheduledAmount"
-                                    : "contracts.field.outstandingScheduledAmount",
+                                    ? "financeOverview.figure.payable"
+                                    : "financeOverview.figure.receivable",
                                 )}
                               </dt>
                               <dd className="font-mono tabular-nums">
-                                {formatMoney(row.outstandingScheduledAmount, row.currency)}
+                                {formatMoney(row.contractRemaining, row.currency)}
+                                {mode === "upstream" && !!row.notScheduledAmount && (
+                                  <span className="block font-sans text-xs text-muted-foreground">
+                                    {t("financeOverview.figure.notScheduled")}:{" "}
+                                    {formatMoney(row.notScheduledAmount, row.currency)}
+                                  </span>
+                                )}
                               </dd>
                             </>
                           )}
@@ -1935,6 +1956,15 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           )}
                         </th>
                       )}
+                      {mode !== "all" && columns.isShown("payment") && (
+                        <th className="px-3 py-3 text-right">
+                          {t(
+                            mode === "downstream"
+                              ? "financeOverview.figure.payable"
+                              : "financeOverview.figure.receivable",
+                          )}
+                        </th>
+                      )}
                       <th className="whitespace-nowrap px-3 py-3 text-left">
                         {t("contracts.field.status")} / {t("contracts.field.owner")}
                       </th>
@@ -1973,7 +2003,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               <ExternalLink className="h-3 w-3 shrink-0 opacity-75" />
                             </Link>
                             <div className="mt-1.5 font-semibold text-foreground">
-                              {row.customerName ?? "—"}
+                              {row.customerName ?? "—"}{" "}
+                              <ArchivedBadge archived={row.customerArchived} />
                             </div>
                             <div className="mt-0.5 text-xs text-muted-foreground">
                               {t(`contracts.type.${row.type}`)}
@@ -2067,6 +2098,21 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 </>
                               ) : (
                                 "—"
+                              )}
+                            </td>
+                          )}
+                          {mode !== "all" && columns.isShown("payment") && (
+                            <td className="px-3 py-3 text-right align-top">
+                              <div className="whitespace-nowrap font-mono tabular-nums">
+                                {formatMoney(row.contractRemaining, row.currency)}
+                              </div>
+                              {mode === "upstream" && !!row.notScheduledAmount && (
+                                <div className="mt-0.5 text-xs text-muted-foreground">
+                                  {t("financeOverview.figure.notScheduled")}:{" "}
+                                  <span className="whitespace-nowrap font-mono tabular-nums">
+                                    {formatMoney(row.notScheduledAmount, row.currency)}
+                                  </span>
+                                </div>
                               )}
                             </td>
                           )}

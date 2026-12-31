@@ -165,6 +165,14 @@ export interface StagedForm {
   stagedBytes: number;
 }
 
+export interface UploadOwner {
+  userId: number;
+  operationId: string;
+}
+
+export const photoResumeKey = ({ userId, operationId }: UploadOwner) =>
+  `nicon:upload:photo:${userId}:${operationId}`;
+
 /**
  * Sends every file of an upload form above {@link CHUNKED_UPLOAD_THRESHOLD_BYTES} in
  * resumable chunks for the request at `target`, and returns the form without them plus
@@ -180,8 +188,10 @@ export async function stageLargeFormFiles(
     onProgress,
     wait,
     resumeKeys,
+    owner,
   }: {
     target: string;
+    owner?: UploadOwner;
     /** Filled as sessions open, so a cancelled upload can discard them. */
     resumeKeys: string[];
     transportFor: (file: File) => ChunkTransport;
@@ -200,20 +210,19 @@ export async function stageLargeFormFiles(
   const used = new Set<string>();
   let staged = 0;
   const rest = new FormData();
-  // A used session answers with its stored reply, so an edited form must not reuse it.
-  // The row version is a concurrency token the user does not edit; a new one keeps the upload.
-  const content = entries
-    .filter(([field]) => field !== "rowVersion")
-    .map(([field, value]) =>
-      typeof value === "string" ? [field, value] : [field, chunkedResumeKey("", value)],
-    );
+  // A used session answers with its stored reply for the original form and record version.
+  const content = entries.map(([field, value]) =>
+    typeof value === "string" ? [field, value] : [field, chunkedResumeKey("", value)],
+  );
   const tag = textTag(JSON.stringify(content));
   for (const [field, value] of entries) {
     if (!isLarge(value)) {
       rest.append(field, value);
       continue;
     }
-    const resumeKey = chunkedResumeKey(`${target}|${field}|${tag}`, value);
+    const resumeKey = owner
+      ? photoResumeKey(owner)
+      : chunkedResumeKey(`${target}|${field}|${tag}`, value);
     resumeKeys.push(resumeKey);
     // The same file twice in one form needs a session of its own.
     if (used.has(store.get(resumeKey) ?? "")) store.remove(resumeKey);
@@ -224,6 +233,8 @@ export async function stageLargeFormFiles(
       resumeKey,
       signal,
       wait,
+      // The photo queue owns retries, including Retry-After and expired sessions.
+      retries: owner ? 0 : undefined,
       onProgress: (sent) => onProgress?.(staged + sent),
     });
     used.add(id);

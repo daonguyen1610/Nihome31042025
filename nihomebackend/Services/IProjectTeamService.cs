@@ -13,6 +13,15 @@ public interface IProjectAccessService
     Task<bool> IsClosedDesignDocumentAsync(long documentId, CancellationToken ct = default);
     Task<bool> CanViewOperationalProjectAsync(int userId, int projectId, CancellationToken ct = default);
     /// <summary>
+    /// Whether the user may read a contract they do not own: all contracts, its project, the matching
+    /// direction portfolio, or (with <paramref name="includeReviewers"/>) its review chain and their delegates.
+    /// </summary>
+    Task<bool> CanReadContractAcrossOwnersAsync(int userId, int contractId, CancellationToken ct = default,
+        bool includeReviewers = true);
+    Task<IReadOnlySet<int>> ReceiptContractIdsAsync(int userId, IReadOnlyCollection<Contract> contracts,
+        CancellationToken ct);
+    Task<bool> CanViewQsBatchAsync(int userId, int projectId, int? batchId, CancellationToken ct = default);
+    /// <summary>
     /// Whether a running approval delegation lets the user reach a record that waits for the person they
     /// decide for: reading it, and its decide endpoint. See <c>ProjectAccessService</c>.
     /// </summary>
@@ -59,6 +68,8 @@ public interface IProjectAccessService
     Task<bool> CanAccessConstructionRecordsAsync(int userId, ConstructionRecordType recordType, IEnumerable<int> recordIds, CancellationToken ct = default);
     /// <summary>Active people who can see the Project, so the only ones a construction record can be given to.</summary>
     Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId, CancellationToken ct = default, string? viewAllPermission = null);
+    /// <summary>The assignees above who can also open a site task.</summary>
+    Task<IReadOnlySet<int>> GetConstructionTaskAssigneeIdsAsync(int operationalProjectId, CancellationToken ct = default);
     /// <summary>
     /// The Project a new construction record asks for, used only for the access check before create: the given one,
     /// else its source dossier's. <see cref="ConstructionProjectKey.ResolveAsync"/> decides the Project and refuses a

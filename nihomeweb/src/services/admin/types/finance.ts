@@ -23,6 +23,7 @@ export interface PaymentReferencesResponse {
     contractNumber: string;
     vendorId: number;
     vendorName: string;
+    requiresQs: boolean;
     paymentMilestones: Array<{ id: number; order: number; name: string }>;
   }>;
   vendors: Array<{ id: number; vendorCode: string; companyName: string }>;
@@ -51,9 +52,19 @@ export interface PaymentRequestResponse {
   contractPaymentMilestoneId?: number | null;
   constructionQsBatchId?: number | null;
   constructionQsCode?: string | null;
+  requiresQs: boolean;
+  noQsReason: string | null;
+  pendingQsCodes: string[];
   supplierInvoiceNumber: string;
   invoiceDate: string;
   invoiceAmount: number;
+  fineDeduction: number;
+  fineRefund: number;
+  netAmount: number;
+  fineReductionReason?: string | null;
+  fineRecheckRequired: boolean;
+  eligibleFineAmount: number;
+  eligibleRefundAmount: number;
   currency: string;
   status: string;
   revisionNumber: number;
@@ -270,6 +281,7 @@ export interface PaymentBatchItemResponse {
   vendorName: string;
   projectCode: string;
   projectName: string;
+  contractId: number;
   contractNumber: string;
   supplierInvoiceNumber: string;
   amount: number;
@@ -281,6 +293,12 @@ export interface PaymentBatchItemResponse {
   paymentRowVersion: string;
   canDecide: boolean;
   canPay: boolean;
+  qs: {
+    code: string | null;
+    noQsReason: string | null;
+    pendingCodes: string[];
+    otherBasisTotals: Array<{ currency: string; amount: number }>;
+  } | null;
 }
 
 export interface PaymentBatchTotalResponse {
@@ -370,6 +388,101 @@ export interface RecordReceiptRequest {
   note?: string | null;
 }
 
+export type CostBasis = "Contract" | "BoqEstimate" | "VatInclusive" | "Unpriced";
+export interface ProfitTotals {
+  revenue: number;
+  subcontractCost: number;
+  materialCost: number;
+  vatInclusiveCost: number;
+  estimatedCost: number;
+  unpricedDocumentCount: number;
+  hasDocuments: boolean;
+  cost: number;
+  grossProfit: number;
+  marginPercent: number | null;
+}
+export interface ProfitProject {
+  projectId: number;
+  projectCode: string;
+  projectName: string;
+  year: ProfitTotals;
+  toDate: ProfitTotals;
+  gapCount: number;
+  usdVndRate: number;
+}
+export interface ProfitDocument {
+  date: string;
+  kind: "Revenue" | "SubcontractCost" | "MaterialCost";
+  basis: CostBasis;
+  amountVnd: number;
+  counterparty: string | null;
+  contractId: number | null;
+  contractNumber: string | null;
+  sourceId: number;
+  sourceCode: string;
+}
+export interface ProfitGap {
+  kind: "SaleContractWithoutQs" | "PaymentWithoutQs" | "UnpricedReceipt";
+  contractId: number | null;
+  contractNumber: string | null;
+  counterparty: string | null;
+  sourceId: number | null;
+  sourceCode: string | null;
+  amountVnd: number | null;
+}
+export interface ProfitReport {
+  project: ProfitProject;
+  year: number;
+  months: { month: number; totals: ProfitTotals }[];
+  documents: ProfitDocument[];
+  gaps: ProfitGap[];
+}
+export interface ProjectCostLine {
+  itemCode: string;
+  description: string;
+  unit: string;
+  inBoq: boolean;
+  originalBudget: number | null;
+  currentBudget: number | null;
+  uncountedVo: number | null;
+  committed: number;
+  actual: number;
+  inStock: number;
+  projected: number;
+  basis: CostBasis;
+  partialBudget: boolean;
+  remaining: number | null;
+  usedPercent: number | null;
+}
+export interface ProjectCostReport {
+  projectId: number;
+  projectCode: string;
+  projectName: string;
+  hasApprovedBoq: boolean;
+  usdVndRate: number;
+  totals: {
+    originalBudget: number | null;
+    currentBudget: number | null;
+    committed: number;
+    actual: number;
+    inStock: number;
+    projected: number;
+    unallocated: number;
+    overBudgetLineCount: number;
+    notInBoqLineCount: number;
+    noBudgetPriceLineCount: number;
+    remaining: number | null;
+  };
+  lines: ProjectCostLine[];
+  unallocated: {
+    contractId: number;
+    contractNumber: string;
+    counterparty: string;
+    hasLines: boolean;
+    amountVnd: number;
+  }[];
+}
+
 export interface CashFlowTotals {
   opening: number | null;
   in: number;
@@ -394,8 +507,22 @@ export interface CashOpeningResponse {
   rowVersion: string;
 }
 
-export type CashFlowKind = "Receipt" | "ReceiptReversal" | "Payment" | "PaymentReversal";
+export type CashFlowKind =
+  | "Receipt"
+  | "ReceiptReversal"
+  | "ReceiptFine"
+  | "ReceiptFineReversal"
+  | "Payment"
+  | "PaymentReversal";
 
+export interface AccountingColumn {
+  name: string;
+  field: string;
+}
+export interface AccountingLayout {
+  receipt: AccountingColumn[];
+  payment: AccountingColumn[];
+}
 export interface CashFlowTransaction {
   date: string;
   kind: CashFlowKind;

@@ -15,9 +15,21 @@ public sealed class PaymentRequestResponse
     public int? ContractPaymentMilestoneId { get; set; }
     public int? ConstructionQsBatchId { get; set; }
     public string? ConstructionQsCode { get; set; }
+    /// <summary>FR-052: the contract needs a QS batch or a reason.</summary>
+    public bool RequiresQs { get; set; }
+    public string? NoQsReason { get; set; }
+    public IReadOnlyList<string> PendingQsCodes { get; set; } = [];
     public string SupplierInvoiceNumber { get; set; } = string.Empty;
     public DateOnly InvoiceDate { get; set; }
     public decimal InvoiceAmount { get; set; }
+    public decimal FineDeduction { get; set; }
+    public bool FineRecheckRequired { get; set; }
+    /// <summary>What the accountant's check would take off at most; set while the request is being checked.</summary>
+    public decimal EligibleFineAmount { get; set; }
+    public decimal EligibleRefundAmount { get; set; }
+    public decimal FineRefund { get; set; }
+    public decimal NetAmount => InvoiceAmount - FineDeduction;
+    public string? FineReductionReason { get; set; }
     public string Currency { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public int RevisionNumber { get; set; }
@@ -56,6 +68,9 @@ public sealed class PaymentRequestRevisionResponse
     public string SupplierInvoiceNumber { get; set; } = string.Empty;
     public DateOnly InvoiceDate { get; set; }
     public decimal InvoiceAmount { get; set; }
+    public decimal FineDeduction { get; set; }
+    public decimal NetAmount => InvoiceAmount - FineDeduction;
+    public string? FineReductionReason { get; set; }
     public string Currency { get; set; } = string.Empty;
     public DateTime ReceivedAt { get; set; }
     public int AssignedAccountantUserId { get; set; }
@@ -147,7 +162,7 @@ public sealed record PaymentReferencesResponse(
     IReadOnlyList<PaymentAccountantOption> Accountants,
     IReadOnlyList<PaymentQsOption> QsBatches);
 public sealed record PaymentContractOption(int Id, string ContractNumber, int VendorId,
-    string VendorName, IReadOnlyList<PaymentMilestoneOption> PaymentMilestones);
+    string VendorName, bool RequiresQs, IReadOnlyList<PaymentMilestoneOption> PaymentMilestones);
 public sealed record PaymentMilestoneOption(int Id, int Order, string Name);
 public sealed record PaymentQsOption(int Id, int ContractId, string Code, decimal CertifiedAmount);
 public sealed record PaymentVendorOption(int Id, string VendorCode, string CompanyName);
@@ -166,6 +181,7 @@ public sealed record PaymentBatchBoardResponse(PaymentBatchOpenRunResponse OpenR
     IReadOnlyList<PaymentBatchSummaryResponse> Batches);
 
 /// <summary>The run not yet locked: what would go into it now.</summary>
+/// <param name="BlockedByQs">Codes left out of the run: the linked QS is no longer valid or the project is cancelled.</param>
 public sealed record PaymentBatchOpenRunResponse(DateOnly CutoffDate, DateTime CutoffAt, DateOnly PayDate, bool CutoffPassed,
     bool CanSubmit, int LaterCount, IReadOnlyList<PaymentBatchItemResponse> Items,
     IReadOnlyList<PaymentBatchTotalResponse> Totals, IReadOnlyList<PaymentBatchProjectTotalResponse> ProjectTotals,
@@ -179,10 +195,21 @@ public sealed record PaymentBatchResponse(int Id, string Code, DateOnly CutoffDa
     IReadOnlyList<PaymentBatchItemResponse> Items, IReadOnlyList<PaymentBatchTotalResponse> Totals,
     IReadOnlyList<PaymentBatchProjectTotalResponse> ProjectTotals);
 
+/// <summary>Money on the same contract paid the other way: with a QS batch for a line without one, and the reverse.</summary>
+public sealed record PaymentOtherBasisTotal(string Currency, decimal Amount);
+
+/// <summary>FR-052. Absent for a supply contract and for a line whose request has been revised since.</summary>
+public sealed record PaymentLineQs(string? Code, string? NoQsReason, IReadOnlyList<string> PendingCodes,
+    IReadOnlyList<PaymentOtherBasisTotal> OtherBasisTotals);
+
 /// <summary>Decision is Pending, Approved, Returned or Withdrawn (revised before anyone decided it).</summary>
 public sealed record PaymentBatchItemResponse(int Id, int PaymentRequestId, string Code, string VendorName, string ProjectCode,
     string ProjectName, string ContractNumber, string SupplierInvoiceNumber, decimal Amount, string Currency, string Decision,
-    string? DecisionReason, string? DecidedByName, string PaymentStatus, string PaymentRowVersion, bool CanDecide, bool CanPay);
+    string? DecisionReason, string? DecidedByName, string PaymentStatus, string PaymentRowVersion, bool CanDecide, bool CanPay, PaymentLineQs? Qs = null)
+{
+    /// <summary>Opens the budget position of the contract (007-finance FR-072).</summary>
+    public int ContractId { get; init; }
+}
 
 public sealed record PaymentBatchTotalResponse(string Currency, decimal Amount, decimal ApprovedAmount);
 

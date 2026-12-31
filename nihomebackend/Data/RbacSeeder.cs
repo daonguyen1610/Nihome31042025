@@ -1,8 +1,12 @@
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NihomeBackend.Constants;
+using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Data;
 
@@ -56,7 +60,12 @@ public static class RbacSeeder
                 permission.Module == TwoFactorPermissions.Module ||
                 permission.Module == PermitExemptionModule ||
                 permission.Module.StartsWith(HrModulePrefix) ||
-                permission.Module == CashFlowModule)
+                permission.Module == CashFlowModule ||
+                permission.Module == ProfitModule ||
+                permission.Module == TaxModule ||
+                permission.Module == LoansModule ||
+                permission.Module == HseModule ||
+                permission.Module == QsModule)
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
             .ToList();
         var newGrantOnceCodes = catalog.Select(entry => entry.Code)
@@ -78,6 +87,11 @@ public static class RbacSeeder
 
         var newRecordArchiveModules = RecordArchiveModules.Where(module => !db.Permissions.Any(permission =>
             permission.Module == module && permission.Action == "archive")).ToList();
+        var workRightsAreNew = !db.Permissions.Any(permission =>
+            permission.Module == WorkPackagesModule && permission.Action == "purge");
+
+        var customerArchiveIsNew = !db.Permissions.Any(permission =>
+            permission.Module == "crm.customers" && permission.Action == "archive");
 
         SeedPermissions(db, catalog);
         RemoveRetiredPermissions(db, catalog);
@@ -88,6 +102,7 @@ public static class RbacSeeder
         foreach (var line in RbacRoleConsolidation.Apply(db))
             logger?.LogInformation("RBAC 16-role conversion (N-05): {Change}", line);
         ForceSyncSystemRolePermissions(db, catalog, bundle);
+        if (customerArchiveIsNew) CopyGrants(db, "crm.customers", "manage", "archive", "restore");
         SeedInitialBusinessRolePermissionsIfMissing(db, catalog, bundle, newGrantOnceCodes);
         RemoveAccidentalDesignLeadDeletionGrant(db);
         SeedNewLegalTemplatePermissions(db, newLegalTemplateActions);
@@ -114,17 +129,150 @@ public static class RbacSeeder
             }
             else CopyGrants(db, module, "manage", "archive", "restore");
         }
+        if (workRightsAreNew)
+        {
+            GrantNewWorkRights(db, logger);
+        }
         BackfillUserRoleEntityIds(db);
         transaction?.Commit();
     }
 
+    private const string WorkPackagesModule = "work.packages";
+
+    // Site staff rights (001-projects FR-097) and price approval (FR-099). Granted once, never by role patterns.
+    private static readonly (string Role, string? Department, string[] Actions)[] NewWorkRights =
+    [
+        (RbacRoleCodes.SiteCommander, null, ["view", "progress", "verify"]),
+        (RbacRoleCodes.SiteQaQc, null, ["view", "progress"]),
+        (RbacRoleCodes.ProjectManager, null, ["approve-price"]),
+        (RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement, ["approve-price"]),
+    ];
+
+    /// <summary>Newest first: the last edit that names a right says whether ADMIN took it away.</summary>
+    private static List<string?> PermissionEdits(AppDbContext db, string roleCode) => db.AuditLogs.AsNoTracking()
+        .Where(item => item.Action == RoleService.ActionUpdatePermissions &&
+            item.ResourceType == RoleService.ResourceType && item.ResourceId == roleCode)
+        .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
+        .Select(item => item.MetadataJson).ToList();
+
+    /// <summary>Grants <see cref="NewWorkRights"/> and the lifecycle rights of package managers,
+    /// with one audit row per role; a right ADMIN removed stays removed.</summary>
+    private static void GrantNewWorkRights(AppDbContext db, ILogger? logger)
+    {
+        var permissionIds = db.Permissions.Where(item => item.Module == WorkPackagesModule)
+            .ToDictionary(item => item.Action, item => item.Id);
+        var now = DateTime.UtcNow;
+        // Archive and restore come from manage, not progress: archiving drops a task from KPI and reminders
+        // and later deletes it. A manage right ADMIN took away, then re-added by the startup pass, gives neither.
+        var manageCode = RbacConventions.BuildCode(WorkPackagesModule, "manage");
+        // Department templates, used for roles created later, follow their manage right.
+        foreach (var groupId in db.RoleGroupPermissions.Where(item => item.PermissionId == permissionIds["manage"])
+                     .Select(item => item.RoleGroupId).ToList())
+            foreach (var permissionId in new[] { permissionIds["archive"], permissionIds["restore"] })
+                if (!db.RoleGroupPermissions.Any(item => item.RoleGroupId == groupId && item.PermissionId == permissionId))
+                    db.RoleGroupPermissions.Add(new RoleGroupPermission
+                    {
+                        RoleGroupId = groupId,
+                        PermissionId = permissionId,
+                        CreatedAt = now,
+                    });
+        var managers = db.RolePermissions.Where(item => item.PermissionId == permissionIds["manage"])
+            .Select(item => new
+            {
+                RoleCode = item.Role.Code,
+                DepartmentCode = db.RoleGroups.Where(group => group.Id == item.RoleGroupId).Select(group => group.Code)
+                    .FirstOrDefault(),
+                item.RoleGroupId,
+            })
+            .ToList()
+            .Where(item => !WasRemovedByAdmin(PermissionEdits(db, item.RoleCode), manageCode, item.RoleGroupId, logger))
+            .Select(item => (item.RoleCode, item.DepartmentCode, Actions: new[] { "archive", "restore" }));
+        foreach (var (roleCode, departmentCode, actions) in managers.Concat(NewWorkRights).ToList())
+        {
+            var role = db.Roles.SingleOrDefault(item => item.Code == roleCode);
+            var groupId = db.RoleGroups.Where(item => item.Code == departmentCode).Select(item => (int?)item.Id).SingleOrDefault();
+            if (role is null || departmentCode is not null && groupId is null) continue;
+            var edits = PermissionEdits(db, roleCode);
+            var added = new List<string>();
+            foreach (var action in actions)
+            {
+                var code = RbacConventions.BuildCode(WorkPackagesModule, action);
+                if (!permissionIds.TryGetValue(action, out var permissionId) ||
+                    db.RolePermissions.Any(item => item.RoleId == role.Id && item.RoleGroupId == groupId &&
+                        item.PermissionId == permissionId) ||
+                    WasRemovedByAdmin(edits, code, groupId, logger))
+                    continue;
+                db.RolePermissions.Add(new RolePermission
+                {
+                    RoleId = role.Id,
+                    RoleGroupId = groupId,
+                    PermissionId = permissionId,
+                    CreatedAt = now,
+                });
+                added.Add(code);
+            }
+            if (added.Count == 0) continue;
+            db.AuditLogs.Add(new AuditLog
+            {
+                AuditId = Guid.NewGuid().ToString("N"),
+                CreatedAt = now,
+                ActorType = AuditActorType.System,
+                Channel = "job",
+                Action = RoleService.ActionUpdatePermissions,
+                ResourceType = RoleService.ResourceType,
+                ResourceId = roleCode,
+                Message = $"Granted new default permissions to role '{roleCode}' (+{added.Count} / -0).",
+                MetadataJson = SensitiveDataMasker.Serialize(new
+                {
+                    added,
+                    removed = Array.Empty<string>(),
+                    roleGroupId = groupId,
+                    departmentCode,
+                }),
+            });
+        }
+        db.SaveChanges();
+    }
+
+    private static bool WasRemovedByAdmin(IReadOnlyList<string?> edits, string code, int? roleGroupId, ILogger? logger)
+    {
+        foreach (var metadata in edits)
+        {
+            if (metadata is null) continue;
+            try
+            {
+                using var document = JsonDocument.Parse(metadata);
+                var root = document.RootElement;
+                int? editedGroup = root.TryGetProperty("roleGroupId", out var group) && group.ValueKind == JsonValueKind.Number
+                    ? group.GetInt32()
+                    : null;
+                if (editedGroup != roleGroupId) continue;
+                if (Lists(root, "removed", code)) return true;
+                if (Lists(root, "added", code)) return false;
+            }
+            catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+            {
+                // A cut or broken entry that names the right: leave it to ADMIN instead of guessing.
+                if (!metadata.Contains($"\"{code}\"", StringComparison.Ordinal)) continue;
+                logger?.LogWarning("RBAC default grant skipped: unreadable audit metadata names permission {Permission}", code);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool Lists(JsonElement metadata, string property, string code) =>
+        metadata.TryGetProperty(property, out var list) && list.EnumerateArray().Any(item => item.GetString() == code);
+
     private const string DiaryModule = "construction.diary";
 
-    // Acceptance, as-built and handover records are archived like diaries (005-construction FR-073).
+    // Site records (005-construction FR-073) and sales records (002-crm-sales FR-046) are archived like diaries.
     private static readonly string[] RecordArchiveModules =
         ["construction.acceptance", "construction.asbuilt", "construction.handover",
          "construction.tasks", "construction.punch", "construction.hse", "construction.qa-qc",
-         "construction.resource-request", "construction.qs"];
+         "construction.resource-request", "construction.qs",
+         "crm.leads", "crm.opportunities", "crm.quotes",
+         "crm.surveys", "crm.tenders", "crm.capability-docs"];
 
     /// <summary>
     /// Gives new actions of a module to every live role, department and group grant of an existing action.
@@ -212,16 +360,20 @@ public static class RbacSeeder
     }
 
     /// <summary>
-    /// HCNS approves HR requests, so it opens My work and approval delegation. Granted once, so a later
-    /// revocation stays.
+    /// HCNS approves HR requests, so it opens My work and approval delegation, and it plans its own work
+    /// (009-reports-kpi FR-032). Granted once, so a later revocation stays.
     /// </summary>
     private static void GrantMyWorkToHr(AppDbContext db)
     {
-        var permission = db.Permissions.SingleOrDefault(item => item.Module == "work.packages" && item.Action == "view");
         var role = db.Roles.SingleOrDefault(item => item.Code == RbacRoleCodes.HumanResources);
-        if (permission is null || role is null ||
-            db.RolePermissions.Any(item => item.RoleId == role.Id && item.PermissionId == permission.Id)) return;
-        db.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = permission.Id, CreatedAt = DateTime.UtcNow });
+        if (role is null) return;
+        var missing = db.Permissions
+            .Where(item => item.Module == "work.packages" && (item.Action == "view" || item.Action == "progress") &&
+                !db.RolePermissions.Any(grant => grant.RoleId == role.Id && grant.PermissionId == item.Id))
+            .Select(item => item.Id)
+            .ToList();
+        db.RolePermissions.AddRange(missing.Select(id =>
+            new RolePermission { RoleId = role.Id, PermissionId = id, CreatedAt = DateTime.UtcNow }));
         db.SaveChanges();
     }
 
@@ -589,8 +741,11 @@ public static class RbacSeeder
                     // Legal template grants are introduced once by SeedNewLegalTemplatePermissions.
                     // Do not re-grant them after an administrator explicitly revokes them.
                     .Where(code => !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase))
-                    .Where(code => !IsRevocableGrant(code, newGrantOnceCodes))
-                    .Where(code => !IsAppendixArchiveGrant(code))
+                    .Where(code => !IsRevocableGrant(code, newGrantOnceCodes) ||
+                        role.Code == RbacRoleCodes.Accountant &&
+                        code == HseModule + ".view" &&
+                        newGrantOnceCodes.Contains(HseModule + ".fine.approve"))
+                    .Where(code => !IsArchiveGrantCopiedOnce(code))
                     .Select(c => permissionIdByCode[c])
                     .Where(id => !existingIds.Contains(id))
                     .Select(id => new RolePermission
@@ -632,7 +787,8 @@ public static class RbacSeeder
                 .Where(permissionIdByCode.ContainsKey)
                 .Where(code => !role.InitialPermissionsSeeded ||
                     !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase) &&
-                    !IsRevocableGrant(code, newGrantOnceCodes) && !IsAppendixArchiveGrant(code))
+                    !IsRevocableGrant(code, newGrantOnceCodes) && !IsArchiveGrantCopiedOnce(code) &&
+                    !IsSiteTaskGrantOnce(role.Code, groupCode, code))
                 .Select(code => permissionIdByCode[code])
                 .Where(id => !existingIds.Contains(id))
                 .Select(id => new RolePermission
@@ -651,19 +807,39 @@ public static class RbacSeeder
     private const string HrModulePrefix = "hr.";
     private const string HrRequestModule = "hr.requests";
     private const string CashFlowModule = "finance.cashflow";
+    private const string ProfitModule = "finance.profit";
+    private const string TaxModule = "finance.tax";
+    private const string LoansModule = "finance.loans";
+    private const string HseModule = "construction.hse";
+    private const string QsModule = "construction.qs";
+    private const string QsManageCode = "construction.qs.manage";
 
     private static bool IsGrantOnceCode(string code) =>
         code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(PermitExemptionModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(HrModulePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(CashFlowModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(ProfitModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(TaxModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(LoansModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(HseModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals(QsManageCode, StringComparison.OrdinalIgnoreCase) ||
+        // construction.qa-qc.plan and plan-approve (005 FR-024): an ADMIN revoke sticks.
+        code.StartsWith("construction.qa-qc.plan", StringComparison.OrdinalIgnoreCase) ||
         code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRevocableGrant(string code, IReadOnlySet<string> newGrantOnceCodes) =>
         IsGrantOnceCode(code) && !newGrantOnceCodes.Contains(code);
 
-    private static bool IsAppendixArchiveGrant(string code) =>
-        code is "crm.contracts.appendix-archive" or "crm.contracts.appendix-restore";
+    private static bool IsArchiveGrantCopiedOnce(string code) =>
+        code is "crm.contracts.appendix-archive" or "crm.contracts.appendix-restore"
+            or "crm.customers.archive" or "crm.customers.restore";
+
+    // The head of Construction got these later (005 FR-082). Existing databases get them once from the
+    // GrantConstructionHeadTaskRights migration, so an ADMIN revoke is not undone at the next start.
+    private static bool IsSiteTaskGrantOnce(string roleCode, string groupCode, string code) =>
+        roleCode == RbacRoleCodes.DepartmentHead && groupCode == RoleGroupCodes.Construction &&
+        code is "construction.tasks.manage" or "construction.tasks.archive" or "construction.tasks.restore";
 
     private static void BackfillUserRoleEntityIds(AppDbContext db)
     {

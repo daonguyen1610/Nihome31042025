@@ -1,21 +1,47 @@
 import { useId, useState, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { Banknote, Building2, ClipboardCheck, FileCheck, HardHat, Tags } from "lucide-react";
+import {
+  Banknote,
+  Building2,
+  ClipboardCheck,
+  FileCheck,
+  HardHat,
+  PenTool,
+  Tags,
+  Truck,
+} from "lucide-react";
 import { StatTile } from "@/components/admin/StatTile";
 import { Button } from "@/components/ui/button";
+import api from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { adminApi } from "@/services/adminApi";
+import { taxTasksApi } from "@/services/admin/financeApi";
 import type { VisibleWorkBlock, WorkCounts } from "./workTiles";
 
 type CountBlock = Extract<VisibleWorkBlock, { showPanel: boolean }>;
 type RequestName = CountBlock["tiles"][number]["request"];
+
+async function registerTotal(
+  area: "procurement" | "construction",
+  register: string,
+  status: string,
+) {
+  const { data } = await api.get<{ total: number }>(`/${area}/registers/${register}`, {
+    params: { status, pageSize: 1 },
+  });
+  return data;
+}
 
 const requests: Record<RequestName, () => Promise<WorkCounts>> = {
   activeProjects: async () =>
     (await adminApi.listOperationalProjects({ status: "Active", pageSize: 1 })).data,
   onHoldProjects: async () =>
     (await adminApi.listOperationalProjects({ status: "OnHold", pageSize: 1 })).data,
+  activeDesigns: async () =>
+    (await adminApi.listDesignProjects({ status: "Active", pageSize: 1 })).data,
+  onHoldDesigns: async () =>
+    (await adminApi.listDesignProjects({ status: "OnHold", pageSize: 1 })).data,
   collections: async () =>
     (await adminApi.listContracts({ direction: "Upstream", overdueOnly: true, pageSize: 1 })).data,
   payments: async () => {
@@ -25,6 +51,9 @@ const requests: Record<RequestName, () => Promise<WorkCounts>> = {
       approved: data.filter((row) => row.status === "Approved").length,
     };
   },
+  taxTasks: async () => ({
+    overdue: (await taxTasksApi.list()).data.filter((task) => task.isOverdue).length,
+  }),
   pendingQuotes: async () =>
     (await adminApi.listQuotes({ status: "PendingApproval", pageSize: 1 })).data,
   sentQuotes: async () =>
@@ -39,13 +68,21 @@ const requests: Record<RequestName, () => Promise<WorkCounts>> = {
     total: (await adminApi.listAcceptanceRecords({ overdueOnly: true, pageSize: 1 })).data
       .overdueCount,
   }),
+  pendingRequests: () => registerTotal("procurement", "requests", "Submitted"),
+  openAlerts: () => registerTotal("procurement", "alerts", "Open"),
+  rfqsUnderEvaluation: () => registerTotal("procurement", "rfqs", "UnderEvaluation"),
+  hseToFix: () => registerTotal("construction", "hse", "Confirmed"),
+  rfisOpen: () => registerTotal("construction", "rfis", "Open"),
+  qaqcWithOwner: () => registerTotal("construction", "dossiers", "PendingOwner"),
 };
 
 const icons = {
   projects: Building2,
+  design: PenTool,
   finance: Banknote,
   sales: Tags,
   permits: FileCheck,
+  supply: Truck,
   construction: HardHat,
   acceptance: ClipboardCheck,
 };

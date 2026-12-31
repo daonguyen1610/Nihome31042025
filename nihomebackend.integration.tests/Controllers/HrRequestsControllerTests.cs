@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
@@ -732,17 +733,139 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
         receiverDetail.GetRawText().Should().NotContain(quote.Code).And.NotContain(quote.Opportunity.Name);
 
         // The count survives the lock, when the account no longer has approval rights.
-        var yesterday = (await TodayAsync()).AddDays(-1);
-        await WithDbAsync(async db =>
-        {
-            (await db.HrRequests.SingleAsync(x => x.Id == id)).LastWorkingDate = yesterday;
-            await db.SaveChangesAsync();
-        });
-        using (var scope = Factory.Services.CreateScope())
-            await scope.ServiceProvider.GetRequiredService<IHrRequestService>().ProcessDueResignationsAsync();
+        await RunWorkerAsync(id, (await TodayAsync()).AddDays(-1));
         await AsAsync(Hr);
         (await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}"))
             .GetProperty("openWorkCounts").GetProperty("Approval").GetInt32().Should().BeGreaterThan(0);
+    }
+
+    private async Task RunWorkerAsync(int id, DateOnly lastDay)
+    {
+        await WithDbAsync(async db =>
+        {
+            (await db.HrRequests.SingleAsync(x => x.Id == id)).LastWorkingDate = lastDay;
+            await db.SaveChangesAsync();
+        });
+        using var scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IHrRequestService>().ProcessDueResignationsAsync();
+    }
+
+    [Theory]
+    [InlineData("DEPT_HEAD:CONSTRUCTION", true)]
+    [InlineData("DEPT_HEAD:CRM", false)]
+    public async Task Resignation_TransfersSiteWorkOnlyToAnEligibleReceiver_AndLocksEitherWay(
+        string receiverRole, bool eligible)
+    {
+        var leaver = await NewColleagueAsync("SITE_COMMANDER");
+        var receiver = await IdOfAsync(receiverRole);
+        var today = await TodayAsync();
+        var task = await WithDbAsync(async db =>
+        {
+            var project = await PendingApprovalFixture.ProjectAsync(db);
+            var item = new ConstructionTask
+            {
+                OperationalProjectId = project.Id,
+                TaskCode = PendingApprovalFixture.Unique("CT"),
+                Name = "Kiểm tra cốt thép",
+                OwnerUserId = leaver.Id,
+                CreatedByUserId = project.ProjectManagerUserId,
+                PlannedStart = today.AddDays(-2),
+                PlannedEnd = today.AddDays(2),
+                Status = ConstructionTaskStatus.InProgress,
+            };
+            db.ConstructionTasks.Add(item);
+            await db.SaveChangesAsync();
+            return item;
+        });
+        await AsAsync(leaver);
+        var created = await OkAsync(HttpMethod.Post, "/api/hr-requests", new
+        {
+            type = "Resignation",
+            reason = "Chuyển chỗ ở",
+            lastWorkingDate = today.AddDays(10),
+            approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
+        });
+        var id = Id(created);
+        await DecideAsync(Hr, id, handoverUserId: receiver);
+        await DecideAsync(Board, id);
+        await AsAsync(Hr);
+        (await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}"))
+            .GetProperty("openWork").EnumerateArray().Should().Contain(x => x.GetProperty("code").GetString() == task.TaskCode);
+
+        await RunWorkerAsync(id, today);
+        (await WithDbAsync(db => db.ConstructionTasks.Where(x => x.Id == task.Id).Select(x => x.OwnerUserId).SingleAsync()))
+            .Should().Be(eligible ? receiver : leaver.Id);
+        await RunWorkerAsync(id, today.AddDays(-1));
+        var locked = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
+        locked.GetProperty("accessLockedAt").ValueKind.Should().Be(JsonValueKind.String);
+        var remaining = locked.GetProperty("openWork").EnumerateArray().Select(x => x.GetProperty("code").GetString());
+        if (!eligible)
+        {
+            remaining.Should().Contain(task.TaskCode);
+            return;
+        }
+        remaining.Should().NotContain(task.TaskCode);
+
+        var resourceId = task.Id.ToString();
+        Task<List<string>> AuditMessagesAsync() => WithDbAsync(db => db.AuditLogs
+            .Where(x => x.ResourceType == EntityTypes.ConstructionTask && x.ResourceId == resourceId &&
+                x.Action == "construction-task.update").Select(x => x.Message).ToListAsync());
+        // The audit writer flushes its queue in the background.
+        var messages = await AuditMessagesAsync();
+        for (var attempt = 0; messages.Count == 0 && attempt < 50; attempt++)
+        {
+            await Task.Delay(100);
+            messages = await AuditMessagesAsync();
+        }
+        messages.Should().ContainSingle().Which.Should().Contain(created.GetProperty("code").GetString()!)
+            .And.Contain($"#{leaver.Id}").And.Contain($"#{receiver}");
+    }
+
+    [Fact]
+    public async Task Resignation_NeverShowsOrMovesATaxTaskOutsideTheTaxPermission()
+    {
+        var leaver = await NewColleagueAsync("ARCHITECT");
+        // Only a department head can receive the handover.
+        var receiver = await IdOfAsync("DEPT_HEAD:DESIGN");
+        var approver = await IdOfAsync("DEPT_HEAD:DESIGN");
+        var today = await TodayAsync();
+
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+        using var create = new HttpRequestMessage(HttpMethod.Post, "/api/finance/tax-tasks")
+        {
+            Content = JsonContent.Create(new
+            {
+                title = "Quyết toán thuế TNDN",
+                assigneeUserId = leaver.Id,
+                approverUserId = approver,
+                dueDate = today.AddDays(5),
+            }),
+        };
+        create.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var made = await Client.SendAsync(create);
+        made.StatusCode.Should().Be(HttpStatusCode.Created, await made.Content.ReadAsStringAsync());
+        var taskId = (await ReadJsonAsync(made)).GetProperty("id").GetInt32();
+
+        await AsAsync(leaver);
+        var id = Id(await OkAsync(HttpMethod.Post, "/api/hr-requests", new
+        {
+            type = "Resignation",
+            reason = "Chuyển chỗ ở",
+            lastWorkingDate = today.AddDays(10),
+            approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
+        }));
+        await DecideAsync(Hr, id, handoverUserId: receiver);
+        await DecideAsync(Board, id);
+
+        await AsAsync(Hr);
+        var seen = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
+        seen.GetProperty("openWork").ToString().Should().NotContain("thuế");
+        seen.GetProperty("openWorkCounts").GetProperty("Task").GetInt32().Should().Be(1);
+
+        await RunWorkerAsync(id, today);
+        (await WithDbAsync(db => db.DepartmentWorkTasks.Where(x => x.Id == taskId)
+            .Select(x => x.AssigneeUserId).SingleAsync())).Should().Be(leaver.Id);
     }
 
     [Fact]
@@ -786,25 +909,14 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
             $"/api/hr-requests/{id}/resignation-decision",
             new { decisionNumber = "01/QĐ-NICON", decisionDate = today, rowVersion = Version(approved) });
 
-        async Task RunWorkerAsync(DateOnly lastDay)
-        {
-            await WithDbAsync(async db =>
-            {
-                (await db.HrRequests.SingleAsync(x => x.Id == id)).LastWorkingDate = lastDay;
-                await db.SaveChangesAsync();
-            });
-            using var scope = Factory.Services.CreateScope();
-            await scope.ServiceProvider.GetRequiredService<IHrRequestService>().ProcessDueResignationsAsync();
-        }
-
-        await RunWorkerAsync(today);
+        await RunWorkerAsync(id, today);
         var transferred = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
         transferred.GetProperty("accessLockedAt").ValueKind.Should().Be(JsonValueKind.Null);
         transferred.GetProperty("actions").GetProperty("canChangeReceiver").GetBoolean().Should().BeFalse();
         await RefusedAsync(HttpStatusCode.Conflict, "HR_WORK_ALREADY_MOVED", HttpMethod.Put, $"/api/hr-requests/{id}/receiver",
             new { handoverUserId = await IdOfAsync("DEPT_HEAD:CRM"), rowVersion = Version(transferred) });
 
-        await RunWorkerAsync(today.AddDays(-1));
+        await RunWorkerAsync(id, today.AddDays(-1));
         (await WithDbAsync(db => db.DepartmentWorkTasks.Where(x => x.Id == taskId).Select(x => x.AssigneeUserId).SingleAsync()))
             .Should().Be(receiver);
         (await WithDbAsync(db => db.Users.Where(x => x.Id == leaver.Id).Select(x => x.IsActive).SingleAsync()))
@@ -821,6 +933,50 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
         var confirmed = await OkAsync(HttpMethod.Post, $"/api/hr-requests/{id}/drive-access-removed",
             new { rowVersion = Version(decided) });
         confirmed.GetProperty("driveRemovedAt").ValueKind.Should().Be(JsonValueKind.String);
+    }
+
+    [Fact]
+    public async Task Resignation_ListsAPersonalPackage_OnlyWhenSomeoneElseStillHasWorkInIt()
+    {
+        var leaver = await NewColleagueAsync("ARCHITECT");
+        var today = await TodayAsync();
+        await AsAsync(leaver);
+        using var add = new HttpRequestMessage(HttpMethod.Post, "/api/my-work/tasks")
+        {
+            Content = JsonContent.Create(new { name = "Sắp xếp bản vẽ lưu", plannedStart = today, plannedEnd = today }),
+        };
+        add.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        using var added = await Client.SendAsync(add);
+        added.StatusCode.Should().Be(HttpStatusCode.OK, await added.Content.ReadAsStringAsync());
+        var id = Id(await OkAsync(HttpMethod.Post, "/api/hr-requests", new
+        {
+            type = "Resignation",
+            reason = "Chuyển chỗ ở",
+            lastWorkingDate = today.AddDays(10),
+            approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
+        }));
+
+        // Open work is listed only once the resignation is approved.
+        await AsAsync(Hr);
+        await DecideAsync(Hr, id, handoverUserId: await IdOfAsync("DEPT_HEAD:DESIGN"));
+        await DecideAsync(Board, id);
+        await AsAsync(Hr);
+
+        async Task<List<string?>> KindsAsync() => (await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}"))
+            .GetProperty("openWork").EnumerateArray().Select(x => x.GetProperty("kind").GetString()).ToList();
+        (await KindsAsync()).Should().Contain("Task").And.NotContain("Package");
+
+        var other = await IdOfAsync("MEP_ENGINEER");
+        await WithDbAsync(async db =>
+        {
+            var task = await db.DepartmentWorkTasks.AsNoTracking().SingleAsync(x => x.AssigneeUserId == leaver.Id);
+            task.Id = 0;
+            task.WbsCode = "CN-99";
+            task.AssigneeUserId = other;
+            db.DepartmentWorkTasks.Add(task);
+            await db.SaveChangesAsync();
+        });
+        (await KindsAsync()).Should().Contain("Package");
     }
 
     [Fact]

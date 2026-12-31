@@ -50,6 +50,7 @@ import { BoqForecastDialog } from "@/components/admin/BoqForecastDialog";
 import { BoqLinesView } from "@/components/admin/BoqLinesView";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { HiddenProjectRecords } from "@/components/admin/HiddenProjectRecords";
 import { useI18n } from "@/lib/i18n";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
@@ -554,7 +555,7 @@ const BoqRevisionDetailPage = () => {
                 label={t("procurement.boq.detail.lastUpdated")}
                 value={dateTime(boq.updatedAt)}
               />
-              {boq.upstreamContractNumber && (
+              {canReadContracts && boq.upstreamContractNumber && (
                 <Datum
                   label={t("procurement.field.upstreamContract")}
                   value={boq.upstreamContractNumber}
@@ -731,9 +732,19 @@ const BoqRevisionDetailPage = () => {
               {t("procurement.boq.detail.businessContext")}
             </h2>
             <h3 className="text-sm font-semibold">
-              {t("procurement.boq.detail.contracts", { count: project.contracts.length })}
+              {t("procurement.boq.detail.contracts", { count: project.contractCount })}
             </h3>
-            {project.contracts.length === 0 ? (
+            {!canReadContracts ? (
+              project.contractCount > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("operationalProjects.cancel.hiddenContracts", {
+                    count: project.contractCount,
+                  })}
+                </p>
+              ) : (
+                <HiddenProjectRecords kind="contracts" />
+              )
+            ) : project.contracts.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("procurement.boq.detail.noContracts")}
               </p>

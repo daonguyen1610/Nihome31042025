@@ -34,10 +34,16 @@ public sealed class UploadSessionFormFilterTests : IDisposable
     [Fact]
     public async Task ASavedReplyIsNotReplayed_ToSomeoneWhoNoLongerSeesTheProject()
     {
+        _access.Setup(x => x.CanViewOperationalProjectAsync(5, 3, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var header = await SendOnceAsync();
+        var filter = new UploadSessionFormFilter(_sessions);
+        var allowed = Request(header);
+        await filter.OnResourceExecutionAsync(allowed, () => throw new InvalidOperationException());
+        Assert.IsType<ContentResult>(allowed.Result);
 
+        _access.Setup(x => x.CanViewOperationalProjectAsync(5, 3, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         var replay = Request(header);
-        await new UploadSessionFormFilter(_sessions).OnResourceExecutionAsync(replay, () => throw new InvalidOperationException());
+        await filter.OnResourceExecutionAsync(replay, () => throw new InvalidOperationException());
 
         Assert.IsType<NotFoundResult>(replay.Result);
     }

@@ -5,6 +5,7 @@ namespace NihomeBackend.Models;
 public class SiteSettings
 {
     public DateTime? CashReceiptsBackfilledAt { get; set; }
+    public DateTime? ComplaintDaysBackfilledAt { get; set; }
 
     public const int DefaultContractMaxFileSizeMb = 100;
     public const int DefaultDesignMaxFileSizeMb = 100;
@@ -49,6 +50,8 @@ public class SiteSettings
     public decimal UsdVndRate { get; set; } = DefaultUsdVndRate;
 
     public decimal CmScheduleDelayThresholdPercent { get; set; } = 5m;
+    /// <summary>Columns of the accounting export as JSON; null keeps the initial layout (FR-062).</summary>
+    public string? AccountingExportLayout { get; set; }
     public static readonly TimeOnly DefaultWeeklySummaryTime = new(7, 0);
     /// <summary>Time on Monday, in the display time zone, when the weekly meeting summary is sent (QT-08 step 5).</summary>
     public TimeOnly WeeklySummaryTime { get; set; } = DefaultWeeklySummaryTime;
@@ -76,7 +79,7 @@ public class SiteSettings
 
     /// <summary>
     /// Limit A of the NICON approval matrix (VND before VAT): a material request up to this value is
-    /// approved by the project's PM, above it by BGĐ. Null means the PM approves every request.
+    /// approved by the project's PM, above it by BGĐ. Null means BGĐ approves every request.
     /// </summary>
     public decimal? ProcurementApprovalLimit { get; set; }
     /// <summary>
@@ -118,6 +121,13 @@ public class SiteSettings
     /// </summary>
     public int WorkTaskOverdueReminderIntervalDays { get; set; } = 1;
 
+    public const int DefaultRfqMinimumQuotedVendors = 3;
+    public const int MinRfqMinimumQuotedVendors = 1;
+    public const int MaxRfqMinimumQuotedVendors = 20;
+
+    /// <summary>Quotes an RFQ award needs before it must state why there are fewer (QT-09 step 2). Set by ADMIN (#893).</summary>
+    public int RfqMinimumQuotedVendors { get; set; } = DefaultRfqMinimumQuotedVendors;
+
     public string SiteName { get; set; } = "Nihome";
 
     public string? SiteDescription { get; set; }
@@ -157,7 +167,8 @@ public class SiteSettings
 
     public string? NotificationEmail { get; set; }
 
-    public int AuditLogRetentionMinutes { get; set; } = 43200;
+    /// <summary>0 keeps every row; ADMIN may set a period (#867 item 21).</summary>
+    public int AuditLogRetentionMinutes { get; set; }
 
     public int ContractMaxFileSizeMb { get; set; } = DefaultContractMaxFileSizeMb;
 

@@ -32,7 +32,7 @@ public sealed class CrmHardDeletePlanService(
     {
         var customer = await db.Customers.AsNoTracking()
             .Where(item => item.Id == customerId)
-            .Select(item => new { item.Id, item.Name, item.RowVersion })
+            .Select(item => new { item.Id, item.Name, item.RowVersion, item.ArchivedAt, item.RelationshipStatus })
             .SingleOrDefaultAsync(ct);
         if (customer is null) return null;
 
@@ -42,6 +42,8 @@ public sealed class CrmHardDeletePlanService(
         var activityIds = await db.CustomerActivities.AsNoTracking()
             .Where(item => item.CustomerId == customerId).OrderBy(item => item.Id)
             .Select(item => item.Id).ToListAsync(ct);
+        var reminderIds = await CustomerFollowUpReminders(db, customerId).AsNoTracking()
+            .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
         var documents = await db.CustomerDocuments.AsNoTracking()
             .Where(item => item.CustomerId == customerId).OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.FilePath }).ToListAsync(ct);
@@ -97,7 +99,7 @@ public sealed class CrmHardDeletePlanService(
             .Select(group => group.Key).Order(StringComparer.Ordinal).ToList();
         fileBlockers.AddRange(duplicatePaths.Select(path => $"duplicate-local:{path}"));
         var candidatePaths = localDefinitions.Select(item => item.ActionIdentifier)
-            .ToHashSet(StringComparer.Ordinal);
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var otherCustomerPaths = await db.CustomerDocuments.AsNoTracking()
             .Where(item => item.CustomerId != customerId)
             .Select(item => item.FilePath).ToListAsync(ct);
@@ -108,7 +110,7 @@ public sealed class CrmHardDeletePlanService(
         fileBlockers.AddRange(sharedCustomerPaths.Select(path => $"shared-customer-document:{path}"));
         fileBlockers.AddRange(sharedProjectPaths.Select(path => $"shared-project-document:{path}"));
         var sharedPaths = sharedCustomerPaths.Concat(sharedProjectPaths)
-            .ToHashSet(StringComparer.Ordinal);
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         localDefinitions = localDefinitions
             .Where(item => !duplicatePaths.Contains(item.ActionIdentifier, StringComparer.Ordinal) &&
                 !sharedPaths.Contains(item.ActionIdentifier))
@@ -118,6 +120,7 @@ public sealed class CrmHardDeletePlanService(
 
         var contacts = contactIds.Select(Identifier).ToList();
         var activities = activityIds.Select(Identifier).ToList();
+        var reminders = reminderIds.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
         var documentIdentifiers = documents.Select(item => Identifier(item.Id)).ToList();
         var translations = translationIds.Select(Identifier).ToList();
         var leads = leadIds.Select(Identifier).ToList();
@@ -142,6 +145,7 @@ public sealed class CrmHardDeletePlanService(
         var impactItems = new List<DeletionImpactItemResponse>();
         AddImpact(impactItems, "customer.contacts", contacts);
         AddImpact(impactItems, "customer.activities", activities);
+        AddImpact(impactItems, "customer.followUpReminders", reminders);
         AddImpact(impactItems, "customer.documents", documentIdentifiers);
         AddImpact(impactItems, "customer.localFiles", localPaths);
         AddImpact(impactItems, "customer.fileBlockers", fileBlockers, DeletionImpactActions.Block);
@@ -176,6 +180,8 @@ public sealed class CrmHardDeletePlanService(
             $"customer.contracts:{string.Join(',', contracts)}",
             $"customer.designProjects:{string.Join(',', designProjects)}",
             $"customer.operationalProjects:{string.Join(',', operationalProjects)}");
+        if (reminders.Count > 0)
+            tokenSource += $"|customer.followUpReminders:{string.Join(',', reminders)}";
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{EntityTypes.Customer}:{tokenSource}"))).ToLowerInvariant();
         var blockerCount = fileBlockers.Count + opportunities.Count + tenders.Count +
@@ -187,8 +193,9 @@ public sealed class CrmHardDeletePlanService(
             ResourceLabel = customer.Name,
             RequiredConfirmation = confirmation,
             PlanToken = token,
+            RowVersion = rowVersion,
             CanDelete = blockerCount == 0,
-            TotalAffected = 1 + contacts.Count + activities.Count + documentIdentifiers.Count +
+            TotalAffected = 1 + contacts.Count + activities.Count + reminders.Count + documentIdentifiers.Count +
                 localPaths.Count + fileBlockers.Count + translations.Count + leads.Count +
                 projectDocuments.Count + opportunities.Count + tenders.Count + contracts.Count +
                 designProjects.Count + operationalProjects.Count,
@@ -198,14 +205,18 @@ public sealed class CrmHardDeletePlanService(
             .Append(new HardDeleteItemDefinition(
                 HardDeleteItemKind.DatabaseAggregate, "delete-customer-aggregate", localDefinitions.Count))
             .ToList();
-        return new CrmHardDeletePlan(impact, definitions);
+        return new CrmHardDeletePlan(RecordArchiving.Stamp(impact, customer.ArchivedAt, customer.RelationshipStatus.ToString()), definitions);
     }
+
+    internal static IQueryable<CrmDueReminder> CustomerFollowUpReminders(AppDbContext db, int customerId) =>
+        db.CrmDueReminders.Where(reminder => reminder.Kind == CrmDueReminderKinds.CustomerFollowUp
+            && db.CustomerActivities.Any(activity => activity.CustomerId == customerId && activity.Id == reminder.EntityId));
 
     private IReadOnlyList<string> NormalizeSharedPaths(
         IEnumerable<string> paths,
         IReadOnlySet<string> candidatePaths)
     {
-        var shared = new HashSet<string>(StringComparer.Ordinal);
+        var shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in paths)
         {
             try
@@ -224,7 +235,7 @@ public sealed class CrmHardDeletePlanService(
     {
         var lead = await db.Leads.AsNoTracking()
             .Where(item => item.Id == leadId)
-            .Select(item => new { item.Id, item.Name })
+            .Select(item => new { item.Id, item.Name, item.ArchivedAt })
             .SingleOrDefaultAsync(ct);
         if (lead is null) return null;
 
@@ -239,12 +250,20 @@ public sealed class CrmHardDeletePlanService(
             .Select(item => item.Id.ToString(CultureInfo.InvariantCulture))
             .ToListAsync(ct);
 
+        var contactMessageIds = await db.ContactMessages.AsNoTracking()
+            .Where(item => item.LeadId == leadId)
+            .OrderBy(item => item.Id)
+            .Select(item => item.Id.ToString(CultureInfo.InvariantCulture))
+            .ToListAsync(ct);
+
         var items = new List<DeletionImpactItemResponse>();
         AddImpact(items, "lead.activities", activityIds);
         AddImpact(items, "lead.translations", translationIds);
+        AddImpact(items, "lead.contactMessages", contactMessageIds, DeletionImpactActions.Unlink);
         var confirmation = $"LEAD-{lead.Id}";
         var tokenSource = string.Join('|',
             $"lead.activities:{string.Join(',', activityIds)}",
+            $"lead.contactMessages:{string.Join(',', contactMessageIds)}",
             $"lead.translations:{string.Join(',', translationIds)}");
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{EntityTypes.Lead}:{lead.Id}:{lead.Name}:{confirmation}:{tokenSource}"))).ToLowerInvariant();
@@ -256,9 +275,10 @@ public sealed class CrmHardDeletePlanService(
             RequiredConfirmation = confirmation,
             PlanToken = token,
             CanDelete = true,
-            TotalAffected = 1 + activityIds.Count + translationIds.Count,
+            TotalAffected = 1 + activityIds.Count + translationIds.Count + contactMessageIds.Count,
             Items = items,
         };
+        RecordArchiving.Stamp(impact, lead.ArchivedAt, "");
         return new CrmHardDeletePlan(impact,
         [
             new HardDeleteItemDefinition(
@@ -277,9 +297,15 @@ public sealed class CrmHardDeletePlanService(
                 item.Name,
                 item.Status,
                 item.WonOpportunityId,
+                item.ArchivedAt,
             })
             .SingleOrDefaultAsync(ct);
         if (tender is null) return null;
+        var workPackages = await db.DepartmentWorkPackages.AsNoTracking()
+            .Where(item => item.SourceTenderId == tenderId)
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.Code })
+            .ToListAsync(ct);
 
         var checklist = await db.TenderChecklistItems.AsNoTracking()
             .Where(item => item.TenderId == tenderId)
@@ -403,6 +429,9 @@ public sealed class CrmHardDeletePlanService(
             DeletionImpactActions.Unlink, null,
             rfqRecords.Select(item => DetailLink($"{item.Code} · {item.Title}",
                 $"/admin/procurement-control/rfqs?projectId={item.OperationalProjectId}&rfqId={item.Id}")).ToList());
+        AddImpact(impactItems, "tender.workPackages", workPackages.Select(item => Identifier(item.Id)).ToList(),
+            DeletionImpactActions.Unlink, null,
+            workPackages.Select(item => DetailLink(item.Code, $"/admin/work-packages/{item.Id}")).ToList());
         AddImpact(impactItems, "tender.winningOpportunities", opportunityIdentifiers,
             DeletionImpactActions.Unlink, null,
             opportunityRecords.Select(item => DetailLink(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
@@ -438,6 +467,8 @@ public sealed class CrmHardDeletePlanService(
             $"tender.approvalEmails:{string.Join(',', approvalEmails.Select(item => $"{item.Id}:{item.Status}"))}",
             $"tender.capabilityDocuments:{string.Join(',', capabilityIdentifiers)}",
             $"tender.winningOpportunities:{string.Join(',', opportunityIdentifiers)}",
+            $"tender.rfqs:{string.Join(',', rfqRecords.Select(item => item.Id))}",
+            $"tender.workPackages:{string.Join(',', workPackages.Select(item => item.Id))}",
             $"tender.wonOpportunity:{string.Join(',', wonOpportunityIdentifiers)}",
             $"tender.status:{tender.Status}");
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
@@ -453,9 +484,10 @@ public sealed class CrmHardDeletePlanService(
             TotalAffected = 1 + checklistIds.Count + evidenceIds.Count + invitationDocumentIds.Count + revisionIdentifiers.Count +
                 lineIdentifiers.Count + localPaths.Count + fileBlockers.Count + capabilityIdentifiers.Count +
                 sentEmails.Count + pendingEmails.Count +
-                opportunityIdentifiers.Count + wonOpportunityIdentifiers.Length,
+                opportunityIdentifiers.Count + wonOpportunityIdentifiers.Length + rfqRecords.Count + workPackages.Count,
             Items = impactItems,
         };
+        RecordArchiving.Stamp(impact, tender.ArchivedAt, "");
         var definitions = localPaths.Select((path, index) =>
                 new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index))
             .Append(new HardDeleteItemDefinition(
@@ -473,6 +505,7 @@ public sealed class CrmHardDeletePlanService(
             {
                 item.Id,
                 item.Code,
+                item.ArchivedAt,
                 item.OperationalProjectId,
                 item.RowVersion,
             })
@@ -663,12 +696,19 @@ public sealed class CrmHardDeletePlanService(
         AddImpact(impactItems, "quote.projectDocumentSidecarBlockers", sidecarBlockers, DeletionImpactActions.Block, quoteDetail, quoteLinks);
         AddImpact(impactItems, "quote.winningOpportunities", opportunityIdentifiers, DeletionImpactActions.Unlink, null,
             opportunityRecords.Select(item => DetailLink(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
+        var workPackageIdentifiers = await db.DepartmentWorkPackages.AsNoTracking()
+            .Where(item => item.SourceQuoteId == quoteId)
+            .OrderBy(item => item.Id)
+            .Select(item => item.Id.ToString(CultureInfo.InvariantCulture))
+            .ToListAsync(ct);
+        AddImpact(impactItems, "quote.workPackages", workPackageIdentifiers, DeletionImpactActions.Unlink);
         AddImpact(impactItems, "quote.contracts", contractIdentifiers, DeletionImpactActions.Block, null,
             contractRecords.Select(item => DetailLink(item.ContractNumber, $"/admin/contracts/{item.Id}")).ToList());
 
         var rowVersion = CrmConcurrency.Encode(quote.RowVersion);
         var tokenSource = string.Join('|',
             $"quote.root:{quote.Id}:{quote.Code}:{rowVersion}",
+            $"quote.workPackages:{string.Join(',', workPackageIdentifiers)}",
             $"quote.items:{string.Join(',', itemIdentifiers)}",
             $"quote.documents:{string.Join(',', documentIdentifiers)}",
             $"quote.approvalLogs:{string.Join(',', approvalLogIdentifiers)}",
@@ -696,7 +736,7 @@ public sealed class CrmHardDeletePlanService(
             PlanToken = token,
             CanDelete = fileBlockers.Count == 0 && sidecarBlockers.Count == 0 &&
                 contractIdentifiers.Count == 0 && pendingApprovalEmailIdentifiers.Count == 0,
-            TotalAffected = 1 + itemIdentifiers.Count + documentIdentifiers.Count +
+            TotalAffected = 1 + workPackageIdentifiers.Count + itemIdentifiers.Count + documentIdentifiers.Count +
                 approvalLogIdentifiers.Count + approvalEmailIdentifiers.Count + pendingApprovalEmailIdentifiers.Count +
                 snapshotIdentifiers.Count + translationIdentifiers.Count +
                 localPaths.Count + fileBlockers.Count + driveIdentifiers.Count +
@@ -710,6 +750,7 @@ public sealed class CrmHardDeletePlanService(
                 HardDeleteItemKind.DatabaseAggregate, "delete-quote-aggregate",
                 localDefinitions.Count + driveDefinitions.Count))
             .ToList();
+        RecordArchiving.Stamp(impact, quote.ArchivedAt, "");
         return new CrmHardDeletePlan(impact, definitions);
     }
 
@@ -800,23 +841,24 @@ public sealed class CustomerHardDeleteHandler(
     IPermissionService permissions) : IHardDeleteResourceHandler
 {
     public string ResourceType => EntityTypes.Customer;
+    public bool FinalizesInOperationTransaction => true;
 
     public async Task AuthorizeAsync(HardDeleteResourceContext context, CancellationToken ct = default)
     {
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var customerId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        var canManage = await permissions.HasAsync(requestedBy, "crm.customers.manage", ct);
-        var canSeeAll = await permissions.HasAsync(requestedBy, "crm.customers.view.all", ct);
-        var customer = await db.Customers.AsNoTracking()
-            .Where(item => item.Id == customerId)
-            .Select(item => new { item.OwnerUserId }).SingleOrDefaultAsync(ct);
-        if (!canManage)
+        var customer = await ArchivedRecordGuard.Locked<Customer>(db).AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == customerId, ct);
+        if (customer is null && context.IsForwardRecovery) return;
+        if (customer is null || customer.ArchivedAt is null)
+            throw new DeletionPlanChangedException("Khách hàng không còn là bản lưu trữ cần xóa.");
+        if (!await permissions.HasAsync(requestedBy, "crm.customers.view", ct)
+            || !await permissions.HasAsync(requestedBy, "crm.customers.purge", ct)
+            || customer.OwnerUserId != requestedBy && !await permissions.HasAsync(requestedBy, "crm.customers.view.all", ct))
             throw new HardDeleteAuthorizationException(
                 "Quyền xóa khách hàng hoặc phạm vi sở hữu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
-        if (customer is null || !canSeeAll && customer.OwnerUserId != requestedBy)
-            throw new HardDeleteAuthorizationException(
-                "Quyền xóa khách hàng hoặc phạm vi sở hữu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
+        await EnsureCurrentPlanAsync(context, customerId, ct);
     }
 
     public async Task FinalizeAsync(HardDeleteResourceContext context, CancellationToken ct = default)
@@ -825,69 +867,80 @@ public sealed class CustomerHardDeleteHandler(
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteOperationException("invalid_resource_context", "Thông tin tác vụ xóa không hợp lệ.");
 
-        await using var transaction = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)
-            : null;
+        await AuthorizeAsync(context, ct);
         var customer = await db.Customers.SingleOrDefaultAsync(item => item.Id == customerId, ct);
-        if (customer is null)
-        {
-            if (transaction is not null) await transaction.CommitAsync(ct);
-            return;
-        }
+        if (customer is null) return;
 
-        var current = await plans.ForCustomerAsync(customerId, ct)
-            ?? throw new HardDeleteOperationException("resource_not_found", "Không tìm thấy khách hàng.");
-        DesignProjectHardDeleteHandler.EnsurePlan(context.PlanToken, current.Impact.PlanToken);
-        if (!current.Impact.CanDelete)
-            throw new CustomerOperationException(
-                "Không thể xoá khách hàng khi còn dữ liệu nghiệp vụ độc lập hoặc tệp chưa an toàn.");
-        try
-        {
-            var leads = await db.Leads.Where(item => item.ConvertedCustomerId == customerId).ToListAsync(ct);
-            foreach (var lead in leads) lead.ConvertedCustomerId = null;
-            var projectDocuments = await db.ProjectDocuments
-                .Where(item => item.CustomerId == customerId).ToListAsync(ct);
-            foreach (var document in projectDocuments) document.CustomerId = null;
+        var leads = await db.Leads.Where(item => item.ConvertedCustomerId == customerId).ToListAsync(ct);
+        foreach (var lead in leads) lead.ConvertedCustomerId = null;
+        var projectDocuments = await db.ProjectDocuments
+            .Where(item => item.CustomerId == customerId).ToListAsync(ct);
+        foreach (var document in projectDocuments) document.CustomerId = null;
 
-            await db.CustomerContacts.Where(item => item.CustomerId == customerId)
-                .ExecuteDeleteOrRemoveAsync(db, ct);
-            await db.CustomerActivities.Where(item => item.CustomerId == customerId)
-                .ExecuteDeleteOrRemoveAsync(db, ct);
-            await db.CustomerDocuments.Where(item => item.CustomerId == customerId)
-                .ExecuteDeleteOrRemoveAsync(db, ct);
-            await db.EntityTranslations
-                .Where(item => item.EntityType == EntityTypes.Customer && item.EntityId == customerId)
-                .ExecuteDeleteOrRemoveAsync(db, ct);
-            if (customer.Name.StartsWith("[SAMPLE]", StringComparison.Ordinal) &&
-                !await db.SeededRootDeletions.AnyAsync(item =>
-                    item.ResourceType == EntityTypes.Customer && item.ResourceKey == customer.Name, ct))
+        var isSample = customer.Name.StartsWith("[SAMPLE]", StringComparison.Ordinal)
+            || await SampleCrmDataSeeder.IsCoreCustomerAsync(db, customer, ct);
+        await db.CustomerContacts.Where(item => item.CustomerId == customerId)
+            .ExecuteDeleteOrRemoveAsync(db, ct);
+        await CrmHardDeletePlanService.CustomerFollowUpReminders(db, customerId).ExecuteDeleteOrRemoveAsync(db, ct);
+        await db.CustomerActivities.Where(item => item.CustomerId == customerId)
+            .ExecuteDeleteOrRemoveAsync(db, ct);
+        await db.CustomerDocuments.Where(item => item.CustomerId == customerId)
+            .ExecuteDeleteOrRemoveAsync(db, ct);
+        await db.EntityTranslations
+            .Where(item => item.EntityType == EntityTypes.Customer && item.EntityId == customerId)
+            .ExecuteDeleteOrRemoveAsync(db, ct);
+        if (isSample &&
+            !await db.SeededRootDeletions.AnyAsync(item =>
+                item.ResourceType == EntityTypes.Customer && item.ResourceKey == customer.Name, ct))
+        {
+            db.SeededRootDeletions.Add(new SeededRootDeletion
             {
-                db.SeededRootDeletions.Add(new SeededRootDeletion
-                {
-                    ResourceType = EntityTypes.Customer,
-                    ResourceKey = customer.Name,
-                    DeletedByUserId = requestedBy,
-                });
-            }
-            db.Customers.Remove(customer);
-            await db.SaveChangesAsync(ct);
-            if (transaction is not null) await transaction.CommitAsync(ct);
+                ResourceType = EntityTypes.Customer,
+                ResourceKey = customer.Name,
+                DeletedByUserId = requestedBy,
+            });
         }
-        catch
-        {
-            if (transaction is not null) await transaction.RollbackAsync(CancellationToken.None);
-            DesignProjectHardDeleteHandler.DetachRolledBackDomainEntries(db);
-            throw;
-        }
+        db.Customers.Remove(customer);
+        await db.SaveChangesAsync(ct);
     }
 
+    private async Task EnsureCurrentPlanAsync(HardDeleteResourceContext context, int customerId, CancellationToken ct)
+    {
+        var current = await plans.ForCustomerAsync(customerId, ct);
+        if (current is null || !current.Impact.CanDelete)
+            throw new DeletionPlanChangedException("Khách hàng còn dữ liệu liên quan hoặc tệp chưa an toàn.");
+        DesignProjectHardDeleteHandler.EnsurePlan(context.PlanToken, current.Impact.PlanToken);
+    }
 }
 
 public sealed class LeadHardDeleteHandler(
     AppDbContext db,
-    ICrmHardDeletePlanService plans) : IHardDeleteResourceHandler
+    ICrmHardDeletePlanService plans,
+    IPermissionService permissions) : IHardDeleteResourceHandler
 {
     public string ResourceType => EntityTypes.Lead;
+
+    public async Task AuthorizeAsync(HardDeleteResourceContext context, CancellationToken ct = default)
+    {
+        if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var leadId) ||
+            !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
+            throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
+        var canPurge = await permissions.HasAsync(requestedBy, "crm.leads.purge", ct) &&
+            await permissions.HasAsync(requestedBy, "crm.leads.view", ct);
+        var canSeeAll = await permissions.HasAsync(requestedBy, "crm.leads.view.all", ct);
+        var lead = await db.Leads.AsNoTracking()
+            .Where(item => item.Id == leadId)
+            .Select(item => new { item.OwnerUserId })
+            .SingleOrDefaultAsync(ct);
+        if (!canPurge || lead is not null && !canSeeAll && lead.OwnerUserId != requestedBy)
+            throw new HardDeleteAuthorizationException(
+                "Quyền xóa Lead hoặc phạm vi sở hữu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
+        // A retry after the delete committed finds nothing left; FinalizeAsync then ends cleanly.
+        if (lead is null) return;
+        var current = await plans.ForLeadAsync(leadId, ct)
+            ?? throw new HardDeleteAuthorizationException("Lead cần xoá không còn tồn tại trước khi tác vụ bắt đầu.");
+        DesignProjectHardDeleteHandler.EnsurePlan(context.PlanToken, current.Impact.PlanToken);
+    }
 
     public async Task FinalizeAsync(HardDeleteResourceContext context, CancellationToken ct = default)
     {
@@ -939,7 +992,8 @@ public sealed class TenderHardDeleteHandler(
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var tenderId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        if (!await permissions.HasAsync(requestedBy, "crm.tenders.manage", ct))
+        if (!await permissions.HasAsync(requestedBy, "crm.tenders.purge", ct) ||
+            !await permissions.HasAsync(requestedBy, "crm.tenders.view", ct))
             throw new HardDeleteAuthorizationException(
                 "Quyền xóa gói thầu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
         var current = await plans.ForTenderAsync(tenderId, ct);
@@ -1027,13 +1081,14 @@ public sealed class QuoteHardDeleteHandler(
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var quoteId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        var canManage = await permissions.HasAsync(requestedBy, "crm.quotes.manage", ct);
+        var canPurge = await permissions.HasAsync(requestedBy, "crm.quotes.purge", ct) &&
+            await permissions.HasAsync(requestedBy, "crm.quotes.view", ct);
         var canSeeAll = await permissions.HasAsync(requestedBy, "crm.quotes.view.all", ct);
         var quote = await db.Quotes.AsNoTracking()
             .Where(item => item.Id == quoteId)
             .Select(item => new { item.OwnerUserId })
             .SingleOrDefaultAsync(ct);
-        if (!canManage || quote is null || !canSeeAll && quote.OwnerUserId != requestedBy)
+        if (!canPurge || quote is null || !canSeeAll && quote.OwnerUserId != requestedBy)
             throw new HardDeleteAuthorizationException(
                 "Quyền xóa báo giá hoặc phạm vi sở hữu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
         var current = await plans.ForQuoteAsync(quoteId, ct)

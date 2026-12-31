@@ -103,12 +103,12 @@ export function OpportunityDesignCreateDialog({
   const submit = async () => {
     if (!opportunity || saving) return;
     const trimmedName = name.trim();
-    if (!trimmedName || trimmedName.length > NAME_MAX) {
-      setFormError(t("opportunities.designProject.nameRule"));
-      return;
-    }
     if (!projectId) {
       setFormError(t("opportunities.designProject.projectRule"));
+      return;
+    }
+    if (!trimmedName || trimmedName.length > NAME_MAX) {
+      setFormError(t("opportunities.designProject.nameRule"));
       return;
     }
     if (note.length > NOTE_MAX) {
@@ -186,15 +186,6 @@ export function OpportunityDesignCreateDialog({
                   disabled
                 />
               </FieldScope>
-              <div>
-                <Label htmlFor="design-project-name">{t("designProjects.field.name")}</Label>
-                <Input
-                  id="design-project-name"
-                  value={name}
-                  maxLength={NAME_MAX}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </div>
               <FieldScope className="space-y-2">
                 <Label>{t("opportunities.field.operationalProject")}</Label>
                 <SearchableSelect
@@ -222,6 +213,15 @@ export function OpportunityDesignCreateDialog({
                   />
                 )}
               </FieldScope>
+              <div>
+                <Label htmlFor="design-project-name">{t("designProjects.field.name")}</Label>
+                <Input
+                  id="design-project-name"
+                  value={name}
+                  maxLength={NAME_MAX}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </div>
               <div>
                 <Label htmlFor="design-project-note">{t("designProjects.field.note")}</Label>
                 <Textarea

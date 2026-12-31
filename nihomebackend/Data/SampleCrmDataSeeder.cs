@@ -37,9 +37,21 @@ public static class SampleCrmDataSeeder
     private static readonly string[] CoreLeadNames = ["Nguyễn Văn An", "Trần Thị Bích"];
     private const string SampleOpportunityActivityMarker = "Ghi chú mẫu khởi tạo cho cơ hội demo.";
 
+    internal static Task<bool> IsCoreCustomerAsync(AppDbContext db, Customer customer, CancellationToken ct)
+    {
+        var index = Array.IndexOf(CoreCustomerNames, customer.Name);
+        return index switch
+        {
+            < 0 => Task.FromResult(false),
+            < 2 => db.CustomerContacts.AnyAsync(contact => contact.CustomerId == customer.Id
+                && (contact.Phone == "0900000201" || contact.Phone == "0900000202"), ct),
+            _ => Task.FromResult(customer.TaxId == $"010000000{index - 1}"),
+        };
+    }
+
     private static Customer?[] GetCoreCustomers(AppDbContext db)
     {
-        var customers = db.Customers.Where(customer => CoreCustomerNames.Contains(customer.Name)).ToList();
+        var customers = db.Customers.Where(customer => CoreCustomerNames.Contains(customer.Name) && customer.ArchivedAt == null).ToList();
         var personalIds = db.CustomerContacts
             .Where(contact => contact.Phone == "0900000201" || contact.Phone == "0900000202")
             .Select(contact => contact.CustomerId).ToHashSet();
@@ -366,6 +378,7 @@ public static class SampleCrmDataSeeder
                     : db.CustomerContacts.Any(item => item.CustomerId == c.Id && item.Phone == contact.Phone)));
             if (existing is not null)
             {
+                if (existing.ArchivedAt is not null) continue;
                 if (existing.Name == formerName || existing.Name == prefixedName) existing.Name = customer.Name;
                 if (!db.CustomerContacts.Any(item => item.CustomerId == existing.Id
                     && item.FullName == contact.FullName && item.Phone == contact.Phone))
@@ -1559,7 +1572,7 @@ public static class SampleCrmDataSeeder
                 fileSizes[$"/files/capability/{file}"] = new FileInfo(fullPath).Length;
             }
             var paths = fileSizes.Keys.ToList();
-            var existing = db.CapabilityDocuments.Where(d => paths.Contains(d.FilePath)).ToList();
+            var existing = db.CapabilityDocuments.Where(d => paths.Contains(d.FilePath) && d.ArchivedAt == null).ToList();
             var patched = false;
             foreach (var row in existing)
             {
@@ -1694,7 +1707,8 @@ public static class SampleCrmDataSeeder
         // checklist rows so the detail page has a downloadable file to
         // demonstrate the library-attach flow.
         var libraryDoc = db.CapabilityDocuments
-            .Where(d => d.Description != null && d.Description.StartsWith(SampleCapabilityMarker))
+            .Where(d => d.ArchivedAt == null && d.Description != null
+                && d.Description.StartsWith(SampleCapabilityMarker))
             .OrderBy(d => d.Id)
             .FirstOrDefault();
 
@@ -1740,7 +1754,8 @@ public static class SampleCrmDataSeeder
                         && tender.Name == name));
             if (existingTender is not null)
             {
-                if (existingTender.Note != null && existingTender.Note.StartsWith(SampleTenderMarker))
+                if (existingTender.ArchivedAt == null && existingTender.Note != null
+                    && existingTender.Note.StartsWith(SampleTenderMarker))
                 {
                     if (!existingTender.OperationalProjectId.HasValue)
                     {
@@ -2038,7 +2053,8 @@ public static class SampleCrmDataSeeder
             .OrderBy(option => option.SortOrder)
             .ToList();
         var surveys = db.Surveys
-            .Where(survey => survey.Note != null && survey.Note.StartsWith(SampleSurveyMarker))
+            .Where(survey => survey.ArchivedAt == null && survey.Note != null
+                && survey.Note.StartsWith(SampleSurveyMarker))
             .Select(survey => survey.Id)
             .ToList();
         var existing = db.SurveyChecklistResults
@@ -4091,7 +4107,7 @@ public static class SampleCrmDataSeeder
     private static void SeedCapabilityDocumentVersion(AppDbContext db)
     {
         var document = db.CapabilityDocuments
-            .Where(item => item.FilePath == "/files/capability/phap-nhan-erc.pdf")
+            .Where(item => item.FilePath == "/files/capability/phap-nhan-erc.pdf" && item.ArchivedAt == null)
             .OrderBy(item => item.Id)
             .FirstOrDefault();
         if (document is null || db.CapabilityDocumentVersions.Any(version =>

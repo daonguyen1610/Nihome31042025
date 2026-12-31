@@ -23,7 +23,6 @@ import {
   RefreshCw,
   Search,
   ThumbsDown,
-  Trash2,
   Trophy,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -46,7 +45,13 @@ import { formatVnd, groupNumber } from "@/lib/numberFormat";
 import { isOpportunityOverdue } from "@/lib/opportunityDates";
 import { isContractReadyQuote } from "@/lib/contractQuotes";
 import { InlineWarning, PageLoading, PageError } from "@/components/PageState";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+} from "@/components/admin/RecordArchive";
+import { opportunityArchiveApi } from "@/services/admin/recordArchiveApi";
 import { OpportunityAssessmentPanel } from "@/components/admin/OpportunityAssessmentPanel";
 import { useAppSelector } from "@/store";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -80,7 +85,6 @@ import {
   OPPORTUNITY_STAGES,
   type CreateOpportunityRequest,
   type CustomerResponse,
-  type DeletionImpactResponse,
   type MasterDataOption,
   type OpportunityActivityType,
   type OpportunityListParams,
@@ -91,6 +95,7 @@ import {
   type OperationalProjectListItemResponse,
   type OpportunityStage,
   type QuoteListItemResponse,
+  type QuoteResponse,
   type UpdateOpportunityRequest,
 } from "@/services/adminApi";
 import {
@@ -101,6 +106,8 @@ import {
   useDisplaySettings,
 } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
+
+type OpportunityQuote = QuoteListItemResponse | QuoteResponse;
 
 const ACTIVITY_TYPES: OpportunityActivityType[] = ["Call", "Email", "Meeting", "Note"];
 const SIGNED_CONTRACT_REQUIRED_CODE = "OPPORTUNITY_SIGNED_CONTRACT_REQUIRED";
@@ -122,14 +129,17 @@ const isTerminalStage = (stage: OpportunityStage) => stage === "Won" || stage ==
 // Mirrors QuoteService.CreateAsync: no quotes on a lost deal, and a won deal
 // takes one only while it has no winning quote yet.
 const canRaiseQuote = (opportunity: OpportunityResponse) =>
-  opportunity.stage !== "Lost" && !(opportunity.stage === "Won" && opportunity.wonQuoteId != null);
+  !opportunity.archivedAt &&
+  opportunity.stage !== "Lost" &&
+  !(opportunity.stage === "Won" && opportunity.wonQuoteId != null);
 
 // An available approved quotation can prefill a contract, but an agreed deal
 // can proceed directly without one.
-const contractReadyQuote = (opportunity: OpportunityResponse, quotes: QuoteListItemResponse[]) =>
+const contractReadyQuote = (opportunity: OpportunityResponse, quotes: OpportunityQuote[]) =>
   quotes.find(
     (item) =>
       item.id === opportunity.wonQuoteId &&
+      !item.archivedAt &&
       isContractReadyQuote(item) &&
       !opportunity.contracts.some(
         (contract) => contract.quoteId === item.id && contract.status !== "Cancelled",
@@ -137,13 +147,14 @@ const contractReadyQuote = (opportunity: OpportunityResponse, quotes: QuoteListI
   ) ??
   quotes.find(
     (item) =>
+      !item.archivedAt &&
       isContractReadyQuote(item) &&
       !opportunity.contracts.some(
         (contract) => contract.quoteId === item.id && contract.status !== "Cancelled",
       ),
   );
 
-const contractFormPath = (opportunity: OpportunityResponse, quote?: QuoteListItemResponse) => {
+const contractFormPath = (opportunity: OpportunityResponse, quote?: OpportunityQuote) => {
   const params = new URLSearchParams({ customerId: String(opportunity.customerId) });
   if (opportunity.operationalProjectId)
     params.set("operationalProjectId", String(opportunity.operationalProjectId));
@@ -179,6 +190,9 @@ const AdminOpportunities = () => {
   const [handledOpenId, setHandledOpenId] = useState<number | null>(null);
 
   const canManage = has(ADMIN_PERMS.opportunitiesManage);
+  const canArchive = has(ADMIN_PERMS.opportunitiesArchive);
+  const canRestore = has(ADMIN_PERMS.opportunitiesRestore);
+  const canPurge = has(ADMIN_PERMS.opportunitiesPurge);
   const canSeeAll = has(ADMIN_PERMS.opportunitiesViewAll);
   const canViewContracts = has(ADMIN_PERMS.contracts);
   const canViewQuotes = has(ADMIN_PERMS.quotes);
@@ -200,6 +214,7 @@ const AdminOpportunities = () => {
   const [pipelineColumns, setPipelineColumns] = useState<OpportunityPipelineColumn[]>([]);
   const [pipelineLoading, setPipelineLoading] = useState(false);
 
+  const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   // null until the first response: a count that is not known yet must not read as zero.
   const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null);
@@ -231,7 +246,11 @@ const AdminOpportunities = () => {
   // masters
   const [customers, setCustomers] = useState<CustomerResponse[]>([]);
   const customerChoices = useMemo(
-    () => customerSelectOptions(customers, t("customers.field.taxId")),
+    () =>
+      customerSelectOptions(
+        customers.filter((customer) => !customer.archivedAt),
+        t("customers.field.taxId"),
+      ),
     [customers, t],
   );
   const [lostReasons, setLostReasons] = useState<MasterDataOption[]>([]);
@@ -253,27 +272,35 @@ const AdminOpportunities = () => {
     return params;
   }, [stageFilter, customerFilter, minValue, maxValue, search]);
 
+  const listRequest = useRef(0);
   const fetchList = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setError(null);
     try {
-      const { data } = await adminApi.listOpportunities({ ...listFilters, page, pageSize });
+      const { data } = await adminApi.listOpportunities({
+        ...listFilters,
+        archived,
+        page,
+        pageSize,
+      });
+      if (request !== listRequest.current) return;
       setRows(data.items);
       setTotal(data.total);
       setTabCounts(data.stageCounts ?? {});
     } catch (err) {
-      setError(uiError(err));
+      if (request === listRequest.current) setError(uiError(err));
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
-  }, [page, listFilters, uiError]);
+  }, [archived, page, listFilters, uiError]);
 
   const { exporting, exportList } = useListExport();
   const exportOpportunities = () =>
     exportList<OpportunityResponse>({
       filename: "opportunities",
       loadPage: (nextPage) =>
-        adminApi.listOpportunities({ ...listFilters, page: nextPage, pageSize: 100 }),
+        adminApi.listOpportunities({ ...listFilters, archived, page: nextPage, pageSize: 100 }),
       columns: [
         { header: t("opportunities.field.name"), value: "name" },
         { header: t("opportunities.field.customer"), value: (o) => o.customerName ?? "" },
@@ -330,7 +357,7 @@ const AdminOpportunities = () => {
       setLookupFailed(false);
       try {
         const { data } = await collectLookupPages((page) =>
-          adminApi.listCustomers({ pageSize: 100, page }),
+          adminApi.listCustomers({ pageSize: 100, page, includeArchived: true }),
         );
         if (!cancelled) setCustomers(data.items);
       } catch {
@@ -416,8 +443,8 @@ const AdminOpportunities = () => {
   const [createAttempted, setCreateAttempted] = useState(false);
   const createFieldErrors = useMemo(() => {
     const errors: Partial<Record<"name" | "customer", string>> = {};
-    if (!createForm.name.trim()) errors.name = t("opportunities.validation.nameRequired");
     if (!createForm.customerId) errors.customer = t("opportunities.validation.customerRequired");
+    if (!createForm.name.trim()) errors.name = t("opportunities.validation.nameRequired");
     return errors;
   }, [createForm.name, createForm.customerId, t]);
   const createFieldError = (field: "name" | "customer") =>
@@ -435,7 +462,7 @@ const AdminOpportunities = () => {
   const handleCreate = async () => {
     setCreateError(null);
     setCreateAttempted(true);
-    const firstInvalid = (["name", "customer"] as const).find((field) => createFieldErrors[field]);
+    const firstInvalid = (["customer", "name"] as const).find((field) => createFieldErrors[field]);
     if (firstInvalid) {
       focusFormField(firstInvalid);
       return;
@@ -493,7 +520,7 @@ const AdminOpportunities = () => {
     (ownerUserId?: number | null) => canSeeAll || ownerUserId === currentUserId,
     [canSeeAll, currentUserId],
   );
-  const canEditDetail = canManage && reaches(detail?.ownerUserId);
+  const canEditDetail = !detail?.archivedAt && canManage && reaches(detail?.ownerUserId);
   // A right the viewer holds but cannot use on this deal is drawn greyed, with the reason.
   const reachesDetail = reaches(detail?.ownerUserId);
   const reachesForQuote = reachesDetail || has(ADMIN_PERMS.quotesViewAll);
@@ -527,11 +554,6 @@ const AdminOpportunities = () => {
       toast({ title: t("common.error"), description: uiError(err), variant: "destructive" });
     }
   };
-  const [deletingOpportunity, setDeletingOpportunity] = useState<OpportunityResponse | null>(null);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState<UpdateOpportunityRequest | null>(null);
@@ -621,21 +643,34 @@ const AdminOpportunities = () => {
 
   // Quotes tab — the price is what moves an opportunity towards a contract,
   // so the detail shows every quote raised against it.
-  const [opportunityQuotes, setOpportunityQuotes] = useState<QuoteListItemResponse[]>([]);
+  const [opportunityQuotes, setOpportunityQuotes] = useState<OpportunityQuote[]>([]);
   const [quotesLoading, setQuotesLoading] = useState(false);
+  const quotesRequest = useRef(0);
 
   const loadQuotesForOpportunity = useCallback(
-    async (id: number) => {
+    async ({ id }: OpportunityResponse) => {
       if (!canViewQuotes) return;
+      const request = ++quotesRequest.current;
       setQuotesLoading(true);
-      try {
-        const { data } = await adminApi.listQuotes({ opportunityId: id, pageSize: 50 });
-        setOpportunityQuotes(data.items);
-      } catch {
-        setOpportunityQuotes([]);
-      } finally {
-        setQuotesLoading(false);
-      }
+      const listAll = async (archived: boolean) => {
+        const quotes: OpportunityQuote[] = [];
+        for (let page = 1; ; page += 1) {
+          const { data } = await adminApi.listQuotes({
+            opportunityId: id,
+            page,
+            pageSize: 100,
+            archived,
+          });
+          quotes.push(...data.items);
+          if (data.items.length === 0 || quotes.length >= data.total) return quotes;
+        }
+      };
+      const lists = await Promise.allSettled([listAll(false), listAll(true)]);
+      if (request !== quotesRequest.current) return;
+      setOpportunityQuotes(
+        lists.flatMap((list) => (list.status === "fulfilled" ? list.value : [])),
+      );
+      setQuotesLoading(false);
     },
     [canViewQuotes],
   );
@@ -664,12 +699,14 @@ const AdminOpportunities = () => {
       setEditing(false);
       setEditForm(null);
       setAuditItems([]);
+      quotesRequest.current++;
       setOpportunityQuotes([]);
       try {
         const { data } = await adminApi.getOpportunity(id);
         setDetail(data);
         if (
           options.startEditing &&
+          !data.archivedAt &&
           canManage &&
           reaches(data.ownerUserId) &&
           !isTerminalStage(data.stage)
@@ -689,7 +726,7 @@ const AdminOpportunities = () => {
         }
         // Fetch audit log eagerly so the tab has data when the user switches.
         void loadAuditForOpportunity(id);
-        void loadQuotesForOpportunity(id);
+        void loadQuotesForOpportunity(data);
       } catch (err) {
         toast({
           title: t("common.error"),
@@ -750,7 +787,7 @@ const AdminOpportunities = () => {
   };
 
   const handleSaveEdit = async () => {
-    if (!detail || !editForm) return;
+    if (!detail || !editForm || detail.archivedAt) return;
     setSavingEdit(true);
     try {
       const { data } = await adminApi.updateOpportunity(detail.id, {
@@ -778,53 +815,28 @@ const AdminOpportunities = () => {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    const opportunity = detail?.id === id ? detail : rows.find((row) => row.id === id);
-    if (!opportunity) return;
-    setDeletingOpportunity(opportunity);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    setDeleteImpactLoading(true);
-    try {
-      const response = await adminApi.getOpportunityDeletionImpact(id);
-      setDeleteImpact(response.data);
-    } catch (err) {
-      setDeleteError(uiError(err));
-    } finally {
-      setDeleteImpactLoading(false);
-    }
-  };
-
-  const confirmDelete = async (confirmation: string) => {
-    if (!deletingOpportunity || !deleteImpact) return null;
-    setDeleteBusy(true);
-    setDeleteError(null);
-    try {
-      const response = await adminApi.deleteOpportunity(deletingOpportunity.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-        rowVersion: deletingOpportunity.rowVersion,
-      });
-      return response.status === 204 ? null : response.data;
-    } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
-    } finally {
-      setDeleteBusy(false);
-    }
-  };
-
-  const completeDelete = async () => {
-    const deletedId = deletingOpportunity?.id;
-    setDeletingOpportunity(null);
-    setDeleteImpact(null);
-    toast({ title: t("opportunities.deleted") });
-    if (detail?.id === deletedId) closeDetail();
-    await fetchList();
-  };
+  const archiveActions = (record: OpportunityResponse) => (
+    <RecordArchiveActions
+      record={record}
+      name={record.name}
+      api={opportunityArchiveApi}
+      canArchive={reaches(record.ownerUserId) && canArchive}
+      canRestore={reaches(record.ownerUserId) && canRestore}
+      canPurge={reaches(record.ownerUserId) && canPurge}
+      showArchivedInfo={false}
+      onChanged={(change) => {
+        if (detail?.id === record.id) {
+          if (change === "purged") closeDetail();
+          else void openDetail(record.id);
+        }
+        void fetchList();
+        if (view === "pipeline") void fetchPipeline();
+      }}
+    />
+  );
 
   const handleAddActivity = async () => {
-    if (!detail || !activityContent.trim()) return;
+    if (!detail || !activityContent.trim() || detail.archivedAt) return;
     setAddingActivity(true);
     try {
       await adminApi.addOpportunityActivity(detail.id, {
@@ -853,7 +865,7 @@ const AdminOpportunities = () => {
   };
 
   const handleChangeStage = async () => {
-    if (!detail || !stageTarget) return;
+    if (!detail || !stageTarget || detail.archivedAt) return;
     setChangingStage(true);
     setStageError(null);
     try {
@@ -897,34 +909,46 @@ const AdminOpportunities = () => {
           }
           actions={
             <>
-              <div className="inline-flex rounded-md border border-border bg-card p-0.5">
-                <button
-                  type="button"
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
-                    view === "table"
-                      ? "bg-workspace text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => setView("table")}
-                  aria-pressed={view === "table"}
-                >
-                  <List className="h-4 w-4" /> {t("opportunities.viewToggle.table")}
-                </button>
-                <button
-                  type="button"
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
-                    view === "pipeline"
-                      ? "bg-workspace text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => setView("pipeline")}
-                  aria-pressed={view === "pipeline"}
-                >
-                  <LayoutGrid className="h-4 w-4" /> {t("opportunities.viewToggle.pipeline")}
-                </button>
-              </div>
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(next) => {
+                  listRequest.current++;
+                  setLoading(true);
+                  setArchived(next);
+                  setPage(1);
+                  if (next) setView("table");
+                }}
+              />
+              {!archived && (
+                <div className="inline-flex rounded-md border border-border bg-card p-0.5">
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
+                      view === "table"
+                        ? "bg-workspace text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                    onClick={() => setView("table")}
+                    aria-pressed={view === "table"}
+                  >
+                    <List className="h-4 w-4" /> {t("opportunities.viewToggle.table")}
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
+                      view === "pipeline"
+                        ? "bg-workspace text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                    onClick={() => setView("pipeline")}
+                    aria-pressed={view === "pipeline"}
+                  >
+                    <LayoutGrid className="h-4 w-4" /> {t("opportunities.viewToggle.pipeline")}
+                  </button>
+                </div>
+              )}
               <Button
                 variant="outline"
                 onClick={() => (view === "table" ? void fetchList() : void fetchPipeline())}
@@ -938,7 +962,7 @@ const AdminOpportunities = () => {
                   label={exporting ? t("common.exporting") : undefined}
                 />
               )}
-              {canManage && (
+              {canManage && !archived && (
                 <Button onClick={openCreate}>
                   <Plus className="mr-1.5 h-4 w-4" /> {t("opportunities.new")}
                 </Button>
@@ -1045,6 +1069,7 @@ const AdminOpportunities = () => {
                     {customers.map((c) => (
                       <SelectItem key={c.id} value={String(c.id)}>
                         {c.name}
+                        <ArchivedBadge record={c} />
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1085,8 +1110,8 @@ const AdminOpportunities = () => {
                 <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
                   <Search className="h-5 w-5 text-primary/70" aria-hidden />
                 </div>
-                <p>{t("opportunities.empty")}</p>
-                {canManage && (
+                <p>{t(archived ? "recordArchive.empty" : "opportunities.empty")}</p>
+                {canManage && !archived && (
                   <Button size="sm" onClick={openCreate}>
                     <Plus className="mr-1.5 h-4 w-4" /> {t("opportunities.new")}
                   </Button>
@@ -1096,17 +1121,22 @@ const AdminOpportunities = () => {
               <RegisterTable
                 label={t("nav.opportunities")}
                 rows={rows}
-                emptyMessage={t("opportunities.empty")}
+                emptyMessage={t(archived ? "recordArchive.empty" : "opportunities.empty")}
                 onOpen={(o) => void openDetail(o.id)}
                 columns={[
                   {
                     header: t("opportunities.field.name"),
                     className: "w-1/3",
                     cell: (o) => (
-                      <RecordName
-                        title={o.name}
-                        meta={[o.customerName ?? customerLabel.get(o.customerId)]}
-                      />
+                      <>
+                        <RecordName
+                          title={o.name}
+                          meta={[o.customerName ?? customerLabel.get(o.customerId)]}
+                        />
+                        <ArchivedBadge archived={o.customerArchived} />
+                        <ArchivedBadge record={o} />
+                        <RecordArchiveInfo record={o} />
+                      </>
                     ),
                   },
                   {
@@ -1164,19 +1194,21 @@ const AdminOpportunities = () => {
                       </span>
                     ),
                   },
-                  ...(canManage
+                  ...((archived ? canRestore || canPurge : canManage || canArchive)
                     ? [
                         {
                           header: t("common.actions"),
                           className: "text-right",
+                          cellClassName: "max-md:col-span-2",
                           cell: (o: OpportunityResponse) => (
                             <div
-                              className="row-actions-reveal flex flex-wrap items-center gap-0.5 md:justify-end"
+                              className="flex flex-wrap items-center gap-2 md:justify-end xl:flex-nowrap"
+                              onClick={(event) => event.stopPropagation()}
                               title={
                                 reaches(o.ownerUserId) ? undefined : t("common.blocked.notOwner")
                               }
                             >
-                              {!isTerminalStage(o.stage) && (
+                              {!o.archivedAt && canManage && !isTerminalStage(o.stage) && (
                                 <Button
                                   variant="ghost"
                                   size="icon"
@@ -1191,20 +1223,7 @@ const AdminOpportunities = () => {
                                   <Pencil className="h-4 w-4" />
                                 </Button>
                               )}
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                disabled={!reaches(o.ownerUserId)}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void handleDelete(o.id);
-                                }}
-                                title={t("common.delete")}
-                                aria-label={t("common.delete")}
-                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                              {archiveActions(o)}
                               {/* Phones and tablets have no hover, so the reason is written out there. */}
                               {!reaches(o.ownerUserId) && (
                                 <span className="xl:hidden">
@@ -1275,7 +1294,8 @@ const AdminOpportunities = () => {
                               {o.name}
                             </div>
                             <div className="mt-1 truncate text-xs text-muted-foreground">
-                              {o.customerName ?? "—"}
+                              {o.customerName ?? "—"}{" "}
+                              <ArchivedBadge archived={o.customerArchived} />
                             </div>
                             <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
                               <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-foreground">
@@ -1332,66 +1352,32 @@ const AdminOpportunities = () => {
               </p>
             )}
             <ContinuationFields context={continuation} />
-            <FieldScope data-form-field="name">
-              <Label htmlFor="opportunity-create-name">{t("opportunities.field.name")} *</Label>
-              <Input
-                id="opportunity-create-name"
-                value={createForm.name}
-                aria-invalid={createFieldError("name") ? true : undefined}
+            <FieldScope data-form-field="customer">
+              <Label>{t("opportunities.field.customer")} *</Label>
+              <SearchableSelect
+                aria-invalid={createFieldError("customer") ? true : undefined}
                 aria-describedby={
-                  createFieldError("name") ? "opportunity-create-name-error" : undefined
+                  createFieldError("customer") ? "opportunity-create-customer-error" : undefined
                 }
-                onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                disabled={!!continuation.source}
+                value={createForm.customerId ? String(createForm.customerId) : ""}
+                onChange={(v) =>
+                  setCreateForm({
+                    ...createForm,
+                    customerId: Number(v),
+                    operationalProjectId: null,
+                  })
+                }
+                options={customerChoices}
+                searchPlaceholder={t("customers.picker.search")}
+                placeholder={t("customers.picker.select")}
               />
-              {createFieldError("name") && (
-                <p id="opportunity-create-name-error" className="mt-1 text-xs text-destructive">
-                  {createFieldError("name")}
+              {createFieldError("customer") && (
+                <p id="opportunity-create-customer-error" className="mt-1 text-xs text-destructive">
+                  {createFieldError("customer")}
                 </p>
               )}
             </FieldScope>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <FieldScope data-form-field="customer">
-                <Label>{t("opportunities.field.customer")} *</Label>
-                <SearchableSelect
-                  aria-invalid={createFieldError("customer") ? true : undefined}
-                  aria-describedby={
-                    createFieldError("customer") ? "opportunity-create-customer-error" : undefined
-                  }
-                  disabled={!!continuation.source}
-                  value={createForm.customerId ? String(createForm.customerId) : ""}
-                  onChange={(v) =>
-                    setCreateForm({
-                      ...createForm,
-                      customerId: Number(v),
-                      operationalProjectId: null,
-                    })
-                  }
-                  options={customerChoices}
-                  searchPlaceholder={t("customers.picker.search")}
-                  placeholder={t("customers.picker.select")}
-                />
-                {createFieldError("customer") && (
-                  <p
-                    id="opportunity-create-customer-error"
-                    className="mt-1 text-xs text-destructive"
-                  >
-                    {createFieldError("customer")}
-                  </p>
-                )}
-              </FieldScope>
-              <FieldScope>
-                <Label>{t("opportunities.field.owner")} *</Label>
-                <SearchableSelect
-                  value={createForm.ownerUserId ? String(createForm.ownerUserId) : ""}
-                  onChange={(v) => setCreateForm({ ...createForm, ownerUserId: Number(v) })}
-                  ariaLabel={t("opportunities.field.owner")}
-                  placeholder={t("people.select")}
-                  options={
-                    canSeeAll ? salesUsers.map((person) => personOption(person, t)) : selfOnly
-                  }
-                />
-              </FieldScope>
-            </div>
             <FieldScope>
               <Label>{t("opportunities.field.operationalProject")}</Label>
               <SearchableSelect
@@ -1453,6 +1439,33 @@ const AdminOpportunities = () => {
                   </div>
                 )
               )}
+            </FieldScope>
+            <FieldScope data-form-field="name">
+              <Label htmlFor="opportunity-create-name">{t("opportunities.field.name")} *</Label>
+              <Input
+                id="opportunity-create-name"
+                value={createForm.name}
+                aria-invalid={createFieldError("name") ? true : undefined}
+                aria-describedby={
+                  createFieldError("name") ? "opportunity-create-name-error" : undefined
+                }
+                onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+              />
+              {createFieldError("name") && (
+                <p id="opportunity-create-name-error" className="mt-1 text-xs text-destructive">
+                  {createFieldError("name")}
+                </p>
+              )}
+            </FieldScope>
+            <FieldScope>
+              <Label>{t("opportunities.field.owner")} *</Label>
+              <SearchableSelect
+                value={createForm.ownerUserId ? String(createForm.ownerUserId) : ""}
+                onChange={(v) => setCreateForm({ ...createForm, ownerUserId: Number(v) })}
+                ariaLabel={t("opportunities.field.owner")}
+                placeholder={t("people.select")}
+                options={canSeeAll ? salesUsers.map((person) => personOption(person, t)) : selfOnly}
+              />
             </FieldScope>
             <div className="grid gap-5 sm:grid-cols-2">
               <FieldScope>
@@ -1554,6 +1567,7 @@ const AdminOpportunities = () => {
                     <DialogTitle className="min-w-0 text-lg leading-snug [overflow-wrap:anywhere]">
                       {detail.name}
                     </DialogTitle>
+                    <ArchivedBadge record={detail} />
                     <Badge
                       variant="outline"
                       className={cn(
@@ -1574,6 +1588,7 @@ const AdminOpportunities = () => {
                       </Link>
                     )}
                     {detail.customerName ?? customerLabel.get(detail.customerId) ?? "—"}
+                    <ArchivedBadge archived={detail.customerArchived} />
                     {" · "}
                     {t("opportunities.field.owner")}: {detail.ownerName ?? "—"}
                   </DialogDescription>
@@ -1600,10 +1615,12 @@ const AdminOpportunities = () => {
                       </dd>
                     </div>
                   </dl>
+                  <RecordArchiveInfo record={detail} />
+                  {!editing && <div className="flex flex-wrap gap-2">{archiveActions(detail)}</div>}
                   {/* Sales may agree a value directly or send a quotation first. */}
                   {/* Steps the deal allows stay visible; a missing permission is explained
                       instead of hiding the button, so staff know whom to ask. */}
-                  {(detail.stage !== "Lost" || canRaiseQuote(detail)) && (
+                  {!detail.archivedAt && (detail.stage !== "Lost" || canRaiseQuote(detail)) && (
                     <div className="flex flex-wrap gap-2 pt-2">
                       {detail.stage !== "Lost" && offersContract && (
                         <Button
@@ -1711,30 +1728,33 @@ const AdminOpportunities = () => {
                   )}
                   {/* Terminal actions remain prominent, but Contract signed is valid
                     only after the Opportunity reaches Negotiation. */}
-                  {canManage && detail.stage !== "Won" && detail.stage !== "Lost" && (
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      {detail.stage === "Negotiation" && (
+                  {!detail.archivedAt &&
+                    canManage &&
+                    detail.stage !== "Won" &&
+                    detail.stage !== "Lost" && (
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        {detail.stage === "Negotiation" && (
+                          <Button
+                            size="sm"
+                            onClick={() => openStageChange("Won")}
+                            disabled={changingStage || !canEditDetail}
+                          >
+                            <Trophy className="mr-1.5 h-4 w-4" />
+                            {t("opportunities.action.markWon")}
+                          </Button>
+                        )}
                         <Button
                           size="sm"
-                          onClick={() => openStageChange("Won")}
+                          variant="outline"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => openStageChange("Lost")}
                           disabled={changingStage || !canEditDetail}
                         >
-                          <Trophy className="mr-1.5 h-4 w-4" />
-                          {t("opportunities.action.markWon")}
+                          <ThumbsDown className="mr-1.5 h-4 w-4" />
+                          {t("opportunities.action.markLost")}
                         </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => openStageChange("Lost")}
-                        disabled={changingStage || !canEditDetail}
-                      >
-                        <ThumbsDown className="mr-1.5 h-4 w-4" />
-                        {t("opportunities.action.markLost")}
-                      </Button>
-                    </div>
-                  )}
+                      </div>
+                    )}
                 </DialogHeader>
 
                 <Tabs
@@ -1789,7 +1809,7 @@ const AdminOpportunities = () => {
                             {projects.find((project) => project.id === detail.operationalProjectId)
                               ?.name ?? "—"}
                           </div>
-                          {canManage && !isTerminalStage(detail.stage) && (
+                          {!detail.archivedAt && canManage && !isTerminalStage(detail.stage) && (
                             <div className="mt-2 flex flex-wrap gap-2">
                               <Button
                                 size="sm"
@@ -1872,15 +1892,32 @@ const AdminOpportunities = () => {
                             </div>
                             <div>
                               {detail.wonQuoteId ? (
-                                (opportunityQuotes.find((quote) => quote.id === detail.wonQuoteId)
-                                  ?.code ?? "—")
+                                canViewQuotes ? (
+                                  <span className="inline-flex flex-wrap items-center gap-2">
+                                    <Link
+                                      className="underline"
+                                      to={`/admin/quotes/${detail.wonQuoteId}`}
+                                    >
+                                      {opportunityQuotes.find(
+                                        (quote) => quote.id === detail.wonQuoteId,
+                                      )?.code ?? t("common.view")}
+                                    </Link>
+                                    <ArchivedBadge archived={detail.wonQuoteArchived} />
+                                  </span>
+                                ) : (
+                                  "—"
+                                )
                               ) : has(ADMIN_PERMS.tenders) ? (
-                                <Link
-                                  className="underline"
-                                  to={`/admin/tenders/${detail.wonTenderId}`}
-                                >
-                                  {t("common.view")}
-                                </Link>
+                                <span className="inline-flex flex-wrap items-center gap-2">
+                                  {" "}
+                                  <Link
+                                    className="underline"
+                                    to={`/admin/tenders/${detail.wonTenderId}`}
+                                  >
+                                    {t("common.view")}
+                                  </Link>
+                                  <ArchivedBadge archived={detail.wonTenderArchived} />
+                                </span>
                               ) : (
                                 "—"
                               )}
@@ -1941,42 +1978,30 @@ const AdminOpportunities = () => {
                       editForm && (
                         <div className="space-y-5">
                           <FieldScope>
-                            <Label>{t("opportunities.field.name")}</Label>
-                            <Input
-                              value={editForm.name}
-                              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                            <Label>{t("opportunities.field.customer")}</Label>
+                            <SearchableSelect
+                              value={String(editForm.customerId)}
+                              onChange={(v) =>
+                                setEditForm({
+                                  ...editForm,
+                                  customerId: Number(v),
+                                  operationalProjectId: null,
+                                })
+                              }
+                              options={
+                                detail.customerArchived
+                                  ? [
+                                      ...customerChoices,
+                                      {
+                                        value: String(detail.customerId),
+                                        label: `${detail.customerName} · ${t("recordArchive.status.archived")}`,
+                                      },
+                                    ]
+                                  : customerChoices
+                              }
+                              searchPlaceholder={t("customers.picker.search")}
                             />
                           </FieldScope>
-                          <div className="grid gap-5 sm:grid-cols-2">
-                            <FieldScope>
-                              <Label>{t("opportunities.field.customer")}</Label>
-                              <SearchableSelect
-                                value={String(editForm.customerId)}
-                                onChange={(v) =>
-                                  setEditForm({
-                                    ...editForm,
-                                    customerId: Number(v),
-                                    operationalProjectId: null,
-                                  })
-                                }
-                                options={customerChoices}
-                                searchPlaceholder={t("customers.picker.search")}
-                              />
-                            </FieldScope>
-                            {canSeeAll && (
-                              <FieldScope>
-                                <Label>{t("opportunities.field.owner")}</Label>
-                                <SearchableSelect
-                                  value={editForm.ownerUserId ? String(editForm.ownerUserId) : ""}
-                                  onChange={(v) =>
-                                    setEditForm({ ...editForm, ownerUserId: Number(v) })
-                                  }
-                                  ariaLabel={t("people.select")}
-                                  options={[...salesUsers.map((person) => personOption(person, t))]}
-                                />
-                              </FieldScope>
-                            )}
-                          </div>
                           <FieldScope>
                             <Label>{t("opportunities.field.operationalProject")}</Label>
                             <SearchableSelect
@@ -2023,6 +2048,26 @@ const AdminOpportunities = () => {
                               />
                             )}
                           </FieldScope>
+                          <FieldScope>
+                            <Label>{t("opportunities.field.name")}</Label>
+                            <Input
+                              value={editForm.name}
+                              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                            />
+                          </FieldScope>
+                          {canSeeAll && (
+                            <FieldScope>
+                              <Label>{t("opportunities.field.owner")}</Label>
+                              <SearchableSelect
+                                value={editForm.ownerUserId ? String(editForm.ownerUserId) : ""}
+                                onChange={(v) =>
+                                  setEditForm({ ...editForm, ownerUserId: Number(v) })
+                                }
+                                ariaLabel={t("people.select")}
+                                options={[...salesUsers.map((person) => personOption(person, t))]}
+                              />
+                            </FieldScope>
+                          )}
                           <div className="grid gap-5 sm:grid-cols-2">
                             <FieldScope>
                               <Label>
@@ -2234,6 +2279,7 @@ const AdminOpportunities = () => {
                                 <span className="text-xs text-muted-foreground">
                                   v{quote.version}
                                 </span>
+                                <ArchivedBadge record={quote} />
                                 {detail.wonQuoteId === quote.id && (
                                   <Badge variant="outline" className={STATUS_TONE_CLASSES.success}>
                                     {t("opportunities.quotes.won")}
@@ -2361,7 +2407,7 @@ const AdminOpportunities = () => {
         </DialogContent>
       </Dialog>
 
-      {detail && (
+      {detail && !detail.archivedAt && (
         <OpportunityDesignCreateDialog
           opportunityId={detail.id}
           open={designDialogOpen}
@@ -2372,7 +2418,7 @@ const AdminOpportunities = () => {
 
       {/* ---------- Won / Lost sub-dialog ---------- */}
       <Dialog
-        open={stageTarget === "Won" || stageTarget === "Lost"}
+        open={!detail?.archivedAt && (stageTarget === "Won" || stageTarget === "Lost")}
         onOpenChange={(o) => !o && setStageTarget(null)}
       >
         <DialogContent className="sm:max-w-md">
@@ -2437,22 +2483,6 @@ const AdminOpportunities = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <DeletionImpactDialog
-        open={deletingOpportunity != null}
-        impact={deleteImpact}
-        loading={deleteImpactLoading}
-        deleting={deleteBusy}
-        error={deleteError}
-        onOpenChange={(open) => {
-          if (!open && !deleteBusy) {
-            setDeletingOpportunity(null);
-            setDeleteImpact(null);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={confirmDelete}
-        onCompleted={completeDelete}
-      />
     </AdminLayout>
   );
 };

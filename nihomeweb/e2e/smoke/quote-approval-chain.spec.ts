@@ -263,3 +263,40 @@ test("a quote whose approver can no longer decide it is taken back by Sales", as
     if (approverId) execSql(`DELETE FROM users WHERE Id = ${approverId}`);
   }
 });
+
+// 002-crm-sales FR-046: Sales puts a quote aside from the list and brings it back.
+test("Sales archives a draft quote from the list and restores it", async ({
+  page,
+  api,
+  loginAs,
+  loginInBrowserAs,
+}) => {
+  test.setTimeout(180_000);
+  const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
+  const sale = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
+  const created: Created = { customerId: 0, opportunityId: 0, projectId: 0, quoteId: 0, code: "" };
+
+  try {
+    await createSalesQuote(api, admin, sale, created);
+    const row = page.getByRole("row", { name: new RegExp(created.code) });
+
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
+    await loginInBrowserAs(page, TEST_USERS.sale);
+    await page.goto("/admin/quotes", { waitUntil: "networkidle" });
+    await row.getByRole("button", { name: "Lưu trữ", exact: true }).click();
+    await page.locator("#record-archive-reason").fill("Khách tạm dừng dự án");
+    await page.getByTestId("record-archive-confirm").click();
+    await expect(row).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Đã lưu trữ", exact: true }).click();
+    await expect(row).toContainText("Khách tạm dừng dự án");
+    await row.getByRole("button", { name: "Khôi phục", exact: true }).click();
+    await page.getByTestId("record-restore-confirm").click();
+    await expect(row).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Đang dùng", exact: true }).click();
+    await expect(row).toBeVisible();
+  } finally {
+    await removeSalesQuote(api, admin, created);
+  }
+});

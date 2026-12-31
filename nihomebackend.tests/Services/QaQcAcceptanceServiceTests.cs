@@ -29,8 +29,10 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
         });
         _db.SaveChanges();
         _pdfs = new LockedPdfFixture(_db);
-        var operations = new ConstructionOperationsService(_db, Mock.Of<IProcurementService>(), new PermissionService(_db));
-        _sut = new QaQcAcceptanceService(_db, operations, _pdfs.Service);
+        var operations = new ConstructionOperationsService(_db, Mock.Of<IProcurementService>(), new PermissionService(_db),
+            ProjectDocumentsFake.Readable());
+        // Id 900 stands for a file in a folder the recorder cannot open.
+        _sut = new QaQcAcceptanceService(_db, operations, ProjectDocumentsFake.Readable(900), new PermissionService(_db), _pdfs.Service);
     }
 
     public void Dispose() => _db.Dispose();
@@ -257,11 +259,13 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
 
         var other = new ProjectDocument { OperationalProjectId = 99, OriginalFileName = "x.pdf", LocalPath = "/x" };
         var scan = new ProjectDocument { OperationalProjectId = ProjectId, OriginalFileName = "bien-ban.pdf", LocalPath = "/b" };
-        _db.ProjectDocuments.AddRange(other, scan);
+        var closed = new ProjectDocument { Id = 900, OperationalProjectId = ProjectId, OriginalFileName = "tam-ung.pdf", LocalPath = "/c" };
+        _db.ProjectDocuments.AddRange(other, scan, closed);
         await _db.SaveChangesAsync();
         QaQcOwnerResultRequest Accept(long? doc) => new() { Accepted = true, ResultDate = Day(0), SignedDocumentId = doc };
         Assert.Equal(QaQcAcceptanceCodes.SignedScanRequired, (await Fails(_sut.RecordOwnerResultAsync(ProjectId, id, Accept(null), Site, default))).Code);
         Assert.Equal(QaQcAcceptanceCodes.SignedScanInvalid, (await Fails(_sut.RecordOwnerResultAsync(ProjectId, id, Accept(other.Id), Site, default))).Code);
+        Assert.Equal(ProjectDocumentReadability.Code, (await Fails(_sut.RecordOwnerResultAsync(ProjectId, id, Accept(closed.Id), Site, default))).Code);
         var result = await _sut.RecordOwnerResultAsync(ProjectId, id, Accept(scan.Id), Site, default);
         Assert.Equal(QaQcDossierStatus.OwnerAccepted, result!.Status);
         Assert.Contains(result.Evidence, x => x.ProjectDocumentId == scan.Id);

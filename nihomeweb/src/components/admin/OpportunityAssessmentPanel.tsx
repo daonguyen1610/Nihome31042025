@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
@@ -128,10 +129,16 @@ export function OpportunityAssessmentPanel({
   const beforeGate =
     data.opportunityStage === "Prospecting" || data.opportunityStage === "Qualification";
   const isOwner = currentUserId !== undefined && data.ownerUserId === currentUserId;
-  const editable = canManage && (isOwner || canSeeAll) && beforeGate && data.status === "Draft";
+  const editable =
+    !opportunity.archivedAt &&
+    canManage &&
+    (isOwner || canSeeAll) &&
+    beforeGate &&
+    data.status === "Draft";
   const current = data.steps.find((step) => step.state === "Current");
   const decideOnBehalfOf = onBehalfOf("OpportunityAssessment", data.opportunityId);
   const myTurn =
+    !opportunity.archivedAt &&
     data.status === "PendingApproval" &&
     (current?.approverUserId === currentUserId || decideOnBehalfOf !== null);
   const currentIndex = data.steps.findIndex((step) => step.state === "Current");
@@ -203,8 +210,9 @@ export function OpportunityAssessmentPanel({
     }
   };
 
-  const nextText =
-    data.status === "Draft"
+  const nextText = opportunity.archivedAt
+    ? t("recordArchive.error.readOnly")
+    : data.status === "Draft"
       ? t("opportunities.assessment.next.draftEditors")
       : data.status === "PendingApproval"
         ? t("opportunities.assessment.next.pending", {
@@ -288,6 +296,7 @@ export function OpportunityAssessmentPanel({
                         <span className="text-xs text-muted-foreground">
                           {t(`opportunities.assessment.survey.${survey.status}`)}
                         </span>
+                        <ArchivedBadge archived={survey.archived} />
                       </span>
                     ))}
               </dd>
@@ -387,25 +396,28 @@ export function OpportunityAssessmentPanel({
         </section>
       </div>
 
-      {data.status === "Draft" && beforeGate && data.missing.length > 0 && (
-        <InlineWarning
-          message={t("opportunities.assessment.missing.title")}
-          action={
-            <ul className="w-full space-y-1" data-testid="opportunity-assessment-missing">
-              {data.missing.map((item) => (
-                <li key={item.code} className="flex flex-wrap items-center gap-2">
-                  <span>{t(`opportunities.assessment.missing.${item.code}`)}</span>
-                  {item.linkUrl && (
-                    <Link to={item.linkUrl} className="font-medium underline">
-                      {t("opportunities.assessment.missing.fix")}
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          }
-        />
-      )}
+      {!opportunity.archivedAt &&
+        data.status === "Draft" &&
+        beforeGate &&
+        data.missing.length > 0 && (
+          <InlineWarning
+            message={t("opportunities.assessment.missing.title")}
+            action={
+              <ul className="w-full space-y-1" data-testid="opportunity-assessment-missing">
+                {data.missing.map((item) => (
+                  <li key={item.code} className="flex flex-wrap items-center gap-2">
+                    <span>{t(`opportunities.assessment.missing.${item.code}`)}</span>
+                    {item.linkUrl && (
+                      <Link to={item.linkUrl} className="font-medium underline">
+                        {t("opportunities.assessment.missing.fix")}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            }
+          />
+        )}
 
       {data.steps.length > 0 && (
         <ol className="space-y-1 text-sm" data-testid="opportunity-assessment-steps">
@@ -527,7 +539,10 @@ export function OpportunityAssessmentPanel({
         </p>
       )}
 
-      <Dialog open={chain !== null} onOpenChange={(open) => !open && !busy && setChain(null)}>
+      <Dialog
+        open={editable && chain !== null}
+        onOpenChange={(open) => !open && !busy && setChain(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("opportunities.assessment.submit")}</DialogTitle>
@@ -602,7 +617,10 @@ export function OpportunityAssessmentPanel({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={dialog !== null} onOpenChange={(open) => !open && !busy && setDialog(null)}>
+      <Dialog
+        open={myTurn && dialog !== null}
+        onOpenChange={(open) => !open && !busy && setDialog(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>

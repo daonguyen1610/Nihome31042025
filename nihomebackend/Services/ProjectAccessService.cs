@@ -45,15 +45,97 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         CancellationToken ct = default)
     {
         if (await CanViewOperationalProjectDirectlyAsync(userId, projectId, ct)) return true;
-        return await ReachesDelegatedRecordAsync(userId, entry => entry.ProjectId == projectId, ct);
+        return await ReachesDelegatedRecordAsync(userId, entry => entry.ProjectId == projectId &&
+            entry.Item.Source != PendingApprovalSources.QsBatch, ct);
     }
+
+    public async Task<bool> CanReadContractAcrossOwnersAsync(
+        int userId,
+        int contractId,
+        CancellationToken ct = default,
+        bool includeReviewers = true)
+    {
+        if (await permissions.HasAsync(userId, "crm.contracts.view.all", ct)) return true;
+
+        var scope = await db.Contracts.AsNoTracking()
+            .Where(contract => contract.Id == contractId)
+            .Select(contract => new { contract.Direction, contract.OperationalProjectId, contract.ReviewStepsJson })
+            .SingleOrDefaultAsync(ct);
+        if (scope is null) return false;
+        // Reviewers read the contract they are asked to review, before and after their turn.
+        if (includeReviewers)
+        {
+            if (ContractReviewService.InChain(scope.ReviewStepsJson, userId)) return true;
+            // A delegate reads the contract a reviewer they decide for is asked to review, while it waits.
+            if (await ReachesDelegatedRecordAsync(userId, entry =>
+                    entry.Item.Source == PendingApprovalSources.ContractReview && entry.Key == contractId, ct)) return true;
+        }
+
+        // Project members read the contracts of their own project (see
+        // WidenToRequestedProjectAsync); portfolio roles need the permission
+        // that matches the contract direction.
+        if (scope.OperationalProjectId is int projectId &&
+            await CanViewOperationalProjectAsync(userId, projectId, ct))
+        {
+            return true;
+        }
+
+        if (!await permissions.HasAsync(userId, "operations.projects.view.all", ct)) return false;
+        var scopedPermission = DirectionPortfolioPermission(scope.Direction);
+        return scopedPermission is not null &&
+            await permissions.HasAsync(userId, scopedPermission, ct);
+    }
+
+    public static string? DirectionPortfolioPermission(ContractDirection? direction) => direction switch
+    {
+        ContractDirection.Upstream => "crm.contracts.view.upstream.all",
+        ContractDirection.Downstream => "crm.contracts.view.downstream.all",
+        _ => null,
+    };
+
+    public async Task<IReadOnlySet<int>> ReceiptContractIdsAsync(int userId, IReadOnlyCollection<Contract> contracts,
+        CancellationToken ct)
+    {
+        if (contracts.Count == 0 || await permissions.HasAsync(userId, "crm.contracts.view.all", ct))
+            return contracts.Select(contract => contract.Id).ToHashSet();
+
+        var canManage = await permissions.HasAsync(userId, "crm.contracts.manage", ct);
+        var allProjects = await HasAdministrativeBypassAsync(userId, ct);
+        var portfolios = new HashSet<ContractDirection>();
+        if (allProjects)
+        {
+            foreach (var direction in contracts.Select(contract => contract.Direction).Distinct())
+            {
+                if (DirectionPortfolioPermission(direction) is { } code && await permissions.HasAsync(userId, code, ct))
+                    portfolios.Add(direction);
+            }
+        }
+
+        var projectIds = contracts.Where(contract => contract.OperationalProjectId.HasValue)
+            .Select(contract => contract.OperationalProjectId!.Value).Distinct().ToArray();
+        var projects = projectIds.Length == 0 ? new HashSet<int>() :
+            (await DirectlyVisibleProjects(userId, allProjects)
+                .Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(ct)).ToHashSet();
+
+        // Approval delegation can open records for reading and deciding, but cannot change receipts.
+        return contracts.Where(contract =>
+                (canManage && contract.OwnerUserId == userId) ||
+                portfolios.Contains(contract.Direction) ||
+                (contract.OperationalProjectId is int projectId && projects.Contains(projectId)) ||
+                ContractReviewService.InChain(contract.ReviewStepsJson, userId))
+            .Select(contract => contract.Id).ToHashSet();
+    }
+
+    public async Task<bool> CanViewQsBatchAsync(int userId, int projectId, int? batchId, CancellationToken ct = default) =>
+        await CanViewOperationalProjectDirectlyAsync(userId, projectId, ct) ||
+        (batchId is int id && await ReachesDelegatedRecordAsync(userId, entry =>
+            entry.Item.Source == PendingApprovalSources.QsBatch && entry.ProjectId == projectId && entry.Key == id, ct));
 
     /// <summary>
     /// A delegate reaches a record of the person they decide for only while it waits for that person,
     /// inside the delegation's scope; the grant ends when it is decided, like the master-schedule
     /// approver's below. It covers reading (GET, HEAD) and the decide endpoint of that record's source
-    /// (<see cref="DelegableDecisionAttribute"/>), never other writes. A project opens while one of its
-    /// records waits.
+    /// (<see cref="DelegableDecisionAttribute"/>), never other writes. QS delegation covers the batch only.
     /// </summary>
     public async Task<bool> ReachesDelegatedRecordAsync(int userId, Func<PendingApprovalService.Entry, bool> record,
         CancellationToken ct = default)
@@ -77,23 +159,19 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     private readonly Dictionary<(int UserId, string? Sources), List<PendingApprovalService.Entry>> delegatedRecords = new();
 
     private async Task<bool> CanViewOperationalProjectDirectlyAsync(int userId, int projectId, CancellationToken ct)
-    {
-        if (await HasAdministrativeBypassAsync(userId, ct))
-        {
-            return await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId, ct);
-        }
+        => await DirectlyVisibleProjects(userId, await HasAdministrativeBypassAsync(userId, ct))
+            .AnyAsync(project => project.Id == projectId, ct);
 
-        return await db.OperationalProjects.AsNoTracking().AnyAsync(project =>
-            project.Id == projectId &&
-            (project.ProjectManagerUserId == userId ||
-             project.CreatedByUserId == userId ||
-             project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null) ||
-             // The assigned approver needs to open the project to review the
-             // master schedule; this grant ends when the revision is decided.
-             project.ScheduleRevisions.Any(revision =>
-                 revision.Status == ProjectScheduleRevisionStatus.PendingApproval &&
-                 revision.ApproverUserId == userId)), ct);
-    }
+    private IQueryable<OperationalProject> DirectlyVisibleProjects(int userId, bool allProjects) =>
+        db.OperationalProjects.AsNoTracking().Where(project =>
+            allProjects || project.ProjectManagerUserId == userId ||
+            project.CreatedByUserId == userId ||
+            project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null) ||
+            // The assigned approver needs to open the project to review the
+            // master schedule; this grant ends when the revision is decided.
+            project.ScheduleRevisions.Any(revision =>
+                revision.Status == ProjectScheduleRevisionStatus.PendingApproval &&
+                revision.ApproverUserId == userId));
 
     public async Task<bool> CanManageTeamAsync(
         int userId,
@@ -508,6 +586,14 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         if (wanted.Count == 0 ||
             await permissions.HasAsync(userId, viewAllPermission ?? ConstructionProjectKey.ProjectsViewAll, ct)) return true;
         return await TeamProjects(userId).CountAsync(project => wanted.Contains(project.Id), ct) == wanted.Count;
+    }
+
+    public async Task<IReadOnlySet<int>> GetConstructionTaskAssigneeIdsAsync(int operationalProjectId,
+        CancellationToken ct = default)
+    {
+        var candidates = await GetConstructionAssigneeIdsAsync(operationalProjectId, ct);
+        var viewers = await permissions.FilterByRolePermissionAsync(candidates.ToList(), ConstructionProjectKey.TasksView, ct);
+        return viewers.ToHashSet();
     }
 
     public async Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId,

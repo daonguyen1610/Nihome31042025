@@ -1,0 +1,378 @@
+[
+  {
+    "key": "myWork.approvals.source.CmPreparationChange",
+    "category": "construction",
+    "vi": "Thay đổi hồ sơ chuẩn bị thi công",
+    "en": "Construction preparation change",
+    "zh": "施工准备资料变更",
+    "ja": "着工準備資料の変更"
+  },
+  {
+    "key": "deletionImpact.item.operations.preparationChanges",
+    "category": "construction",
+    "vi": "Đề nghị đổi hồ sơ chuẩn bị thi công",
+    "en": "Preparation change requests",
+    "zh": "施工准备资料变更申请",
+    "ja": "着工準備資料の変更申請"
+  },
+  {
+    "key": "log.resourceType.CmPreparationChange",
+    "category": "construction",
+    "vi": "Đề nghị đổi hồ sơ chuẩn bị thi công",
+    "en": "Preparation change request",
+    "zh": "施工准备资料变更申请",
+    "ja": "着工準備資料の変更申請"
+  },
+  {
+    "key": "emailTemplate.when.cmPreparation",
+    "category": "construction",
+    "vi": "Khi gửi, duyệt, từ chối hoặc rút đề nghị đổi hồ sơ chuẩn bị",
+    "en": "When a preparation change is submitted, approved, rejected or withdrawn",
+    "zh": "提交、批准、拒绝或撤回施工准备资料变更时",
+    "ja": "着工準備資料の変更申請、承認、却下、取下げ時"
+  },
+  {
+    "key": "approvalEmail.cmPreparation.requested",
+    "category": "construction",
+    "vi": "Đề nghị PM duyệt thay đổi hồ sơ chuẩn bị",
+    "en": "Request PM approval for a preparation change",
+    "zh": "请项目经理批准施工准备资料变更",
+    "ja": "着工準備資料の変更をPMに承認依頼"
+  },
+  {
+    "key": "approvalEmail.cmPreparation.approved",
+    "category": "construction",
+    "vi": "Đã duyệt thay đổi hồ sơ chuẩn bị",
+    "en": "Preparation change approved",
+    "zh": "施工准备资料变更已批准",
+    "ja": "着工準備資料の変更を承認"
+  },
+  {
+    "key": "approvalEmail.cmPreparation.rejected",
+    "category": "construction",
+    "vi": "Đã từ chối thay đổi hồ sơ chuẩn bị",
+    "en": "Preparation change rejected",
+    "zh": "施工准备资料变更已拒绝",
+    "ja": "着工準備資料の変更を却下"
+  },
+  {
+    "key": "approvalEmail.cmPreparation.withdrawn",
+    "category": "construction",
+    "vi": "Đã rút đề nghị đổi hồ sơ chuẩn bị",
+    "en": "Preparation change withdrawn",
+    "zh": "施工准备资料变更已撤回",
+    "ja": "着工準備資料の変更申請を取下げ"
+  },
+  {
+    "key": "construction.cm.siteHandoverRequired",
+    "category": "construction",
+    "vi": "Bắt buộc bàn giao mặt bằng",
+    "en": "Site handover required",
+    "zh": "必须移交场地",
+    "ja": "現場引渡しが必須"
+  },
+  {
+    "key": "cmChange.notice.PendingApproval",
+    "category": "construction",
+    "vi": "Đề nghị đổi hồ sơ chuẩn bị đang chờ duyệt",
+    "en": "Preparation change awaiting approval",
+    "zh": "施工准备资料变更待审批",
+    "ja": "着工準備資料の変更は承認待ちです"
+  },
+  {
+    "key": "cmChange.notice.Approved",
+    "category": "construction",
+    "vi": "Đã duyệt thay đổi hồ sơ chuẩn bị",
+    "en": "Preparation change approved",
+    "zh": "已批准施工准备资料变更",
+    "ja": "着工準備資料の変更を承認しました"
+  },
+  {
+    "key": "cmChange.notice.Rejected",
+    "category": "construction",
+    "vi": "Đã từ chối thay đổi hồ sơ chuẩn bị",
+    "en": "Preparation change rejected",
+    "zh": "已拒绝施工准备资料变更",
+    "ja": "着工準備資料の変更を却下しました"
+  },
+  {
+    "key": "cmChange.notice.Withdrawn",
+    "category": "construction",
+    "vi": "Đã rút đề nghị đổi hồ sơ chuẩn bị",
+    "en": "Preparation change withdrawn",
+    "zh": "已撤回施工准备资料变更申请",
+    "ja": "着工準備資料の変更申請を取り下げました"
+  },
+  {
+    "key": "cmChange.guide",
+    "category": "construction",
+    "vi": "Dự án vẫn thi công theo bản hiện tại cho đến khi PM duyệt. Sửa thông tin bên dưới rồi gửi đề nghị. Đổi nhân sự BCH ở mục Thành viên dự án.",
+    "en": "Construction continues under the current version until PM approval. Edit the fields below and submit a change. Update site personnel in Project members.",
+    "zh": "项目经理批准前，按当前版本施工。修改下方资料后提交申请。现场人员请在项目成员中调整。",
+    "ja": "PMの承認までは現行版で施工します。下の項目を編集して申請してください。現場の人員はプロジェクトメンバーで変更します。"
+  },
+  {
+    "key": "cmChange.proposal",
+    "category": "construction",
+    "vi": "Đề nghị lập bản {version}",
+    "en": "Proposed version {version}",
+    "zh": "拟议版本 {version}",
+    "ja": "変更案 第{version}版"
+  },
+  {
+    "key": "cmChange.approver",
+    "category": "construction",
+    "vi": "PM duyệt · {name}",
+    "en": "Reviewing PM · {name}",
+    "zh": "审批项目经理 · {name}",
+    "ja": "承認担当PM · {name}"
+  },
+  {
+    "key": "cmChange.submitted",
+    "category": "construction",
+    "vi": "{name} gửi lúc {date}",
+    "en": "Submitted by {name} on {date}",
+    "zh": "{name} 于 {date} 提交",
+    "ja": "{name} が {date} に申請"
+  },
+  {
+    "key": "cmChange.before",
+    "category": "construction",
+    "vi": "Bản gốc · {value}",
+    "en": "Original · {value}",
+    "zh": "原值 · {value}",
+    "ja": "変更前 · {value}"
+  },
+  {
+    "key": "cmChange.after",
+    "category": "construction",
+    "vi": "Đề nghị · {value}",
+    "en": "Proposed · {value}",
+    "zh": "新值 · {value}",
+    "ja": "変更案 · {value}"
+  },
+  {
+    "key": "cmChange.reason",
+    "category": "construction",
+    "vi": "Lý do thay đổi (bắt buộc, 3 đến 500 ký tự)",
+    "en": "Reason for change (required, 3 to 500 characters)",
+    "zh": "变更原因（必填，3 至 500 个字符）",
+    "ja": "変更理由（必須、3～500文字）"
+  },
+  {
+    "key": "cmChange.note",
+    "category": "construction",
+    "vi": "Ghi chú duyệt (tối đa 2,000 ký tự, bắt buộc khi từ chối)",
+    "en": "Decision note (up to 2,000 characters, required for rejection)",
+    "zh": "审批意见（最多 2,000 个字符，拒绝时必填）",
+    "ja": "承認メモ（2,000文字以内、却下時は必須）"
+  },
+  {
+    "key": "cmChange.history",
+    "category": "construction",
+    "vi": "Lịch sử thay đổi hồ sơ chuẩn bị",
+    "en": "Preparation change history",
+    "zh": "施工准备资料变更记录",
+    "ja": "着工準備資料の変更履歴"
+  },
+  {
+    "key": "cmChange.preview",
+    "category": "construction",
+    "vi": "Xem trước email gửi PM",
+    "en": "Preview email to PM",
+    "zh": "预览给项目经理的邮件",
+    "ja": "PM宛のメールをプレビュー"
+  },
+  {
+    "key": "cmChange.submit",
+    "category": "construction",
+    "vi": "Gửi PM duyệt thay đổi",
+    "en": "Send change to PM for approval",
+    "zh": "提交变更供项目经理审批",
+    "ja": "PMに変更の承認を依頼"
+  },
+  {
+    "key": "cmChange.withdraw",
+    "category": "construction",
+    "vi": "Rút đề nghị thay đổi",
+    "en": "Withdraw change request",
+    "zh": "撤回变更申请",
+    "ja": "変更申請を取り下げる"
+  },
+  {
+    "key": "cmChange.voHint",
+    "category": "construction",
+    "vi": "Đổi tham chiếu hoặc tài liệu WBS hay ngân sách cần lệnh phát sinh (VO) đã duyệt của dự án.",
+    "en": "Changing a WBS or budget reference or document requires an approved variation order (VO) for this project.",
+    "zh": "更改 WBS 或预算编号或文件时，需选择本项目已批准的变更令。",
+    "ja": "WBSまたは予算の参照番号や資料を変更する場合、このプロジェクトの承認済み変更指示書が必要です。"
+  },
+  {
+    "key": "cmChange.confirmed",
+    "category": "construction",
+    "vi": "Chủ đầu tư xác nhận ngày {date}",
+    "en": "Client confirmed on {date}",
+    "zh": "业主已于 {date} 确认",
+    "ja": "発注者確認日 {date}"
+  },
+  {
+    "key": "cmChange.noConfirmation",
+    "category": "construction",
+    "vi": "Chưa ghi nhận xác nhận của chủ đầu tư",
+    "en": "No client confirmation recorded",
+    "zh": "暂无业主确认记录",
+    "ja": "発注者の確認記録なし"
+  },
+  {
+    "key": "cmChange.scheduleVersions",
+    "category": "construction",
+    "vi": "Các bản tiến độ khác dùng VO này · {versions}",
+    "en": "Other schedule versions using this VO · {versions}",
+    "zh": "使用此变更令的其他进度版本 · {versions}",
+    "ja": "この変更指示書を使用した他の工程版 · {versions}"
+  },
+  {
+    "key": "cmChange.preparationVersions",
+    "category": "construction",
+    "vi": "Các bản chuẩn bị khác dùng VO này · {versions}",
+    "en": "Other preparation versions using this VO · {versions}",
+    "zh": "使用此变更令的其他施工准备版本 · {versions}",
+    "ja": "この変更指示書を使用した他の準備資料版 · {versions}"
+  },
+  {
+    "key": "error.CONSTRUCTION_EVIDENCE_LINKED",
+    "category": "construction",
+    "vi": "Tệp đang gắn với hồ sơ QA/QC, an toàn, punchlist, nghiệm thu khối lượng, gia hạn tiến độ, xác nhận VO của chủ đầu tư hoặc đề nghị đổi hồ sơ chuẩn bị đang chờ duyệt. Xử lý liên kết tại hồ sơ nguồn trước khi xóa.",
+    "en": "This file supports QA/QC, safety, a punch item, quantities, a schedule extension, client VO confirmation or a pending preparation change. Resolve the link in the source record before deleting it.",
+    "zh": "文件用于质量、安全、整改、工程量验收、工期延长、业主变更确认或待审批的施工准备变更。请先在原记录中处理关联。",
+    "ja": "品質、安全、是正、出来高、工期延長、発注者の変更確認または承認待ちの準備資料に使用中です。削除前に元の記録で関連付けを確認してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_EXISTS",
+    "category": "construction",
+    "vi": "Dự án có đề nghị chờ duyệt. Tải lại để xem hoặc rút đề nghị đó.",
+    "en": "A request is already pending. Reload to review or withdraw it.",
+    "zh": "已有待审批申请，请刷新查看或撤回。",
+    "ja": "承認待ちの申請があります。再読み込みして確認または取下げを行ってください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_STALE",
+    "category": "construction",
+    "vi": "Hồ sơ hoặc đề nghị đã thay đổi. Tải lại và kiểm tra bản hiện tại.",
+    "en": "The preparation or request has changed. Reload and check the current version.",
+    "zh": "资料或申请已变更，请刷新并检查当前版本。",
+    "ja": "資料または申請が更新されました。再読み込みして現行版を確認してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_APPROVER_MISSING",
+    "category": "construction",
+    "vi": "Cần PM đang hoạt động, có quyền xem hồ sơ chuẩn bị và khác người gửi. Kiểm tra PM của dự án hoặc nhờ người khác gửi.",
+    "en": "An active PM with preparation access must review another person's request. Check the project PM or ask a colleague to submit.",
+    "zh": "审批人须为有查看权限的在职项目经理，且不能是提交人。请检查项目经理或请同事提交。",
+    "ja": "閲覧権限のある有効なPMが必要です。担当PMを確認するか、別の担当者に申請を依頼してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_REASON_REQUIRED",
+    "category": "construction",
+    "vi": "Nhập lý do thay đổi từ 3 đến 500 ký tự.",
+    "en": "Enter a reason of 3 to 500 characters.",
+    "zh": "请输入 3 至 500 个字符的变更原因。",
+    "ja": "変更理由を3～500文字で入力してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_DOCUMENT_EMPTIED",
+    "category": "construction",
+    "vi": "Hãy thay tệp đã có bằng tệp khác và gắn đủ tài liệu cho yêu cầu mới.",
+    "en": "Replace existing files and attach evidence for new requirements.",
+    "zh": "请替换已有文件并为新增要求附上文件。",
+    "ja": "既存のファイルを差し替え、新しい必須項目に資料を添付してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_REQUIREMENT_REMOVED",
+    "category": "construction",
+    "vi": "Giữ các yêu cầu bàn giao mặt bằng, biện pháp thi công và HSE đã bật.",
+    "en": "Keep all existing site handover, method statement and HSE requirements enabled.",
+    "zh": "请保留已启用的场地移交、施工方案和安全健康环境要求。",
+    "ja": "現場引渡し、施工計画、安全衛生環境計画の必須設定は解除できません。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_VO_REQUIRED",
+    "category": "construction",
+    "vi": "Đã đổi WBS hoặc ngân sách. Chọn VO đã duyệt của dự án trước khi gửi.",
+    "en": "WBS or budget changed. Select an approved project VO before submitting.",
+    "zh": "WBS 或预算已变更，请在提交前选择本项目已批准的变更令。",
+    "ja": "WBSまたは予算が変更されました。申請前に承認済みの変更指示書を選択してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_VO_INVALID",
+    "category": "construction",
+    "vi": "VO không hợp lệ cho dự án. Chọn lại VO đã duyệt hoặc rút đề nghị để gửi lại.",
+    "en": "The VO is invalid for this project. Choose an approved VO or withdraw and resubmit.",
+    "zh": "变更令无效。请选择本项目已批准的变更令或撤回后重新提交。",
+    "ja": "このプロジェクトに無効な変更指示書です。承認済みのものを選ぶか、取り下げて再申請してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_NO_CHANGE",
+    "category": "construction",
+    "vi": "Sửa ít nhất một mục trong hồ sơ chuẩn bị trước khi gửi.",
+    "en": "Change at least one preparation field before submitting.",
+    "zh": "提交前请至少修改一项资料。",
+    "ja": "申請前に準備資料を1項目以上変更してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_NOTE_REQUIRED",
+    "category": "construction",
+    "vi": "Nhập lý do từ chối.",
+    "en": "Enter a reason for rejection.",
+    "zh": "请输入拒绝原因。",
+    "ja": "却下理由を入力してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_INDEPENDENT_REVIEW",
+    "category": "construction",
+    "vi": "Chỉ PM được giao hoặc người được ủy quyền độc lập với người gửi mới được quyết định. Kiểm tra lại người duyệt.",
+    "en": "Only the assigned PM or an independent delegate can decide. Check the reviewer.",
+    "zh": "仅指定项目经理或非提交人的代理人可审批。请检查审批人。",
+    "ja": "担当PMまたは申請者以外の代理人だけが決定できます。承認者を確認してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_PREVIEW_REQUIRED",
+    "category": "construction",
+    "vi": "Đề nghị hoặc email đã thay đổi. Xem trước email lại rồi gửi.",
+    "en": "The proposal or email changed. Preview it again before sending.",
+    "zh": "申请或邮件已变更，请重新预览后发送。",
+    "ja": "申請またはメールが変更されました。再度プレビューして送信してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_REQUEST_REQUIRED",
+    "category": "construction",
+    "vi": "Dự án đang thi công. Gửi đề nghị đổi hồ sơ chuẩn bị để PM duyệt.",
+    "en": "Construction has started. Submit a preparation change for PM approval.",
+    "zh": "项目已开工。请提交资料变更供项目经理审批。",
+    "ja": "着工済みです。準備資料の変更をPMに申請してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_DOCUMENT_DUPLICATE",
+    "category": "construction",
+    "vi": "Chọn tài liệu riêng cho từng điều kiện chuẩn bị.",
+    "en": "Choose a separate document for each requirement.",
+    "zh": "请为每项要求选择不同的文件。",
+    "ja": "項目ごとに別の資料を選択してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_DOCUMENT_INVALID",
+    "category": "construction",
+    "vi": "Chọn tài liệu còn hiệu lực của dự án trong nhóm chuẩn bị, nghiệm thu hoặc bàn giao.",
+    "en": "Choose an active preparation, acceptance or handover document for this project.",
+    "zh": "请选择本项目有效的施工准备、验收或移交文件。",
+    "ja": "このプロジェクトの有効な準備、検収または引渡し資料を選択してください。"
+  },
+  {
+    "key": "error.CM_PREPARATION_CHANGE_REFERENCES_REQUIRED",
+    "category": "construction",
+    "vi": "Nhập đủ sáu tham chiếu cơ sở.",
+    "en": "Enter all six baseline references.",
+    "zh": "请填写全部六项基准编号。",
+    "ja": "6件すべての基準参照番号を入力してください。"
+  }
+]

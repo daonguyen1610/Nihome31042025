@@ -31,6 +31,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
+import { HiddenProjectRecords } from "@/components/admin/HiddenProjectRecords";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatVnd, formatVndWithSymbol, groupNumber } from "@/lib/numberFormat";
@@ -403,6 +404,7 @@ function ListHeading() {
 
 function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }) {
   const { t, lang } = useI18n();
+  const { has } = usePermissions();
   const projectLink = safeDrillDown(report.project.drillDown);
   const { design, construction, acceptance, permits, contractualFinance } = report;
   return (
@@ -515,7 +517,7 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
           hint={t("projectReports.overdue")}
           tone="danger"
         />
-        {contractualFinance.availability === "Available" && (
+        {has(ADMIN_PERMS.contracts) && contractualFinance.contractCurrentValue != null && (
           <Figure
             label={t("projectReports.finance.currentContract")}
             value={formatVndWithSymbol(contractualFinance.contractCurrentValue)}
@@ -568,6 +570,12 @@ function ProjectDetail({
   ];
   const active = (tabs.some((item) => item.value === tab) ? tab : "construction") as ReportTab;
   const { construction, acceptance, permits, contractualFinance } = report;
+  const { has } = usePermissions();
+  const { quoteGrandTotal, contractBaseValue, approvedVariationOrderDelta, contractCurrentValue } =
+    contractualFinance;
+  const showQuotes = has(ADMIN_PERMS.quotes) && quoteGrandTotal != null;
+  const showContracts = has(ADMIN_PERMS.contracts) && contractCurrentValue != null;
+  const showFinance = showQuotes || showContracts;
 
   return (
     <div className="space-y-4" data-testid={`project-report-content-${projectValue}`}>
@@ -721,54 +729,67 @@ function ProjectDetail({
           <Panel
             title={t("projectReports.finance.title")}
             note={
-              contractualFinance.availability === "Available"
+              showFinance
                 ? `${t("projectReports.finance.contractualOnly")} ${t("projectReports.finance.notCashRevenue")}`
                 : undefined
             }
           >
-            <AvailabilityNotice availability={contractualFinance.availability} />
-            {contractualFinance.availability === "Available" && (
+            {!showQuotes && <HiddenProjectRecords kind="quotes" />}
+            {!showContracts && <HiddenProjectRecords kind="contracts" />}
+            {showFinance && (
               <Figures className="rounded-md border max-sm:grid-cols-1">
-                <Figure
-                  label={t("projectReports.finance.quoteTotal")}
-                  value={formatVndWithSymbol(contractualFinance.quoteGrandTotal)}
-                />
-                <Figure
-                  label={t("projectReports.finance.baseContract")}
-                  value={formatVndWithSymbol(contractualFinance.contractBaseValue)}
-                />
-                <Figure
-                  label={t("projectReports.finance.approvedVo")}
-                  value={formatVndWithSymbol(contractualFinance.approvedVariationOrderDelta)}
-                />
-                <Figure
-                  label={t("projectReports.finance.currentContract")}
-                  value={formatVndWithSymbol(contractualFinance.contractCurrentValue)}
-                />
+                {showQuotes && (
+                  <Figure
+                    label={t("projectReports.finance.quoteTotal")}
+                    value={formatVndWithSymbol(quoteGrandTotal)}
+                  />
+                )}
+                {showContracts && contractBaseValue != null && (
+                  <Figure
+                    label={t("projectReports.finance.baseContract")}
+                    value={formatVndWithSymbol(contractBaseValue)}
+                  />
+                )}
+                {showContracts && approvedVariationOrderDelta != null && (
+                  <Figure
+                    label={t("projectReports.finance.approvedVo")}
+                    value={formatVndWithSymbol(approvedVariationOrderDelta)}
+                  />
+                )}
+                {showContracts && (
+                  <Figure
+                    label={t("projectReports.finance.currentContract")}
+                    value={formatVndWithSymbol(contractCurrentValue)}
+                  />
+                )}
               </Figures>
             )}
           </Panel>
-          {contractualFinance.availability === "Available" && (
+          {showFinance && (
             <div className="grid gap-4 lg:grid-cols-2">
-              <Panel title={t("projectReports.finance.quotesByStatus")}>
-                <Ledger
-                  values={contractualFinance.quoteTotalsByStatus}
-                  emptyLabel={t("projectReports.noStatusData")}
-                  valueFormatter={formatVndWithSymbol}
-                  labelFormatter={(status) => t(statusKey("quote", status))}
-                />
-              </Panel>
-              <Panel
-                title={t("projectReports.finance.milestoneSchedule")}
-                note={t("projectReports.finance.milestoneExplanation")}
-              >
-                <Ledger
-                  values={contractualFinance.milestoneScheduledValuesByStatus}
-                  emptyLabel={t("projectReports.finance.noMilestones")}
-                  valueFormatter={formatVndWithSymbol}
-                  labelFormatter={(status) => t(statusKey("milestone", status))}
-                />
-              </Panel>
+              {showQuotes && (
+                <Panel title={t("projectReports.finance.quotesByStatus")}>
+                  <Ledger
+                    values={contractualFinance.quoteTotalsByStatus}
+                    emptyLabel={t("projectReports.noStatusData")}
+                    valueFormatter={formatVndWithSymbol}
+                    labelFormatter={(status) => t(statusKey("quote", status))}
+                  />
+                </Panel>
+              )}
+              {showContracts && (
+                <Panel
+                  title={t("projectReports.finance.milestoneSchedule")}
+                  note={t("projectReports.finance.milestoneExplanation")}
+                >
+                  <Ledger
+                    values={contractualFinance.milestoneScheduledValuesByStatus}
+                    emptyLabel={t("projectReports.finance.noMilestones")}
+                    valueFormatter={formatVndWithSymbol}
+                    labelFormatter={(status) => t(statusKey("milestone", status))}
+                  />
+                </Panel>
+              )}
             </div>
           )}
         </>

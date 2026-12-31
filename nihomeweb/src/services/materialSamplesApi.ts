@@ -17,7 +17,7 @@ export interface MaterialSampleLineInput {
   usageLocation: string;
   note: string | null;
   contractStartDate: string | null;
-  plannedSubmitDate: string;
+  plannedSubmitDate: string | null;
   boqLineIds?: string[] | null;
 }
 export interface MaterialSampleDetails {
@@ -64,6 +64,7 @@ export interface MaterialSampleLineFields {
   plannedSubmitDate: string | null;
 }
 export interface MaterialSampleLine extends MaterialSampleLineFields {
+  passed: boolean;
   boqLines: MaterialSampleBoqLine[];
 }
 export interface MaterialSampleRoundLine extends MaterialSampleLineFields {
@@ -112,6 +113,7 @@ export interface MaterialSampleSummary {
   code: string;
   summary: string;
   lineCount: number;
+  passedCount: number | null;
   brand: string;
   origin: string;
   status: MaterialSampleStatus;
@@ -273,6 +275,11 @@ export const materialSamplesApi = {
       { reason, rowVersion },
       withIdempotencyKey(idempotencyKey),
     ),
+  slip: (projectId: number, id: number, roundId?: number) =>
+    api.get<Blob>(`${at(projectId, id)}/slip`, {
+      params: { roundId },
+      responseType: "blob",
+    }),
   file: (projectId: number, id: number, roundId: number, fileId: number) =>
     api.get<Blob>(`${at(projectId, id)}/rounds/${roundId}/files/${fileId}`, {
       responseType: "blob",

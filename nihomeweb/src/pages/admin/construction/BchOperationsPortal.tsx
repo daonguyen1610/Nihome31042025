@@ -33,6 +33,8 @@ export function BchOperationsPortal() {
       (current) => {
         const next = new URLSearchParams(current);
         next.set("tab", value);
+        next.delete("overdue");
+        next.delete("status");
         return next;
       },
       { replace: true },

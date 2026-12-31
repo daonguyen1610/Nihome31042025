@@ -52,7 +52,8 @@ public sealed class ApprovalDelegationService(
     IAuditLogger audit,
     ILogger<ApprovalDelegationService> logger,
     IProjectComplaintService complaints,
-    IHrRequestService hrRequests) : IApprovalDelegationService
+    IHrRequestService hrRequests,
+    IProjectAccessService projectAccess) : IApprovalDelegationService
 {
     private static readonly Expression<Func<ApplicationUser, ApprovalDelegationPersonResponse>> PersonOf = user => new()
     {
@@ -79,13 +80,11 @@ public sealed class ApprovalDelegationService(
         var onBehalf = await FindAsync(callerUserId, source, recordKey, ct);
         if (onBehalf is null) return await decide(callerUserId);
 
-        var revocation = source == PendingApprovalSources.HrRequest
-            ? db.Entry(await db.ApprovalDelegations.SingleAsync(item => item.Id == onBehalf.Delegation.Id, ct))
-                .Property(item => item.RevokedAt)
-            : null;
-        if (revocation?.CurrentValue is not null) return await decide(callerUserId);
+        var revocation = db.Entry(await db.ApprovalDelegations.SingleAsync(item => item.Id == onBehalf.Delegation.Id, ct))
+            .Property(item => item.RevokedAt);
+        if (revocation.CurrentValue is not null) return await decide(callerUserId);
         // Update the unchanged value with the decision so a concurrent revocation fails the same save.
-        if (revocation is not null) revocation.IsModified = true;
+        revocation.IsModified = true;
 
         var item = onBehalf.Entry.Item;
         var use = new ApprovalDelegationUse
@@ -109,14 +108,14 @@ public sealed class ApprovalDelegationService(
         catch
         {
             Forget(use);
-            if (revocation is not null) revocation.IsModified = false;
+            revocation.IsModified = false;
             throw;
         }
 
         if (result is null)
         {
             Forget(use);
-            if (revocation is not null) revocation.IsModified = false;
+            revocation.IsModified = false;
             return result;
         }
         if (db.Entry(use).State == EntityState.Added)
@@ -181,6 +180,22 @@ public sealed class ApprovalDelegationService(
         if (ApprovalDelegationRules.ViewPermissionOf(source) is not { } viewPermission) return [];
         if (source == PendingApprovalSources.HrRequest && !await hrRequests.CanViewAsync(recordKey, callerUserId, ct))
             return [];
+        if (source is PendingApprovalSources.RfqSelection or PendingApprovalSources.CmPreparationChange)
+        {
+            var projectId = source == PendingApprovalSources.RfqSelection
+                ? await db.Rfqs.AsNoTracking().Where(x => x.Id == recordKey)
+                    .Select(x => (int?)x.OperationalProjectId).SingleOrDefaultAsync(ct)
+                : await db.ConstructionPreparationChanges.AsNoTracking().Where(x => x.Id == recordKey)
+                    .Select(x => (int?)x.OperationalProjectId).SingleOrDefaultAsync(ct);
+            if (projectId is null || !await permissions.HasAsync(callerUserId, viewPermission, ct) ||
+                !await new ProjectAccessService(db, permissions)
+                    .CanViewOperationalProjectAsync(callerUserId, projectId.Value, ct))
+                return [];
+        }
+        if (source == PendingApprovalSources.HseFine && !(await VisibleFineIdsAsync(callerUserId, [recordKey], ct)).Contains(recordKey))
+            return [];
+        if (source == PendingApprovalSources.QsBatch && !(await VisibleQsHistoryIdsAsync(callerUserId, [recordKey], ct)).Contains(recordKey))
+            return [];
         var uses = await db.ApprovalDelegationUses.AsNoTracking()
             .Where(use => use.Source == source && use.RecordId == recordKey)
             .OrderBy(use => use.Id)
@@ -198,10 +213,10 @@ public sealed class ApprovalDelegationService(
             })
             .ToListAsync(ct);
         if (uses.Count == 0) return [];
-        // HR uses the same scope as the request. Other sources also show participants their own uses.
+        // HR and QS history use the same scope as the record. Other sources also show participants their own uses.
         var seesRecord = source switch
         {
-            PendingApprovalSources.HrRequest => true,
+            PendingApprovalSources.HrRequest or PendingApprovalSources.QsBatch => true,
             PendingApprovalSources.Complaint => await complaints.CanViewAsync(callerUserId, recordKey, ct),
             _ => await permissions.HasAsync(callerUserId, viewPermission, ct),
         };
@@ -221,6 +236,7 @@ public sealed class ApprovalDelegationService(
         var hasMore = rows.Count > ListLimit;
         if (hasMore) rows.RemoveAt(ListLimit);
         foreach (var row in rows) Finish(row, callerUserId, manageAll, today);
+        await ScopeConstructionHistoryAsync(callerUserId, rows, ct);
         return new ApprovalDelegationListResponse
         {
             Today = today,
@@ -443,7 +459,48 @@ public sealed class ApprovalDelegationService(
     {
         var row = await Project(db.ApprovalDelegations.AsNoTracking().Where(item => item.Id == id)).SingleAsync(ct);
         Finish(row, callerUserId, await IsAdministratorAsync(callerUserId, ct), today);
+        await ScopeConstructionHistoryAsync(callerUserId, [row], ct);
         return row;
+    }
+
+    private async Task ScopeConstructionHistoryAsync(int callerUserId, List<ApprovalDelegationResponse> rows, CancellationToken ct)
+    {
+        var fineIds = rows.SelectMany(row => row.Uses).Where(use => use.Source == PendingApprovalSources.HseFine)
+            .Select(use => use.RecordId).Distinct().ToList();
+        var fines = await VisibleFineIdsAsync(callerUserId, fineIds, ct);
+        foreach (var row in rows)
+            row.Uses.RemoveAll(use => use.Source == PendingApprovalSources.HseFine && !fines.Contains(use.RecordId));
+        var ids = rows.SelectMany(row => row.Uses).Where(use => use.Source == PendingApprovalSources.QsBatch)
+            .Select(use => use.RecordId).Distinct().ToList();
+        var visible = await VisibleQsHistoryIdsAsync(callerUserId, ids, ct);
+        foreach (var row in rows)
+            row.Uses.RemoveAll(use => use.Source == PendingApprovalSources.QsBatch && !visible.Contains(use.RecordId));
+    }
+
+    private async Task<HashSet<int>> VisibleFineIdsAsync(int userId, List<int> ids, CancellationToken ct)
+    {
+        var visible = new HashSet<int>();
+        if (ids.Count == 0 || !HseFineService.CanRead(await permissions.GetForUserAsync(userId, ct))) return visible;
+        var fines = await db.HseFines.Where(x => ids.Contains(x.Id))
+            .Select(x => new { x.Id, x.HseViolation.OperationalProjectId }).ToListAsync(ct);
+        foreach (var fine in fines)
+            if (await projectAccess.CanViewOperationalProjectAsync(userId, fine.OperationalProjectId, ct))
+                visible.Add(fine.Id);
+        return visible;
+    }
+
+    private async Task<HashSet<int>> VisibleQsHistoryIdsAsync(int callerUserId, List<int> ids, CancellationToken ct)
+    {
+        var visible = new HashSet<int>();
+        if (ids.Count == 0 || !await permissions.HasAsync(callerUserId, "construction.qs.view", ct)) return visible;
+        var batches = await db.ConstructionQsBatches.AsNoTracking().Where(batch => ids.Contains(batch.Id))
+            .Select(batch => new { batch.Id, batch.OperationalProjectId }).ToListAsync(ct);
+        foreach (var batch in batches)
+        {
+            if (await projectAccess.CanViewQsBatchAsync(callerUserId, batch.OperationalProjectId, batch.Id, ct))
+                visible.Add(batch.Id);
+        }
+        return visible;
     }
 
     private static IQueryable<ApprovalDelegationResponse> Project(IQueryable<ApprovalDelegation> query) =>

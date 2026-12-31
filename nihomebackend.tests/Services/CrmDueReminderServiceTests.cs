@@ -72,6 +72,8 @@ public sealed class CrmDueReminderServiceTests : IDisposable
         Lead("Đã chuyển đổi", owner, Today.AddDays(-2), LeadStatus.Converted);
         Lead("Không quan tâm", owner, Today.AddDays(-2), LeadStatus.NotInterested);
         Lead("Người phụ trách đã nghỉ", inactive, Today, LeadStatus.New);
+        Lead("Đã lưu trữ", owner, Today, LeadStatus.New).ArchivedAt = DateTime.UtcNow;
+        db.SaveChanges();
 
         await service.NotifyLeadResponsesAsync(Today, CancellationToken.None);
 
@@ -150,7 +152,7 @@ public sealed class CrmDueReminderServiceTests : IDisposable
     {
         var hardDelete = HardDeleteTestServices.Create(db, Mock.Of<IProjectDocumentStagingService>());
         var customers = new CustomerService(
-            db, NullLogger<CustomerService>.Instance, hardDelete.CrmPlans, hardDelete.Operations);
+            db, NullLogger<CustomerService>.Instance, hardDelete.CrmPlans, hardDelete.Operations, Mock.Of<IPermissionService>());
         var author = User("0911666006", active: true);
         var customer = Customer("Chị Hạnh - nhà phố Gò Vấp", CustomerRelationshipStatus.Prospect, author);
         var today = await DisplaySettings.TodayAsync(db, CancellationToken.None);
@@ -195,6 +197,8 @@ public sealed class CrmDueReminderServiceTests : IDisposable
         Tender("TD-AP-02", "Chưa tới cửa sổ nhắc", customer, preparer, preparer, LocalMorningUtc(5), 3);
         Tender("TD-AP-03", "Đã nộp", customer, preparer, preparer, LocalMorningUtc(1), 3, TenderStatus.Submitted);
         var onTheDay = Tender("TD-AP-04", "Nhắc đúng ngày", customer, preparer, preparer, LocalMorningUtc(0), 0);
+        Tender("TD-AP-05", "Đã lưu trữ", customer, preparer, preparer, LocalMorningUtc(0), 0).ArchivedAt = DateTime.UtcNow;
+        db.SaveChanges();
 
         await service.NotifyTenderDeadlinesAsync(Zone, CancellationToken.None);
         await service.NotifyTenderDeadlinesAsync(Zone, CancellationToken.None);
@@ -235,6 +239,10 @@ public sealed class CrmDueReminderServiceTests : IDisposable
         var unowned = ChecklistItem(tender, "Bảo lãnh dự thầu", null, LocalMorningUtc(0), TenderChecklistItemStatus.NotStarted);
         ChecklistItem(tender, "Đã xong", owner, LocalMorningUtc(0), TenderChecklistItemStatus.Done);
         ChecklistItem(tender, "Chưa tới hạn", owner, LocalMorningUtc(2), TenderChecklistItemStatus.NotStarted);
+        var archived = Tender("TD-TP-02", "Đã lưu trữ", customer, preparer, preparer, LocalMorningUtc(10), 3);
+        ChecklistItem(archived, "Của gói đã lưu trữ", owner, LocalMorningUtc(0), TenderChecklistItemStatus.NotStarted);
+        archived.ArchivedAt = DateTime.UtcNow;
+        db.SaveChanges();
 
         await service.NotifyTenderChecklistItemsAsync(Zone, CancellationToken.None);
 
@@ -258,6 +266,8 @@ public sealed class CrmDueReminderServiceTests : IDisposable
         var sent = Quote("BG-2026-0101", owner, QuoteStatus.SentToCustomer, LocalMorningUtc(2), 3);
         Quote("BG-2026-0102", owner, QuoteStatus.Draft, LocalMorningUtc(1), 3);
         Quote("BG-2026-0103", owner, QuoteStatus.Approved, LocalMorningUtc(2), 0);
+        Quote("BG-2026-0104", owner, QuoteStatus.SentToCustomer, LocalMorningUtc(2), 3).ArchivedAt = DateTime.UtcNow;
+        db.SaveChanges();
 
         await service.NotifyQuoteExpiriesAsync(Zone, CancellationToken.None);
         await service.NotifyQuoteExpiriesAsync(Zone, CancellationToken.None);
@@ -329,6 +339,8 @@ public sealed class CrmDueReminderServiceTests : IDisposable
 
     private Quote Quote(string code, ApplicationUser owner, QuoteStatus status, DateTime validUntilUtc, int reminderDays)
     {
+        if (!db.Opportunities.Any(x => x.Id == 1))
+            db.Opportunities.Add(new Opportunity { Id = 1, Name = "Nhà xưởng", Customer = new Customer { Name = "Khách nhận báo giá" } });
         var quote = new Quote
         {
             Code = code,

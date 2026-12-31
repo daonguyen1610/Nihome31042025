@@ -1,12 +1,14 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
-import { getUiError } from "@/lib/apiError";
+import { codedErrorMessage, getUiError, RFQ_FEW_QUOTES_ERRORS } from "@/lib/apiError";
 import { ProcurementRegister } from "./ProcurementRegister";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { personOption } from "@/lib/people";
 import { ChevronRight, MoveHorizontal, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { isAxiosError } from "axios";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
 import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
@@ -19,12 +21,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PersonChip } from "@/components/admin/PersonChip";
+import { ResourceApprovalDialog } from "@/components/admin/ResourceApprovalDialog";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { FieldScope } from "@/components/ui/field-scope";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -37,10 +44,13 @@ import {
   saveRfqDownload,
   isUsableVendor,
   unusableVendorKey,
+  type RfqBatchAwardDraft,
   type RfqDetail,
   type RfqFilter,
   type RfqHeader,
   type RfqReferences,
+  type RfqSelectionDecision,
+  type RfqSelectionPreview,
   type RfqStatus,
 } from "@/services/rfqApi";
 import {
@@ -52,7 +62,13 @@ import {
   RfqInviteWarning,
   rfqSelectClass,
 } from "./RfqForms";
-import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
+import {
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  numberFormatter,
+  todayIsoDate,
+} from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
 
@@ -205,14 +221,12 @@ function RfqWorkspace({
   }, []);
   const mutable = project.status !== "Completed" && project.status !== "Cancelled";
   const canManage = has("proc.rfqs.manage") && mutable;
-  const canAward = has("proc.rfqs.award") && mutable;
   const canExport = has("proc.rfqs.export");
   const [filter, setFilter] = useState<RfqFilter>({
     page: 1,
     pageSize: 20,
     sortBy: "updatedAt",
     sortDirection: "desc",
-    ...(sourceTenderId ? { sourceTenderId } : {}),
   });
   const [rows, setRows] = useState<RfqHeader[]>([]);
   const [total, setTotal] = useState(0);
@@ -222,11 +236,37 @@ function RfqWorkspace({
   const hasStopped = detail != null && activeCount < detail.vendors.length;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const tenderUnavailable =
+    !loading &&
+    !error &&
+    sourceTenderId > 0 &&
+    !references.tenders?.some((tender) => tender.id === sourceTenderId);
   const [actionError, setActionError] = useState("");
   const [success, setSuccess] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [selectionPreview, setSelectionPreview] = useState<{
+    draft: RfqBatchAwardDraft;
+    route: RfqSelectionPreview;
+  } | null>(null);
+  const [approverIds, setApproverIds] = useState<Record<number, number>>({});
+  const [decision, setDecision] = useState<RfqSelectionDecision | null>(null);
+  const [decisionNote, setDecisionNote] = useState("");
+  const decisionTrigger = useRef<HTMLButtonElement | null>(null);
+  const selectionHeading = useRef<HTMLHeadingElement>(null);
+  const recordHeading = useRef<HTMLHeadingElement>(null);
+  const onBehalfOf = useOnBehalfDecisions();
+  const selection = detail?.selection;
+  // Events are newest first: a return stays on top of the record until the next submit.
+  const lastSelectionEvent = detail?.events.find((event) => event.action.startsWith("selection-"));
+  const returned =
+    !selection &&
+    detail?.header.status === "UnderEvaluation" &&
+    lastSelectionEvent?.action === "selection-returned"
+      ? lastSelectionEvent
+      : null;
+  const actingFor = selection?.canDecide ? onBehalfOf("RfqSelection", rfqId) : null;
   const [dialog, setDialog] = useState<"create" | "edit" | "bid" | "evaluate" | "award" | null>(
     null,
   );
@@ -241,8 +281,10 @@ function RfqWorkspace({
     filter.dueTo,
     filter.overdue,
   ].filter(Boolean).length;
-  const filterJson = JSON.stringify({ ...filter, search: settledSearch });
+  const scopedFilter = { ...filter, sourceTenderId: sourceTenderId || undefined };
+  const filterJson = JSON.stringify({ ...scopedFilter, search: settledSearch });
   const quantity = numberFormatter({ maximumFractionDigits: 6 });
+  const selectionMoney = numberFormatter({ maximumFractionDigits: 4 });
   const date = (value: string | null) => (value ? formatDateTime(value, lang) : "—");
   useEffect(() => {
     let cancelled = false;
@@ -276,6 +318,8 @@ function RfqWorkspace({
     setReason("");
     setDocumentId(0);
     setDialog(null);
+    setSelectionPreview(null);
+    setDecision(null);
     setActionError("");
   }, [rfqId]);
   useEffect(() => {
@@ -295,7 +339,28 @@ function RfqWorkspace({
   function changeFilter(value: Partial<RfqFilter>) {
     setFilter((previous) => ({ ...previous, ...value, page: 1 }));
   }
-  async function mutate(operation: () => Promise<{ data: RfqDetail }>) {
+  function showSelectionError(error: unknown) {
+    setActionError(uiError(error));
+    if (!isAxiosError<{ code?: string; params?: { count?: number; required?: number } }>(error))
+      return;
+    const failure = error.response?.data;
+    const needsJustification = failure?.code === RFQ_FEW_QUOTES_ERRORS.justificationRequired;
+    if (!needsJustification && failure?.code !== RFQ_FEW_QUOTES_ERRORS.reasonNotAllowed) return;
+
+    const { count, required } = failure?.params ?? {};
+    if (typeof count !== "number" || typeof required !== "number") return;
+    setDetail((current) =>
+      current?.header.id === rfqId
+        ? {
+            ...current,
+            minimumQuotedVendors: required,
+            quotedVendorCount: needsJustification ? count : current.quotedVendorCount,
+          }
+        : current,
+    );
+    setSelectionPreview(null);
+  }
+  async function mutate(operation: () => Promise<{ data: RfqDetail }>, successKey = "rfq.saved") {
     if (busy) return;
     setBusy(true);
     setActionError("");
@@ -305,13 +370,17 @@ function RfqWorkspace({
       if (!mounted.current) return;
       setDetail(result.data);
       setDialog(null);
+      setSelectionPreview(null);
+      setDecision(null);
       setReason("");
       setDocumentId(0);
-      setSuccess(t("rfq.saved"));
+      setSuccess(t(successKey));
       onSelect(result.data.header.id);
       setRefresh((x) => x + 1);
     } catch (e) {
-      if (mounted.current) setActionError(uiError(e));
+      if (!mounted.current) return;
+      if (selectionPreview) showSelectionError(e);
+      else setActionError(uiError(e));
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -341,7 +410,7 @@ function RfqWorkspace({
     if (failed.length > 0 && mounted.current) setActionError(failed.join(" · "));
     return failedFiles;
   }
-  async function openAward(event: MouseEvent<HTMLButtonElement>) {
+  async function openAward() {
     if (!detail || busy) return;
     dialogTriggerNameRef.current = "award";
     dialogClosedRef.current = false;
@@ -351,13 +420,51 @@ function RfqWorkspace({
       const fresh = (await rfqApi.detail(projectId, detail.header.id)).data;
       if (!mounted.current) return;
       setDetail(fresh);
-      setDialog("award");
+      if (fresh.selection) {
+        setActionError(t("rfq.error.selection.pending"));
+      } else if (fresh.header.status === "UnderEvaluation") {
+        setDialog("award");
+      } else {
+        setActionError(t("rfq.error.selection.notEvaluating"));
+      }
     } catch (reason) {
       if (mounted.current) setActionError(uiError(reason));
     } finally {
       if (mounted.current) setBusy(false);
     }
   }
+  async function previewSelection(draft: RfqBatchAwardDraft) {
+    if (busy) return;
+    setBusy(true);
+    setActionError("");
+    try {
+      const { data: route } = await rfqApi.previewSelection(projectId, rfqId, draft);
+      if (!mounted.current) return;
+      setApproverIds({});
+      setSelectionPreview({ draft, route });
+    } catch (error) {
+      if (mounted.current) showSelectionError(error);
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
+
+  function openDecision(value: RfqSelectionDecision, event: MouseEvent<HTMLButtonElement>) {
+    decisionTrigger.current = event.currentTarget;
+    setActionError("");
+    setDecisionNote("");
+    setDecision(value);
+  }
+
+  const selectionAction = selection?.checked ? "approve" : "check";
+  const decisionAction =
+    decision === "Withdraw" ? "withdraw" : decision === "Return" ? "return" : selectionAction;
+  const reasonRequired = decision === "Return" || decision === "Withdraw";
+  const selectionAmount = (amountVnd: number, limitVnd: number | null) =>
+    t(limitVnd === null ? "rfq.selection.noLimit" : "rfq.selection.amountAndLimit", {
+      amount: selectionMoney.format(amountVnd),
+      limit: limitVnd === null ? "" : selectionMoney.format(limitVnd),
+    });
   async function download(operation: () => Promise<{ data: Blob }>, filename: string) {
     setBusy(true);
     setActionError("");
@@ -420,7 +527,7 @@ function RfqWorkspace({
               () =>
                 rfqId
                   ? rfqApi.exportDetail(projectId, rfqId)
-                  : rfqApi.exportList(projectId, filter),
+                  : rfqApi.exportList(projectId, scopedFilter),
               rfqId ? `${detail?.header.code}-comparison.json` : `rfqs-${project.code}.csv`,
             )
           }
@@ -458,10 +565,11 @@ function RfqWorkspace({
           role="status"
           className="flex flex-wrap items-center gap-2 rounded-lg border border-info/30 bg-info-soft p-3 text-sm"
         >
-          <span>{t("rfq.tender.scoped")}</span>
+          <span>{t(tenderUnavailable ? "rfq.tender.unavailable" : "rfq.tender.scoped")}</span>
           <Link className="font-medium underline" to={`/admin/tenders/${sourceTenderId}`}>
             {rows[0]?.sourceTenderCode ?? t("rfq.tender.open")}
           </Link>
+          <ArchivedBadge archived={rows[0]?.sourceTenderArchived} />
           <Button size="sm" variant="ghost" onClick={onClearTender}>
             {t("rfq.tender.showAll")}
           </Button>
@@ -472,7 +580,8 @@ function RfqWorkspace({
           {t("rfq.tender.source")}:{" "}
           <Link className="underline" to={`/admin/tenders/${detail.header.sourceTenderId}`}>
             {detail.header.sourceTenderCode}
-          </Link>
+          </Link>{" "}
+          <ArchivedBadge archived={detail.header.sourceTenderArchived} />
         </p>
       ) : null}
       {rfqId ? (
@@ -488,7 +597,7 @@ function RfqWorkspace({
           {success}
         </p>
       )}
-      {actionError && !dialog && <PageError message={actionError} />}
+      {actionError && !dialog && !decision && <PageError message={actionError} />}
       {!rfqId ? (
         <ListPanel
           search={
@@ -513,7 +622,7 @@ function RfqWorkspace({
               {canManage && (
                 <Button
                   data-rfq-dialog-trigger="create"
-                  disabled={loading || busy}
+                  disabled={loading || !!error || busy || tenderUnavailable}
                   onClick={(event) => openDialog(event, "create")}
                 >
                   {t("rfq.create")}
@@ -734,7 +843,11 @@ function RfqWorkspace({
                   </span>
                   {statusBadge(detail.header)}
                 </div>
-                <h2 className="text-xl font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
+                <h2
+                  ref={recordHeading}
+                  tabIndex={-1}
+                  className="text-xl font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]"
+                >
                   {detail.header.title}
                 </h2>
               </div>
@@ -774,6 +887,13 @@ function RfqWorkspace({
                       {groupNumber(detail.header.receivedCount)}/
                       {groupNumber(detail.header.invitedCount)}
                     </dd>
+                    {["Draft", "Issued", "UnderEvaluation"].includes(detail.header.status) && (
+                      <dd className="mt-1 text-sm text-muted-foreground tabular-nums">
+                        {t("rfq.field.minimumQuotes", {
+                          required: groupNumber(detail.minimumQuotedVendors),
+                        })}
+                      </dd>
+                    )}
                     {detail.header.status === "Draft" && (
                       <dd className="mt-1 text-sm font-medium tabular-nums">
                         {t("rfq.draft.usableInvited", { count: groupNumber(activeCount) })}
@@ -842,7 +962,7 @@ function RfqWorkspace({
                         </Button>
                       </>
                     )}
-                    {detail.header.status === "UnderEvaluation" && (
+                    {detail.header.status === "UnderEvaluation" && !selection && (
                       <Button
                         data-rfq-dialog-trigger="evaluate"
                         variant="outline"
@@ -859,17 +979,136 @@ function RfqWorkspace({
                     )}
                   </div>
                 )}
-                {canAward && detail.header.status === "UnderEvaluation" && (
+                {canManage && detail.header.status === "UnderEvaluation" && !selection && (
                   <Button
                     data-rfq-dialog-trigger="award"
                     disabled={busy}
-                    onClick={(event) => void openAward(event)}
+                    onClick={() => void openAward()}
                   >
-                    {t("rfq.award")}
+                    {t("rfq.selection.prepare")}
                   </Button>
                 )}
               </div>
             </div>
+            {returned && (
+              <section
+                role="status"
+                className="border-l-4 border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong [overflow-wrap:anywhere]"
+              >
+                <p className="font-medium">
+                  {t("rfq.event.selection-returned")} · {returned.actor}
+                </p>
+                <p className="whitespace-pre-wrap">{returned.reason}</p>
+              </section>
+            )}
+            {selection && (
+              <section className="erp-surface min-w-0 space-y-3 p-4 [overflow-wrap:anywhere]">
+                <h2 ref={selectionHeading} tabIndex={-1} className="font-semibold">
+                  {t(`rfq.selection.waiting.${selectionAction}`)}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <PersonChip
+                    name={selection.approverName}
+                    className="[&>span:last-child]:whitespace-normal"
+                  />
+                  <OnBehalfBadge name={actingFor} />
+                </div>
+                <p className="font-mono text-sm">
+                  {selectionAmount(selection.amountVnd, selection.limitVnd)}
+                </p>
+                {(selection.blockedCode || selection.advanceBlockedCode) && (
+                  <p role="status" className="text-sm text-warning-strong">
+                    {/* An approver cannot add the justification; returning the proposal is their step. */}
+                    {selection.advanceBlockedCode === RFQ_FEW_QUOTES_ERRORS.justificationRequired
+                      ? t("rfq.selection.returnForFewQuotes", selection.advanceBlockedParams)
+                      : (codedErrorMessage(
+                          {
+                            code: selection.advanceBlockedCode ?? selection.blockedCode,
+                            params: selection.advanceBlockedParams,
+                          },
+                          t,
+                        ) ?? t("auth.err.unexpected"))}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {selection.canDecide && (
+                    <>
+                      <Button
+                        disabled={busy || !!selection.advanceBlockedCode}
+                        onClick={(event) =>
+                          openDecision(selection.checked ? "Approve" : "Check", event)
+                        }
+                      >
+                        {t(`rfq.selection.action.${selectionAction}`)}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={(event) => openDecision("Return", event)}
+                      >
+                        {t("rfq.selection.action.return")}
+                      </Button>
+                    </>
+                  )}
+                  {selection.canWithdraw && (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={(event) => openDecision("Withdraw", event)}
+                    >
+                      {t("rfq.selection.action.withdraw")}
+                    </Button>
+                  )}
+                </div>
+                <div className="space-y-2 text-sm">
+                  <p>{t("rfq.selection.proposalReason", { reason: selection.reason })}</p>
+                  {selection.overrideReason && (
+                    <p>{t("rfq.selection.overrideReason", { reason: selection.overrideReason })}</p>
+                  )}
+                  {selection.fewQuotesReasonType && (
+                    <p>
+                      {t(`rfq.fewQuotes.type.${selection.fewQuotesReasonType}`)} ·{" "}
+                      {selection.fewQuotesExplanation}
+                    </p>
+                  )}
+                  {selection.evidence.map((file) => (
+                    <Button
+                      key={file.id}
+                      variant="outline"
+                      disabled={busy}
+                      className="h-auto max-w-full whitespace-normal text-left"
+                      onClick={() =>
+                        void download(() => rfqApi.download(projectId, rfqId, file.id), file.name)
+                      }
+                    >
+                      {file.name}
+                    </Button>
+                  ))}
+                  <ul className="divide-y">
+                    {selection.lines.map((item, index) => {
+                      const line = detail.lines.find((line) => line.id === item.rfqLineId);
+                      return (
+                        <li key={index} className="space-y-1 py-2">
+                          <p className="font-medium">
+                            {line?.itemCode} · {line?.description}
+                          </p>
+                          <p>
+                            {bidName(item.bidId)} ·{" "}
+                            {t(item.contractType === "Supply" ? "rfq.supply" : "rfq.subcontract")} ·{" "}
+                            {quantity.format(item.quantity)} {line?.unit}
+                          </p>
+                          {item.materialRequests.map((mr, mrIndex) => (
+                            <p key={mrIndex} className="text-muted-foreground">
+                              {mr.materialRequestCode} · {quantity.format(mr.quantity)} {line?.unit}
+                            </p>
+                          ))}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </section>
+            )}
             <section className="space-y-3">
               <h2 className="text-base font-semibold flex items-center gap-2">
                 {t("rfq.matrix")}
@@ -934,7 +1173,7 @@ function RfqWorkspace({
                           return (
                             <td
                               key={v.id}
-                              className={`px-3.5 py-3 ${isUsableVendor(v) && cell && Date.parse(bid!.validUntil) >= Date.now() && cell.unitPrice === line.lowestUnitPrice ? "bg-success-soft text-success-strong" : ""}`}
+                              className={`px-3.5 py-3 ${isUsableVendor(v) && cell && bid!.validUntil.slice(0, 10) >= todayIsoDate() && cell.unitPrice === line.lowestUnitPrice ? "bg-success-soft text-success-strong" : ""}`}
                             >
                               {cell ? (
                                 <>
@@ -984,7 +1223,8 @@ function RfqWorkspace({
                                 </p>
                                 <p className="whitespace-pre-wrap">{bid.paymentTerms}</p>
                                 <p>
-                                  {t("rfq.field.validity")}: {date(bid.validUntil)}
+                                  {t("rfq.field.validity")}:{" "}
+                                  {formatDate(bid.validUntil.slice(0, 10), lang)}
                                 </p>
                                 {bid.note && <p className="whitespace-pre-wrap">{bid.note}</p>}
                               </>
@@ -1046,27 +1286,29 @@ function RfqWorkspace({
                 )}
               </section>
             )}
-            {canManage && ["Draft", "Issued", "UnderEvaluation"].includes(detail.header.status) && (
-              <section className="space-y-3 rounded-lg border p-4">
-                <RfqField label={t("rfq.field.reason")}>
-                  <Textarea
-                    maxLength={2000}
-                    disabled={busy}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                </RfqField>
-                {canManage && (
-                  <Button
-                    variant="destructiveOutline"
-                    disabled={busy}
-                    onClick={() => transition("cancel")}
-                  >
-                    {t("rfq.cancelRfq")}
-                  </Button>
-                )}
-              </section>
-            )}
+            {canManage &&
+              !selection &&
+              ["Draft", "Issued", "UnderEvaluation"].includes(detail.header.status) && (
+                <section className="space-y-3 rounded-lg border p-4">
+                  <RfqField label={t("rfq.field.reason")}>
+                    <Textarea
+                      maxLength={2000}
+                      disabled={busy}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </RfqField>
+                  {canManage && (
+                    <Button
+                      variant="destructiveOutline"
+                      disabled={busy}
+                      onClick={() => transition("cancel")}
+                    >
+                      {t("rfq.cancelRfq")}
+                    </Button>
+                  )}
+                </section>
+              )}
             <section className="space-y-3">
               <h2 className="text-base font-semibold">{t("rfq.documents")}</h2>
               {!detail.documents.length && (
@@ -1181,7 +1423,7 @@ function RfqWorkspace({
                       {t("rfq.field.leadTime")}: {bid.leadTimeDays}
                     </p>
                     <p>
-                      {t("rfq.field.validity")}: {date(bid.validUntil)}
+                      {t("rfq.field.validity")}: {formatDate(bid.validUntil.slice(0, 10), lang)}
                     </p>
                     <p className="whitespace-pre-wrap">{bid.note}</p>
                     {bid.lines.map((line) => (
@@ -1223,6 +1465,11 @@ function RfqWorkspace({
             </section>
             <section className="space-y-3">
               <h2 className="text-base font-semibold">{t("rfq.history")}</h2>
+              <DelegatedDecisionHistory
+                source="RfqSelection"
+                recordId={detail.header.id}
+                version={detail.header.rowVersion}
+              />
               {detail.events.map((event, index) => (
                 <div key={index} className="border-l-2 pl-3 text-sm">
                   <p className="font-medium">
@@ -1266,7 +1513,7 @@ function RfqWorkspace({
                     : dialog === "evaluate"
                       ? "rfq.scoring.action"
                       : dialog === "award"
-                        ? "rfq.award"
+                        ? "rfq.selection.prepare"
                         : "rfq.create",
               )}
             </DialogTitle>
@@ -1275,7 +1522,7 @@ function RfqWorkspace({
               {dialog === "create" && <span className="mt-2 block">{t("rfq.createHelp")}</span>}
             </DialogDescription>
           </DialogHeader>
-          {actionError && (
+          {actionError && !selectionPreview && (
             <p role="alert" className="text-sm text-destructive">
               {actionError}
             </p>
@@ -1310,7 +1557,7 @@ function RfqWorkspace({
               detail={detail}
               references={references}
               busy={busy}
-              onSave={(draft) => void mutate(() => rfqApi.batchAward(projectId, rfqId, draft))}
+              onSave={(draft) => void previewSelection(draft)}
               onUpload={canManage ? upload : undefined}
             />
           ) : (
@@ -1326,6 +1573,111 @@ function RfqWorkspace({
               />
             )
           )}
+        </DialogContent>
+      </Dialog>
+      {selectionPreview && (
+        <ResourceApprovalDialog
+          approvalCandidates={selectionPreview.route.steps.map((step, index) => ({
+            ...step,
+            name: t(index === 0 ? "rfq.selection.step.check" : "rfq.selection.step.approve"),
+          }))}
+          description={selectionAmount(
+            selectionPreview.route.amountVnd,
+            selectionPreview.route.limitVnd,
+          )}
+          siteCheckNoApproverKey="rfq.error.selection.checkUnavailable"
+          finalNoApproverKey="rfq.error.selection.finalUnavailable"
+          distinctApproversKey="rfq.error.selection.pickTwo"
+          approverIds={approverIds}
+          setApproverIds={setApproverIds}
+          onClose={() => {
+            setActionError("");
+            setSelectionPreview(null);
+          }}
+          lateReason={null}
+          lateNotice={null}
+          setLateReason={() => {}}
+          busy={busy}
+          formError={actionError}
+          submit={() =>
+            void mutate(
+              () =>
+                rfqApi.submitSelection(
+                  projectId,
+                  rfqId,
+                  selectionPreview.draft,
+                  selectionPreview.route.steps.map((step) => approverIds[step.order]),
+                ),
+              "rfq.selection.done.submit",
+            )
+          }
+        />
+      )}
+      <Dialog open={decision !== null} onOpenChange={(open) => !open && !busy && setDecision(null)}>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            const trigger = decisionTrigger.current;
+            const target =
+              trigger?.isConnected && !trigger.disabled
+                ? trigger
+                : (selectionHeading.current ?? recordHeading.current);
+            if (target) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t(`rfq.selection.action.${decisionAction}`)}</DialogTitle>
+            <DialogDescription>
+              {detail?.header.code} · {detail?.header.title}
+            </DialogDescription>
+          </DialogHeader>
+          <OnBehalfBadge name={decision === "Withdraw" ? null : actingFor} />
+          <FieldScope className="space-y-2">
+            <Label>
+              {t(reasonRequired ? "rfq.selection.requiredReason" : "rfq.selection.optionalNote")}
+            </Label>
+            <Textarea
+              value={decisionNote}
+              onChange={(event) => setDecisionNote(event.target.value)}
+              maxLength={2000}
+              readOnly={busy}
+              required={reasonRequired}
+            />
+            {reasonRequired && (
+              <p className="text-sm text-muted-foreground">{t("rfq.validation.reason")}</p>
+            )}
+          </FieldScope>
+          {actionError && (
+            <p role="alert" className="text-sm text-destructive">
+              {actionError}
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={busy} onClick={() => setDecision(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              disabled={busy || !decision || (reasonRequired && decisionNote.trim().length < 3)}
+              onClick={() => {
+                if (!decision || !detail) return;
+                void mutate(
+                  () =>
+                    rfqApi.decideSelection(
+                      projectId,
+                      rfqId,
+                      decision,
+                      decisionNote,
+                      detail.header.rowVersion,
+                    ),
+                  `rfq.selection.done.${decisionAction}`,
+                );
+              }}
+            >
+              {t(`rfq.selection.action.${decisionAction}`)}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

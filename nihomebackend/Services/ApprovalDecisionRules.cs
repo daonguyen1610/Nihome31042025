@@ -100,14 +100,21 @@ public static class ApprovalDecisionRules
 
     /// <summary>
     /// The PM named on a CM schedule baseline decides it, only while they are still the project's PM
-    /// and never when they wrote it.
+    /// and never when they wrote or sent it.
     /// </summary>
-    public static bool CmBaselineApproverMayDecide(int approverUserId, int? projectManagerUserId, int createdByUserId, int userId) =>
-        approverUserId == userId && projectManagerUserId == userId && createdByUserId != userId;
+    public static bool CmBaselineApproverMayDecide(int approverUserId, int? projectManagerUserId, int createdByUserId,
+        int userId, int? submittedByUserId = null) =>
+        approverUserId == userId && projectManagerUserId == userId && createdByUserId != userId && submittedByUserId != userId;
+
+    public static bool QsActorIsIndependent(int creator, int lastEditor, int? checker, int actor) =>
+        actor != creator && actor != lastEditor && actor != checker;
 
     public static bool QuantityPlanApproverMayDecide(int? projectManagerUserId, IEnumerable<int> editorIds,
         int? submittedByUserId, int userId) =>
         projectManagerUserId == userId && !editorIds.Contains(userId) && submittedByUserId != userId;
+
+    /// <summary>Limit A or B of the approval matrix: an amount at the limit stays within it, a blank limit goes to BGĐ.</summary>
+    public static bool RequiresBoardApproval(decimal amount, decimal? limit) => limit is null || amount > limit.Value;
 
     /// <summary>Phòng CM checks a submitted variation order; the person who prepared it never does.</summary>
     public static bool VariationOrderMayBeChecked(int preparedByUserId, int userId) => preparedByUserId != userId;

@@ -13,7 +13,8 @@ public class JobPositionResponse
     public List<string> Benefits { get; set; } = [];
     public bool IsActive { get; set; }
     public int SortOrder { get; set; }
-    public int ApplicationCount { get; set; }
+    // Null for a caller who may not see applications.
+    public int? ApplicationCount { get; set; }
 }
 
 public class JobApplicationResponse

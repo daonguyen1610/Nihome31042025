@@ -3,7 +3,11 @@ import type { Page } from "@playwright/test";
 
 const projectId = 170001;
 const alertId = 170101;
-const permissions = ["proc.material-alerts.view", "proc.material-alerts.manage"];
+const permissions = [
+  "proc.material-alerts.view",
+  "proc.material-alerts.manage",
+  "crm.contracts.view",
+];
 
 const openAlert = {
   id: alertId,

@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
@@ -85,6 +86,7 @@ import { newIdempotencyKey } from "@/lib/api";
 import { ProjectBoqSection } from "@/components/admin/ProjectBoqSection";
 import { QuoteBoqLines } from "@/components/admin/QuoteBoqLines";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { HiddenProjectRecords } from "@/components/admin/HiddenProjectRecords";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
@@ -185,6 +187,7 @@ const OperationalProjects = () => {
   const canManageDetail = canManage && detail?.canManage !== false;
   const canRenameDetail = canRename && detail?.canManage !== false;
   const canAssignWork = canManageWorkPackages && detail?.canAssignWork !== false;
+  const hiddenContractCount = canViewContracts ? 0 : (detail?.contractCount ?? 0);
   const [timeline, setTimeline] = useState<OperationalProjectTimelineItem[]>([]);
   const [openSections, setOpenSections] = useState([
     "team",
@@ -205,10 +208,17 @@ const OperationalProjects = () => {
     },
     [],
   );
-  const [customers, setCustomers] = useState<CustomerResponse[]>([]);
+  const [customers, setCustomers] = useState<CustomerResponse[]>();
   const customerChoices = useMemo(
-    () => customerSelectOptions(customers, t("customers.field.taxId")),
-    [customers, t],
+    () =>
+      customerSelectOptions(
+        (customers ?? []).filter(
+          (customer) => !customer.archivedAt || customer.id === detail?.customerId,
+        ),
+        t("customers.field.taxId"),
+        t("recordArchive.status.archived"),
+      ),
+    [customers, detail?.customerId, t],
   );
   // Loaded on its own (a user who may not read master data still gets customers and people),
   // switched-off sectors included so a project that keeps one still shows its name.
@@ -243,6 +253,8 @@ const OperationalProjects = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<OperationalProjectForm>(emptyForm());
   const [formError, setFormError] = useState<string | null>(null);
+  // An untouched suggestion may be a year or a number behind: the server allocates.
+  const [codeTyped, setCodeTyped] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // The project being deleted: the open detail, or a list row whose version is read on opening.
@@ -265,13 +277,16 @@ const OperationalProjects = () => {
   useEffect(() => {
     if (!canViewCustomers) return;
     let cancelled = false;
-    void collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page }))
+    void collectLookupPages((page) =>
+      adminApi.listCustomers({ pageSize: 200, page, includeArchived: true }),
+    )
       .then((customerResponse) => {
         if (cancelled) return;
         setCustomers(customerResponse.data.items ?? []);
       })
       .catch(() => {
         // Lookup access is secondary; the main request reports its own error.
+        if (!cancelled) setCustomers([]);
       });
     return () => {
       cancelled = true;
@@ -399,8 +414,10 @@ const OperationalProjects = () => {
   }, [detail, linkedSection]);
 
   const openCreate = useCallback(async () => {
-    setForm({ ...emptyForm(), customerId: customerFilter ?? 0 });
+    const customer = customers?.find((c) => c.id === customerFilter && !c.archivedAt);
+    setForm({ ...emptyForm(), customerId: customer?.id ?? 0 });
     setFormError(null);
+    setCodeTyped(false);
     setDialogOpen(true);
     try {
       const response = await adminApi.suggestOperationalProjectCode();
@@ -408,13 +425,14 @@ const OperationalProjects = () => {
     } catch (reason) {
       setFormError(uiError(reason));
     }
-  }, [customerFilter, uiError]);
+  }, [customerFilter, customers, uiError]);
 
   useEffect(() => {
     if (openedFromQuery.current || searchParams.get("create") !== "1" || !canCreate) return;
+    if (customerFilter && canViewCustomers && !customers) return;
     openedFromQuery.current = true;
     void openCreate();
-  }, [searchParams, canCreate, openCreate]);
+  }, [searchParams, canCreate, openCreate, customerFilter, canViewCustomers, customers]);
 
   const openEdit = (project: OperationalProjectResponse) => {
     setForm({
@@ -438,13 +456,18 @@ const OperationalProjects = () => {
     setDialogOpen(true);
   };
 
+  const cancelling = !!detail && form.status === "Cancelled" && detail.status !== "Cancelled";
+
   const validate = () => {
+    if (cancelling && (form.reason?.trim().length ?? 0) < 3) {
+      return t("operationalProjects.cancel.reasonRequired");
+    }
+    if (form.customerId < 1) return t("operationalProjects.validation.customer");
     if (!detail && !/^[A-Za-z0-9][A-Za-z0-9_-]{1,39}$/.test(form.code.trim())) {
       return t("operationalProjects.validation.code");
     }
     const name = form.name.trim();
     if (!name || name.length > 300) return t("operationalProjects.validation.name");
-    if (form.customerId < 1) return t("operationalProjects.validation.customer");
     if (form.startDate && form.endDate && form.endDate < form.startDate) {
       return t("operationalProjects.validation.dateRange");
     }
@@ -485,10 +508,11 @@ const OperationalProjects = () => {
             ...commonPayload,
             status: form.status,
             rowVersion: form.rowVersion,
+            reason: cancelling ? form.reason?.trim() : null,
           })
         : await adminApi.createOperationalProject({
             ...commonPayload,
-            code: form.code.trim().toUpperCase(),
+            code: codeTyped ? form.code.trim().toUpperCase() : null,
           } satisfies CreateOperationalProjectRequest);
       setDialogOpen(false);
       toast({ title: t(detail ? "operationalProjects.updated" : "operationalProjects.created") });
@@ -683,7 +707,9 @@ const OperationalProjects = () => {
                   </div>
                   <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                     <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span className="font-medium text-foreground/85">{detail.customerName}</span>
+                    <span className="font-medium text-foreground/85">
+                      {detail.customerName} <ArchivedBadge archived={detail.customerArchived} />
+                    </span>
                   </p>
                 </div>
                 {(canManage || canManageWorkPackages || canRename) && (
@@ -708,19 +734,25 @@ const OperationalProjects = () => {
                         {t("workPackages.action.viewProjectWork")}
                       </Link>
                     </Button>
-                    {has(ADMIN_PERMS.projectClosureApprove) && detail.status === "Completed" && (
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setReopenReason("");
-                          setReopenError(null);
-                          setReopenOpen(true);
-                        }}
-                      >
-                        <RotateCcw className="mr-2 h-4 w-4" />
-                        {t("operationalProjects.reopen.action")}
-                      </Button>
-                    )}
+                    {has(ADMIN_PERMS.projectClosureApprove) &&
+                      detail.status === "Completed" &&
+                      (detail.customerArchived ? (
+                        <span className="self-center text-sm text-muted-foreground">
+                          {t("customers.archive.error.parent")}
+                        </span>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setReopenReason("");
+                            setReopenError(null);
+                            setReopenOpen(true);
+                          }}
+                        >
+                          <RotateCcw className="mr-2 h-4 w-4" />
+                          {t("operationalProjects.reopen.action")}
+                        </Button>
+                      ))}
                     {canManage && (
                       <Button
                         variant="outline"
@@ -934,7 +966,7 @@ const OperationalProjects = () => {
                   },
                   {
                     href: "#project-contracts",
-                    label: `${t("operationalProjects.related.contracts")} (${groupNumber(detail.contracts.length)})`,
+                    label: `${t("operationalProjects.related.contracts")} (${groupNumber(detail.contractCount)})`,
                   },
                 ].map((anchor) => (
                   <a
@@ -1077,7 +1109,11 @@ const OperationalProjects = () => {
                   <AccordionContent className="pb-4">
                     {timeline.length === 0 ? (
                       <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">
-                        {t("operationalProjects.timeline.empty")}
+                        {hiddenContractCount > 0
+                          ? t("operationalProjects.cancel.hiddenContracts", {
+                              count: hiddenContractCount,
+                            })
+                          : t("operationalProjects.timeline.empty")}
                       </p>
                     ) : (
                       <div className="divide-y border-t">
@@ -1160,12 +1196,14 @@ const OperationalProjects = () => {
                         {t("operationalProjects.related.opportunities")}
                       </span>
                       <Badge variant="secondary" className="ml-1">
-                        {groupNumber(detail.opportunities.length)}
+                        {groupNumber(detail.opportunityCount)}
                       </Badge>
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="pb-4">
-                    {detail.opportunities.length === 0 ? (
+                    {!has(ADMIN_PERMS.opportunities) ? (
+                      <HiddenProjectRecords kind="opportunities" />
+                    ) : detail.opportunities.length === 0 ? (
                       <p className="py-2 text-sm text-muted-foreground">
                         {t("operationalProjects.related.empty")}
                       </p>
@@ -1248,12 +1286,14 @@ const OperationalProjects = () => {
                         {t("operationalProjects.related.quotes")}
                       </span>
                       <Badge variant="secondary" className="ml-1">
-                        {groupNumber(detail.quotes.length)}
+                        {groupNumber(detail.quoteCount)}
                       </Badge>
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="pb-4">
-                    {detail.quotes.length === 0 ? (
+                    {!has(ADMIN_PERMS.quotes) ? (
+                      <HiddenProjectRecords kind="quotes" />
+                    ) : detail.quotes.length === 0 ? (
                       <p className="py-2 text-sm text-muted-foreground">
                         {t("operationalProjects.related.empty")}
                       </p>
@@ -1418,14 +1458,18 @@ const OperationalProjects = () => {
                         {t("operationalProjects.related.contracts")}
                       </span>
                       <Badge variant="secondary" className="ml-1">
-                        {groupNumber(detail.contracts.length)}
+                        {groupNumber(detail.contractCount)}
                       </Badge>
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="pb-4">
                     {detail.contracts.length === 0 ? (
                       <p className="py-2 text-sm text-muted-foreground">
-                        {t("operationalProjects.related.empty")}
+                        {hiddenContractCount > 0
+                          ? t("operationalProjects.cancel.hiddenContracts", {
+                              count: hiddenContractCount,
+                            })
+                          : t("operationalProjects.related.empty")}
                       </p>
                     ) : (
                       <div className="space-y-4">
@@ -1826,7 +1870,8 @@ const OperationalProjects = () => {
                               {project.name}
                             </span>
                             <span className="mt-0.5 block text-muted-foreground">
-                              {project.customerName}
+                              {project.customerName}{" "}
+                              <ArchivedBadge archived={project.customerArchived} />
                             </span>
                           </Link>
                           <p className="mt-1 text-xs text-muted-foreground tabular-nums md:hidden">
@@ -1922,17 +1967,41 @@ const OperationalProjects = () => {
             <DialogDescription>{t("operationalProjects.formHint")}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
+            {/* NICON enters the customer first, then the project. */}
+            <div className="sm:col-span-2">
+              <FieldScope>
+                <Label>{t("operationalProjects.field.customer")} *</Label>
+                <SearchableSelect
+                  value={form.customerId ? String(form.customerId) : ""}
+                  onChange={(value) =>
+                    setForm((current) => ({
+                      ...current,
+                      customerId: Number(value),
+                      // The project's sector starts as its customer's.
+                      businessSectorCode:
+                        current.businessSectorCode ??
+                        customers?.find((c) => c.id === Number(value))?.businessSectorCode ??
+                        null,
+                    }))
+                  }
+                  options={customerChoices}
+                  searchPlaceholder={t("customers.picker.search")}
+                  placeholder={t("operationalProjects.selectCustomer")}
+                />
+              </FieldScope>
+            </div>
             {!detail && (
               <div className="sm:col-span-2">
-                <Label htmlFor="project-code">{t("operationalProjects.field.code")}</Label>
+                <Label htmlFor="project-code">{t("operationalProjects.field.code")} *</Label>
                 <Input
                   id="project-code"
                   data-testid="operational-project-code"
                   maxLength={40}
                   value={form.code}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, code: event.target.value }))
-                  }
+                  onChange={(event) => {
+                    setCodeTyped(true);
+                    setForm((current) => ({ ...current, code: event.target.value }));
+                  }}
                   autoComplete="off"
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -1941,7 +2010,7 @@ const OperationalProjects = () => {
               </div>
             )}
             <div className="sm:col-span-2">
-              <Label htmlFor="project-name">{t("operationalProjects.field.name")}</Label>
+              <Label htmlFor="project-name">{t("operationalProjects.field.name")} *</Label>
               <Input
                 id="project-name"
                 maxLength={300}
@@ -1951,49 +2020,31 @@ const OperationalProjects = () => {
                 }
               />
             </div>
-            <FieldScope>
-              <Label>{t("operationalProjects.field.customer")}</Label>
-              <SearchableSelect
-                value={form.customerId ? String(form.customerId) : ""}
-                onChange={(value) =>
-                  setForm((current) => ({
-                    ...current,
-                    customerId: Number(value),
-                    // The project's sector starts as its customer's.
-                    businessSectorCode:
-                      current.businessSectorCode ??
-                      customers.find((c) => c.id === Number(value))?.businessSectorCode ??
-                      null,
-                  }))
-                }
-                options={customerChoices}
-                searchPlaceholder={t("customers.picker.search")}
-                placeholder={t("operationalProjects.selectCustomer")}
-              />
-            </FieldScope>
-            <FieldScope>
-              <Label>{t("operationalProjects.field.manager")} *</Label>
-              <SearchableSelect
-                ariaLabel={t("operationalProjects.field.manager")}
-                value={form.projectManagerUserId ? String(form.projectManagerUserId) : ""}
-                onChange={(value) =>
-                  setForm((current) => ({ ...current, projectManagerUserId: Number(value) }))
-                }
-                placeholder={t("people.select")}
-                // Without the right to see every project only the signed-in user and the
-                // project's current manager can be picked.
-                options={withCurrentPerson(
-                  managerOptions,
-                  detail?.projectManagerUserId,
-                  detail?.projectManagerName,
+            <div className="sm:col-span-2">
+              <FieldScope>
+                <Label>{t("operationalProjects.field.manager")} *</Label>
+                <SearchableSelect
+                  ariaLabel={t("operationalProjects.field.manager")}
+                  value={form.projectManagerUserId ? String(form.projectManagerUserId) : ""}
+                  onChange={(value) =>
+                    setForm((current) => ({ ...current, projectManagerUserId: Number(value) }))
+                  }
+                  placeholder={t("people.select")}
+                  // Without the right to see every project only the signed-in user and the
+                  // project's current manager can be picked.
+                  options={withCurrentPerson(
+                    managerOptions,
+                    detail?.projectManagerUserId,
+                    detail?.projectManagerName,
+                  )}
+                />
+                {!canAssignOthers && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("operationalProjects.managerPickHint")}
+                  </p>
                 )}
-              />
-              {!canAssignOthers && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("operationalProjects.managerPickHint")}
-                </p>
-              )}
-            </FieldScope>
+              </FieldScope>
+            </div>
             {detail && (
               <FieldScope className="sm:col-span-2">
                 <Label>{t("operationalProjects.field.status")}</Label>
@@ -2020,6 +2071,29 @@ const OperationalProjects = () => {
                   </SelectContent>
                 </Select>
               </FieldScope>
+            )}
+            {cancelling && (
+              <div className="space-y-2 sm:col-span-2">
+                <p
+                  id="project-cancel-warning"
+                  className="rounded-md border border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong"
+                >
+                  {t("operationalProjects.cancel.warning")}
+                </p>
+                <Label htmlFor="project-cancel-reason">
+                  {t("operationalProjects.cancel.reason")} *
+                </Label>
+                <Textarea
+                  id="project-cancel-reason"
+                  aria-describedby="project-cancel-warning"
+                  aria-required="true"
+                  maxLength={1000}
+                  value={form.reason ?? ""}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, reason: event.target.value }))
+                  }
+                />
+              </div>
             )}
             <div className="sm:col-span-2">
               <Label htmlFor="project-site-address">

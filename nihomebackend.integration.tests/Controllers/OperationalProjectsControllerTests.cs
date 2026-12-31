@@ -1841,6 +1841,15 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return survey.Id;
         });
+        // An active survey keeps its project; only an archived one goes with it (002-crm-sales FR-052).
+        var blocked = await ReadJsonAsync(
+            await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
+        blocked.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        blocked.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "operations.activeSurveys" &&
+            item.GetProperty("action").GetString() == "Block");
+        (await Client.PostAsJsonAsync($"/api/surveys/{surveyId}/archive", new { reason = "Đóng dự án" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var impact = await ReadJsonAsync(
             await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
 
@@ -1863,6 +1872,9 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             .Should().BeFalse();
         (await WithDbAsync(db => db.SurveySiteConditions.AnyAsync(item => item.SurveyId == surveyId)))
             .Should().BeFalse();
+        var audited = await WithDbAsync(db => db.AuditLogs.AsNoTracking()
+            .SingleAsync(item => item.Action == "survey.delete" && item.ResourceId == surveyId.ToString()));
+        audited.OldValueJson.Should().Contain("ArchiveReason").And.Contain("ArchivedAt");
     }
 
     [Fact]
@@ -1985,6 +1997,143 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         (await second.Content.ReadAsStringAsync()).Should().Be(await first.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData("BGD", true, true)]
+    [InlineData("PROCUREMENT", false, true)]
+    [InlineData("PM", false, false)]
+    public async Task Detail_ChecksOpportunityAndQuoteAccessSeparately(string actor, bool opportunities, bool quotes)
+    {
+        var customerId = await CreateCustomerAsync();
+        var projectId = await WithDbAsync(async db =>
+        {
+            var userId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[actor])
+                .Select(user => user.Id).SingleAsync();
+            var project = new OperationalProject
+            {
+                Code = $"PJ-{Guid.NewGuid():N}"[..15],
+                Name = "Project with a quote",
+                CustomerId = customerId,
+                CreatedByUserId = userId,
+            };
+            db.Quotes.Add(new Quote
+            {
+                Code = $"QT-{Guid.NewGuid():N}"[..15],
+                OperationalProject = project,
+                GrandTotal = 2500m,
+                Opportunity = new Opportunity
+                {
+                    Name = "Project opportunity",
+                    CustomerId = customerId,
+                    OperationalProject = project,
+                    EstimatedValue = 3000m,
+                },
+            });
+            await db.SaveChangesAsync();
+            return project.Id;
+        });
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, actor));
+        var response = await Client.GetAsync($"/api/operational-projects/{projectId}");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = await ReadJsonAsync(response);
+        detail.GetProperty("opportunityCount").GetInt32().Should().Be(1);
+        detail.GetProperty("quoteCount").GetInt32().Should().Be(1);
+        detail.GetProperty("opportunities").GetArrayLength().Should().Be(opportunities ? 1 : 0);
+        detail.GetProperty("quotes").GetArrayLength().Should().Be(quotes ? 1 : 0);
+        if (opportunities)
+            detail.GetProperty("opportunities")[0].GetProperty("estimatedValue").GetDecimal().Should().Be(3000m);
+        if (quotes) detail.GetProperty("quotes")[0].GetProperty("grandTotal").GetDecimal().Should().Be(2500m);
+    }
+
+    // 001 FR-102: opening a project does not open its contracts.
+    [Fact]
+    public async Task DetailAndTimeline_ShowContractsOnlyWithTheContractViewPermission()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var pmId = UserIdOf(Client);
+        var tag = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var customerId = await CreateCustomerAsync();
+        var projectId = await WithDbAsync(async db =>
+        {
+            var architectId = await db.Users
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"])
+                .Select(user => user.Id)
+                .SingleAsync();
+            var project = new OperationalProject
+            {
+                Code = $"PJ-{tag}",
+                Name = "Nhà xưởng có hợp đồng hai chiều",
+                CustomerId = customerId,
+                ProjectManagerUserId = pmId,
+                CreatedByUserId = pmId,
+                UpdatedByUserId = pmId,
+            };
+            project.TeamMembers.Add(new OperationalProjectMember
+            {
+                UserId = architectId,
+                Position = "Kiến trúc sư",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = pmId,
+                UpdatedByUserId = pmId,
+            });
+            var sale = new Contract
+            {
+                ContractNumber = $"HD-B-{tag}",
+                CustomerId = customerId,
+                OperationalProject = project,
+                Direction = ContractDirection.Upstream,
+                Status = ContractStatus.Signed,
+                StartDate = new DateTime(2026, 9, 1),
+                Value = 10_000,
+            };
+            db.Contracts.AddRange(sale, new Contract
+            {
+                ContractNumber = $"HD-M-{tag}",
+                CustomerId = customerId,
+                OperationalProject = project,
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Supply,
+                Value = 4_000,
+            });
+            db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+            {
+                Contract = sale,
+                Order = 1,
+                Name = "Tạm ứng",
+                PercentValue = 20,
+            });
+            await db.SaveChangesAsync();
+            return project.Id;
+        });
+        var detailUrl = $"/api/operational-projects/{projectId}";
+
+        var managed = await ReadJsonAsync(await Client.GetAsync(detailUrl));
+        var ledger = await ReadJsonAsync(await Client.GetAsync($"/api/contracts?operationalProjectId={projectId}"));
+
+        static IEnumerable<int> Ids(JsonElement rows) =>
+            rows.EnumerateArray().Select(row => row.GetProperty("id").GetInt32());
+        Ids(managed.GetProperty("contracts")).Should().HaveCount(2)
+            .And.BeEquivalentTo(Ids(ledger.GetProperty("items")));
+        (await ReadJsonAsync(await Client.GetAsync($"{detailUrl}/timeline"))).GetArrayLength().Should().Be(1);
+
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
+        var response = await Client.GetAsync(detailUrl);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detail = await ReadJsonAsync(response);
+        detail.GetProperty("contracts").GetArrayLength().Should().Be(0);
+        detail.GetProperty("contractCount").GetInt32().Should().Be(2);
+        var summary = detail.GetProperty("contractSummary");
+        summary.GetProperty("upstreamCurrentValue").GetDecimal().Should().Be(0);
+        summary.GetProperty("downstreamCurrentValue").GetDecimal().Should().Be(0);
+        summary.GetProperty("scheduledPaymentAmount").GetDecimal().Should().Be(0);
+        // The project's own facts that come from the contracts stay correct.
+        detail.GetProperty("codeLocked").GetBoolean().Should().BeTrue();
+        detail.GetProperty("startFromContracts").GetBoolean().Should().BeTrue();
+        (await ReadJsonAsync(await Client.GetAsync($"{detailUrl}/timeline"))).GetArrayLength().Should().Be(0);
+    }
+
     [Fact]
     public async Task Timeline_ProjectOutsideCallerScope_IsNotFound()
     {
@@ -2027,6 +2176,292 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var response = await Client.GetAsync("/api/operational-projects/2147483647/timeline");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    // 001 FR-100: the refusal names the open records the caller may read and only counts the rest.
+    [Theory]
+    [InlineData(OperationalProjectStatus.Planning)]
+    [InlineData(OperationalProjectStatus.Active)]
+    [InlineData(OperationalProjectStatus.OnHold)]
+    public async Task Cancel_WithOpenRecords_NamesWhatTheCallerMayReadAndCountsTheRest(OperationalProjectStatus status)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var records = await SeedOpenRecordsAsync(status, UserIdOf(Client));
+
+        var response = await CancelAsync(records.ProjectId);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = await ReadJsonAsync(response);
+        error.GetProperty("code").GetString().Should().Be("PROJECT_CANCEL_BLOCKED");
+        var parameters = error.GetProperty("params");
+        parameters.GetProperty("contracts").GetProperty("cancellable")[0].GetString().Should().Be(records.ContractNumber);
+        parameters.GetProperty("materialRequests").GetProperty("visible")[0].GetString().Should().Be(records.RequestCode);
+        parameters.GetProperty("variationOrders").GetProperty("visible")[0].GetString()
+            .Should().Be(VariationOrderService.Code(1));
+        // A project manager holds no payment view right: the payment is counted, never named.
+        parameters.GetProperty("paymentRequests").GetProperty("hiddenCount").GetInt32().Should().Be(1);
+        parameters.GetProperty("paymentRequests").GetProperty("toReject").GetArrayLength().Should().Be(0);
+        error.GetProperty("message").GetString().Should().NotContain(records.PaymentCode);
+        (await WithDbAsync(db => db.OperationalProjects.Where(x => x.Id == records.ProjectId)
+            .Select(x => x.Status).SingleAsync())).Should().Be(status);
+    }
+
+    [Fact]
+    public async Task Cancel_WithNothingOpen_SavesTheReasonInTheProjectHistory()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var pmId = UserIdOf(Client);
+        // The PM does not create projects, so the fixture is made by an administrator.
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/operational-projects", new
+        {
+            projectManagerUserId = pmId,
+            name = $"Nhà kho dừng đầu tư {Guid.NewGuid():N}",
+            customerId = await CreateCustomerAsync(),
+        }));
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var id = created.GetProperty("id").GetInt32();
+
+        var response = await CancelAsync(id);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var entry = await WithDbAsync(db => db.OperationalProjectTeamHistory.SingleAsync(x =>
+            x.OperationalProjectId == id && x.Action == ProjectHistoryAction.Cancelled));
+        entry.ChangedByUserId.Should().Be(pmId);
+        entry.SnapshotJson.Should().Contain("Planning").And.Contain("Cancelled");
+    }
+
+    // 001 FR-101: a cancelled project takes no new record; an open one can still be ended.
+    [Theory]
+    [InlineData(OperationalProjectStatus.Cancelled, HttpStatusCode.OK)]
+    [InlineData(OperationalProjectStatus.Completed, HttpStatusCode.BadRequest)]
+    public async Task ClosedProject_RefusesNewMaterialRequests_AndOnlyCancelledAllowsCleanup(
+        OperationalProjectStatus status, HttpStatusCode cleanupStatus)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var pmId = UserIdOf(Client);
+        var records = await SeedOpenRecordsAsync(status, pmId);
+        var requests = $"/api/operational-projects/{records.ProjectId}/procurement/material-requests";
+
+        var created = await SendWithKeyAsync(requests, new
+        {
+            responsibleSiteUserId = pmId,
+            assignedProcurementUserId = pmId,
+            requiredAt = DateTime.UtcNow.AddDays(30),
+            lines = new[] { new { projectBoqLineId = 1, requestedQuantity = 1 } },
+        });
+        var ended = await SendWithKeyAsync($"{requests}/{records.RequestId}/cancel",
+            new { reason = "Dự án đã hủy", rowVersion = records.RequestRowVersion });
+
+        created.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(created)).GetProperty("code").GetString().Should()
+            .Be(status == OperationalProjectStatus.Cancelled ? "PROJECT_CANCELLED_RECORD_ACTION" : "PROCUREMENT_PROJECT_CLOSED");
+        ended.StatusCode.Should().Be(cleanupStatus, await ended.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task CancelledProject_TakesNoNewPaymentRequest()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+        var accountantId = UserIdOf(Client);
+        var records = await SeedOpenRecordsAsync(OperationalProjectStatus.Cancelled, accountantId);
+        var payment = await SendWithKeyAsync("/api/finance/payment-requests", new
+        {
+            contractId = records.ContractId,
+            vendorId = 1,
+            supplierInvoiceNumber = "HDVAT-0001",
+            invoiceDate = "2026-12-01",
+            invoiceAmount = 1_000_000,
+            currency = "VND",
+            receivedAt = DateTime.UtcNow,
+            assignedAccountantUserId = accountantId,
+        });
+
+        payment.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(payment)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_RECORD_ACTION");
+    }
+
+    [Theory]
+    [InlineData("explicit")]
+    [InlineData("quote")]
+    [InlineData("opportunity")]
+    [InlineData("customer")]
+    public async Task CancelledProject_TakesNoNewContract(string link)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
+        var customerId = await CreateCustomerAsync("Cancelled project contract");
+        var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/operational-projects", new
+        {
+            projectManagerUserId = UserIdOf(Client),
+            name = $"Nhà xưởng đã hủy {Guid.NewGuid():N}",
+            customerId,
+        }));
+        var projectId = created.GetProperty("id").GetInt32();
+        var quoteId = link is "quote" or "opportunity" ? await SeedApprovedQuoteAsync(customerId, projectId) : (int?)null;
+        var opportunityId = link == "opportunity"
+            ? await WithDbAsync(db => db.Quotes.Where(x => x.Id == quoteId).Select(x => (int?)x.OpportunityId).SingleAsync())
+            : null;
+        (await CancelAsync(projectId)).EnsureSuccessStatusCode();
+
+        var response = await Client.PostAsJsonAsync("/api/contracts", new
+        {
+            ownerUserId = UserIdOf(Client),
+            customerId,
+            operationalProjectId = link == "explicit" ? projectId : (int?)null,
+            quoteId = link == "quote" ? quoteId : null,
+            opportunityId,
+            direction = "Upstream",
+            type = "DesignAndBuild",
+            status = "Draft",
+            value = 1000,
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_CONTRACT");
+        (await WithDbAsync(db => db.Contracts.AnyAsync(x => x.OperationalProjectId == projectId))).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task ContractEdit_RefusesMovingToACancelledProject_AndAllowsKeepingTheLink(bool keep, bool viaQuote)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
+        var sellerId = UserIdOf(Client);
+        var customerId = await CreateCustomerAsync("Khách hàng của hợp đồng đang sửa");
+        var (contractId, sourceId, targetId, version) = await WithDbAsync(async db =>
+        {
+            var tag = Guid.NewGuid().ToString("N")[..8];
+            var target = new OperationalProject
+            {
+                Code = $"PJ-HUY-{tag}",
+                Name = "Nhà kho đã hủy",
+                CustomerId = customerId,
+                ProjectManagerUserId = sellerId,
+                Status = OperationalProjectStatus.Cancelled,
+            };
+            var source = new OperationalProject
+            {
+                Code = $"PJ-MOI-{tag}",
+                Name = "Nhà kho đang thi công",
+                CustomerId = customerId,
+                ProjectManagerUserId = sellerId,
+                Status = OperationalProjectStatus.Active,
+            };
+            var contract = new Contract
+            {
+                ContractNumber = $"HD-{tag}",
+                CustomerId = customerId,
+                OwnerUserId = sellerId,
+                OperationalProject = keep ? target : source,
+                Type = ContractType.DesignAndBuild,
+                Value = 1000,
+            };
+            db.AddRange(source, target, contract);
+            await db.SaveChangesAsync();
+            return (contract.Id, source.Id, target.Id, CrmConcurrency.Encode(contract.RowVersion));
+        });
+        var quoteId = viaQuote ? await SeedApprovedQuoteAsync(customerId, targetId) : (int?)null;
+
+        using var response = await Client.PutAsJsonAsync($"/api/contracts/{contractId}", new
+        {
+            customerId,
+            operationalProjectId = viaQuote ? (int?)null : targetId,
+            quoteId,
+            direction = "Upstream",
+            type = "DesignAndBuild",
+            status = "Draft",
+            value = 1000,
+            note = "Cập nhật ghi chú",
+            rowVersion = version,
+        });
+
+        response.StatusCode.Should().Be(keep ? HttpStatusCode.OK : HttpStatusCode.BadRequest,
+            await response.Content.ReadAsStringAsync());
+        if (!keep)
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_CONTRACT");
+        var saved = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(x => x.Id == contractId));
+        saved.OperationalProjectId.Should().Be(keep ? targetId : sourceId);
+        saved.Note.Should().Be(keep ? "Cập nhật ghi chú" : null);
+    }
+
+    private sealed record OpenRecords(int ProjectId, int ContractId, string ContractNumber, int RequestId,
+        string RequestCode, string RequestRowVersion, string PaymentCode);
+
+    /// <summary>One contract, material request, payment request and variation order, all still being worked on.</summary>
+    private Task<OpenRecords> SeedOpenRecordsAsync(OperationalProjectStatus status, int managerUserId) =>
+        WithDbAsync(async db =>
+        {
+            var tag = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+            var customer = new Customer { Name = $"Chủ đầu tư {tag}", SourceCode = "referral" };
+            var project = new OperationalProject
+            {
+                Code = $"PJ-{tag}",
+                Name = "Nhà xưởng còn hồ sơ dở dang",
+                Customer = customer,
+                ProjectManagerUserId = managerUserId,
+                Status = status,
+            };
+            var contract = new Contract
+            {
+                ContractNumber = $"HD-{tag}",
+                Customer = customer,
+                OperationalProject = project,
+                Direction = ContractDirection.Downstream,
+                Status = ContractStatus.Signed,
+            };
+            var request = new MaterialRequest
+            {
+                Code = $"MR-{tag}",
+                OperationalProject = project,
+                Status = MaterialRequestStatus.Submitted,
+                SiteRequesterUserId = managerUserId,
+                ResponsibleSiteUserId = managerUserId,
+                AssignedProcurementUserId = managerUserId,
+                RequiredAt = DateTime.UtcNow.AddDays(30),
+            };
+            var payment = new PaymentRequest
+            {
+                Code = $"TT-{tag}",
+                Contract = contract,
+                Status = PaymentRequestStatus.ReadyForApproval,
+            };
+            db.AddRange(request, payment, new VariationOrder
+            {
+                OperationalProject = project,
+                Contract = contract,
+                Number = 1,
+                Title = "Đổi vật liệu mái",
+                Reason = "Chủ đầu tư yêu cầu",
+                Status = VariationOrderStatus.Submitted,
+            });
+            await db.SaveChangesAsync();
+            return new OpenRecords(project.Id, contract.Id, contract.ContractNumber, request.Id, request.Code,
+                Convert.ToBase64String(request.RowVersion), payment.Code);
+        });
+
+    private async Task<HttpResponseMessage> CancelAsync(int projectId)
+    {
+        var current = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}"));
+        return await Client.PutAsJsonAsync($"/api/operational-projects/{projectId}", new
+        {
+            name = current.GetProperty("name").GetString(),
+            customerId = current.GetProperty("customerId").GetInt32(),
+            projectManagerUserId = current.GetProperty("projectManagerUserId").GetInt32(),
+            status = "Cancelled",
+            reason = "Chủ đầu tư dừng dự án",
+            rowVersion = current.GetProperty("rowVersion").GetString(),
+        });
+    }
+
+    private async Task<HttpResponseMessage> SendWithKeyAsync(string url, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return await Client.SendAsync(request);
     }
 
     private Task<int> CreateCustomerAsync(string name = "Operational project customer")

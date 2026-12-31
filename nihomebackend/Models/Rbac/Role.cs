@@ -4,9 +4,11 @@ namespace NihomeBackend.Models.Rbac;
 
 public class Role
 {
+    public const int MaxCodeLength = 50;
+
     public int Id { get; set; }
 
-    [Required, MaxLength(50)]
+    [Required, MaxLength(MaxCodeLength)]
     public string Code { get; set; } = string.Empty;
 
     [Required, MaxLength(100)]

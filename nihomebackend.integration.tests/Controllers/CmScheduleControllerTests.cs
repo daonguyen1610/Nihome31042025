@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
@@ -78,6 +79,81 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         (await WithDbAsync(db => db.CmScheduleBaselines.CountAsync(x => x.OperationalProjectId == fixture.Project))).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(true, "addedTasks")]
+    [InlineData(false, "removedTasks")]
+    public async Task InConstruction_OnlyScopeChangesNeedApprovedVo(bool initiallyMilestone, string changedTasks)
+    {
+        var (project, leaf, payload) = await FixtureAsync();
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var draft = JsonSerializer.SerializeToElement(payload).Deserialize<CmScheduleDraftRequest>(options)!;
+        var task = draft.Items.Single(x => x.TaskId == leaf);
+        var sibling = draft.Items.Single(x => x.TaskId != leaf && x.Weight > 0);
+        void SetMilestone(bool milestone)
+        {
+            task.IsMilestone = milestone;
+            task.Weight = milestone ? 0 : 60;
+            sibling.Weight = 100 - task.Weight;
+        }
+
+        SetMilestone(initiallyMilestone);
+        await Login("SUPER_ADMIN");
+        var created = await Post(project, "baselines", draft);
+        var path = $"baselines/{created.GetProperty("id").GetInt32()}";
+        var pending = await Post(project, $"{path}/submit", await SubmitToken(project, created));
+        await Login("PM");
+        await Post(project, $"{path}/decision", new { rowVersion = TokenValue(pending), approve = true });
+
+        await Login("SUPER_ADMIN");
+        var author = await User("SUPER_ADMIN");
+        var orderId = await WithDbAsync(async db =>
+        {
+            db.ConstructionPreparations.Add(new ConstructionPreparation
+            {
+                OperationalProjectId = project,
+                Status = ConstructionPreparationStatus.InConstruction,
+                CreatedByUserId = author,
+                UpdatedByUserId = author
+            });
+            var order = new VariationOrder
+            {
+                OperationalProjectId = project,
+                Contract = await db.Contracts.SingleAsync(x => x.OperationalProjectId == project),
+                Number = 1,
+                Title = "Foundation work",
+                PreparedByUserId = author,
+                Status = VariationOrderStatus.Draft
+            };
+            db.VariationOrders.Add(order);
+            await db.SaveChangesAsync();
+            return order.Id;
+        });
+
+        sibling.PlannedStart = sibling.PlannedStart.AddDays(1);
+        var moved = await Post(project, "baselines", draft);
+        moved.GetProperty("variationOrderId").ValueKind.Should().Be(JsonValueKind.Null);
+        await Post(project, $"baselines/{moved.GetProperty("id").GetInt32()}/cancel", Token(moved));
+
+        SetMilestone(!initiallyMilestone);
+        using var missing = await Send(project, "baselines", draft);
+        missing.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = await ReadJsonAsync(missing);
+        error.GetProperty("code").GetString().Should().Be("CM_SCHEDULE_variationOrderRequired");
+        error.GetProperty("values").GetProperty(changedTasks)[0].GetString().Should().Contain("Thi công móng 1.2");
+
+        draft.VariationOrderId = orderId;
+        await Error(project, "baselines", draft, "variationOrderInvalid");
+        await WithDbAsync(async db =>
+        {
+            var order = await db.VariationOrders.SingleAsync(x => x.Id == orderId);
+            order.Status = VariationOrderStatus.Approved;
+            order.ApprovedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        var saved = await Post(project, "baselines", draft);
+        saved.GetProperty("variationOrderId").GetInt32().Should().Be(orderId);
+    }
+
     [Fact]
     public async Task Draft_NestsTasksByWbs_WhateverTheirSourceDossier()
     {
@@ -122,8 +198,13 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         var id = created.GetProperty("id").GetInt32();
 
         await Login("DEPT_HEAD:CONSTRUCTION");
+        var preview = await ReadJsonAsync(await Client.GetAsync(Root(fixture.Project) + $"/baselines/{id}/email-preview"));
+        preview.GetProperty("emails")[0].GetProperty("ccEmails")[0].GetString()
+            .Should().Be(TestDataSeeder.BusinessRoleEmail("DEPT_HEAD:CONSTRUCTION"), "the request copies its sender, not the author");
         var pending = await Post(fixture.Project, $"baselines/{id}/submit", await SubmitToken(fixture.Project, created));
         pending.GetProperty("status").GetString().Should().Be("PendingApproval");
+        (await WithDbAsync(db => db.CmScheduleBaselines.Where(x => x.Id == id).Select(x => x.SubmittedByUserId).SingleAsync()))
+            .Should().Be(await User("DEPT_HEAD:CONSTRUCTION"), "the sender is stored so they never review their own send");
         var cancelled = await Post(fixture.Project, $"baselines/{id}/cancel", Token(pending));
         cancelled.GetProperty("status").GetString().Should().Be("Cancelled");
     }
@@ -213,7 +294,14 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         await ReportAllLeaves(fixture.Project);
         var workspace = await ReadJsonAsync(await Client.GetAsync(Root(fixture.Project)));
         var input = workspace.GetProperty("actualInputs").EnumerateArray().Single(x => x.GetProperty("taskId").GetInt32() == fixture.Leaf);
-        var body = new { expectedUpdatedAt = input.GetProperty("updatedAt").GetString(), progressPercent = 100 };
+        var today = workspace.GetProperty("asOfDate").Deserialize<DateOnly>();
+        var body = new
+        {
+            expectedUpdatedAt = input.GetProperty("updatedAt").GetString(),
+            progressPercent = 100,
+            actualStart = today.AddDays(-4),
+            actualEnd = today.AddDays(-1),
+        };
         await Login("PM");
         await Error(fixture.Project, $"tasks/{fixture.Leaf}/actual", body, "siteManagerRequired");
         await Login("SITE_COMMANDER");
@@ -222,12 +310,19 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
             using var invalid = await Send(fixture.Project, $"tasks/{fixture.Leaf}/actual", new { expectedUpdatedAt = body.expectedUpdatedAt, progressPercent = progress });
             invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
+        await Error(fixture.Project, $"tasks/{fixture.Leaf}/actual",
+            new { body.expectedUpdatedAt, body.progressPercent, body.actualStart, actualEnd = today.AddDays(1) }, "actualDateInvalid");
         var updated = await Post(fixture.Project, $"tasks/{fixture.Leaf}/actual", body);
         updated.GetProperty("snapshots")[0].GetProperty("actualPercent").GetDecimal().Should().Be(60m);
         using var stale = await Send(fixture.Project, $"tasks/{fixture.Leaf}/actual", new { body.expectedUpdatedAt, progressPercent = 50 });
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await WithDbAsync(db => db.ConstructionTasks.SingleAsync(x => x.Id == fixture.Leaf))).ProgressPercent.Should().Be(100);
+        var completed = await WithDbAsync(db => db.ConstructionTasks.SingleAsync(x => x.Id == fixture.Leaf));
+        completed.ProgressPercent.Should().Be(100);
+        completed.ActualStart.Should().Be(body.actualStart);
+        completed.ActualEnd.Should().Be(body.actualEnd);
         var current = updated.GetProperty("actualInputs").EnumerateArray().Single(x => x.GetProperty("taskId").GetInt32() == fixture.Leaf);
+        current.GetProperty("actualStart").Deserialize<DateOnly>().Should().Be(body.actualStart);
+        current.GetProperty("actualEnd").Deserialize<DateOnly>().Should().Be(body.actualEnd);
         var corrected = await Post(fixture.Project, $"tasks/{fixture.Leaf}/actual", new { expectedUpdatedAt = current.GetProperty("updatedAt").GetString(), progressPercent = 50 });
         corrected.GetProperty("snapshots")[0].GetProperty("actualPercent").GetDecimal().Should().Be(30m);
         var task = await WithDbAsync(db => db.ConstructionTasks.SingleAsync(x => x.Id == fixture.Leaf));

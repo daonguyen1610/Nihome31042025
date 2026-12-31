@@ -292,7 +292,7 @@ public sealed partial class ProjectDriveSyncProcessor
         };
         media.SyncError = document.SyncError;
         media.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        using (db.AllowArchivedChanges()) await db.SaveChangesAsync(ct);
         await RecalculateSurveyAggregateAsync(media, ct);
     }
 

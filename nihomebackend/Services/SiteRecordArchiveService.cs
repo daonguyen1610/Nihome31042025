@@ -39,57 +39,38 @@ internal sealed class SiteRecordArchiveService(
         where T : class, ISiteArchivableRecord =>
         MoveAsync<T>(projectId, id, userId, null, ct);
 
-    private async Task<bool> MoveAsync<T>(int? projectId, int id, int userId, string? reason, CancellationToken ct)
+    private Task<bool> MoveAsync<T>(int? projectId, int id, int userId, string? reason, CancellationToken ct)
         where T : class, ISiteArchivableRecord
     {
-        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
         var policy = PolicyFor(typeof(T));
-        if (projectId is int lockedProjectId) await policy.LockAsync(lockedProjectId, ct);
+        return RecordArchiving.MoveAsync(db, permissions, async () =>
+            {
+                if (projectId is int lockedProjectId) await policy.LockAsync(lockedProjectId, ct);
+                return await LoadAsync<T>(projectId, id, ct);
+            }, new SiteRules<T>(db, policy), userId, reason,
+            (row, before, after) => Log(row, reason is null ? "restore" : "archive", before, after), ct);
+    }
 
-        var row = await LoadAsync<T>(projectId, id, ct);
-        if (row is null) return false;
-        try
+    private sealed class SiteRules<T>(AppDbContext db, ISiteArchivePolicy policy)
+        : RecordArchiving.IArchiveRules<T> where T : class, ISiteArchivableRecord
+    {
+        public string? ApprovalPermission(T row) => policy.ApprovalPermission(row);
+        public string StatusOf(T row) => policy.Identity(row).Status;
+
+        public Task EnsureMovableAsync(T row, CancellationToken ct) => policy.IsGateEvidence(row)
+            ? RecordArchiving.EnsureNotGateEvidenceAsync(db, row.OperationalProjectId, ct)
+            : Task.CompletedTask;
+
+        public async Task EnsureArchivableAsync(T row, int userId, CancellationToken ct)
         {
-            if (reason is null) RecordArchiving.EnsureRestorable(row.ArchivedAt, row.RestoreUntil);
-            else RecordArchiving.EnsureNotYetArchived(row.ArchivedAt);
-
-            var approval = policy.ApprovalPermission(row);
-            if (approval is not null)
-                RecordArchiving.EnsureApprover(true, await permissions.HasAsync(userId, approval, ct));
-
-            if (policy.IsGateEvidence(row))
-                await RecordArchiving.EnsureNotGateEvidenceAsync(db, row.OperationalProjectId, ct);
-
-            var before = Snapshot(row, userId);
-            if (reason is not null)
-            {
-                var blockers = await policy.ArchiveBlockersAsync(row, ct);
-                if (blockers.Count != 0)
-                    throw RecordArchiving.SiteBlocked(blockers);
-                var window = await RecordArchiving.WindowAsync(db, ct);
-                row.ArchivedAt = window.ArchivedAt;
-                row.RestoreUntil = window.RestoreUntil;
-                row.ArchivedByUserId = userId;
-                row.ArchiveReason = reason;
-            }
-            else
-            {
-                await RecordArchiving.EnsureScheduleItemPublishedAsync(db, row, ct);
-                await policy.EnsureRestorableAsync(row, ct);
-                row.ArchivedAt = null;
-                row.RestoreUntil = null;
-                row.ArchivedByUserId = null;
-                row.ArchiveReason = null;
-            }
-
-            await db.SaveChangesAsync(ct);
-            if (tx is not null) await tx.CommitAsync(ct);
-            Log(row, reason is null ? "restore" : "archive", before, Snapshot(row, userId));
-            return true;
+            var blockers = await policy.ArchiveBlockersAsync(row, ct);
+            if (blockers.Count != 0) throw RecordArchiving.SiteBlocked(blockers);
         }
-        finally
+
+        public async Task EnsureRestorableAsync(T row, CancellationToken ct)
         {
-            db.Entry(row).State = EntityState.Detached;
+            await RecordArchiving.EnsureScheduleItemPublishedAsync(db, row, ct);
+            await policy.EnsureRestorableAsync(row, ct);
         }
     }
 
@@ -196,7 +177,7 @@ internal sealed class SiteRecordArchiveService(
         db.EntityTranslations.Where(x => x.EntityType == row.GetType().Name && x.EntityId == row.Id);
 
     private object Snapshot(ISiteArchivableRecord row, int userId) =>
-        new { PolicyFor(row).Identity(row).Status, row.ArchivedAt, row.ArchivedByUserId, row.ArchiveReason, row.RestoreUntil, UserId = userId };
+        RecordArchiving.Snapshot(row, PolicyFor(row).Identity(row).Status, userId);
 
     private void Log(ISiteArchivableRecord row, string action, object before, object? after) =>
         audit.Log(new AuditEvent

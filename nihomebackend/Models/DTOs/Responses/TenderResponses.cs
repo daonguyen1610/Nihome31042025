@@ -39,6 +39,7 @@ public class TenderChecklistItemResponse
     public string? FilePath { get; set; }
     public string? OriginalFileName { get; set; }
     public int? CapabilityDocumentId { get; set; }
+    public bool CapabilityDocumentArchived { get; set; }
     public int SortOrder { get; set; }
     public DateTime? CompletedAt { get; set; }
     public int? CompletedByUserId { get; set; }
@@ -98,6 +99,9 @@ public class TenderSubmissionItemResponse
 
 public class TenderResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     /// <summary>Set only on create: the tender-plan packages handed to each department (M-03).</summary>
     public TenderAutoPlanResponse? AutoPlan { get; set; }
     public int Id { get; set; }
@@ -106,6 +110,7 @@ public class TenderResponse
 
     public int CustomerId { get; set; }
     public string CustomerName { get; set; } = string.Empty;
+    public bool CustomerArchived { get; set; }
     public int? OperationalProjectId { get; set; }
     public string? OperationalProjectCode { get; set; }
     public string? OperationalProjectName { get; set; }
@@ -141,6 +146,7 @@ public class TenderResponse
     public int? WonOpportunityId { get; set; }
     /// <summary>Resolved name of the linked opportunity, so the FE Result tab can render "Cơ hội đã gán" without an extra lookup.</summary>
     public string? WonOpportunityName { get; set; }
+    public bool WonOpportunityArchived { get; set; }
     public string? LostReasonCode { get; set; }
     /// <summary>Localised label for <see cref="LostReasonCode"/> from master-data category <c>opportunity_lost_reason</c>.</summary>
     public string? LostReasonLabel { get; set; }
@@ -201,12 +207,16 @@ public class TenderReadinessBlockerResponse
 
 public class TenderListItemResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
 
     public int CustomerId { get; set; }
     public string CustomerName { get; set; } = string.Empty;
+    public bool CustomerArchived { get; set; }
 
     public DateTime? OpeningDate { get; set; }
     public DateTime SubmissionDeadline { get; set; }

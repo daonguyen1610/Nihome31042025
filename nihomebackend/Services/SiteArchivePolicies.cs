@@ -113,8 +113,8 @@ internal sealed class PunchItemArchivePolicy(AppDbContext db) : SiteArchivePolic
 {
     protected override (string Code, string Status) Identity(PunchItem row) => (row.PunchCode, row.Status.ToString());
 
-    protected override string? ApprovalPermission(PunchItem row) =>
-        row.ReopenCount > 0 || row.Status is PunchStatus.Fixed or PunchStatus.Verified ? "construction.punch.verify" : null;
+    // Any archived defect leaves the handover check and BB-12, so hiding one takes the verifier.
+    protected override string? ApprovalPermission(PunchItem row) => "construction.punch.verify";
 
     protected override bool IsGateEvidence(PunchItem row) => row.Status != PunchStatus.Cancelled;
 
@@ -135,12 +135,26 @@ internal sealed class HseViolationArchivePolicy(AppDbContext db) : SiteArchivePo
     protected override string? ApprovalPermission(HseViolation row) =>
         row.ReportedAt.HasValue || row.Status != HseViolationStatus.Draft ? "construction.hse.confirm" : null;
 
+    protected override async Task<List<string>> ArchiveBlockersAsync(HseViolation row, CancellationToken ct)
+    {
+        var fines = await HseFineLedger.WithHistory(db).AsNoTracking().Include(x => x.Contract)
+            .Where(x => x.HseViolationId == row.Id).ToListAsync(ct);
+        return fines.Where(HseFineLedger.Open).Select(x => x.Contract.ContractNumber).Distinct().Order().ToList();
+    }
+
     protected override async Task AddImpactAsync(HseViolation row, List<PlanItem> items, CancellationToken ct)
     {
         AddRaw(items, "construction.hseEvidenceLinks", DeletionImpactActions.Unlink,
             JsonSerializer.Deserialize<List<string>>(row.EvidenceDocumentsJson) ?? [], []);
         await AddAsync(items, "construction.hseEvents", DeletionImpactActions.Delete,
             db.HseViolationEvents.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
+        await AddAsync(items, "construction.hseDeclarations", DeletionImpactActions.Delete,
+            db.HseIncidentDeclarations.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
+        await AddAsync(items, "construction.hseFines", DeletionImpactActions.Block,
+            db.HseFines.Where(x => x.HseViolationId == row.Id), x => x.Id, x => x.Contract.ContractNumber, ct);
+        // Photos are the record of what was found and fixed, so a violation that has any is kept.
+        await AddAsync(items, "construction.hseEvidence", DeletionImpactActions.Block,
+            db.HseViolationEvidences.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
     }
 }
 
@@ -223,18 +237,25 @@ internal sealed class QsBatchArchivePolicy(AppDbContext db, IConstructionOperati
     protected override (string Code, string Status) Identity(ConstructionQsBatch row) => (row.Code, row.Status.ToString());
 
     protected override string? ApprovalPermission(ConstructionQsBatch row) =>
+        // A batch the PM approved needs the PM's right; old-flow approvals ended at the CM check.
+        row.Status == ConstructionReviewStatus.CmApproved && row.ApprovalStepsJson is not null ? "construction.qs.approve" :
         RecordArchiving.ReservesQsBoq(row.Status) ? "construction.qs.cm-review" : null;
 
     protected override bool IsGateEvidence(ConstructionQsBatch row) => row.Status == ConstructionReviewStatus.CmApproved;
 
-    protected override async Task<List<string>> ArchiveBlockersAsync(ConstructionQsBatch row, CancellationToken ct) =>
-    [
-        // A rejected payment counts: it can only be revised, and that needs its batch.
-        .. await Payments(row).Where(x => x.Status != PaymentRequestStatus.Cancelled &&
-            x.Status != PaymentRequestStatus.Reversed)
-            .Select(x => x.Code).ToListAsync(ct),
-        .. await LineageAsync(row, purging: false, ct),
-    ];
+    protected override async Task<List<string>> ArchiveBlockersAsync(ConstructionQsBatch row, CancellationToken ct)
+    {
+        // The owner already holds this batch, so it stays on the books.
+        if (ConstructionOperationsService.QsDispatched(row)) throw RecordArchiving.QsBatchDispatched(row.Code);
+        return
+        [
+            // A rejected payment counts: it can only be revised, and that needs its batch.
+            .. await Payments(row).Where(x => x.Status != PaymentRequestStatus.Cancelled &&
+                x.Status != PaymentRequestStatus.Reversed)
+                .Select(x => x.Code).ToListAsync(ct),
+            .. await LineageAsync(row, purging: false, ct),
+        ];
+    }
 
     protected override Task EnsureRestorableAsync(ConstructionQsBatch row, CancellationToken ct) =>
         operations.EnsureQsRestorableAsync(row, ct);

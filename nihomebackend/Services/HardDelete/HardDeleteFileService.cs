@@ -29,6 +29,7 @@ public interface IHardDeleteFileService
     string ValidateManagedPath(string managedPath);
     Task<HardDeleteQuarantineResult> QuarantineAsync(
         Guid operationId, string managedPath, CancellationToken ct = default);
+    string? FindQuarantine(Guid operationId, string managedPath);
     Task RestoreAsync(string managedPath, string? quarantinePath, CancellationToken ct = default);
     Task PurgeAsync(string? quarantinePath, CancellationToken ct = default);
 }
@@ -74,11 +75,8 @@ public sealed class HardDeleteFileService(
         ct.ThrowIfCancellationRequested();
         var normalized = ValidateManagedPath(managedPath);
         var source = ResolveUnderWebRoot(normalized);
-        var quarantineDirectory = ResolveUnderWebRoot($"{QuarantinePrefix}/{operationId:N}");
-        var pathHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))[..24].ToLowerInvariant();
-        var quarantineName = $"{pathHash}_{Path.GetFileName(source)}";
-        var quarantineFullPath = Path.Combine(quarantineDirectory, quarantineName);
-        var quarantinePath = $"{QuarantinePrefix}/{operationId:N}/{quarantineName}";
+        var quarantinePath = QuarantinePath(operationId, normalized);
+        var quarantineFullPath = ResolveQuarantinePath(quarantinePath);
         if (File.Exists(quarantineFullPath))
         {
             if (File.Exists(source))
@@ -88,9 +86,21 @@ public sealed class HardDeleteFileService(
         if (!File.Exists(source))
             return Task.FromResult(new HardDeleteQuarantineResult(normalized, null, true));
 
-        Directory.CreateDirectory(quarantineDirectory);
+        Directory.CreateDirectory(Path.GetDirectoryName(quarantineFullPath)!);
         File.Move(source, quarantineFullPath);
         return Task.FromResult(new HardDeleteQuarantineResult(normalized, quarantinePath, false));
+    }
+
+    public string? FindQuarantine(Guid operationId, string managedPath)
+    {
+        var path = QuarantinePath(operationId, ValidateManagedPath(managedPath));
+        return File.Exists(ResolveQuarantinePath(path)) ? path : null;
+    }
+
+    private static string QuarantinePath(Guid operationId, string normalized)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))[..24].ToLowerInvariant();
+        return $"{QuarantinePrefix}/{operationId:N}/{hash}_{Path.GetFileName(normalized)}";
     }
 
     public Task RestoreAsync(string managedPath, string? quarantinePath, CancellationToken ct = default)
@@ -120,7 +130,7 @@ public sealed class HardDeleteFileService(
     private string ResolveQuarantinePath(string quarantinePath)
     {
         if (!quarantinePath.StartsWith(QuarantinePrefix + "/", StringComparison.Ordinal) ||
-            quarantinePath.Contains("..", StringComparison.Ordinal) || quarantinePath.Contains('\\'))
+            quarantinePath.Split('/').Any(segment => segment is "." or "..") || quarantinePath.Contains('\\'))
         {
             throw InvalidPath();
         }

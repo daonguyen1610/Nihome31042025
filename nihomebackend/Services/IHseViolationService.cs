@@ -11,7 +11,10 @@ public interface IHseViolationService
     Task<HseViolationResponse> CreateAsync(int projectId, CreateHseViolationRequest request, int callerUserId, CancellationToken ct = default);
     Task<HseViolationResponse?> UpdateAsync(int projectId, int id, UpdateHseViolationRequest request, int callerUserId, CancellationToken ct = default);
     Task<HseViolationResponse?> TransitionAsync(int projectId, int id, HseViolationStatus next, TransitionHseViolationRequest request, int callerUserId, CancellationToken ct = default);
+    Task<HseViolationResponse?> ReopenAsync(int projectId, int id, TransitionHseViolationRequest request, int callerUserId, CancellationToken ct = default);
     Task<HseViolationResponse?> CorrectAsync(int projectId, int id, CorrectHseViolationRequest request, int callerUserId, CancellationToken ct = default);
+    Task<HseViolationResponse?> ResendAlertAsync(int projectId, int id, CancellationToken ct = default);
+    Task<HseViolationResponse?> RecordDeclarationAsync(int projectId, int id, RecordHseDeclarationRequest request, int callerUserId, CancellationToken ct = default);
 }
 
 public sealed class HseViolationOperationException(string message, string? code = null) : Exception(message)

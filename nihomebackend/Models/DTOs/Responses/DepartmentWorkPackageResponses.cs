@@ -26,6 +26,8 @@ public sealed class DepartmentWorkPackageResponse
     public int? SourceQuoteId { get; set; }
     public string? SourceQuoteCode { get; set; }
     public int? SourceQuoteVersion { get; set; }
+    public bool SourceQuoteArchived { get; set; }
+    public bool SourceTenderArchived { get; set; }
     public int? SourceTenderId { get; set; }
     public string? SourceTenderCode { get; set; }
     public int DepartmentRoleGroupId { get; set; }

@@ -36,6 +36,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import CmSchedulePolicy from "./settings/CmSchedulePolicy";
 import VariationOrderLimit from "./settings/VariationOrderLimit";
 import ProcurementApprovalLimit from "./settings/ProcurementApprovalLimit";
+import RfqMinimumQuotes from "./settings/RfqMinimumQuotes";
 import ContractBoqCeilingMode from "./settings/ContractBoqCeilingMode";
 import PaymentDemandSettings from "./settings/PaymentDemandSettings";
 import QuoteMarginThreshold from "./settings/QuoteMarginThreshold";
@@ -75,6 +76,7 @@ type SectionKey =
   | "work-task-overdue"
   | "variation-order-limit"
   | "procurement-limit"
+  | "rfq-minimum-quotes"
   | "contract-boq-ceiling"
   | "payment-demands"
   | "quote-margin-threshold"
@@ -117,6 +119,7 @@ const sectionTab: Record<SectionKey, Tab> = {
   "company-email-domain": "general",
   "variation-order-limit": "limits",
   "procurement-limit": "limits",
+  "rfq-minimum-quotes": "limits",
   "contract-boq-ceiling": "limits",
   "payment-demands": "limits",
   "quote-margin-threshold": "limits",
@@ -984,6 +987,7 @@ const SettingsCenter = () => {
           <div className="min-w-0 rounded-lg border bg-card">
             <VariationOrderLimit />
             <ProcurementApprovalLimit />
+            <RfqMinimumQuotes />
             <ContractBoqCeilingMode />
             <PaymentDemandSettings />
             <QuoteMarginThreshold />

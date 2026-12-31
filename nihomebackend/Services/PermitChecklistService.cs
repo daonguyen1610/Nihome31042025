@@ -64,9 +64,10 @@ public class PermitChecklistService(
             if (codes.Count > 0) q = q.Where(x => codes.Contains(x.PermitTypeCode));
         }
 
-        var now = DateTime.UtcNow;
-        var dueSoonCutoff = now.AddDays(DueSoonDays);
-        var expiringSoonCutoff = now.AddDays(ExpiringSoonDays);
+        // Permit dates are calendar days, so today's whole day in the company zone counts.
+        var now = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+        var dueSoonCutoff = now.AddDays(DueSoonDays + 1).AddTicks(-1);
+        var expiringSoonCutoff = now.AddDays(ExpiringSoonDays + 1).AddTicks(-1);
 
         if (p.Overdue == true)
         {
@@ -156,7 +157,7 @@ public class PermitChecklistService(
             .Where(m => m.Category == PermitTypeCategory && m.Code == entity.PermitTypeCode)
             .Select(m => m.Name)
             .FirstOrDefaultAsync(ct);
-        var now = DateTime.UtcNow;
+        var now = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         var exemption = await OpenExemptions().AsNoTracking().Where(x => x.PermitChecklistItemId == id)
             .Select(x => (PermitExemptionStatus?)x.Status).SingleOrDefaultAsync(ct);
         return Map(entity,
@@ -164,8 +165,8 @@ public class PermitChecklistService(
                 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [entity.PermitTypeCode] = label },
             now,
-            now.AddDays(DueSoonDays),
-            now.AddDays(ExpiringSoonDays),
+            now.AddDays(DueSoonDays + 1).AddTicks(-1),
+            now.AddDays(ExpiringSoonDays + 1).AddTicks(-1),
             await ReturnsQuery().CountAsync(h => h.PermitChecklistItemId == id, ct), exemption?.ToString(),
             (await PermitRemovalService.RemovableIdsAsync(db, [entity], ct)).Contains(id));
     }
@@ -334,11 +335,12 @@ public class PermitChecklistService(
                 exemption.RevokedAt = entity.UpdatedAt;
                 exemption.RevokedByUserId = callerUserId;
                 PermitExemptionService.AddHistory(db, entity, exemption, "ExemptionSuperseded", callerUserId);
-                // A concurrent start must recheck the gate, as after a revoke.
+                // A concurrent start must recheck the gate, as after a revoke. After the start, touching the version
+                // would only turn a pending preparation change stale (FR-004a).
                 var preparation = await db.ConstructionPreparations
                     .Where(x => x.OperationalProjectId == entity.OperationalProjectId)
                     .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
-                if (preparation is not null)
+                if (preparation is not null && preparation.Status != ConstructionPreparationStatus.InConstruction)
                 {
                     preparation.UpdatedAt = entity.UpdatedAt;
                     preparation.UpdatedByUserId = callerUserId;
@@ -478,7 +480,7 @@ public class PermitChecklistService(
     private static PermitStatus[] NextStatuses(PermitStatus from) => from switch
     {
         PermitStatus.NotStarted => [PermitStatus.Preparing],
-        PermitStatus.Preparing => [PermitStatus.Submitted, PermitStatus.Rejected],
+        PermitStatus.Preparing => [PermitStatus.Submitted],
         PermitStatus.Submitted =>
             [PermitStatus.UnderReview, PermitStatus.NeedMoreDocs, PermitStatus.Issued, PermitStatus.Rejected],
         PermitStatus.UnderReview => [PermitStatus.NeedMoreDocs, PermitStatus.Issued, PermitStatus.Rejected],
@@ -500,9 +502,11 @@ public class PermitChecklistService(
             throw new PermitChecklistOperationException("Ngày cấp giấy phép không được trước ngày nộp hồ sơ.");
         if (entity.IssuedAt.HasValue && entity.ExpiresAt.HasValue && entity.ExpiresAt < entity.IssuedAt)
             throw new PermitChecklistOperationException("Ngày hết hạn không được trước ngày cấp giấy phép.");
-        if ((entity.Status is PermitStatus.Submitted or PermitStatus.UnderReview or PermitStatus.NeedMoreDocs) &&
+        // Rejected is the authority's answer, so there has to be something it answered (004 FR-015).
+        if ((entity.Status is PermitStatus.Submitted or PermitStatus.UnderReview or PermitStatus.NeedMoreDocs
+                or PermitStatus.Rejected) &&
             (!entity.SubmittedAt.HasValue || string.IsNullOrWhiteSpace(entity.SubmittedFilePath)))
-            throw new PermitChecklistOperationException("Trạng thái đã nộp/thẩm định yêu cầu ngày nộp và hồ sơ đã nộp.");
+            throw new PermitChecklistOperationException("Trạng thái đã nộp, thẩm định, bổ sung hoặc bị từ chối yêu cầu ngày nộp và hồ sơ đã nộp.");
         if (entity.Status == PermitStatus.Issued &&
             (!entity.IssuedAt.HasValue || string.IsNullOrWhiteSpace(entity.IssuedFilePath)))
             throw new PermitChecklistOperationException("Trạng thái Đã cấp yêu cầu ngày cấp và tệp giấy phép được cấp.");

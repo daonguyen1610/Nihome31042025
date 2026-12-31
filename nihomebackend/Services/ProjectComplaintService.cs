@@ -74,7 +74,7 @@ public sealed class ProjectComplaintService(
             ? await db.OperationalProjects.AsNoTracking()
                 .Where(x => x.Status != OperationalProjectStatus.Cancelled)
                 .OrderBy(x => x.Code)
-                .Select(x => new ComplaintProjectOption(x.Id, x.Code, x.Name, x.Customer.Name)).ToListAsync(ct)
+                .Select(x => new ComplaintProjectOption(x.Id, x.Code, x.Name, x.Customer.Name, x.Customer.ArchivedAt != null)).ToListAsync(ct)
             : [];
         var handlers = await permissions.HasAsync(userId, AssignPermission, ct) ? await HandlersAsync(ct) : [];
         return new(projects, handlers);
@@ -101,6 +101,7 @@ public sealed class ProjectComplaintService(
             Kind = kind,
             Content = content,
             ReceivedOn = request.ReceivedOn,
+            LateEntryDays = today.DayNumber - request.ReceivedOn.DayNumber,
             CreatedByUserId = userId,
             DueOn = await DeadlineAsync(kind, request.ReceivedOn, ct),
         };
@@ -529,7 +530,7 @@ public sealed class ProjectComplaintService(
         var standsIn = isDelegate && x.CreatedByUserId != viewer.UserId;
         return new(
         x.Id, x.OperationalProjectId, $"{x.OperationalProject.Code}/{Code(x.Number)}", x.OperationalProject.Code,
-        x.OperationalProject.Name, x.OperationalProject.Customer.Name, x.Kind.ToString(), x.Content, x.ReceivedOn,
+        x.OperationalProject.Name, x.OperationalProject.Customer.Name, x.Kind.ToString(), x.Content, x.ReceivedOn, x.LateEntryDays ?? 0,
         x.Status.ToString(), x.CreatedByUserId, Name(x.CreatedBy), x.AssigneeUserId, x.Assignee is null ? null : Name(x.Assignee),
         x.ResolutionMode?.ToString(), x.ResolutionNote, x.CustomerConfirmationNote, x.CustomerConfirmedOn, x.IsJustified,
         Utc(x.ClosedAt), Utc(x.CreatedAt)!.Value, CrmConcurrency.Encode(x.RowVersion),
@@ -547,7 +548,8 @@ public sealed class ProjectComplaintService(
         x.DueOn,
         x.Status != ComplaintStatus.Closed && x.DueOn < viewer.Today,
         standsIn && x.Assignee is not null ? Name(x.Assignee) : null,
-        isDelegate && !standsIn && x.Assignee is not null ? Name(x.Assignee) : null);
+        isDelegate && !standsIn && x.Assignee is not null ? Name(x.Assignee) : null,
+        x.OperationalProject.Customer.ArchivedAt != null);
     }
 
     public static string Code(int number) => $"KN-{number:00}";

@@ -30,6 +30,7 @@ import {
   formatNumber,
   numberFormatter,
   toDateTimeLocalValue,
+  todayIsoDate,
 } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -86,16 +87,18 @@ export function RfqDraftForm({
   detail: RfqDetail | null;
   references: RfqReferences;
   busy: boolean;
-  /** Tender the page was opened for; preselected on a new RFQ (M-03). */
+  /** Tender scope for a new RFQ (M-03). */
   defaultTenderId?: number;
   onSave: (draft: RfqDraft) => void;
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(detail?.header.title ?? "");
   const [revisionId, setRevisionId] = useState(detail?.header.sourceBoqRevisionId ?? 0);
-  const [tenderId, setTenderId] = useState(
-    detail ? (detail.header.sourceTenderId ?? 0) : defaultTenderId,
-  );
+  const scopedTenderId = detail ? 0 : defaultTenderId;
+  const [selectedTenderId, setTenderId] = useState(detail?.header.sourceTenderId ?? 0);
+  const tenderId = scopedTenderId || selectedTenderId;
+  const tenderUnavailable =
+    scopedTenderId > 0 && !references.tenders?.some((x) => x.id === scopedTenderId);
   // The linked tender stays selectable even after it left preparation.
   const tenderOptions = [
     ...(references.tenders ?? []),
@@ -135,8 +138,7 @@ export function RfqDraftForm({
   const activeCount = vendors.length - selectedStopped;
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
-    if (selectedStopped) return;
+    if (busy || tenderUnavailable || selectedStopped) return;
     const lines = Object.entries(quantities)
       .filter(([, value]) => value !== "")
       .map(([id, quantity]) => ({ projectBoqLineId: Number(id), quantity: Number(quantity) }));
@@ -194,7 +196,11 @@ export function RfqDraftForm({
   }
   return (
     <form onSubmit={submit} className="space-y-5">
-      <fieldset disabled={busy} className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
+      {tenderUnavailable && <AdminFieldError message={t("rfq.tender.unavailable")} />}
+      <fieldset
+        disabled={busy || tenderUnavailable}
+        className="min-w-0 space-y-5 [overflow-wrap:anywhere]"
+      >
         <RfqField label={t("rfq.field.title")} required>
           <Input
             required
@@ -229,6 +235,7 @@ export function RfqDraftForm({
             <select
               className={rfqSelectClass}
               value={tenderId || ""}
+              disabled={scopedTenderId > 0}
               onChange={(e) => {
                 const next = Number(e.target.value);
                 setTenderId(next);
@@ -457,8 +464,8 @@ export function RfqBidForm({
       return;
     }
     if (
-      new Date(validUntil).getTime() < new Date(detail.header.dueAt).getTime() ||
-      new Date(validUntil).getTime() <= Date.now()
+      validUntil < toDateTimeLocalValue(detail.header.dueAt).slice(0, 10) ||
+      validUntil < todayIsoDate()
     ) {
       setError("rfq.validation.validity");
       focusFormField("rfq-bid-validity");
@@ -480,7 +487,7 @@ export function RfqBidForm({
       vendorId,
       leadTimeDays: Number(leadTimeDays),
       paymentTerms: paymentTerms.trim(),
-      validUntil: new Date(validUntil).toISOString(),
+      validUntil: `${validUntil}T23:59:59Z`,
       note: note.trim(),
       lines,
       documentIds,
@@ -556,7 +563,7 @@ export function RfqBidForm({
             <RfqField label={t("rfq.field.validity")} formField="rfq-bid-validity" required>
               <Input
                 required
-                type="datetime-local"
+                type="date"
                 value={validUntil}
                 aria-invalid={error === "rfq.validation.validity" || undefined}
                 aria-describedby={error === "rfq.validation.validity" ? fieldErrorId : undefined}
@@ -1023,7 +1030,11 @@ export function RfqBatchAwardForm({
     ]);
     setNextKey((value) => value + 1);
   };
-  const needsFewQuotes = detail.quotedVendorCount < detail.minimumQuotedVendors;
+  const minimumQuotes = detail.minimumQuotedVendors;
+  const invitedCount = detail.header.invitedCount;
+  const needsFewQuotes = detail.quotedVendorCount < minimumQuotes;
+  const canUseInsufficientResponses = invitedCount >= minimumQuotes;
+  const insufficientResponsesHintId = useId();
   const needsOverride = rows.some((row) => {
     const selected = detail.bids
       .find((bid) => bid.id === row.bidId)
@@ -1072,6 +1083,19 @@ export function RfqBatchAwardForm({
         }
         if (
           needsFewQuotes &&
+          fewReasonType === "InsufficientResponses" &&
+          !canUseInsufficientResponses
+        ) {
+          setError(
+            t("rfq.error.fewQuotesReasonNotAllowed", {
+              count: invitedCount,
+              required: minimumQuotes,
+            }),
+          );
+          return;
+        }
+        if (
+          needsFewQuotes &&
           (!fewReasonType || fewExplanation.trim().length < 3 || fewDocumentIds.length === 0)
         ) {
           setError(t("rfq.validation.fewQuotes"));
@@ -1106,6 +1130,10 @@ export function RfqBatchAwardForm({
         });
       }}
     >
+      {detail.scoring.commercialWeight > 0 &&
+        usableBids(detail).some((bid) => bid.weightedScore === null) && (
+          <p className="text-sm text-warning-strong">{t("rfq.selection.scoreFirst")}</p>
+        )}
       {detail.lines.map((line) => (
         <section key={line.id} className="space-y-3 border-y py-4">
           <div className="flex items-center justify-between gap-3">
@@ -1287,20 +1315,34 @@ export function RfqBatchAwardForm({
           <p className="text-sm font-medium text-warning-strong">
             {t("rfq.fewQuotes.guide", {
               count: detail.quotedVendorCount,
-              required: detail.minimumQuotedVendors,
+              required: minimumQuotes,
             })}
           </p>
           <RfqField label={t("rfq.fewQuotes.type")}>
             <select
               className={rfqSelectClass}
               value={fewReasonType}
+              aria-describedby={
+                canUseInsufficientResponses ? undefined : insufficientResponsesHintId
+              }
               onChange={(event) => setFewReasonType(event.target.value as RfqFewQuotesReason | "")}
             >
               <option value="">{t("rfq.choose")}</option>
               <option value="ExclusiveSupplier">{t("rfq.fewQuotes.type.ExclusiveSupplier")}</option>
               <option value="Other">{t("rfq.fewQuotes.type.Other")}</option>
+              <option value="InsufficientResponses" disabled={!canUseInsufficientResponses}>
+                {t("rfq.fewQuotes.type.InsufficientResponses")}
+              </option>
             </select>
           </RfqField>
+          {!canUseInsufficientResponses && (
+            <p id={insufficientResponsesHintId} className="text-sm text-muted-foreground">
+              {t("rfq.fewQuotes.insufficientResponsesHint", {
+                count: invitedCount,
+                required: minimumQuotes,
+              })}
+            </p>
+          )}
           <RfqField label={t("rfq.fewQuotes.explanation")}>
             <Textarea
               minLength={3}
@@ -1333,7 +1375,7 @@ export function RfqBatchAwardForm({
       <AdminFormFooter sticky>
         <AdminFieldError message={error} />
         <Button type="submit" disabled={busy || detail.tenderBoq}>
-          {t("rfq.award")}
+          {t("rfq.selection.pickApprovers")}
         </Button>
       </AdminFormFooter>
     </form>

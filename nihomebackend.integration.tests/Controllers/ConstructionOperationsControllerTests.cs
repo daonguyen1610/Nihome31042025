@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
 using NihomeBackend.Data;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
@@ -112,12 +113,12 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
-    /// <summary>Puts the need date behind now, whatever hour the test runs at.</summary>
+    /// <summary>Puts the need date on the previous company day, whatever hour the test runs at.</summary>
     private Task<int> AgeNeedDateAsync(System.Text.Json.JsonElement row) => WithDbAsync(async db =>
     {
         var id = row.GetProperty("id").GetInt32();
         var request = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == id);
-        request.NeedByDate = DateTime.UtcNow.Date;
+        request.NeedByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(-1);
         return await db.SaveChangesAsync();
     });
 
@@ -151,7 +152,10 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var approvers = new[] { commander, fixture.PmUserId };
         if (days == 0)
         {
-            // Dated today, a need date counts until midnight UTC: age the draft past it.
+            // Dated today, the request can still be sent whatever the hour.
+            using (var preview = await Client.GetAsync($"{item}/boq-excess"))
+                preview.StatusCode.Should().Be(HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
+            // A need date counts until the company day ends: age the draft past it.
             await AgeNeedDateAsync(row);
             // Every step of sending says so, and the draft stays as it was.
             foreach (var step in new[] { "boq-excess", "approval-candidates" })
@@ -189,10 +193,20 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             new { rowVersion = row.GetProperty("rowVersion").GetString(), approverUserIds = approvers, reason = "Urgent pour" });
         submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
         var submitted = await ReadJsonAsync(submission);
+        // The check can come a day later: the date passing by then does not refuse the approval.
+        var checkVersion = await WithDbAsync(async db =>
+        {
+            var held = await db.ConstructionResourceRequests.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId);
+            held.NeedByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(-1);
+            await db.SaveChangesAsync();
+            return Convert.ToBase64String(held.RowVersion);
+        });
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
         using var checkedRequest = await SendAsync(HttpMethod.Post, $"{item}/site-check",
-            new { approved = true, rowVersion = submitted.GetProperty("rowVersion").GetString() });
+            new { approved = true, rowVersion = checkVersion });
         checkedRequest.StatusCode.Should().Be(HttpStatusCode.OK, $"days={days}: {await checkedRequest.Content.ReadAsStringAsync()}");
+        (await WithDbAsync(db => db.MaterialRequests.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)))
+            .Should().Be(1);
     }
 
     [Theory]
@@ -371,11 +385,37 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var submitted = await ReadJsonAsync(submission);
         submitted.GetProperty("status").GetString().Should().Be("PendingResourceSiteCheck");
         submitted.GetProperty("submittedAmount").GetDecimal().Should().Be(2_000_000m);
-        var siteDecision = new { approved = true, rowVersion = submitted.GetProperty("rowVersion").GetString() };
+        // Sent before the unit rule: the request and its BOQ line have no unit, and approval still goes on (FR-054b).
+        var sent = await WithDbAsync(async db =>
+        {
+            (await db.ProjectBoqLines.SingleAsync(x => x.Id == lineId)).Unit = "";
+            var request = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == createdId);
+            request.Unit = "";
+            await db.SaveChangesAsync();
+            return request;
+        });
+        var siteDecision = new { approved = true, rowVersion = CrmConcurrency.Encode(sent.RowVersion) };
         using (var denied = await SendAsync(HttpMethod.Post, $"{requestPath}/site-check", siteDecision))
             denied.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
+        if (type == "Material")
+        {
+            Task SetProjectStatusAsync(OperationalProjectStatus status) => WithDbAsync(async db =>
+            {
+                var project = await db.OperationalProjects.SingleAsync(x => x.Id == fixture.ProjectId);
+                project.Status = status;
+                await db.SaveChangesAsync();
+            });
+            await SetProjectStatusAsync(OperationalProjectStatus.Cancelled);
+            using var blocked = await SendAsync(HttpMethod.Post, $"{requestPath}/site-check", siteDecision);
+            blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(blocked)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_RECORD_ACTION");
+            (await WithDbAsync(db => db.MaterialRequests.AnyAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().BeFalse();
+            (await WithDbAsync(db => db.ConstructionResourceRequests.Where(x => x.Id == createdId)
+                .Select(x => x.Status).SingleAsync())).Should().Be(ConstructionReviewStatus.PendingResourceSiteCheck);
+            await SetProjectStatusAsync(OperationalProjectStatus.Active);
+        }
         var siteKey = Guid.NewGuid().ToString("N");
         using var siteResult = await SendAsync(HttpMethod.Post, $"{requestPath}/site-check", siteDecision, siteKey);
         siteResult.StatusCode.Should().Be(HttpStatusCode.OK, await siteResult.Content.ReadAsStringAsync());
@@ -915,7 +955,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             (await refused.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_BOQ_EXCEEDED");
         }
 
-        // Dated today: the site check could not create the MR, so nothing is split or reserved.
+        // Its day has passed: the site check could not create the MR, so nothing is split or reserved.
         var today = await CreateAsync("Material", DateTime.UtcNow.AddHours(7).Date);
         await AgeNeedDateAsync(today);
         using (var sameDay = await SendAsync(HttpMethod.Post, $"{path}/{today.GetProperty("id").GetInt32()}/submit",
@@ -977,7 +1017,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var lateVersion = await WithDbAsync(async db =>
         {
             var held = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == waiting.Id);
-            held.NeedByDate = DateTime.UtcNow.Date;
+            held.NeedByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(-1);
             await db.SaveChangesAsync();
             return Convert.ToBase64String(held.RowVersion);
         });
@@ -986,6 +1026,221 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         late.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(late)).GetProperty("message").GetString().Should().Contain("Ngày cần");
     }
+
+    [Theory]
+    [InlineData("Material", null, "BGD")]
+    [InlineData("Equipment", null, "BGD")]
+    [InlineData("Labour", null, "BGD")]
+    [InlineData("Material", 2_000_000, "PM")]
+    [InlineData("Equipment", 1_999_999, "BGD")]
+    [InlineData("Labour", 2_000_000, "PM")]
+    public async Task ResourceSpend_GoesToBgdWhileLimitAIsBlankOrBelowTheValue(string type, int? limit, string approver)
+    {
+        var proposal = await ProposalAsync(type);
+        await SetLimitAsync(limit);
+        var other = approver == "PM" ? "BGD" : "PM";
+        var (approverId, otherId) = await WithDbAsync(async db =>
+            (await PendingApprovalFixture.UserIdAsync(db, approver), await PendingApprovalFixture.UserIdAsync(db, other)));
+        using (var refused = await SubmitProposalAsync(proposal.Item, proposal.RowVersion, proposal.Commander, otherId))
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_CANDIDATE_REQUIRED");
+        using var submission = await SubmitProposalAsync(proposal.Item, proposal.RowVersion, proposal.Commander, approverId);
+        submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
+        (await StoredAsync(proposal.Id)).RequiresBoardApproval.Should().Be(approver == "BGD");
+
+        using var checkedAtSite = await SiteCheckAsync(proposal.Item, await ReadJsonAsync(submission));
+        checkedAtSite.StatusCode.Should().Be(HttpStatusCode.OK, await checkedAtSite.Content.ReadAsStringAsync());
+        var reviewed = await ReadJsonAsync(checkedAtSite);
+
+        var material = type == "Material";
+        var recordId = material ? reviewed.GetProperty("handoffEntityId").GetInt32() : proposal.Id;
+        var decision = material
+            ? $"/api/operational-projects/{proposal.ProjectId}/procurement/material-requests/{recordId}/decision"
+            : $"{proposal.Item}/decision";
+        var version = material
+            ? CrmConcurrency.Encode(await WithDbAsync(db => db.MaterialRequests.AsNoTracking()
+                .Where(x => x.Id == recordId).Select(x => x.RowVersion).SingleAsync()))
+            : reviewed.GetProperty("rowVersion").GetString();
+        await LoginAsRoleAsync(other);
+        using (var refused = await SendAsync(HttpMethod.Post, decision, new { approved = true, rowVersion = version }))
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_WRONG_DECIDER");
+        await LoginAsRoleAsync(approver);
+        (await WaitingForMeAsync(material ? PendingApprovalSources.MaterialRequest : PendingApprovalSources.ResourceRequestApproval))
+            .Should().Contain(recordId);
+        using var decided = await SendAsync(HttpMethod.Post, decision, new { approved = true, rowVersion = version });
+        decided.StatusCode.Should().Be(HttpStatusCode.OK, await decided.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AProposalSentBeforeTheRule_KeepsItsPmAtTheHandoff()
+    {
+        var proposal = await ProposalAsync("Material");
+        using var submission = await SubmitProposalAsync(
+            proposal.Item, proposal.RowVersion, proposal.Commander, proposal.PmUserId);
+        submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
+        // What a submission stored while A was blank, before the rule: no amount limit and no Board flag.
+        var version = await WithDbAsync(async db =>
+        {
+            var row = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == proposal.Id);
+            row.ApprovalLimit = null;
+            await db.SaveChangesAsync();
+            return CrmConcurrency.Encode(row.RowVersion);
+        });
+        await SetLimitAsync(null);
+
+        await LoginAsRoleAsync("SITE_COMMANDER");
+        using var checkedAtSite = await SendAsync(HttpMethod.Post, $"{proposal.Item}/site-check",
+            new { approved = true, rowVersion = version });
+
+        checkedAtSite.StatusCode.Should().Be(HttpStatusCode.OK, await checkedAtSite.Content.ReadAsStringAsync());
+        var recordId = (await ReadJsonAsync(checkedAtSite)).GetProperty("handoffEntityId").GetInt32();
+        var request = await WithDbAsync(db => db.MaterialRequests.AsNoTracking().SingleAsync(x => x.Id == recordId));
+        request.RequiresBoardApproval.Should().BeFalse();
+        await LoginAsRoleAsync("PM");
+        using var decided = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{proposal.ProjectId}/procurement/material-requests/{recordId}/decision",
+            new { approved = true, rowVersion = CrmConcurrency.Encode(request.RowVersion) });
+        decided.StatusCode.Should().Be(HttpStatusCode.OK, await decided.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AProposalFromTheOldCmFlow_CreatesOneMr_WithLimitAReadAtThatSend()
+    {
+        var proposal = await ProposalAsync("Material");
+        var version = await WithDbAsync(async db =>
+        {
+            var row = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == proposal.Id);
+            row.Status = ConstructionReviewStatus.PendingCmReview;
+            row.SubmittedAt = DateTime.UtcNow.AddDays(-1);
+            await db.SaveChangesAsync();
+            return CrmConcurrency.Encode(row.RowVersion);
+        });
+        await SetLimitAsync(1_000_000m);
+
+        await LoginAsRoleAsync("PM");
+        using var decision = await SendAsync(HttpMethod.Post, $"{proposal.Item}/cm-decision",
+            new { approved = true, reason = "Đúng kế hoạch nguồn lực", rowVersion = version });
+
+        decision.StatusCode.Should().Be(HttpStatusCode.OK, await decision.Content.ReadAsStringAsync());
+        (await StoredAsync(proposal.Id)).Status.Should().Be(ConstructionReviewStatus.CmApproved);
+        var request = await WithDbAsync(db => db.MaterialRequests.AsNoTracking()
+            .SingleAsync(x => x.OperationalProjectId == proposal.ProjectId));
+        request.SubmittedAmount.Should().Be(2_000_000m);
+        request.ApprovalLimit.Should().Be(1_000_000m);
+        request.RequiresBoardApproval.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AReplacedPm_CannotReceiveOrDecideTheSpend_AndAResubmitReadsLimitAAgain()
+    {
+        var proposal = await ProposalAsync("Equipment");
+        var other = await WithDbAsync(async db =>
+        {
+            // A team membership keeps the project open to the PM after someone else takes it over.
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = proposal.ProjectId,
+                UserId = proposal.PmUserId,
+                Position = "Former PM",
+                StartedAt = DateTime.UtcNow.AddMinutes(-1),
+                CreatedByUserId = proposal.PmUserId,
+                UpdatedByUserId = proposal.PmUserId,
+            });
+            await db.SaveChangesAsync();
+            return await PendingApprovalFixture.UserIdAsync(db, "PROCUREMENT");
+        });
+        using var submission = await SubmitProposalAsync(
+            proposal.Item, proposal.RowVersion, proposal.Commander, proposal.PmUserId);
+        submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
+        var submitted = await ReadJsonAsync(submission);
+
+        await SetProjectManagerAsync(proposal.ProjectId, other);
+        using (var refused = await SiteCheckAsync(proposal.Item, submitted))
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_DECIDER_INVALID");
+        await SetProjectManagerAsync(proposal.ProjectId, proposal.PmUserId);
+        using var checkedAtSite = await SiteCheckAsync(proposal.Item, submitted);
+        checkedAtSite.StatusCode.Should().Be(HttpStatusCode.OK, await checkedAtSite.Content.ReadAsStringAsync());
+        var version = (await ReadJsonAsync(checkedAtSite)).GetProperty("rowVersion").GetString();
+
+        await SetProjectManagerAsync(proposal.ProjectId, other);
+        await LoginAsRoleAsync("PM");
+        (await WaitingForMeAsync(PendingApprovalSources.ResourceRequestApproval)).Should().NotContain(proposal.Id);
+        using (var denied = await SendAsync(HttpMethod.Post, $"{proposal.Item}/decision", new { approved = true, rowVersion = version }))
+            (await denied.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_WRONG_DECIDER");
+        await SetProjectManagerAsync(proposal.ProjectId, proposal.PmUserId);
+
+        // The requester withdraws it; A is blank by the time it is sent again.
+        await LoginAsRoleAsync("SITE_QS");
+        using var withdrawn = await SendAsync(HttpMethod.Post, $"{proposal.Item}/site-check",
+            new { approved = false, reason = "Sửa lại đề xuất", rowVersion = version });
+        withdrawn.StatusCode.Should().Be(HttpStatusCode.OK, await withdrawn.Content.ReadAsStringAsync());
+        var returnedVersion = (await ReadJsonAsync(withdrawn)).GetProperty("rowVersion").GetString()!;
+        await SetLimitAsync(null);
+        using (var refused = await SubmitProposalAsync(proposal.Item, returnedVersion, proposal.Commander, proposal.PmUserId))
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("RESOURCE_APPROVAL_CANDIDATE_REQUIRED");
+        var board = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "BGD"));
+        using var resent = await SubmitProposalAsync(proposal.Item, returnedVersion, proposal.Commander, board);
+        resent.StatusCode.Should().Be(HttpStatusCode.OK, await resent.Content.ReadAsStringAsync());
+        (await StoredAsync(proposal.Id)).RequiresBoardApproval.Should().BeTrue();
+    }
+
+    /// <summary>A draft worth 2,000,000 VND that the Site QS wrote; limit A starts above it.</summary>
+    private async Task<(int ProjectId, int PmUserId, int Commander, int Id, string Item, string RowVersion)> ProposalAsync(string type)
+    {
+        var fixture = await CreateProjectAsync();
+        await LoginAsRoleAsync("SITE_QS");
+        var (commander, buyer, lineId) = await SeedResourceApprovalAsync(fixture.ProjectId, fixture.PmUserId);
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests";
+        using var created = await SendAsync(HttpMethod.Post, path, new
+        {
+            type,
+            projectScheduleNodeId = fixture.WbsNodeId,
+            wbsCode = "WBS-STR-01",
+            needByDate = DateTime.UtcNow.AddDays(14),
+            quantity = 2m,
+            unit = "set",
+            reason = "Approved structural resource plan",
+            projectBoqLineId = lineId,
+            responsibleSiteUserId = commander,
+            assignedProcurementUserId = buyer,
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var row = await ReadJsonAsync(created);
+        var id = row.GetProperty("id").GetInt32();
+        return (fixture.ProjectId, fixture.PmUserId, commander, id, $"{path}/{id}", row.GetProperty("rowVersion").GetString()!);
+    }
+
+    private Task<HttpResponseMessage> SubmitProposalAsync(string item, string rowVersion, int commander, int approver) =>
+        SendAsync(HttpMethod.Post, $"{item}/submit", new { rowVersion, approverUserIds = new[] { commander, approver } });
+
+    private async Task<HttpResponseMessage> SiteCheckAsync(string item, System.Text.Json.JsonElement submitted)
+    {
+        await LoginAsRoleAsync("SITE_COMMANDER");
+        return await SendAsync(HttpMethod.Post, $"{item}/site-check",
+            new { approved = true, rowVersion = submitted.GetProperty("rowVersion").GetString() });
+    }
+
+    private Task LoginAsRoleAsync(string role) =>
+        AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
+
+    private async Task<List<int>> WaitingForMeAsync(string source) =>
+        (await ReadJsonAsync(await Client.GetAsync("/api/my-work/approvals"))).GetProperty("items").EnumerateArray()
+            .Where(x => x.GetProperty("source").GetString() == source)
+            .Select(x => x.GetProperty("id").GetInt32()).ToList();
+
+    private Task<ConstructionResourceRequest> StoredAsync(int id) => WithDbAsync(db =>
+        db.ConstructionResourceRequests.AsNoTracking().SingleAsync(x => x.Id == id));
+
+    private Task SetLimitAsync(decimal? limit) => WithDbAsync(async db =>
+    {
+        (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = limit;
+        await db.SaveChangesAsync();
+    });
+
+    private Task SetProjectManagerAsync(int projectId, int userId) => WithDbAsync(async db =>
+    {
+        (await db.OperationalProjects.SingleAsync(x => x.Id == projectId)).ProjectManagerUserId = userId;
+        await db.SaveChangesAsync();
+    });
 
     private Task<(int Commander, int Buyer, int LineId)> SeedResourceApprovalAsync(int projectId, int pm) => WithDbAsync(async db =>
     {
@@ -1019,6 +1274,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         };
         db.ProjectBoqRevisions.Add(revision);
         WorkflowConfigSeeder.Seed(db);
+        // Limit A above every proposal here, so the PM decides; a blank A sends them to BGĐ.
+        (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = 1_000_000_000m;
         await db.SaveChangesAsync();
         return (commander, buyer, revision.Lines[0].Id);
     });
@@ -1090,8 +1347,11 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         (await IdsAsync(string.Empty)).Should().NotContain(id);
         (await IdsAsync("?archived=true")).Should().Contain(id);
         var rowVersion = (await ReadJsonAsync(await Client.GetAsync(url))).GetProperty("rowVersion").GetString();
-        using var submit = await SendAsync(HttpMethod.Post, $"{url}/submit", new { rowVersion });
-        (await ReadJsonAsync(submit)).GetProperty("code").GetString().Should().Be("RECORD_ARCHIVED");
+        using var write = route == "qs-batches"
+            ? await SendAsync(HttpMethod.Post, $"{url}/pm-decision", new { rowVersion, approved = true, reason = "Approve batch" })
+            : await SendAsync(HttpMethod.Post, $"{url}/submit", new { rowVersion });
+        write.StatusCode.Should().Be(HttpStatusCode.Conflict, await write.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(write)).GetProperty("code").GetString().Should().Be("RECORD_ARCHIVED");
         using var forbidden = await Client.DeleteAsync(url);
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Client.PostAsync($"{url}/restore", null)).StatusCode.Should().Be(HttpStatusCode.OK);

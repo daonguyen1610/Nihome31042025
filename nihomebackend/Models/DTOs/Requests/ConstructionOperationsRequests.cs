@@ -3,6 +3,14 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Models.DTOs.Requests;
 
+public sealed class ConstructionPreparationChangeRequest
+{
+    [Required] public UpsertConstructionPreparationRequest Preparation { get; set; } = null!;
+    public string? Reason { get; set; }
+    public int? VariationOrderId { get; set; }
+    public string? PreviewToken { get; set; }
+}
+
 public sealed class UpsertConstructionPreparationRequest : IConcurrencyRequest
 {
     [Required, MaxLength(500)] public string WbsBaselineReference { get; set; } = string.Empty;
@@ -88,6 +96,12 @@ public sealed class CreateQaQcTemplateRequest
     [Required, MaxLength(20000)] public string SchemaJson { get; set; } = "{}";
 }
 
+public sealed class AddRequiredQaQcTemplatesRequest
+{
+    [Required, MinLength(1), MaxLength(100)]
+    public List<int> TemplateIds { get; set; } = [];
+}
+
 public sealed class CreateQaQcDossierRequest : IConcurrencyRequest
 {
     [Range(1, int.MaxValue)] public int TemplateId { get; set; }
@@ -105,6 +119,25 @@ public sealed class QaQcEvidenceRequest
 {
     [Range(1, long.MaxValue)] public long ProjectDocumentId { get; set; }
     [Required] public QaQcEvidenceType EvidenceType { get; set; }
+}
+
+public sealed class SubmitConstructionQsRequest : IConcurrencyRequest
+{
+    public string? RowVersion { get; set; }
+    [Required, MinLength(2), MaxLength(2)] public List<int> ApproverUserIds { get; set; } = [];
+}
+
+public sealed class QsOwnerDispatchRequest : IConcurrencyRequest
+{
+    public string? RowVersion { get; set; }
+    [Required, MaxLength(2000)] public string Note { get; set; } = "";
+}
+
+public sealed class QsReasonRequest : IConcurrencyRequest
+{
+    public string? RowVersion { get; set; }
+    // Length is checked by the service, which answers with QS_NOTE_REQUIRED.
+    public string Reason { get; set; } = "";
 }
 
 public sealed class CreateConstructionQsBatchRequest : IConcurrencyRequest

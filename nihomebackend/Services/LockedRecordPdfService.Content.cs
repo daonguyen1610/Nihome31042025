@@ -160,9 +160,13 @@ public sealed partial class LockedRecordPdfService
         var events = saved.Concat(added).OrderBy(item => item.CreatedAt).ToList();
         var names = await NamesAsync(ct, [.. events.Select(item => (int?)item.CreatedByUserId),
             violation.ResponsibleSiteUserId, violation.RemediationOwnerUserId, violation.ClosedByUserId]);
-        var document = new LockedRecordPdfDocument("Biên bản vi phạm an toàn lao động",
+        var incident = violation.RecordType == HseRecordType.Incident;
+        var document = new LockedRecordPdfDocument(incident ? "Biên bản sự cố an toàn lao động" : "Biên bản vi phạm an toàn lao động",
         [
             new("Mã hồ sơ", violation.Code),
+            new("Loại sự cố nghiêm trọng", violation.IsSerious ? IncidentKindNames(violation.IncidentKinds) : null),
+            new("Số người bị thương nặng", violation.SeriouslyInjuredCount?.ToString()),
+            new("Nguyên nhân sự cố", violation.IncidentCause),
             new("Thời điểm xảy ra", Time(violation.OccurredAt, zone)),
             new("Vị trí", violation.Location),
             new("Loại", violation.Category),
@@ -180,18 +184,40 @@ public sealed partial class LockedRecordPdfService
         ],
         [.. events.Select(item => Line(
             $"{Time(item.CreatedAt, zone)} {Name(names, item.CreatedByUserId)}: " +
-                (item.Type == HseViolationEventType.Correction ? "Đính chính" : StatusName(item.ToStatus)),
-            item.Reason))],
-        AttachmentNames(violation.EvidenceDocumentsJson));
+                (item.Type == HseViolationEventType.Correction ? "Đính chính"
+                    : item.Type == HseViolationEventType.Declaration ? "Khai báo" : StatusName(item.ToStatus)),
+            item.Type == HseViolationEventType.Declaration ? DutyText(item.Reason) : item.Reason))],
+        [.. AttachmentNames(violation.EvidenceDocumentsJson), .. await db.HseViolationEvidences.AsNoTracking()
+            .Where(item => item.HseViolationId == violation.Id && item.Kind != HseEvidenceKind.FineDocument).OrderBy(item => item.Id)
+            .Select(item => item.ProjectDocument.OriginalFileName).ToListAsync(ct)]);
         return await StoreAsync(new("BB-08", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Hse,
             nameof(HseViolation), violation.Id, violation.OperationalProjectId,
             violation.Code), document, userId, ct);
     }
 
+    private static string IncidentKindNames(HseIncidentKinds kinds) => string.Join(", ",
+        new (HseIncidentKinds Kind, string Name)[]
+        {
+            (HseIncidentKinds.Fatality, "Có người chết"),
+            (HseIncidentKinds.SeriousInjury, "Có người bị thương nặng"),
+            (HseIncidentKinds.MachineryIncident, "Sự cố máy, thiết bị thi công"),
+            (HseIncidentKinds.StructureIncident, "Sự cố công trình"),
+            (HseIncidentKinds.FireExplosion, "Cháy, nổ"),
+        }.Where(item => kinds.HasFlag(item.Kind)).Select(item => item.Name));
+
+    /// <summary>A declaration history line starts with the duty's code.</summary>
+    private static string? DutyText(string? reason) => reason?
+        .Replace(nameof(HseIncidentDuty.LabourDeclaration), "Khai báo tai nạn lao động")
+        .Replace(nameof(HseIncidentDuty.MachineryDeclaration), "Báo sự cố máy, thiết bị")
+        .Replace(nameof(HseIncidentDuty.StructureDeclaration), "Báo sự cố công trình")
+        .Replace(nameof(HseIncidentDuty.StructureWrittenReport), "Báo cáo sự cố bằng văn bản")
+        .Replace(nameof(HseIncidentDuty.InvestigationMinutes), "Biên bản điều tra");
+
     private async Task<LockedRecordPdfFile> QsCopyAsync(ConstructionQsBatch batch, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        var names = await NamesAsync(ct, batch.CmReviewedByUserId);
+        var pm = ResourceApprovalChain.History(batch.ApprovalHistoryJson).LastOrDefault(x => x.State == "QsPmApproved");
+        var names = await NamesAsync(ct, batch.CmReviewedByUserId, pm?.UserId);
         var contract = await db.Contracts.AsNoTracking()
             .Where(item => item.Id == batch.ContractId).Select(item => item.ContractNumber).FirstOrDefaultAsync(ct);
         var lines = await db.Set<ConstructionQsBatchLine>().AsNoTracking()
@@ -214,14 +240,14 @@ public sealed partial class LockedRecordPdfService
             new("Loại đợt", AdjustmentName(batch.AdjustmentKind)),
             new("Đợt được điều chỉnh", corrected),
             new("Diễn giải", batch.Description),
-            // CM approval is not the last step NICON asks for, and a filed copy is never rewritten.
-            new("Trạng thái", batch.Direction == ConstructionQsDirection.Upstream
-                ? "Phòng CM đã duyệt; chưa phải bản chủ đầu tư ký"
-                : "Phòng CM đã duyệt; chưa có bước PM duyệt trên hệ thống"),
-            new("Giá trị Phòng CM duyệt", batch.CertifiedAmount is { } certified ? Number(certified) : null),
-            new("Ý kiến", batch.CmDecisionReason),
-            new("Phòng CM duyệt", Name(names, batch.CmReviewedByUserId)),
-            new("Thời điểm Phòng CM duyệt", Time(batch.CmReviewedAt, zone)),
+            new("Trạng thái", pm is null ? "Đã duyệt theo luồng cũ" : "PM đã duyệt"),
+            new("Giá trị xác nhận", Number(batch.CertifiedAmount)),
+            new("Phòng CM kiểm tra", Name(names, batch.CmReviewedByUserId)),
+            new("Thời điểm Phòng CM kiểm tra", Time(batch.CmReviewedAt, zone)),
+            new("Ghi chú Phòng CM", batch.CmDecisionReason),
+            new("Người duyệt cuối", Name(names, pm?.UserId)),
+            new("Thời điểm duyệt cuối", Time(pm?.At, zone)),
+            new("Ghi chú duyệt cuối", pm?.Reason),
         ],
         [.. lines.Select(line =>
             $"{line.ItemCode} {line.Description}: {Number(line.Quantity)} {line.Unit} × {Number(line.UnitPrice)} = {Number(line.Amount)}" +

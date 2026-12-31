@@ -71,17 +71,26 @@ public sealed class BusinessRootHardDeleteService(
         int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         var plan = await plans.ForOpportunityAsync(id, ct);
-        return plan is not null && await plans.CanAccessOpportunityAsync(id, callerUserId, canSeeAll, ct)
-            ? plan.Impact
-            : null;
+        if (plan is null || !await plans.CanAccessOpportunityAsync(id, callerUserId, canSeeAll, ct)) return null;
+        await EnsureArchivedAsync<Opportunity>(id, ct);
+        return plan.Impact;
     }
 
     public async Task<HardDeleteOperationResult?> DeleteOpportunityAsync(
         int id, ConfirmDeletionRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         if (!await plans.CanAccessOpportunityAsync(id, callerUserId, canSeeAll, ct)) return null;
+        await EnsureArchivedAsync<Opportunity>(id, ct);
         return await StartAsync(() => plans.ForOpportunityAsync(id, ct), EntityTypes.Opportunity, id,
             request, callerUserId, requireConcurrency: true, ct);
+    }
+
+    /// <summary>A purge already under way may have removed the row; that run is resumed, not refused.</summary>
+    private async Task EnsureArchivedAsync<T>(int id, CancellationToken ct) where T : class, IReadOnlyWhenArchived
+    {
+        var row = await db.Set<T>().AsNoTracking().Where(item => item.Id == id)
+            .Select(item => new { item.ArchivedAt }).SingleOrDefaultAsync(ct);
+        if (row is not null) RecordArchiving.EnsureArchived(row.ArchivedAt);
     }
 
     public async Task<DeletionImpactResponse?> GetContractImpactAsync(
@@ -109,26 +118,35 @@ public sealed class BusinessRootHardDeleteService(
         int id, int callerUserId, bool canManageAll, CancellationToken ct = default)
     {
         var plan = await plans.ForSurveyAsync(id, ct);
-        return plan is not null && await plans.CanAccessSurveyAsync(id, callerUserId, canManageAll, ct)
-            ? plan.Impact
-            : null;
+        if (plan is null || !await plans.CanAccessSurveyAsync(id, callerUserId, canManageAll, ct)) return null;
+        await EnsureArchivedAsync<Survey>(id, ct);
+        return plan.Impact;
     }
 
     public async Task<HardDeleteOperationResult?> DeleteSurveyAsync(
         int id, ConfirmDeletionRequest request, int callerUserId, bool canManageAll, CancellationToken ct = default)
     {
         if (!await plans.CanAccessSurveyAsync(id, callerUserId, canManageAll, ct)) return null;
+        await EnsureArchivedAsync<Survey>(id, ct);
         return await StartAsync(() => plans.ForSurveyAsync(id, ct), EntityTypes.Survey, id,
             request, callerUserId, requireConcurrency: false, ct);
     }
 
-    public async Task<DeletionImpactResponse?> GetCapabilityImpactAsync(int id, CancellationToken ct = default) =>
-        (await plans.ForCapabilityAsync(id, ct))?.Impact;
+    public async Task<DeletionImpactResponse?> GetCapabilityImpactAsync(int id, CancellationToken ct = default)
+    {
+        var plan = await plans.ForCapabilityAsync(id, ct);
+        if (plan is null) return null;
+        await EnsureArchivedAsync<CapabilityDocument>(id, ct);
+        return plan.Impact;
+    }
 
-    public Task<HardDeleteOperationResult?> DeleteCapabilityAsync(
-        int id, ConfirmDeletionRequest request, int callerUserId, CancellationToken ct = default) =>
-        StartAsync(() => plans.ForCapabilityAsync(id, ct), EntityTypes.CapabilityDocument, id,
+    public async Task<HardDeleteOperationResult?> DeleteCapabilityAsync(
+        int id, ConfirmDeletionRequest request, int callerUserId, CancellationToken ct = default)
+    {
+        await EnsureArchivedAsync<CapabilityDocument>(id, ct);
+        return await StartAsync(() => plans.ForCapabilityAsync(id, ct), EntityTypes.CapabilityDocument, id,
             request, callerUserId, requireConcurrency: false, ct);
+    }
 
     public async Task<DeletionImpactResponse?> GetVendorImpactAsync(int id, CancellationToken ct = default) =>
         (await plans.ForVendorAsync(id, ct))?.Impact;
@@ -183,7 +201,7 @@ public sealed class BusinessRootHardDeletePlanService(
     {
         var root = await db.Opportunities.AsNoTracking()
             .Where(item => item.Id == id)
-            .Select(item => new { item.Id, item.Name, item.RowVersion, item.SourceContractId })
+            .Select(item => new { item.Id, item.Name, item.RowVersion, item.SourceContractId, item.ArchivedAt })
             .SingleOrDefaultAsync(ct);
         if (root is null) return null;
 
@@ -193,6 +211,8 @@ public sealed class BusinessRootHardDeletePlanService(
         var translations = await db.EntityTranslations.AsNoTracking()
             .Where(item => item.EntityType == EntityTypes.Opportunity && item.EntityId == id)
             .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
+        var assessments = await db.OpportunityAssessments.AsNoTracking().Where(item => item.OpportunityId == id)
+            .Select(item => item.Id).ToListAsync(ct);
         var quotes = await db.Quotes.AsNoTracking().Where(item => item.OpportunityId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
         var contracts = await db.Contracts.AsNoTracking().Where(item => item.OpportunityId == id)
@@ -217,6 +237,7 @@ public sealed class BusinessRootHardDeletePlanService(
         Add(items, "opportunity.activities", activities.Select(Id).ToList(), DeletionImpactActions.Delete,
             detail, [Link(root.Name, detail)]);
         Add(items, "opportunity.translations", translations.Select(Id).ToList());
+        Add(items, "opportunity.assessment", assessments.Select(Id).ToList());
         Add(items, "opportunity.quotes", quotes.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
             null, quotes.Select(item => Link(item.Code, $"/admin/quotes/{item.Id}")).ToList());
         Add(items, "opportunity.contracts", contracts.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
@@ -239,14 +260,17 @@ public sealed class BusinessRootHardDeletePlanService(
             $"continuation-source:{root.SourceContractId}",
             Part("approval-emails", approvalEmails.Select(item => item.Id)),
             Part("activities", activities), Part("translations", translations),
+            Part("assessments", assessments),
             Part("quotes", quotes.Select(item => item.Id)), Part("contracts", contracts.Select(item => item.Id)),
             Part("surveys", surveys.Select(item => item.Id)), Part("leads", leads.Select(item => item.Id)),
             Part("tenders", tenders.Select(item => item.Id)),
             Part("work-packages", workPackages.Select(item => item.Id)),
         };
-        return Plan(EntityTypes.Opportunity, id, root.Name, $"OPPORTUNITY-{id}",
+        var plan = Plan(EntityTypes.Opportunity, id, root.Name, $"OPPORTUNITY-{id}",
             root.RowVersion, quotes.Count == 0 && root.SourceContractId is null &&
                 !approvalEmails.Any(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending), items, identities, []);
+        RecordArchiving.Stamp(plan.Impact, root.ArchivedAt, "");
+        return plan;
     }
 
     public async Task<BusinessRootHardDeletePlan?> ForVendorAsync(int id, CancellationToken ct = default)
@@ -392,17 +416,20 @@ public sealed class BusinessRootHardDeletePlanService(
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.ProjectBoqLine.ItemCode }).ToListAsync(ct);
         var vendorRatings = await db.VendorRatings.AsNoTracking().Where(item => item.ContractId == id)
             .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
-        // A request in a weekly payment run is what the approver is reviewing, so it blocks like a decided one.
-        var openPayments = await db.PaymentRequests.AsNoTracking().Where(item => item.ContractId == id &&
-                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
-                item.Status != PaymentRequestStatus.Reversed &&
-                !db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id))
-            .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
-        var committedPayments = await db.PaymentRequests.AsNoTracking().Where(item => item.ContractId == id &&
-                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid ||
-                 item.Status == PaymentRequestStatus.Reversed ||
-                 db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)))
-            .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
+        // Fine events retain the payment even after a revision moves it to another contract.
+        var payments = await db.PaymentRequests.AsNoTracking().Where(item => item.ContractId == id)
+            .OrderBy(item => item.Id).Select(item => new
+            {
+                item.Id,
+                item.Code,
+                Committed = item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid ||
+                    item.Status == PaymentRequestStatus.Reversed || item.FineAllocations.Any() ||
+                    db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id),
+            }).ToListAsync(ct);
+        var openPayments = payments.Where(item => !item.Committed).ToList();
+        var committedPayments = payments.Where(item => item.Committed).ToList();
+        var hseFines = await db.HseFines.AsNoTracking().Where(item => item.ContractId == id)
+            .OrderBy(item => item.Id).Select(item => new { item.Id, item.HseViolation.Code }).ToListAsync(ct);
         // Money received is history: even a reversed receipt keeps the contract.
         var receipts = await db.ContractReceipts.AsNoTracking().Where(item => item.Milestone.ContractId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Reference }).ToListAsync(ct);
@@ -527,6 +554,8 @@ public sealed class BusinessRootHardDeletePlanService(
                 wonOpportunities.Add((opportunity.Id, opportunity.Name));
         }
 
+        var archivedCustomerReopen = wonOpportunities.Count > 0 && await db.Customers
+            .AnyAsync(x => x.Id == root.CustomerId && x.ArchivedAt != null, ct);
         var detail = $"/admin/contracts/{id}";
         var constructionResources = await db.ConstructionResourceRequests.AsNoTracking()
             .Where(x => x.ProcurementContractId == id || x.HandoffEvents.Any(e => e.ContractId == id || e.PreviousContractId == id))
@@ -568,12 +597,17 @@ public sealed class BusinessRootHardDeletePlanService(
             detail, openPayments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
         Add(items, "contract.financeCommittedPayments", committedPayments.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
             "/admin/finance-control", committedPayments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
+        Add(items, "construction.hseFines", hseFines.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
+            detail, hseFines.Select(item => Link(item.Code, detail)).ToList());
         Add(items, "contract.receipts", receipts.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
             detail, receipts.Select(item => Link(item.Reference, detail)).ToList());
         Add(items, "contract.boqRevisions", boqRevisions.Select(Id).ToList(), DeletionImpactActions.Block,
             detail, [Link(root.ContractNumber, detail)]);
         Add(items, "contract.boqReleased", contractBoqs.Select(Id).ToList(), DeletionImpactActions.Unlink,
             null, [Link(root.ContractNumber, detail)]);
+        Add(items, "contract.archivedCustomerReopen",
+            archivedCustomerReopen ? wonOpportunities.Select(item => Id(item.Id)).ToList() : [],
+            DeletionImpactActions.Block);
         Add(items, "contract.wonOpportunityLosesContract", wonOpportunities.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
             null, wonOpportunities.Select(item => Link(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
         Add(items, "contract.workPackages", workPackages.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
@@ -605,11 +639,13 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("legal-activations", legalActivations),
             Part("construction-resources", constructionResources.Select(x => x.Id)),
         };
+        if (hseFines.Count != 0) identities = [.. identities, Part("hse-fines", hseFines.Select(item => item.Id))];
+        if (archivedCustomerReopen) identities = [.. identities, "customer-archived"];
         var definitions = localPaths.Select((path, index) =>
                 new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index))
             .Concat(driveDefinitions).ToList();
         return Plan(EntityTypes.Contract, id, root.ContractNumber, root.ContractNumber,
-            root.RowVersion, rfqs.Count == 0 && blockers.Count == 0 && sidecarBlockers.Count == 0 &&
+            root.RowVersion, !archivedCustomerReopen && hseFines.Count == 0 && rfqs.Count == 0 && blockers.Count == 0 && sidecarBlockers.Count == 0 &&
                 procurementLines.Count == 0 && vendorRatings.Count == 0 && committedPayments.Count == 0 && receipts.Count == 0 && boqRevisions.Count == 0 && constructionResources.Count == 0 && sentDemands.Count == 0 &&
                 !reminders.Any(item => item.Status == "Sending") &&
                 !approvalEmails.Any(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending) && continuationContracts.Count == 0 && continuationOpportunities.Count == 0,
@@ -619,7 +655,16 @@ public sealed class BusinessRootHardDeletePlanService(
     public async Task<BusinessRootHardDeletePlan?> ForSurveyAsync(int id, CancellationToken ct = default)
     {
         var root = await db.Surveys.AsNoTracking().Where(item => item.Id == id)
-            .Select(item => new { item.Id, item.Code, item.DriveFolderId, item.OperationalProjectId }).SingleOrDefaultAsync(ct);
+            .Select(item => new
+            {
+                item.Id,
+                item.Code,
+                item.DriveFolderId,
+                item.OperationalProjectId,
+                item.ArchivedAt,
+                item.Status,
+                item.LinkedOpportunityId,
+            }).SingleOrDefaultAsync(ct);
         if (root is null) return null;
         var media = await db.SurveyMedia.AsNoTracking().Where(item => item.SurveyId == id)
             .OrderBy(item => item.Id)
@@ -630,8 +675,11 @@ public sealed class BusinessRootHardDeletePlanService(
             .Where(item => item.SourceEntityType == EntityTypes.SurveyMedia && item.SourceRecordId.HasValue &&
                 mediaIds.Contains(item.SourceRecordId.Value))
             .Select(item => new { item.Id, MediaId = item.SourceRecordId!.Value, item.SyncStatus }).ToListAsync(ct);
-        var evidenceDocumentIds = await ConstructionEvidenceDocumentIdsAsync(
-            root.OperationalProjectId, mediaDocuments.Select(item => item.Id).ToList(), ct);
+        // shortcut: one evidence check per file, add a batch check if surveys reach hundreds of files.
+        var evidenceDocumentIds = new HashSet<long>();
+        foreach (var document in mediaDocuments)
+            if (await ProjectDocumentService.IsDeletionEvidenceAsync(db, root.OperationalProjectId, document.Id, ct))
+                evidenceDocumentIds.Add(document.Id);
         var syncingMediaIds = mediaDocuments.Where(item => item.SyncStatus == ProjectDocumentSyncStatus.Processing)
             .Select(item => item.MediaId).ToHashSet();
         var evidenceMediaIds = mediaDocuments.Where(item => evidenceDocumentIds.Contains(item.Id))
@@ -671,34 +719,27 @@ public sealed class BusinessRootHardDeletePlanService(
             blockedMedia.Select(item => Link(item.FileName, $"{detail}?mediaId={item.Id}")).ToList());
         var folders = string.IsNullOrWhiteSpace(root.DriveFolderId) ? new List<string>() : ["drive-folder"];
         Add(items, "survey.driveFolder", folders, DeletionImpactActions.Unlink, detail, [Link(root.Code, detail)]);
+        // A completed survey is the evidence an approved Gate 1 was judged on (002-crm-sales FR-052).
+        var gateEvidence = root.Status == SurveyStatus.Completed && await db.OpportunityAssessments.AsNoTracking()
+            .AnyAsync(item => item.OpportunityId == root.LinkedOpportunityId &&
+                item.Status == OpportunityAssessmentStatus.Approved, ct);
+        if (gateEvidence)
+        {
+            var opportunity = $"/admin/opportunities/{root.LinkedOpportunityId}";
+            Add(items, "survey.gateEvidence", [Id(root.LinkedOpportunityId!.Value)], DeletionImpactActions.Block,
+                opportunity, [Link(root.Code, opportunity)]);
+        }
         var identities = new[]
         {
+            $"gate-evidence:{gateEvidence}",
             Part("media", media.Select(item => $"{item.Id}:{item.RelativePath}:{item.SyncStatus}")),
             Part("checklist", checklist), Part("conditions", conditions),
             $"folder:{root.DriveFolderId ?? "none"}",
         };
-        return Plan(EntityTypes.Survey, id, root.Code, root.Code, null,
-            blockedMedia.Count == 0, items, identities, definitions);
-    }
-
-    // Queuing the delete of such a document throws, so the plan blocks these files up front.
-    private async Task<HashSet<long>> ConstructionEvidenceDocumentIdsAsync(
-        int projectId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
-    {
-        if (documentIds.Count == 0) return [];
-        var ids = new HashSet<long>();
-        ids.UnionWith(await db.QaQcDossierEvidence.AsNoTracking()
-            .Where(item => documentIds.Contains(item.ProjectDocumentId)).Select(item => item.ProjectDocumentId).ToListAsync(ct));
-        ids.UnionWith(await db.ConstructionQsBatchEvidence.AsNoTracking()
-            .Where(item => documentIds.Contains(item.ProjectDocumentId)).Select(item => item.ProjectDocumentId).ToListAsync(ct));
-        ids.UnionWith(await db.ConstructionResourceRequests.AsNoTracking()
-            .Where(item => item.SupplyDocumentId.HasValue && documentIds.Contains(item.SupplyDocumentId.Value))
-            .Select(item => item.SupplyDocumentId!.Value).ToListAsync(ct));
-        var extensionJson = await db.ScheduleExtensionRequests.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId).Select(item => item.EvidenceDocumentIdsJson).ToListAsync(ct);
-        ids.UnionWith(extensionJson.SelectMany(json => JsonSerializer.Deserialize<List<long>>(json)!)
-            .Where(documentIds.Contains));
-        return ids;
+        var plan = Plan(EntityTypes.Survey, id, root.Code, root.Code, null,
+            blockedMedia.Count == 0 && !gateEvidence, items, identities, definitions);
+        RecordArchiving.Stamp(plan.Impact, root.ArchivedAt, "");
+        return plan;
     }
 
     public async Task<BusinessRootHardDeletePlan?> ForCapabilityAsync(int id, CancellationToken ct = default)
@@ -709,6 +750,7 @@ public sealed class BusinessRootHardDeletePlanService(
                 item.Id,
                 item.Name,
                 item.FilePath,
+                item.ArchivedAt,
                 IsSeeded = item.Description != null && item.Description.StartsWith("[SAMPLE_CAP]"),
             }).SingleOrDefaultAsync(ct);
         if (root is null) return null;
@@ -753,7 +795,16 @@ public sealed class BusinessRootHardDeletePlanService(
                 item.ChecklistItem.Tender.Code,
                 item.ChecklistItem.Tender.Name,
             }).ToListAsync(ct);
-        var tenderReferences = currentTenderReferences.Concat(historicalTenderReferences)
+        var submittedReferences = await db.TenderSubmissionItems.AsNoTracking()
+            .Where(item => item.CapabilityDocumentId == id || item.FilePath != null && rawPaths.Contains(item.FilePath))
+            .Select(item => new
+            {
+                Id = item.ChecklistItemId,
+                item.TenderSubmission.TenderId,
+                item.TenderSubmission.Tender.Code,
+                item.TenderSubmission.Tender.Name,
+            }).ToListAsync(ct);
+        var tenderReferences = currentTenderReferences.Concat(historicalTenderReferences).Concat(submittedReferences)
             .GroupBy(item => new { item.Id, item.TenderId, item.Code, item.Name })
             .Select(group => group.Key)
             .OrderBy(item => item.Id)
@@ -775,8 +826,10 @@ public sealed class BusinessRootHardDeletePlanService(
         };
         var definitions = localPaths.Select((path, index) =>
                 new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index)).ToList();
-        return Plan(EntityTypes.CapabilityDocument, id, root.Name, $"CAPABILITY-{id}", null,
+        var plan = Plan(EntityTypes.CapabilityDocument, id, root.Name, $"CAPABILITY-{id}", null,
             fileBlockers.Count == 0 && tenderReferences.Count == 0, items, identities, definitions);
+        RecordArchiving.Stamp(plan.Impact, root.ArchivedAt, "");
+        return plan;
     }
 
     private static BusinessRootHardDeletePlan Plan(
@@ -818,10 +871,8 @@ public sealed class BusinessRootHardDeletePlanService(
         db.Contracts.AsNoTracking().AnyAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
 
     public Task<bool> CanAccessSurveyAsync(int id, int callerUserId, bool canManageAll, CancellationToken ct = default) =>
-        db.Surveys.AsNoTracking().AnyAsync(item => item.Id == id &&
-            (canManageAll || item.SurveyorUserId == callerUserId || item.CreatedByUserId == callerUserId ||
-             item.OperationalProject.ProjectManagerUserId == callerUserId ||
-             item.OperationalProject.CreatedByUserId == callerUserId), ct);
+        (canManageAll ? db.Surveys.AsNoTracking() : db.Surveys.AsNoTracking().Where(SurveyArchivePolicy.Scope(callerUserId)))
+            .AnyAsync(item => item.Id == id, ct);
 
     private static bool IsSafeContractSidecar(
         ProjectDocument sidecar,
@@ -917,6 +968,8 @@ public abstract class BusinessRootHardDeleteHandler(
     protected IPermissionService Permissions { get; } = permissions;
     public abstract string ResourceType { get; }
     protected abstract string PermissionResource { get; }
+    /// <summary>The action that allows permanent deletion; kinds that archive first use <c>purge</c>.</summary>
+    protected virtual string PurgeAction => "manage";
     protected abstract Task<BusinessRootHardDeletePlan?> CurrentPlanAsync(int id, CancellationToken ct);
     protected abstract Task<bool> HasScopeAsync(int id, int requestedBy, CancellationToken ct);
     protected abstract Task FinalizeRootAsync(int id, int requestedBy, CancellationToken ct);
@@ -924,7 +977,8 @@ public abstract class BusinessRootHardDeleteHandler(
     public async Task AuthorizeAsync(HardDeleteResourceContext context, CancellationToken ct = default)
     {
         var (id, requestedBy) = Parse(context);
-        if (!await Permissions.HasAsync(requestedBy, $"{PermissionResource}.manage", ct))
+        if (!await Permissions.HasAsync(requestedBy, $"{PermissionResource}.{PurgeAction}", ct) ||
+            (PurgeAction == "purge" && !await Permissions.HasAsync(requestedBy, $"{PermissionResource}.view", ct)))
             throw new HardDeleteAuthorizationException("Quyền xoá hoặc phạm vi dữ liệu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
         var current = await CurrentPlanAsync(id, ct);
         if (current is null)
@@ -993,6 +1047,7 @@ public sealed class OpportunityHardDeleteHandler(
 {
     public override string ResourceType => EntityTypes.Opportunity;
     protected override string PermissionResource => "crm.opportunities";
+    protected override string PurgeAction => "purge";
     protected override Task<BusinessRootHardDeletePlan?> CurrentPlanAsync(int id, CancellationToken ct) => Plans.ForOpportunityAsync(id, ct);
     protected override async Task<bool> HasScopeAsync(int id, int requestedBy, CancellationToken ct) =>
         await Permissions.HasAsync(requestedBy, "crm.opportunities.view.all", ct) ||
@@ -1055,7 +1110,7 @@ public sealed class ContractHardDeleteHandler(
         }
         var removablePayments = await Db.PaymentRequests.Where(item => item.ContractId == id &&
             item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
-            item.Status != PaymentRequestStatus.Reversed &&
+            item.Status != PaymentRequestStatus.Reversed && !item.FineAllocations.Any() &&
             !Db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)).ToListAsync(ct);
         Db.PaymentRequests.RemoveRange(removablePayments);
         var attachmentIds = await Db.ContractAttachments.Where(item => item.ContractId == id)
@@ -1090,8 +1145,15 @@ public sealed class ContractHardDeleteHandler(
         }
         await AddSeedTombstoneAsync(EntityTypes.Contract, root.ContractNumber,
             root.ContractNumber.StartsWith("HD-SAMPLE-", StringComparison.Ordinal), requestedBy, ct);
-        await closureInvariant.ReopenWonWithoutContractAsync(
-            root, $"hợp đồng {root.ContractNumber} bị xoá vĩnh viễn", requestedBy, now, ct);
+        try
+        {
+            await closureInvariant.ReopenWonWithoutContractAsync(
+                root, $"hợp đồng {root.ContractNumber} bị xoá vĩnh viễn", requestedBy, now, ct);
+        }
+        catch (RecordArchiveException ex) when (ex.Code == CustomerArchivePolicy.ParentCode)
+        {
+            throw new DeletionPlanChangedException(ex.Message);
+        }
         Db.ContractAppendices.RemoveRange(appendices);
         Db.Contracts.Remove(root);
         // M-04: the project dates follow the signed sale contracts, so the frame is read after the delete.
@@ -1110,13 +1172,11 @@ public sealed class SurveyHardDeleteHandler(
 {
     public override string ResourceType => EntityTypes.Survey;
     protected override string PermissionResource => "crm.surveys";
+    protected override string PurgeAction => "purge";
     protected override Task<BusinessRootHardDeletePlan?> CurrentPlanAsync(int id, CancellationToken ct) => Plans.ForSurveyAsync(id, ct);
     protected override async Task<bool> HasScopeAsync(int id, int requestedBy, CancellationToken ct) =>
-        await Permissions.HasAsync(requestedBy, "crm.surveys.manage.all", ct) ||
-        await Db.Surveys.AnyAsync(item => item.Id == id &&
-            (item.SurveyorUserId == requestedBy || item.CreatedByUserId == requestedBy ||
-             item.OperationalProject.ProjectManagerUserId == requestedBy ||
-             item.OperationalProject.CreatedByUserId == requestedBy), ct);
+        await Plans.CanAccessSurveyAsync(id, requestedBy,
+            await Permissions.HasAsync(requestedBy, SurveyArchivePolicy.ManageAllPermission, ct), ct);
     protected override async Task FinalizeRootAsync(int id, int requestedBy, CancellationToken ct)
     {
         var root = await Db.Surveys.Include(item => item.Media).SingleAsync(item => item.Id == id, ct);
@@ -1154,6 +1214,7 @@ public sealed class CapabilityDocumentHardDeleteHandler(
 {
     public override string ResourceType => EntityTypes.CapabilityDocument;
     protected override string PermissionResource => "crm.capability-docs";
+    protected override string PurgeAction => "purge";
     protected override Task<BusinessRootHardDeletePlan?> CurrentPlanAsync(int id, CancellationToken ct) => Plans.ForCapabilityAsync(id, ct);
     protected override Task<bool> HasScopeAsync(int id, int requestedBy, CancellationToken ct) => Task.FromResult(true);
     protected override async Task FinalizeRootAsync(int id, int requestedBy, CancellationToken ct)

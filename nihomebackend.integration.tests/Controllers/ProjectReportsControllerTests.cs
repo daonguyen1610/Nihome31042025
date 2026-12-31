@@ -3,6 +3,7 @@ using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
@@ -42,6 +43,45 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
 
         var inaccessible = await Client.GetAsync($"/api/reports/projects?projectId={fixture.InaccessibleProjectId}");
         inaccessible.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Report_RequiresEachSourcePermissionForAmountsAndStatusTotals()
+    {
+        var fixture = await SeedFixtureAsync();
+        await WithDbAsync(async db =>
+        {
+            var siteId = await db.Users
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"])
+                .Select(user => user.Id).SingleAsync();
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = fixture.AccessibleProjectId,
+                UserId = siteId,
+                Position = "Chỉ huy trưởng",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = siteId,
+                UpdatedByUserId = siteId,
+            });
+            await db.SaveChangesAsync();
+        });
+        var url = $"/api/reports/projects?projectId={fixture.AccessibleProjectId}";
+        await AuthenticateAsync("PM");
+        var permitted = (await ReadJsonAsync(await Client.GetAsync(url)))
+            .GetProperty("projects")[0].GetProperty("contractualFinance");
+        permitted.GetProperty("contractCurrentValue").GetDecimal().Should().Be(1200m);
+        permitted.GetProperty("quoteGrandTotal").ValueKind.Should().Be(JsonValueKind.Null);
+        permitted.GetProperty("quoteTotalsByStatus").EnumerateObject().Should().BeEmpty();
+
+        await AuthenticateAsync("SITE_COMMANDER");
+        var response = await Client.GetAsync(url);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var restricted = (await ReadJsonAsync(response)).GetProperty("projects")[0].GetProperty("contractualFinance");
+        restricted.GetProperty("availability").GetString().Should().Be("Unavailable");
+        restricted.GetProperty("contractBaseValue").ValueKind.Should().Be(JsonValueKind.Null);
+        restricted.GetProperty("approvedVariationOrderDelta").ValueKind.Should().Be(JsonValueKind.Null);
+        restricted.GetProperty("contractCurrentValue").ValueKind.Should().Be(JsonValueKind.Null);
+        restricted.GetProperty("milestoneScheduledValuesByStatus").EnumerateObject().Should().BeEmpty();
     }
 
     [Fact]
@@ -152,7 +192,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 OperationalProjectId = fixture.AccessibleProjectId,
                 DesignProjectId = second.Id,
                 PermitTypeCode = $"OVERDUE-B-{second.Id}",
-                TargetDeadline = DateTime.UtcNow.Date.AddDays(-2),
+                TargetDeadline = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(-2),
                 Status = PermitStatus.Preparing,
             });
             await db.SaveChangesAsync();
@@ -362,7 +402,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
     {
         return await WithDbAsync(async db =>
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone));
             var now = DateTime.UtcNow;
             var customerId = await db.Customers.Select(item => item.Id).FirstOrDefaultAsync();
             if (customerId == 0)
@@ -521,6 +561,15 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 GrandTotal = 2500m,
                 Subtotal = 2500m,
                 Status = QuoteStatus.Approved,
+                CreatedAt = now,
+            });
+            db.Quotes.Add(new Quote
+            {
+                Code = $"QT-RPT-OLD-{suffix}",
+                OpportunityId = opportunity.Id,
+                OperationalProjectId = accessible.Id,
+                GrandTotal = 900m,
+                ArchivedAt = now,
                 CreatedAt = now,
             });
             var contract = new Contract

@@ -40,6 +40,18 @@ public interface INotificationService
         string languageCode = "vi");
 
     /// <summary>
+    /// <see cref="NotifyFromTemplateAsync"/> in the recipient's own language, for a notice whose sender must
+    /// know about failures: true only when an email was sent.
+    /// </summary>
+    Task<bool> TryNotifyFromTemplateAsync(
+        int userId,
+        string templateCode,
+        IDictionary<string, string>? data = null,
+        string? refEntityType = null,
+        int? refEntityId = null,
+        string? linkUrl = null);
+
+    /// <summary>
     /// Fan-out variant of <see cref="NotifyFromTemplateAsync"/> — renders
     /// once per user and returns the count of in-app rows created.
     /// </summary>
@@ -54,6 +66,8 @@ public interface INotificationService
 
     Task<List<NotificationResponse>> GetForUserAsync(int userId, int skip = 0, int take = 20);
     Task<int> GetUnreadCountAsync(int userId);
+    /// <summary>Keeps the language the user reads the app in, for notices written to them later.</summary>
+    Task SetLanguageAsync(int userId, string languageCode);
     Task<NotificationResponse?> MarkReadAsync(long notificationId, int userId);
     Task<int> MarkAllReadAsync(int userId);
     Task<bool> DeleteAsync(long notificationId, int userId);

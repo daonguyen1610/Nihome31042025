@@ -119,6 +119,7 @@ public static partial class ProjectBoqWorkbookParser
             if (moved == null) { result.Warn(new("sheetNotRead", profile.Name)); return; }
             profile = moved;
         }
+        WarnAddedColumns(sheet, original, profile, shape.Columns, result);
         var (firstRow, totalCell) = Anchor(sheet, original, profile, shape.Rows);
 
         var last = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0;
@@ -368,6 +369,33 @@ public static partial class ProjectBoqWorkbookParser
         };
     }
 
+    // A titled column that is not read and is not one of the template's is the user's own: name it, it is not saved.
+    private static void WarnAddedColumns(
+        IXLWorksheet sheet, BoqTemplateSheet original, BoqTemplateSheet profile,
+        IReadOnlyList<BoqColumnTitle> titles, BoqWorkbookParseResult result)
+    {
+        // A relocated profile has no header cells, so the title rows come from the original and its shift.
+        var shift = profile.FirstRow - original.FirstRow;
+        var read = PriceColumns(profile)
+            .Concat(new[] { profile.SttColumn, profile.DescriptionColumn, profile.QuantityColumn, profile.AmountColumn,
+                profile.UnitColumn, profile.SpecColumn, profile.MeasurementColumn }.OfType<string>())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Named when its lowest title is nowhere in the template, or when it repeats a template column once too often.
+        var known = titles.SelectMany(title => title.Rows).ToHashSet();
+        var expected = titles.GroupBy(title => title.Full).ToDictionary(group => group.Key, group => group.Count());
+        var found = Enumerable.Range(1, LastColumn(sheet))
+            .Select(column => (Letter: XLHelper.GetColumnLetterFromNumber(column), Title: Title(sheet, original, shift, column)))
+            .ToList();
+        var extra = found.GroupBy(column => column.Title.Full)
+            .ToDictionary(group => group.Key, group => expected.TryGetValue(group.Key, out var count) ? group.Count() - count : 0);
+        foreach (var (letter, title) in found.AsEnumerable().Reverse())
+        {
+            if (read.Contains(letter) || title.Bottom.Length == 0) continue;
+            if (!known.Contains(title.Bottom) || extra[title.Full]-- > 0)
+                result.Warn(new("columnIgnored", profile.Name, Limit: title.Label));
+        }
+    }
+
     // Longest run of template titles found in the file in the same order. A match on every title row scores 2;
     // a match on the column's own title cell (or, without one, its lowest title) scores 1. So "ĐƠN GIÁ / Vật tư"
     // is not taken for "THÀNH TIỀN / Vật tư", a merged title that lost its first column still matches, a column
@@ -485,7 +513,7 @@ public static partial class ProjectBoqWorkbookParser
     }
 
     private static bool IsItem(IXLWorksheet sheet, BoqTemplateSheet profile, int row, string stt, string unit) =>
-        !profile.ItemsWithoutStt ? IsWholeNumber(stt)
+        !profile.ItemsWithoutStt ? IsNumberedItem(stt, unit)
             : (HasPrice(sheet, profile, row) || Filled(sheet.Cell($"{profile.AmountColumn}{row}")))
               && (unit.Length > 0 || Filled(sheet.Cell($"{profile.QuantityColumn}{row}")));
 
@@ -537,7 +565,7 @@ public static partial class ProjectBoqWorkbookParser
         for (var next = row + 1; next <= last; next++)
         {
             if (Empty(next) || Label(next)) continue;
-            return Measured(next) && !IsWholeNumber(Stt(next));
+            return Measured(next) && !(profile.ItemsWithoutStt ? IsWholeNumber(Stt(next)) : IsNumberedItem(Stt(next), Unit(next)));
         }
         return false;
     }
@@ -570,6 +598,10 @@ public static partial class ProjectBoqWorkbookParser
     }
 
     private static bool IsWholeNumber(string text) => text.Length > 0 && text.All(char.IsDigit);
+
+    // A row the customer adds may be numbered 1.1 (#867); it needs a unit, unlike a heading numbered so.
+    private static bool IsNumberedItem(string stt, string unit) =>
+        IsWholeNumber(stt) || (unit.Length > 0 && DottedNumber().IsMatch(stt));
     private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
 
     private static string Text(IXLCell cell)
@@ -583,6 +615,9 @@ public static partial class ProjectBoqWorkbookParser
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"^\d+(\.\d+)+$")]
+    private static partial Regex DottedNumber();
 
     [GeneratedRegex("^[A-Z]+")]
     private static partial Regex Letters();

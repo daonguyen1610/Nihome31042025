@@ -469,6 +469,35 @@ public class CustomersControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Contact_DuplicatePhone_ReturnsConflictAndAcceptsDeleteRetryWithReason()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var otherId = await CreateIndividualCustomerAsync("Shared phone");
+        var other = await ReadJsonAsync(await Client.GetAsync($"/api/customers/{otherId}"));
+        var phone = other.GetProperty("contacts")[0].GetProperty("phone").GetString();
+        var id = await CreateIndividualCustomerAsync("Contact change");
+        var customer = await ReadJsonAsync(await Client.GetAsync($"/api/customers/{id}"));
+        var primaryId = customer.GetProperty("contacts")[0].GetProperty("id").GetInt32();
+        var url = $"/api/customers/{id}/contacts";
+
+        var primary = await Client.PostAsJsonAsync(url, new { fullName = "Backup", phone, isPrimary = true });
+        primary.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(primary)).GetProperty("field").GetString().Should().Be("Phone");
+
+        var backup = await Client.PostAsJsonAsync(url, new { fullName = "Backup", phone });
+        backup.EnsureSuccessStatusCode();
+        var delete = await Client.DeleteAsync($"{url}/{primaryId}");
+        delete.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(delete)).GetProperty("existingCustomerId").GetInt32().Should().Be(otherId);
+
+        using var retry = new HttpRequestMessage(HttpMethod.Delete, $"{url}/{primaryId}")
+        {
+            Content = JsonContent.Create(new { duplicateOverrideReason = "Dùng chung số gia đình" }),
+        };
+        (await Client.SendAsync(retry)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task Contact_UpsertAndPrimaryPromotion()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -629,11 +658,27 @@ public class CustomersControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_SalesUser_CannotDeleteOtherOwnersCustomer_ReturnsNotFound()
+    public async Task ArchiveMovesOwnedCustomerBetweenViewsAndRestoreHasNoDeadline()
     {
-        // SECURITY regression guard — Sales must never wipe another user's
-        // record just by knowing the id. Endpoint returns 404 (not 403) so
-        // callers cannot even infer whether the row exists.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var id = await CreateIndividualCustomerAsync("Archive views");
+        (await Client.PostAsJsonAsync($"/api/customers/{id}/archive", new { reason = "Ngừng giao dịch" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var active = await ReadJsonAsync(await Client.GetAsync("/api/customers?pageSize=100"));
+        active.GetProperty("items").EnumerateArray().Should().NotContain(item => item.GetProperty("id").GetInt32() == id);
+        var archived = await ReadJsonAsync(await Client.GetAsync("/api/customers?archived=true&pageSize=100"));
+        archived.GetProperty("items").EnumerateArray().Should().Contain(item => item.GetProperty("id").GetInt32() == id);
+        var detail = await ReadJsonAsync(await Client.GetAsync($"/api/customers/{id}"));
+        detail.GetProperty("restoreUntil").ValueKind.Should().Be(JsonValueKind.Null);
+
+        (await Client.PostAsJsonAsync($"/api/customers/{id}/restore", new { }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Delete_SalesUserWithoutPurgePermission_IsForbidden()
+    {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
@@ -650,7 +695,7 @@ public class CustomersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
 
         (await Client.GetAsync($"/api/customers/{id}/deletion-impact"))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var delete = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"/api/customers/{id}")
         {
             Content = JsonContent.Create(new
@@ -660,7 +705,7 @@ public class CustomersControllerTests : IntegrationTestBase
                 rowVersion = Convert.ToBase64String(BitConverter.GetBytes(1L)),
             }),
         });
-        delete.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        delete.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.Customers.AnyAsync(item => item.Id == id))).Should().BeTrue();
         (await WithDbAsync(db => db.HardDeleteOperations.AnyAsync(item =>
             item.ResourceType == "Customer" && item.ResourceId == id.ToString()))).Should().BeFalse();
@@ -672,7 +717,7 @@ public class CustomersControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_WithoutAuthOrManagePermission_IsRejected()
+    public async Task Delete_WithoutAuthOrPurgePermission_IsRejected()
     {
         var unauthenticated = await Client.SendAsync(
             new HttpRequestMessage(HttpMethod.Delete, "/api/customers/1")
@@ -693,7 +738,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WithoutDownstreamRoots_RemovesCustomerAggregate()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
             ownerUserId = UserIdOf(Client),
@@ -778,6 +823,8 @@ public class CustomersControllerTests : IntegrationTestBase
             return (LeadId: lead.Id, ProjectDocumentId: projectDocument.Id,
                 ActivityId: activity.Id, TranslationId: translation.Id);
         });
+        (await Client.PostAsJsonAsync($"/api/customers/{customerId}/archive", new { reason = "Ngừng dùng" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var impact = await ReadJsonAsync(
             await Client.GetAsync($"/api/customers/{customerId}/deletion-impact"));
 
@@ -788,7 +835,7 @@ public class CustomersControllerTests : IntegrationTestBase
             {
                 planToken = impact.GetProperty("planToken").GetString(),
                 confirmation = impact.GetProperty("requiredConfirmation").GetString(),
-                rowVersion = customer.GetProperty("rowVersion").GetString(),
+                rowVersion = impact.GetProperty("rowVersion").GetString(),
             }),
         });
 
@@ -813,8 +860,10 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingOrStaleRowVersion_IsRejectedWithoutCreatingOperation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         var customerId = await CreateIndividualCustomerAsync("Concurrency delete");
+        (await Client.PostAsJsonAsync($"/api/customers/{customerId}/archive", new { reason = "Ngừng dùng" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var impact = await ReadJsonAsync(
             await Client.GetAsync($"/api/customers/{customerId}/deletion-impact"));
         var requiredConfirmation = impact.GetProperty("requiredConfirmation").GetString();
@@ -848,11 +897,10 @@ public class CustomersControllerTests : IntegrationTestBase
             }),
         });
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await Client.PostAsJsonAsync($"/api/customers/{customerId}/activities", new
-        {
-            type = "Note",
-            content = "Changes the deletion plan",
-        })).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await Client.PostAsJsonAsync($"/api/customers/{customerId}/restore", new { }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.PostAsJsonAsync($"/api/customers/{customerId}/archive", new { reason = "Lưu lại" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var stalePlan = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"/api/customers/{customerId}")
         {
             Content = JsonContent.Create(new
@@ -872,7 +920,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WhenProjectDocumentSharesManagedFile_IsBlockedAndPreservesFile()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         var customerId = await CreateIndividualCustomerAsync("Shared file delete");
         using var form = new MultipartFormDataContent();
         var content = new ByteArrayContent(Encoding.UTF8.GetBytes("shared customer file"));
@@ -921,14 +969,14 @@ public class CustomersControllerTests : IntegrationTestBase
 
         try
         {
-            var customer = await ReadJsonAsync(await Client.GetAsync($"/api/customers/{customerId}"));
+            (await Client.PostAsJsonAsync($"/api/customers/{customerId}/archive", new { reason = "Ngừng dùng" }))
+                .StatusCode.Should().Be(HttpStatusCode.NoContent);
             var impact = await ReadJsonAsync(
                 await Client.GetAsync($"/api/customers/{customerId}/deletion-impact"));
             impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
             impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
                 item.GetProperty("key").GetString() == "customer.fileBlockers" &&
-                item.GetProperty("examples").EnumerateArray().Any(example =>
-                    example.GetString() == $"shared-project-document:{documentPath}"));
+                item.GetProperty("count").GetInt32() == 1);
             var delete = await Client.SendAsync(
                 new HttpRequestMessage(HttpMethod.Delete, $"/api/customers/{customerId}")
                 {
@@ -936,7 +984,7 @@ public class CustomersControllerTests : IntegrationTestBase
                     {
                         planToken = impact.GetProperty("planToken").GetString(),
                         confirmation = impact.GetProperty("requiredConfirmation").GetString(),
-                        rowVersion = customer.GetProperty("rowVersion").GetString(),
+                        rowVersion = impact.GetProperty("rowVersion").GetString(),
                     }),
                 });
             delete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -954,7 +1002,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WithDownstreamAggregates_IsBlockedAndPreservesCompleteCustomerGraph()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
             ownerUserId = UserIdOf(Client),
@@ -1010,6 +1058,10 @@ public class CustomersControllerTests : IntegrationTestBase
                 CustomerId = customerId,
             };
             db.AddRange(quote, tender, project, operationalProject);
+            await db.SaveChangesAsync();
+            var customer = await db.Customers.SingleAsync(item => item.Id == customerId);
+            customer.ArchivedAt = DateTime.UtcNow;
+            customer.ArchiveReason = "Ngừng dùng";
             await db.SaveChangesAsync();
             return (
                 OpportunityId: opportunity.Id,

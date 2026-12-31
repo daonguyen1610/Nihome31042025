@@ -16,8 +16,7 @@ public sealed partial class DepartmentWorkPackageService
             .Include(item => item.WorkPackage)
             .SingleOrDefaultAsync(item => item.Id == taskId && item.WorkPackageId == packageId, ct);
         if (task is null) return null;
-        if (!await CanOperateTaskAsync(task, callerUserId,
-                await IsAdministratorAsync(callerUserId, ct), ct))
+        if (!await CanRemoveTaskAsync(task, callerUserId, ct))
             throw ScopeError();
         if (task.Status != WorkTaskStatus.Disabled || task.DisabledRootTaskId != taskId)
             throw Error("Chỉ có thể xóa vĩnh viễn một cây công việc đã ở trạng thái Disabled.");
@@ -33,8 +32,7 @@ public sealed partial class DepartmentWorkPackageService
             .Where(item => item.WorkPackageId == packageId).ToListAsync(ct);
         var task = tasks.SingleOrDefault(item => item.Id == taskId);
         if (task is null) return false;
-        if (!await CanOperateTaskAsync(task, callerUserId,
-                await IsAdministratorAsync(callerUserId, ct), ct))
+        if (!await CanRemoveTaskAsync(task, callerUserId, ct))
             throw ScopeError();
         await EnsureTenderIsMutableAsync(task.WorkPackage, ct);
         if (task.WorkPackage.Status is WorkPackageStatus.Completed or WorkPackageStatus.Cancelled)
@@ -87,8 +85,7 @@ public sealed partial class DepartmentWorkPackageService
             .Where(item => item.WorkPackageId == packageId).ToListAsync(ct);
         var task = tasks.SingleOrDefault(item => item.Id == taskId);
         if (task is null) return false;
-        if (!await CanOperateTaskAsync(task, callerUserId,
-                await IsAdministratorAsync(callerUserId, ct), ct))
+        if (!await CanRemoveTaskAsync(task, callerUserId, ct))
             throw ScopeError();
         await EnsureTenderIsMutableAsync(task.WorkPackage, ct);
         if (task.Status != WorkTaskStatus.Disabled || task.DisabledRootTaskId != taskId ||
@@ -146,8 +143,7 @@ public sealed partial class DepartmentWorkPackageService
             .Where(item => item.WorkPackageId == packageId).ToListAsync(ct);
         var task = tasks.SingleOrDefault(item => item.Id == taskId);
         if (task is null) return false;
-        if (!await CanOperateTaskAsync(task, callerUserId,
-                await IsAdministratorAsync(callerUserId, ct), ct))
+        if (!await CanRemoveTaskAsync(task, callerUserId, ct))
             throw ScopeError();
         if (task.Status != WorkTaskStatus.Disabled || task.DisabledRootTaskId != taskId)
             throw Error("Hãy vô hiệu hóa đầu việc trước khi xóa vĩnh viễn.");

@@ -126,6 +126,24 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void SalesArchive_GoesToWhoeverManages_AndPurgeOnlyToSystemRoles()
+    {
+        RbacSeeder.Seed(_db);
+
+        foreach (var module in new[] { "crm.leads", "crm.opportunities", "crm.quotes" })
+        {
+            string[] Holders(string action) => _db.RolePermissions
+                .Where(item => item.Permission.Module == module && item.Permission.Action == action)
+                .Select(item => item.Role.Code).Distinct().OrderBy(code => code).ToArray();
+
+            Assert.Contains("SALE", Holders("archive"));
+            Assert.Equal(Holders("manage"), Holders("archive"));
+            Assert.Equal(Holders("manage"), Holders("restore"));
+            Assert.Equal(new[] { "ADMIN", "SUPER_ADMIN" }, Holders("purge"));
+        }
+    }
+
+    [Fact]
     public void PermanentDesignDeletion_ExcludesOrdinaryDefaultsAndCorrectsExistingLeadGrant()
     {
         RbacSeeder.Seed(_db);
@@ -261,6 +279,7 @@ public class RbacSeederTests : IDisposable
     [InlineData("construction.tasks")]
     [InlineData("construction.punch")]
     [InlineData("construction.hse")]
+    [InlineData("crm.customers")]
     public void Seed_GrantsArchiveWithManage_AndPurgeOnlyToAdministrators(string module)
     {
         RbacSeeder.Seed(_db);
@@ -290,6 +309,89 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(["ADMIN", "SUPER_ADMIN"], RolesWith("purge"));
         Assert.Equal(RolesWith("create", "cm-review"), RolesWith("archive"));
         Assert.Equal(RolesWith("create", "cm-review"), RolesWith("restore"));
+    }
+
+    [Fact]
+    public void ConstructionHead_ReceivesTaskRightsOnce_AndRevocationsSurviveReseeding()
+    {
+        RbacSeeder.Seed(_db);
+        string[] actions = ["archive", "manage", "restore"];
+        var grants = _db.RolePermissions.Where(x => x.Role.Code == "DEPT_HEAD" &&
+            x.RoleGroup!.Code == "CONSTRUCTION" && x.Permission.Module == "construction.tasks" &&
+            actions.Contains(x.Permission.Action));
+
+        Assert.Equal(actions, grants.Select(x => x.Permission.Action).OrderBy(x => x).ToList());
+        _db.RolePermissions.RemoveRange(grants);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(grants);
+    }
+
+    // FR-024a – HSE (#883): the construction head reviews, the PM no longer does, and a revocation stays.
+    [Fact]
+    public void HseReviewGrants_BelongToTheConstructionHead_AndStayRevoked()
+    {
+        RbacSeeder.Seed(_db);
+
+        List<RolePermission> Grants(string action) => _db.RolePermissions
+            .Where(x => x.Permission.Module == "construction.hse" && x.Permission.Action == action).ToList();
+        var pm = _db.Roles.Single(x => x.Code == "PM").Id;
+        var head = _db.Roles.Single(x => x.Code == "DEPT_HEAD").Id;
+        var construction = _db.RoleGroups.Single(x => x.Code == "CONSTRUCTION").Id;
+
+        foreach (var action in new[] { "confirm", "close" })
+        {
+            Assert.DoesNotContain(Grants(action), x => x.RoleId == pm);
+            Assert.Contains(Grants(action), x => x.RoleId == head && x.RoleGroupId == construction);
+        }
+
+        _db.RolePermissions.RemoveRange(Grants("confirm").Where(x => x.RoleId == head));
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.DoesNotContain(Grants("confirm"), x => x.RoleId == head);
+    }
+
+    // FR-024a (#894): withdrawing a stuck QS batch goes to Phòng CM and the PM once, and a revocation stays.
+    [Fact]
+    public void QsManageGrant_ReachesExistingDatabasesOnce_AndStaysRevoked()
+    {
+        RbacSeeder.Seed(_db);
+        List<RolePermission> Grants() => _db.RolePermissions
+            .Where(x => x.Permission.Module == "construction.qs" && x.Permission.Action == "manage").ToList();
+        var pm = _db.Roles.Single(x => x.Code == "PM").Id;
+        var head = _db.Roles.Single(x => x.Code == "DEPT_HEAD").Id;
+        Assert.Contains(Grants(), x => x.RoleId == pm);
+        Assert.Contains(Grants(), x => x.RoleId == head);
+
+        _db.RolePermissions.RemoveRange(Grants().Where(x => x.RoleId == pm));
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.DoesNotContain(Grants(), x => x.RoleId == pm);
+    }
+
+    [Fact]
+    public void HseView_ReachesAccountantOnceWhenFineApprovalIsDiscovered()
+    {
+        RbacSeeder.Seed(_db);
+        var accountant = _db.Roles.Single(x => x.Code == "ACCOUNTANT").Id;
+        var view = _db.Permissions.Single(x => x.Module == "construction.hse" && x.Action == "view").Id;
+        var approve = _db.Permissions.Single(x => x.Module == "construction.hse" && x.Action == "fine.approve");
+        var grants = _db.RolePermissions.Where(x => x.RoleId == accountant && x.PermissionId == view);
+
+        _db.RolePermissions.Remove(grants.Single());
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(x => x.PermissionId == approve.Id));
+        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(x => x.PermissionId == approve.Id));
+        _db.Permissions.Remove(approve);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+        _db.RolePermissions.Remove(grants.Single());
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+        Assert.Empty(grants);
     }
 
     [Fact]
@@ -669,9 +771,104 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(expected.Order(), holders.Order());
     }
 
+    [Fact]
+    public void WorkRights_ReachSiteStaffAndPriceApproversOnce_WithoutArchiveForTheSite()
+    {
+        RbacSeeder.Seed(_db);
+
+        Assert.Equal(new[] { "progress", "verify", "view" }, WorkRights("SITE_COMMANDER"));
+        Assert.Equal(new[] { "progress", "view" }, WorkRights("SITE_QAQC"));
+        foreach (var expected in new[] { "approve-price", "archive", "restore" })
+            Assert.Contains(expected, WorkRights("PM"));
+        // Only the Procurement head approves prices; archive follows manage, never progress alone.
+        Assert.Contains("approve-price", WorkRights("DEPT_HEAD", "PROCUREMENT"));
+        Assert.DoesNotContain("approve-price", WorkRights("DEPT_HEAD", "CONSTRUCTION"));
+        Assert.Contains("archive", WorkRights("DEPT_HEAD", "CONSTRUCTION"));
+        Assert.DoesNotContain("archive", WorkRights("ARCHITECT"));
+        Assert.DoesNotContain("restore", WorkRights("ARCHITECT"));
+        Assert.Equal(new[] { "ADMIN", "SUPER_ADMIN" }, _db.RolePermissions
+            .Where(item => item.Permission.Module == "work.packages" && item.Permission.Action == "purge")
+            .Select(item => item.Role.Code).OrderBy(code => code).ToArray());
+        // Every role that got archive and restore from manage, plus the site staff, has an audit row.
+        Assert.Equal(new[]
+            {
+                "ACCOUNTANT", "DEPT_HEAD", "DESIGN_MANAGER", "LEGAL_OFFICER", "PM", "PROCUREMENT", "SALE",
+                "SITE_COMMANDER", "SITE_QAQC",
+            }, _db.AuditLogs
+            .Where(item => item.Action == "rbac.role.permissions.update" && item.ActorType == "system")
+            .Select(item => item.ResourceId!).Distinct().OrderBy(code => code).ToArray());
+
+        // Revoked afterwards: a restart does not grant it again.
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(item => item.Role.Code == "SITE_QAQC" &&
+            item.Permission.Module == "work.packages"));
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(WorkRights("SITE_QAQC"));
+    }
+
+    [Fact]
+    public void WorkRights_AnAdminRemoved_AreNotGrantedByTheUpgrade()
+    {
+        var earlier = DateTime.UtcNow.AddDays(-3);
+        void Edit(int day, string metadata) => _db.AuditLogs.Add(new AuditLog
+        {
+            AuditId = Guid.NewGuid().ToString("N"),
+            CreatedAt = earlier.AddDays(day),
+            Action = "rbac.role.permissions.update",
+            ResourceType = "rbac.role",
+            ResourceId = "SITE_COMMANDER",
+            Message = "Updated permissions",
+            MetadataJson = metadata,
+        });
+        Edit(0, """{"added":[],"removed":["work.packages.view","work.packages.progress"]}""");
+        // Given back later, so the upgrade may grant it.
+        Edit(1, """{"added":["work.packages.progress"],"removed":[]}""");
+        // An unrelated later edit does not undo the removal of view.
+        Edit(2, """{"added":["dashboard.view"],"removed":[]}""");
+        // The startup pass gives PM its manage right back, but the upgrade adds no archive or restore from it.
+        _db.AuditLogs.Add(new AuditLog
+        {
+            AuditId = Guid.NewGuid().ToString("N"),
+            CreatedAt = earlier,
+            Action = "rbac.role.permissions.update",
+            ResourceType = "rbac.role",
+            ResourceId = "PM",
+            Message = "Updated permissions",
+            MetadataJson = """{"added":[],"removed":["work.packages.manage"]}""",
+        });
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        Assert.Equal(new[] { "progress", "verify" }, WorkRights("SITE_COMMANDER"));
+        Assert.DoesNotContain("archive", WorkRights("PM"));
+        Assert.DoesNotContain("restore", WorkRights("PM"));
+    }
+
+    private string[] WorkRights(string role, string? department = null) => _db.RolePermissions
+        .Where(item => item.Role.Code == role && item.Permission.Module == "work.packages" &&
+            (department == null || item.RoleGroup!.Code == department))
+        .Select(item => item.Permission.Action).OrderBy(action => action).ToArray();
+
     private static int ExpectedCount(string roleCode, IReadOnlyList<string> allCodes)
     {
         var defaults = RbacSeedData.Default.RolePermissions[roleCode];
         return PermissionCatalog.ExpandPatterns(defaults.Patterns, allCodes, defaults.Deny).Count;
+    }
+
+    [Fact]
+    public void Seed_GivesHumanResourcesItsOwnWorkOnce()
+    {
+        RbacSeeder.Seed(_db);
+        IQueryable<RolePermission> Progress() => _db.RolePermissions.Where(grant =>
+            grant.Role.Code == "HR" && grant.Permission.Module == "work.packages" && grant.Permission.Action == "progress");
+        Assert.Single(Progress());
+
+        _db.RolePermissions.RemoveRange(Progress());
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(Progress());
     }
 }

@@ -46,6 +46,12 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
             Answers(submitted, (1, "Failed", "Replace"), (0, "Passed", "")), [], Pdf("xac-nhan-r1.pdf")));
         failed.GetProperty("status").GetString().Should().Be("Failed");
 
+        var summary = (await ReadJsonAsync(await Client.GetAsync(path)))[0];
+        summary.GetProperty("lineCount").GetInt32().Should().Be(2);
+        summary.GetProperty("passedCount").GetInt32().Should().Be(1);
+        summary.TryGetProperty("lines", out _).Should().BeFalse();
+        summary.TryGetProperty("rounds", out _).Should().BeFalse();
+
         var edited = await ReadJsonAsync(await PatchJsonAsync($"{path}/{id}", new
         {
             rowVersion = Version(failed),
@@ -56,6 +62,13 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
             },
         }, HttpStatusCode.OK));
         LineId(edited, 1).Should().Be(LineId(created, 1));
+        Lines(edited)[0].GetProperty("passed").GetBoolean().Should().BeTrue();
+        Lines(edited)[1].GetProperty("passed").GetBoolean().Should().BeFalse();
+        await ExpectErrorAsync(await PatchJsonAsync($"{path}/{id}", new
+        {
+            rowVersion = Version(edited),
+            lines = new[] { Line("Iron", "G01", id: LineId(edited, 0)), Line("Stone", "G03", id: LineId(edited, 1)) },
+        }, HttpStatusCode.BadRequest), MaterialSampleCodes.LineLocked, "lines[0]");
         Lines(edited)[1].GetProperty("boqLines").GetArrayLength().Should().Be(1);
         await CheckExportsAsync(path, "G01 – Steel", "G02 – Tile");
 
@@ -64,7 +77,7 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
             [("submittedDate", Today), ("recipient", "Consultant"), ("needByDate", Day(5))], Files(2)));
         await LoginAsync("SITE_QAQC");
         var passed = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/result", Version(again),
-            Answers(again, (1, "Passed", ""), (0, "Passed", "")), [], Pdf("xac-nhan-r2.pdf")));
+            Answers(again, (0, "Passed", "")), [], Pdf("xac-nhan-r2.pdf")));
 
         passed.GetProperty("status").GetString().Should().Be("Passed");
         var rounds = passed.GetProperty("rounds");
@@ -76,7 +89,7 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
 
         Lines(rounds[0])[1].GetProperty("resultComment").GetString().Should().Be("Replace");
         Lines(rounds[0])[0].GetProperty("result").GetString().Should().Be("Passed");
-        string[] history = ["G01 – Steel", "G02 – Tile", "G01 – Steel", "G03 – Stone"];
+        string[] history = ["G01 – Steel", "G02 – Tile", "G03 – Stone"];
         await CheckExportsAsync(path, history);
         var register = await ReadJsonAsync(await Client.GetAsync(
             $"/api/construction/registers/materialSamples?projectId={fixture.ProjectId}&status=Passed"));
@@ -94,6 +107,27 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         confirmation.StatusCode.Should().Be(HttpStatusCode.OK);
         (await Client.GetAsync($"{path}/{id}/rounds/{round + 999}/files/{file}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.GetAsync($"{path}/{id}/rounds/{round}/files/{file + 999}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // Every submitted file and both confirmations are Project documents, for those who may view slips only.
+        var documentsUrl = $"/api/operational-projects/{fixture.ProjectId}/documents";
+        await LoginAsync("SITE_COMMANDER");
+        var filed = (await ReadJsonAsync(await Client.GetAsync(documentsUrl))).EnumerateArray()
+            .Where(x => x.GetProperty("sourceSlot").GetString() == LockedRecordPdfs.Slot)
+            .Select(x => x.GetProperty("originalFileName").GetString()).ToList();
+        filed.Should().HaveCount(7);
+        filed.Should().ContainSingle(x => x!.EndsWith("_PH-06_MV-01_L2_XacNhan_xac-nhan-r2.pdf"));
+        await LoginAsync("WAREHOUSE");
+        (await ReadJsonAsync(await Client.GetAsync(documentsUrl))).EnumerateArray()
+            .Should().NotContain(x => x.GetProperty("sourceSlot").GetString() == LockedRecordPdfs.Slot);
+        (await Client.GetAsync($"{path}/{id}/slip?roundId={round}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync("PM");
+        using var slip = await Client.GetAsync($"{path}/{id}/slip?roundId={round}");
+        slip.StatusCode.Should().Be(HttpStatusCode.OK);
+        slip.Content.Headers.ContentDisposition!.FileName.Should().Contain("TC-M06_");
+        using var word = WordprocessingDocument.Open(new MemoryStream(await slip.Content.ReadAsByteArrayAsync()), false);
+        word.MainDocumentPart!.Document.InnerText.Should().Contain("/TC-M06/MV-01 (lần 1)").And.Contain("Tile");
+        await ExpectErrorAsync(await Client.GetAsync($"{path}/{id}/slip"), MaterialSampleCodes.StatusInvalid, null);
 
         // The second slip of the project gets the next number.
         await LoginAsync("SITE_COMMANDER");
@@ -541,7 +575,10 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
     {
         var fixture = await SeedAsync();
         await LoginAsync("SITE_COMMANDER");
-        (await PostJsonAsync(Path(fixture.ProjectId), Slip("Thép cuộn D16"), HttpStatusCode.Created)).Dispose();
+        var created = await ReadJsonAsync(await PostJsonAsync(Path(fixture.ProjectId), Slip("Thép cuộn D16"), HttpStatusCode.Created));
+        // A submitted file is owned by the slip and filed as a document; the pair must not block the delete.
+        (await PostFormAsync($"{Path(fixture.ProjectId)}/{created.GetProperty("id").GetInt32()}/submit", Version(created),
+            [("submittedDate", Today), ("recipient", "Owner"), ("needByDate", Day(7))], Files(1))).Dispose();
 
         // Deleting a project is an admin task, so the impact is read as ADMIN.
         Client.DefaultRequestHeaders.Authorization = null;

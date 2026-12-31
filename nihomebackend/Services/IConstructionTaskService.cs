@@ -27,4 +27,7 @@ public interface IConstructionTaskService
     Task<ConstructionTaskResponse> SetPredecessorsAsync(int id, SetConstructionTaskPredecessorsRequest request, int callerUserId, CancellationToken ct = default);
 }
 
-public class ConstructionTaskOperationException(string message) : Exception(message);
+public class ConstructionTaskOperationException(string message, string? code = null) : Exception(message)
+{
+    public string? Code { get; } = code;
+}

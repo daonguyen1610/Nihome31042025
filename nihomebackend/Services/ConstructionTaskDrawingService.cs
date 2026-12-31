@@ -111,8 +111,8 @@ public partial class ConstructionTaskService
                 IfcReleaseItemId = itemId,
                 CreatedByUserId = callerUserId,
             }));
+        // UpdatedAt stays: the task form sends it back, and drawing links have their own version.
         task.DrawingLinksVersion = Guid.NewGuid();
-        task.UpdatedAt = DateTime.UtcNow;
         task.UpdatedByUserId = callerUserId;
         try
         {

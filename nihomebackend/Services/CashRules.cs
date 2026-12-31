@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -11,6 +12,35 @@ public static class CashRules
     public static async Task<bool> CanViewReceiptsAsync(IPermissionService? permissions, int userId, CancellationToken ct) =>
         permissions is not null && (await permissions.HasAsync(userId, "finance.payments.view", ct) ||
             await permissions.HasAsync(userId, "finance.cashflow.view", ct));
+
+    /// <summary>The projects a money report shows: those the user manages, or all with <paramref name="viewAllCode"/>.</summary>
+    public static async Task<IQueryable<OperationalProject>> VisibleProjectsAsync(AppDbContext db,
+        IPermissionService permissions, int userId, string viewAllCode, CancellationToken ct)
+    {
+        var projects = db.OperationalProjects.AsNoTracking();
+        if (await permissions.HasAsync(userId, viewAllCode, ct)) return projects;
+        return projects.Where(ManagedBy(userId));
+    }
+
+    /// <summary>The projects the user is project manager of (007-finance FR-061).</summary>
+    public static Expression<Func<OperationalProject, bool>> ManagedBy(int userId) =>
+        project => project.ProjectManagerUserId == userId ||
+            project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null &&
+                member.DesignProjectId == null && member.Roles.Any(role =>
+                    role.EndedAt == null && role.RoleCode == ProjectTeamRoleCode.ProjectManager));
+
+    public static void EnsureYear(int year, int currentYear)
+    {
+        if (year < 1 || year > currentYear)
+            throw new FinanceOperationException("Chọn năm báo cáo không sau năm hiện tại.", "CASH_YEAR_INVALID");
+    }
+
+    public static void EnsureVoucherRange(DateOnly from, DateOnly to)
+    {
+        if (to < from || from.Year != to.Year)
+            throw new FinanceOperationException("Chọn khoảng ngày trong cùng một năm, ngày đầu không sau ngày cuối.",
+                "ACCOUNTING_RANGE_INVALID");
+    }
 
     public static decimal Share(decimal value, decimal percent, string currency) =>
         Math.Round(value * percent / 100m, currency == "VND" ? 0 : 2, MidpointRounding.AwayFromZero);

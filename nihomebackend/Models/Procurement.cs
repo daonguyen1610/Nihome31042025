@@ -160,7 +160,7 @@ public sealed class MaterialRequest : IConcurrencyTracked
     public DateTime? SubmittedAt { get; set; }
     /// <summary>Limit A when the request was sent; null when none was set.</summary>
     public decimal? ApprovalLimit { get; set; }
-    /// <summary>The request was above limit A when sent, so only BGĐ decides it.</summary>
+    /// <summary>The request was above limit A, or no limit was set, when sent, so only BGĐ decides it.</summary>
     public bool RequiresBoardApproval { get; set; }
     public string? ApprovalStepsJson { get; set; }
     public string? ApprovalHistoryJson { get; set; }

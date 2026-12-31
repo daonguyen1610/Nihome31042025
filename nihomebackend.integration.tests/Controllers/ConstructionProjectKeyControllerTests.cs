@@ -234,7 +234,9 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
         }
         (await Client.PostAsync($"/api/site-diaries/{diaryId}/restore", null)).StatusCode
             .Should().Be(HttpStatusCode.NotFound);
-        (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/status", new { status = "Cancelled" })).StatusCode
+        (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/status", new { status = "InProgress" })).StatusCode
+            .Should().Be(HttpStatusCode.NotFound);
+        (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/cancel", new { })).StatusCode
             .Should().Be(HttpStatusCode.NotFound);
         (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/verify", new { rootCause = "Construction" })).StatusCode
             .Should().Be(HttpStatusCode.NotFound);
@@ -245,6 +247,43 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.SiteDiaries.CountAsync(item => item.Id == diaryId))).Should().Be(1);
         (await WithDbAsync(db => db.PunchItems.Where(item => item.Id == punchId).Select(item => item.Status).SingleAsync()))
             .Should().Be(PunchStatus.Open);
+    }
+
+    [Fact]
+    public async Task TaskOwner_WithProjectAccessButNoTaskView_IsExcludedFromPickerAndRefusedOnCreateAndUpdate()
+    {
+        var project = await WithDbAsync(db => PendingApprovalFixture.ProjectAsync(db));
+        var pmId = await UserIdOfAsync("PM");
+        var withoutView = await UserIdOfAsync("DEPT_HEAD:CRM");
+        await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+        const string url = "/api/construction-tasks";
+        var picker = await Client.GetFromJsonAsync<int[]>($"{url}/assignable-users?operationalProjectId={project.Id}");
+        picker.Should().Contain(pmId).And.NotContain(withoutView);
+
+        object Body(int ownerUserId) => new
+        {
+            operationalProjectId = project.Id,
+            name = "Lắp cốt thép",
+            plannedStart = "2026-12-01",
+            plannedEnd = "2026-12-10",
+            ownerUserId,
+        };
+        async Task AssertNoViewAsync(HttpResponseMessage response)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var error = await ReadJsonAsync(response);
+            error.GetProperty("code").GetString().Should().Be("CONSTRUCTION_ASSIGNEE_NO_TASK_VIEW");
+            error.GetProperty("field").GetString().Should().Be("ownerUserId");
+            error.GetProperty("message").GetString().Should().Contain("construction.tasks.view");
+        }
+
+        await AssertNoViewAsync(await Client.PostAsJsonAsync(url, Body(withoutView)));
+        var created = await Client.PostAsJsonAsync(url, Body(pmId));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        await AssertNoViewAsync(await Client.PutAsJsonAsync($"{url}/{id}", Body(withoutView)));
+        var saved = await WithDbAsync(db => db.ConstructionTasks.SingleAsync(x => x.OperationalProjectId == project.Id));
+        saved.OwnerUserId.Should().Be(pmId);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
@@ -136,7 +137,9 @@ const AdminDesignProjects = () => {
   const [pmId, setPmId] = useState<number | null>(null);
   const [leadId, setLeadId] = useState<number | null>(null);
   const [stage, setStage] = useState<DesignProjectStage | "">("");
-  const [status, setStatus] = useState<DesignProjectStatus | "">("");
+  const [status, setStatus] = useState<DesignProjectStatus | "">(
+    () => DESIGN_PROJECT_STATUSES.find((item) => item === searchParams.get("status")) ?? "",
+  );
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -153,9 +156,9 @@ const AdminDesignProjects = () => {
       try {
         const [custResp, ctrResp] = await Promise.all([
           canViewCustomers
-            ? collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page })).catch(
-                emptyLookup,
-              )
+            ? collectLookupPages((page) =>
+                adminApi.listCustomers({ pageSize: 200, page, includeArchived: true }),
+              ).catch(emptyLookup)
             : emptyLookup(),
           canViewContracts
             ? collectLookupPages((page) => adminApi.listContracts({ pageSize: 200, page })).catch(
@@ -256,7 +259,11 @@ const AdminDesignProjects = () => {
   // Roles without customer access (Design Lead) still see the customer of the
   // projects they belong to, so picking a project fills a readable customer.
   const customerOptions = useMemo(() => {
-    const options = customerSelectOptions(customers, t("customers.field.taxId"));
+    const options = customerSelectOptions(
+      customers,
+      t("customers.field.taxId"),
+      t("recordArchive.status.archived"),
+    );
     const known = new Set(options.map((option) => option.value));
     for (const project of projects) {
       const value = String(project.customerId);
@@ -271,7 +278,7 @@ const AdminDesignProjects = () => {
 
   const openDetail = (id: number) => navigate(`/admin/design-projects/${id}`);
 
-  const [filtersOpen, setFiltersOpen] = useState(customerId != null);
+  const [filtersOpen, setFiltersOpen] = useState(customerId != null || status !== "");
   const filterCount = [status, customerId, pmId, leadId].filter(
     (value) => value !== "" && value != null,
   ).length;
@@ -312,12 +319,13 @@ const AdminDesignProjects = () => {
     () =>
       contracts.filter(
         (c) =>
-          c.id === form.contractId ||
-          (c.designProjectId == null &&
-            c.direction === "Upstream" &&
-            (!form.customerId || c.customerId === form.customerId)),
+          (isEdit || !c.customerArchived) &&
+          (c.id === form.contractId ||
+            (c.designProjectId == null &&
+              c.direction === "Upstream" &&
+              (!form.customerId || c.customerId === form.customerId))),
       ),
-    [contracts, form.contractId, form.customerId],
+    [contracts, form.contractId, form.customerId, isEdit],
   );
   // With a contract chosen the project comes from that contract; without one
   // (design first, contract later) the user picks the project directly.
@@ -326,9 +334,13 @@ const AdminDesignProjects = () => {
   const projectOptions = useMemo(
     () =>
       projects
-        .filter((p) => !form.customerId || p.customerId === form.customerId)
+        .filter(
+          (p) =>
+            (!p.customerArchived || p.id === editingDetail?.operationalProjectId) &&
+            (!form.customerId || p.customerId === form.customerId),
+        )
         .map((p) => ({ value: String(p.id), label: `${p.code} · ${p.name}` })),
-    [projects, form.customerId],
+    [projects, form.customerId, editingDetail],
   );
   const contractOptions = useMemo(() => {
     const options = selectableContracts.map((c) => {
@@ -395,16 +407,16 @@ const AdminDesignProjects = () => {
 
   const submitForm = async () => {
     setFormError(null);
-    if (!form.name.trim()) {
-      setFormError(t("designProjects.form.nameRequired"));
-      return;
-    }
     if (!form.customerId) {
       setFormError(t("designProjects.form.customerRequired"));
       return;
     }
     if (!isEdit && !form.operationalProjectId && !projectFromContract) {
       setFormError(t("designProjects.form.projectRequired"));
+      return;
+    }
+    if (!form.name.trim()) {
+      setFormError(t("designProjects.form.nameRequired"));
       return;
     }
     if (form.startDate && form.deadline && form.deadline < form.startDate) {
@@ -737,7 +749,10 @@ const AdminDesignProjects = () => {
                 {
                   header: t("designProjects.field.name"),
                   cell: (r) => (
-                    <RecordName title={r.name} code={r.projectCode} meta={[r.customerName]} />
+                    <>
+                      <RecordName title={r.name} code={r.projectCode} meta={[r.customerName]} />
+                      <ArchivedBadge archived={r.customerArchived} />
+                    </>
                   ),
                 },
                 {
@@ -834,14 +849,6 @@ const AdminDesignProjects = () => {
           {/* Fields shrink with the dialog, so a long value never pushes it off screen. */}
           <div className="grid min-w-0 gap-3 md:grid-cols-2 [&>*]:min-w-0">
             <FieldScope className="md:col-span-2">
-              <Label>{t("designProjects.field.name")}</Label>
-              <Input
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                autoFocus
-              />
-            </FieldScope>
-            <FieldScope className="md:col-span-2">
               <Label>{t("designProjects.field.customer")}</Label>
               <SearchableSelect
                 className="mt-1"
@@ -864,7 +871,17 @@ const AdminDesignProjects = () => {
                     };
                   })
                 }
-                options={customerOptions}
+                options={customerOptions.filter(
+                  (option) =>
+                    option.value === String(editingDetail?.customerId) ||
+                    (!customers.some(
+                      (customer) => customer.archivedAt && String(customer.id) === option.value,
+                    ) &&
+                      !projects.some(
+                        (project) =>
+                          project.customerArchived && String(project.customerId) === option.value,
+                      )),
+                )}
                 searchPlaceholder={t("customers.picker.search")}
                 placeholder={t("designProjects.field.customer")}
               />
@@ -949,6 +966,13 @@ const AdminDesignProjects = () => {
                 )}
               </FieldScope>
             )}
+            <FieldScope className="md:col-span-2">
+              <Label>{t("designProjects.field.name")}</Label>
+              <Input
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
+            </FieldScope>
             {canPickUser ? (
               <>
                 <FieldScope>

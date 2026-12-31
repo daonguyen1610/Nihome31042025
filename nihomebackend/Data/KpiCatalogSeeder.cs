@@ -29,7 +29,8 @@ public static class KpiCatalogSeeder
         string Code, int SortOrder, List<string> Roles, List<IndicatorSeed> Indicators);
 
     internal sealed record IndicatorSeed(
-        string Code, string Metric, string SourceModule, decimal Weight, KpiTargetDirection Direction);
+        string Code, string Metric, string SourceModule, decimal Weight, KpiTargetDirection Direction,
+        decimal? Target = null);
 
     internal sealed record CriterionSeed(string Code, decimal Weight, int SortOrder);
 
@@ -118,6 +119,7 @@ public static class KpiCatalogSeeder
                     SortOrder = sortOrder,
                     NameKey = $"kpi.definition.{seed.Code}",
                     SourceModule = seed.SourceModule,
+                    TargetValue = seed.Target,
                     MetricCode = seed.Metric,
                     Weight = seed.Weight,
                     TargetDirection = seed.Direction,

@@ -104,6 +104,7 @@ const downstreamContract = {
 
 const projectDetail = {
   ...project,
+  contractCount: 2,
   note: null,
   designProjectId: null,
   designProjectCode: null,
@@ -405,7 +406,17 @@ test("BOQ detail keeps project context and safely edits a draft", async ({
       }),
     }),
   );
+  await page.route(new RegExp(`/api/(?:v1/)?operational-projects/${projectId}$`), (route) =>
+    route.fulfill({ json: { ...projectDetail, contracts: [] } }),
+  );
   await page.reload({ waitUntil: "networkidle" });
+  await expect(
+    page.getByRole("heading", { name: /Hợp đồng của dự án \(2\)|Project contracts \(2\)/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/2 hợp đồng ngoài phạm vi xem|2 contracts are outside your viewing scope/),
+  ).toBeVisible();
+  await expect(page.getByText("HD-CUSTOMER-001", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Sửa|Edit|编辑|編集/i })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i })).toHaveCount(0);
 

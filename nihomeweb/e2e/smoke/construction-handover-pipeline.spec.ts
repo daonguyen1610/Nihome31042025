@@ -115,7 +115,7 @@ test("PM and Design deliver completed site works and a verified dossier to the c
   let taskId = 0;
   await test.step("PM records site execution and completes the work package", async () => {
     await loginInBrowserAs(page, TEST_USERS.pm);
-    await openProjectPage("tasks");
+    await openProjectPage("cm/schedule?tab=plan");
     await page.getByTestId("construction-new").click();
     await page.getByTestId("construction-new-name").fill(taskName);
     taskId = (

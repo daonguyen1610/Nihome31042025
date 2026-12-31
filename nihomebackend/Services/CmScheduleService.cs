@@ -8,9 +8,11 @@ using NihomeBackend.Models.DTOs.Requests;
 
 namespace NihomeBackend.Services;
 
-public sealed class CmScheduleException(string code) : Exception(code)
+public sealed class CmScheduleException(string code, object? values = null) : Exception(code)
 {
     public string Code { get; } = code;
+    /// <summary>What changed, for errors the screen explains.</summary>
+    public object? Values { get; } = values;
 }
 
 public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService constructionTasks, IPermissionService permissions, CmScheduleNotifier mail)
@@ -29,6 +31,37 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         db.Contracts.AnyAsync(x => x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream &&
             (x.Type == ContractType.Construction || x.Type == ContractType.DesignAndBuild || x.Type == ContractType.PermitAndConstruction || x.Type == ContractType.DesignPermitAndConstruction) &&
             (x.Status == ContractStatus.Signed || x.Status == ContractStatus.InProgress || x.Status == ContractStatus.OnHold), ct);
+
+    private static CmScheduleBaseline? PreviousPublished(IEnumerable<CmScheduleBaseline> baselines, int version) =>
+        baselines.Where(x => x.Status == "Published" && x.Version < version).MaxBy(x => x.Version);
+
+    /// <summary>In construction, a version that adds or drops scope against the published one needs an approved VO.</summary>
+    private async Task RequireVariationOrderAsync(int projectId, int? variationOrderId, IReadOnlyCollection<CmScheduleLine> lines, CancellationToken ct)
+    {
+        if (variationOrderId is { } id && await BaselineVariationOrder.IsUsableAsync(db, projectId, id, ct)) return;
+        var scope = await ChangedScopeAsync(projectId, lines, ct);
+        if (variationOrderId != null) throw new CmScheduleException("variationOrderInvalid", scope);
+        if (scope != null) throw new CmScheduleException("variationOrderRequired", scope);
+    }
+
+    /// <summary>The tasks that make this version need a VO, or null when it needs none.</summary>
+    private async Task<object?> ChangedScopeAsync(int projectId, IReadOnlyCollection<CmScheduleLine> lines,
+        CancellationToken ct)
+    {
+        if (!await BaselineVariationOrder.InConstructionAsync(db, projectId, ct)) return null;
+        var published = await db.CmScheduleBaselines.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == "Published")
+            .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
+        if (published is null) return null;
+        var change = CmScheduleScope.Diff(Lines(published), lines);
+        return change.RequiresVariationOrder
+            ? new
+            {
+                addedTasks = change.AddedTasks.Select(x => $"{x.Wbs} {x.Name}").ToList(),
+                removedTasks = change.RemovedTasks.Select(x => $"{x.Wbs} {x.Name}").ToList()
+            }
+            : null;
+    }
 
     public async Task<object> WorkspaceAsync(int projectId, int actor, CancellationToken ct)
     {
@@ -78,8 +111,10 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             extensionRequests = extensionRequests.Select(x => new { x.Id, code = ScheduleExtensionService.Code(x.Number), x.taskName, x.ExtraDays }),
             emailDeliveries,
             unlinked = tasks.Where(x => !eligible.Any(e => e.Id == x.Id)).Select(x => new { x.Id, x.TaskCode, x.Name, x.DesignProjectId }),
-            actualInputs = tasks.Select(x => new { taskId = x.Id, x.ProgressPercent, updatedAt = Utc(x.UpdatedAt), progressReportedAt = Utc(x.ProgressReportedAt), x.ProgressReportedByUserId }),
-            baselines = baselines.Select(MapBaseline),
+            actualInputs = tasks.Select(x => new { taskId = x.Id, x.ProgressPercent, x.ActualStart, x.ActualEnd, updatedAt = Utc(x.UpdatedAt), progressReportedAt = Utc(x.ProgressReportedAt), x.ProgressReportedByUserId }),
+            inConstruction = await BaselineVariationOrder.InConstructionAsync(db, projectId, ct),
+            variationOrders = canSeeDrafts ? await BaselineVariationOrder.OptionsAsync(db, projectId, ct) : [],
+            baselines = baselines.Select(x => MapBaseline(x, PreviousPublished(baselines, x.Version))),
             snapshots = snapshots.Select(MapSnapshot)
         };
     }
@@ -150,8 +185,10 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         if (request.ScheduleExtensionRequestId is { } extensionId)
             Require(await db.ScheduleExtensionRequests.AnyAsync(x => x.Id == extensionId && x.OperationalProjectId == projectId
                 && x.Status == ScheduleExtensionStatus.Approved, ct), "extensionRequestInvalid");
+        await RequireVariationOrderAsync(projectId, request.VariationOrderId, lines, ct);
         var baseline = new CmScheduleBaseline
         {
+            VariationOrderId = request.VariationOrderId,
             OperationalProjectId = projectId,
             Version = (await db.CmScheduleBaselines.Where(x => x.OperationalProjectId == projectId).Select(x => (int?)x.Version).MaxAsync(ct) ?? 0) + 1,
             CrmRevisionId = crm.Id,
@@ -201,9 +238,11 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         var currentPm = await db.OperationalProjects.Where(x => x.Id == projectId).Select(x => x.ProjectManagerUserId).SingleAsync(ct);
         await mail.EnsurePmAsync(currentPm, ct);
         Require(currentPm == row.ApproverUserId && await db.Users.AnyAsync(x => x.Id == currentPm && x.IsActive, ct), "pmRequired");
+        await RequireVariationOrderAsync(projectId, row.VariationOrderId, Lines(row), ct);
         CrmConcurrency.Apply(db, row, token);
         await mail.QueueAsync(row, actor, previewToken, ct);
         row.Status = "PendingApproval";
+        row.SubmittedByUserId = actor;
         await QueueNotificationAsync(row.ApproverUserId, projectId, "cmSchedule.notice.approval", row.Version.ToString(CultureInfo.InvariantCulture), ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
@@ -216,7 +255,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var row = await BaselineAsync(projectId, id, ct);
         var pm = await db.OperationalProjects.Where(x => x.Id == projectId).Select(x => x.ProjectManagerUserId).SingleAsync(ct);
-        Require(ApprovalDecisionRules.CmBaselineApproverMayDecide(row.ApproverUserId, pm, row.CreatedByUserId, actor), "independentReview");
+        Require(ApprovalDecisionRules.CmBaselineApproverMayDecide(row.ApproverUserId, pm, row.CreatedByUserId, actor, row.SubmittedByUserId), "independentReview");
         Require(row.Status == "PendingApproval", "stateInvalid");
         Require(request.Approve || request.Note?.Trim().Length >= 3, "reasonRequired");
         if (request.Approve)
@@ -228,13 +267,15 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             var tasks = await Tasks(projectId).AsNoTracking().Include(x => x.Predecessors).ToListAsync(ct);
             var frozen = Lines(row);
             Require(CmScheduleScope.Matches(frozen, tasks), "taskSetInvalid");
+            await RequireVariationOrderAsync(projectId, row.VariationOrderId, frozen, ct);
         }
         CrmConcurrency.Apply(db, row, request.RowVersion);
         row.Status = request.Approve ? "Published" : "Rejected";
         row.ReviewedByUserId = actor; row.ReviewNote = request.Note?.Trim();
         if (request.Approve) row.PublishedAt = DateTime.UtcNow;
         await mail.QueueResultAsync(row, request.Approve, row.ReviewNote, actor, actedByUserId, ct);
-        foreach (var recipient in (request.Approve ? new[] { row.CreatedByUserId, row.SiteManagerUserId } : new[] { row.CreatedByUserId }).Distinct())
+        foreach (var recipient in (request.Approve ? new[] { row.CreatedByUserId, row.SubmittedByUserId ?? row.CreatedByUserId, row.SiteManagerUserId }
+                     : new[] { row.CreatedByUserId, row.SubmittedByUserId ?? row.CreatedByUserId }).Distinct())
             await QueueNotificationAsync(recipient, projectId, request.Approve ? "cmSchedule.notice.published" : "cmSchedule.notice.rejected", row.Version.ToString(CultureInfo.InvariantCulture), ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
@@ -383,11 +424,16 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         Require(request.ProgressPercent.HasValue && request.ProgressPercent >= 0 && request.ProgressPercent <= 100, "actualIncomplete");
         Require(request.ExpectedUpdatedAt.HasValue, "actualIncomplete");
         if (request.ExpectedUpdatedAt != task!.UpdatedAt) throw new CrmConcurrencyException("Dữ liệu đã đổi. Tải lại tiến độ BCH trước khi gửi lại.");
+        var actualStart = request.ActualStart ?? task.ActualStart ?? today;
+        var actualEnd = request.ProgressPercent == 100 ? request.ActualEnd : null;
+        Require((request.ActualStart ?? today) <= today && (actualEnd ?? today) <= today &&
+            !(request.ProgressPercent == 100 && (actualEnd ?? task.ActualEnd) < actualStart), "actualDateInvalid");
         if (request.ProgressPercent < 100 && task.Status == ConstructionTaskStatus.Completed) task.ActualEnd = null;
         await constructionTasks.UpdateProgressAsync(taskId, new UpdateConstructionTaskProgressRequest
         {
             ProgressPercent = request.ProgressPercent!.Value,
-            ActualStart = request.ProgressPercent > 0 ? task.ActualStart ?? today : null,
+            ActualStart = request.ProgressPercent > 0 ? actualStart : null,
+            ActualEnd = actualEnd,
             Status = request.ProgressPercent < 100 && task.Status == ConstructionTaskStatus.Completed ? nameof(ConstructionTaskStatus.InProgress) : null
         }, actor, ct);
         await CaptureAsync(projectId, actor, ct);
@@ -441,7 +487,8 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             Module = "construction.cm-preparation",
             Title = key,
             Body = projectCode + " · v" + version,
-            LinkUrl = $"/admin/construction/progress?projectId={projectId}",
+            // The recovery plan for a delay is entered on the control tab.
+            LinkUrl = $"/admin/construction/progress?projectId={projectId}" + (key == "cmSchedule.notice.delay" ? "&tab=tasks" : ""),
             RefEntityType = nameof(OperationalProject),
             RefEntityId = projectId
         });
@@ -455,8 +502,12 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         return days.Select(day => { var totals = CmScheduleMath.Calculate(lines, actual, day, Calendar(baseline)); return new { day, crmPercent = totals.Crm, planPercent = totals.Plan }; }).ToList();
     }
     private static DateTime? Utc(DateTime? value) => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null;
-    private static object MapBaseline(CmScheduleBaseline x) => new
+    private static object MapBaseline(CmScheduleBaseline x) => MapBaseline(x, null);
+
+    private static object MapBaseline(CmScheduleBaseline x, CmScheduleBaseline? previous) => new
     {
+        scopeChange = previous is null ? null : CmScheduleScope.Diff(Lines(previous), Lines(x)),
+        x.VariationOrderId,
         x.Id,
         x.Version,
         x.CrmRevisionId,

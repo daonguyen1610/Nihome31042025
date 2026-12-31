@@ -14,6 +14,8 @@ export interface VariationOrderLine {
   quantityDelta: number;
   unitPrice: number;
   amount: number;
+  /** How much approval moves this line's amount in the BOQ. */
+  boqAmount: number;
 }
 
 export interface VariationOrder {
@@ -26,6 +28,8 @@ export interface VariationOrder {
   reason: string;
   status: VariationOrderStatus;
   totalAmount: number;
+  /** Sum over the lines of the larger of |amount| and |boqAmount|: what limit B is compared with. */
+  grossAbsoluteAmount: number;
   sourceBoqRevisionId: number;
   sourceBoqRevisionNumber: number;
   preparedByUserId: number;

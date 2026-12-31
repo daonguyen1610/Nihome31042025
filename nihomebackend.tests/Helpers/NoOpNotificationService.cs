@@ -7,6 +7,9 @@ namespace nihomebackend.tests.Helpers;
 /// <summary>No-op INotificationService for controller unit tests.</summary>
 public sealed class NoOpNotificationService : INotificationService
 {
+    public Task<bool> TryNotifyFromTemplateAsync(int userId, string templateCode, IDictionary<string, string>? data = null,
+        string? refEntityType = null, int? refEntityId = null, string? linkUrl = null) => Task.FromResult(true);
+
     public Task<NotificationResponse> CreateAsync(
         int userId, string module, string title, string? body = null, string? linkUrl = null)
         => Task.FromResult(new NotificationResponse());
@@ -31,6 +34,8 @@ public sealed class NoOpNotificationService : INotificationService
         => Task.FromResult(new List<NotificationResponse>());
 
     public Task<int> GetUnreadCountAsync(int userId) => Task.FromResult(0);
+
+    public Task SetLanguageAsync(int userId, string languageCode) => Task.CompletedTask;
 
     public Task<NotificationResponse?> MarkReadAsync(long notificationId, int userId)
         => Task.FromResult<NotificationResponse?>(null);

@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Fragment, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
@@ -95,6 +96,11 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
   const { has } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
   const [qaQcTemplatesVersion, setQaQcTemplatesVersion] = useState(0);
+  const [scheduleVersion, setScheduleVersion] = useState(0);
+  const scheduleRefresh = {
+    scheduleVersion,
+    onChanged: () => setScheduleVersion((version) => version + 1),
+  };
 
   const tabs = areaTabs(area, has, t);
   const requested = searchParams.get("tab");
@@ -115,6 +121,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
         next.set("tab", value);
         // A filter opened from the home page belongs to the tab it was opened on.
         next.delete("overdue");
+        next.delete("status");
         return next;
       },
       { replace: true },
@@ -133,14 +140,14 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
 
   if (area === "contracts") {
     return scope.browse || scope.projectId == null ? (
-      <ConstructionRegisterList register="contracts" projectId={scope.projectId} />
+      <ConstructionRegisterList key="contracts" register="contracts" projectId={scope.projectId} />
     ) : (
       <CmContractsPanel projectId={scope.projectId} />
     );
   }
   if (area === "safety") {
     return scope.browse || scope.projectId == null ? (
-      <ConstructionRegisterList register="hse" projectId={scope.projectId} />
+      <ConstructionRegisterList key="hse" register="hse" projectId={scope.projectId} />
     ) : (
       <HseViolationsPanel projectId={scope.projectId} scope="review" />
     );
@@ -150,6 +157,13 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
 
   return (
     <div className="min-w-0 space-y-4">
+      {area === "commercial" && scope.projectId != null && has(ADMIN_PERMS.procurement) && (
+        <Button asChild variant="outline">
+          <Link to={`/admin/procurement-control?tab=boq&projectId=${scope.projectId}`}>
+            {t("procurement.tabs.boq")}
+          </Link>
+        </Button>
+      )}
       {showDesignProjectPicker && (
         <div className="max-w-md space-y-1.5">
           <Label htmlFor="cm-design-project">{t("construction.common.designProject")}</Label>
@@ -178,16 +192,28 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
         {area === "schedule" && (
           <>
             {tabs.some((tab) => tab.value === "plan") && (
-              <TabsContent value="plan" className="space-y-5">
-                {scope.browse || scope.projectId == null ? (
+              <TabsContent value="plan" className="min-w-0 space-y-5">
+                {scope.projectId == null ||
+                (scope.browse && !has(ADMIN_PERMS.constructionTasks)) ? (
                   <ConstructionRegisterList register="projects" projectId={scope.projectId} />
                 ) : (
                   <>
-                    <CmScheduleWorkspace
-                      key={scope.projectId}
-                      projectId={scope.projectId}
-                      standalone
-                    />
+                    {has(ADMIN_PERMS.constructionTasks) && (
+                      <Fragment key={scope.projectId}>
+                        <ConstructionTasksPanel
+                          {...scheduleRefresh}
+                          designProjectId={designProjectId}
+                          designProjects={scope.designProjects}
+                          operationalProjectId={scope.projectId}
+                          scope="review"
+                        />
+                        <CmScheduleWorkspace
+                          {...scheduleRefresh}
+                          projectId={scope.projectId}
+                          mode="plan"
+                        />
+                      </Fragment>
+                    )}
                     {has(ADMIN_PERMS.constructionCmPreparation) && (
                       <CmPreparationSection projectId={scope.projectId} />
                     )}
@@ -196,13 +222,22 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
               </TabsContent>
             )}
             {tabs.some((tab) => tab.value === "tasks") && (
-              <TabsContent value="tasks">
+              <TabsContent value="tasks" className="min-w-0 space-y-5">
                 <ConstructionTasksPanel
+                  {...scheduleRefresh}
                   designProjectId={designProjectId}
                   designProjects={scope.designProjects}
                   operationalProjectId={scope.projectId}
-                  scope="review"
+                  scope="execute"
                 />
+                {scope.projectId != null && (
+                  <CmScheduleWorkspace
+                    {...scheduleRefresh}
+                    key={scope.projectId}
+                    projectId={scope.projectId}
+                    mode="control"
+                  />
+                )}
               </TabsContent>
             )}
             {tabs.some((tab) => tab.value === "diary") && (

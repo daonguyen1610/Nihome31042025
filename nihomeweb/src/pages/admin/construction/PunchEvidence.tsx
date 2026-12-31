@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useUiError } from "@/hooks/useUiError";
-import { compressJpeg } from "@/lib/compressJpeg";
 import { formatDateTime } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -22,9 +21,7 @@ import {
 } from "@/services/adminApi";
 import type { ConstructionDrawingResponse } from "@/services/admin/types/constructionTasks";
 import { PunchPlan } from "./PunchPlan";
-
-const evidenceExtensions = /\.(jpe?g|png|mp4|mov)$/i;
-const evidenceLimit = 100 * 1024 * 1024;
+import { PhotoInput, PhotoQueue } from "./PunchPhotos";
 
 function drawingName(drawing: ConstructionDrawingResponse) {
   return `${drawing.drawingCode} · R${drawing.revisionNumber}`;
@@ -40,20 +37,18 @@ export function PunchEvidence({
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const client = useQueryClient();
-  const queryKey = ["punch-evidence", item.id];
+  const queryKey = useMemo(() => ["punch-evidence", item.id], [item.id]);
   const evidence = useQuery({
-    queryKey: [...queryKey, item.status, item.reopenCount],
+    queryKey,
     queryFn: async ({ signal }) => (await adminApi.getPunchEvidence(item.id, signal)).data,
     staleTime: 0,
     gcTime: 0,
     retry: false,
   });
-  const [file, setFile] = useState<File | null>(null);
-  const [preparingFile, setPreparingFile] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadSaved, setUploadSaved] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    void client.invalidateQueries({ queryKey });
+  }, [client, queryKey, item.status, item.reopenCount]);
+
   const [drawingId, setDrawingId] = useState("");
   const [openedPin, setOpenedPin] = useState<number | null>(null);
   const [pinSaved, setPinSaved] = useState(false);
@@ -73,23 +68,6 @@ export function PunchEvidence({
   }
 
   const refresh = () => client.invalidateQueries({ queryKey });
-
-  async function upload() {
-    if (!editable || !file || uploading) return;
-    setUploadError(null);
-    setUploadSaved(false);
-    setUploading(true);
-    try {
-      await adminApi.addPunchEvidence(item.id, file, item.reopenCount);
-      setFile(null);
-      setUploadSaved(true);
-      await refresh();
-    } catch (error) {
-      setUploadError(uiError(error));
-    } finally {
-      setUploading(false);
-    }
-  }
 
   function pinRow(entry: PunchPin) {
     return (
@@ -196,74 +174,13 @@ export function PunchEvidence({
                 </div>
               ))}
             {editable && (
-              <div className="space-y-2" aria-busy={preparingFile}>
-                <p className="text-sm text-muted-foreground">{t("punch.evidence.fileHelp")}</p>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  hidden
-                  disabled={uploading || preparingFile}
-                  aria-label={t("punch.evidence.addFile")}
-                  accept=".jpg,.jpeg,.png,.mp4,.mov"
-                  onChange={async (event) => {
-                    const chosen = event.target.files?.[0];
-                    event.target.value = "";
-                    if (!chosen) return;
-                    setUploadSaved(false);
-                    const valid =
-                      evidenceExtensions.test(chosen.name) &&
-                      chosen.size > 0 &&
-                      chosen.size <= evidenceLimit;
-                    setUploadError(valid ? null : t("punch.evidence.fileInvalid"));
-                    setFile(null);
-                    if (!valid) return;
-
-                    setPreparingFile(true);
-                    setFile(await compressJpeg(chosen));
-                    setPreparingFile(false);
-                  }}
-                />
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11 sm:min-h-0"
-                    disabled={uploading || preparingFile}
-                    onClick={() => fileInput.current?.click()}
-                  >
-                    {t("punch.evidence.addFile")}
-                  </Button>
-                  {file && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 sm:min-h-0"
-                      disabled={uploading}
-                      onClick={() => void upload()}
-                    >
-                      {t(
-                        uploading
-                          ? "punch.evidence.uploading"
-                          : uploadError
-                            ? "common.retry"
-                            : "punch.evidence.upload",
-                      )}
-                    </Button>
-                  )}
-                </div>
-                {file && <p className="break-words text-sm">{file.name}</p>}
-              </div>
+              <PhotoInput
+                projectId={item.operationalProjectId}
+                target={item}
+                onUploaded={() => void refresh()}
+              />
             )}
-            {uploadError && (
-              <p role="alert" className="text-sm text-destructive">
-                {uploadError}
-              </p>
-            )}
-            {uploadSaved && (
-              <p role="status" className="text-sm">
-                {t("punch.evidence.uploadSaved")}
-              </p>
-            )}
+            {canManage && <PhotoQueue projectId={item.operationalProjectId} itemId={item.id} />}
           </div>
           <div className="space-y-3 border-t pt-3">
             <h4 className="text-sm font-semibold">{t("punch.evidence.plan")}</h4>
@@ -306,7 +223,7 @@ export function PunchEvidence({
                 </Select>
                 {drawing && (
                   <PunchPlan
-                    key={drawing.ifcReleaseItemId}
+                    key={`${drawing.ifcReleaseItemId}-${item.reopenCount}`}
                     punchId={item.id}
                     drawing={drawing}
                     save={{

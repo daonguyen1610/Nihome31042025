@@ -33,6 +33,7 @@ public class GoogleDriveCredential : IConcurrencyTracked
     public bool DeleteWebRecordsOnDriveDelete { get; set; } = true;
     public int PollIntervalSeconds { get; set; } = 15;
     public int FileCheckIntervalHours { get; set; } = 6;
+    public bool SyncFolderAccess { get; set; }
     public string? AccountEmail { get; set; }
     public int? ConnectedByUserId { get; set; }
     public DateTime? ConnectedAt { get; set; }

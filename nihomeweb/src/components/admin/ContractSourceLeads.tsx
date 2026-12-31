@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useEffect, useState } from "react";
@@ -94,7 +95,7 @@ export default function ContractSourceLeads({ contract }: { contract: ContractRe
                 >
                   <span className="min-w-0">
                     <span className="block break-words text-sm font-medium text-primary">
-                      {lead.name}
+                      {lead.name} <ArchivedBadge archived={lead.archived} />
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {t("contracts.sourceLeads.converted")}{" "}

@@ -1,3 +1,4 @@
+import type { RecordArchiveFields } from "../recordArchiveApi";
 export type LeadStatus =
   "New" | "Contacted" | "Interested" | "NotInterested" | "Converted" | "Junk";
 
@@ -12,7 +13,7 @@ export interface LeadActivityResponse {
   createdAt: string;
 }
 
-export interface LeadResponse {
+export interface LeadResponse extends RecordArchiveFields {
   id: number;
   name: string;
   companyName?: string;
@@ -30,6 +31,9 @@ export interface LeadResponse {
   responseOverdue?: boolean;
   convertedAt?: string;
   convertedCustomerId?: number;
+  convertedCustomerName?: string | null;
+  customerArchived?: boolean;
+  convertedOpportunityArchived?: boolean;
   convertedOpportunityId?: number;
   createdAt: string;
   updatedAt: string;
@@ -97,6 +101,7 @@ export interface CreateLeadActivityRequest {
 }
 
 export interface LeadListParams {
+  archived?: boolean;
   status?: LeadStatus;
   sourceCode?: string;
   segmentCode?: string;

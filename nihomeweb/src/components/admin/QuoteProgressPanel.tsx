@@ -22,9 +22,12 @@ export interface QuoteCurrentApproval {
 export function QuoteProgressPanel({
   currentApproval,
   contractNumber,
+  archived,
   children,
   ...props
 }: QuoteProgressInput & {
+  /** An archived quote is read only, so there is nothing to press until it is restored. */
+  archived?: boolean;
   currentApproval?: QuoteCurrentApproval;
   contractNumber?: string;
   /** Who is asked to approve, shown under the next action. */
@@ -44,8 +47,9 @@ export function QuoteProgressPanel({
       : progress.kind === "done"
         ? QUOTE_PROGRESS_STEPS.length
         : -1;
-  const nextText =
-    progress.kind === "active"
+  const nextText = archived
+    ? t("recordArchive.error.readOnly")
+    : progress.kind === "active"
       ? progress.step === "internal" && currentApproval?.available === false
         ? t("quotes.progress.next.internalBlocked", { name: currentApproval.name })
         : progress.step === "internal"

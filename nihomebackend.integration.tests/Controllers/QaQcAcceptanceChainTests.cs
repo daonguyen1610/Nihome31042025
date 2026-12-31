@@ -45,7 +45,7 @@ public sealed class QaQcAcceptanceChainTests : IntegrationTestBase
             CreatedByUserId = qa,
             LastEditedByUserId = qa,
         };
-        var scan = new ProjectDocument { OperationalProjectId = project.Id, OriginalFileName = "bien-ban-ky.pdf", LocalPath = "/files/bien-ban-ky.pdf" };
+        var scan = new ProjectDocument { OperationalProjectId = project.Id, OriginalFileName = "bien-ban-ky.pdf", LocalPath = "/files/bien-ban-ky.pdf", Category = ProjectDocumentCategory.ConstructionAcceptance };
         db.QaQcDossiers.Add(dossier);
         db.ProjectDocuments.Add(scan);
         await db.SaveChangesAsync();

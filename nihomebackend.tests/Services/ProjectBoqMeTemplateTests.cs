@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using NihomeBackend.Services;
 
 namespace nihomebackend.tests.Services;
@@ -99,6 +100,27 @@ public sealed class ProjectBoqMeTemplateTests
         }), Template);
 
         Assert.Equal([$"sttRequired@{Factory}!A11"], Issues(result));
+    }
+
+    // A heading typed directly above an item numbered 1.1 must not be taken for a measurement row.
+    [Fact]
+    public void Parse_HeadingAboveADottedItemAmongMeasurementRows_NamesItsGroup()
+    {
+        using var book = new XLWorkbook(new MemoryStream(ProjectBoqTemplateCatalog.ReadFile(Template)));
+        var sheet = book.Worksheet(Factory);
+        sheet.Range("A11:M12").Clear(XLClearOptions.Contents);
+        sheet.Cell("B11").Value = "PHẦN BỔ SUNG";
+        sheet.Cell("A12").Value = "1.1";
+        sheet.Cell("B12").Value = "Đắp đất bổ sung";
+        sheet.Cell("C12").Value = "m³";
+        sheet.Cell("H12").Value = 4;
+        using var output = new MemoryStream();
+        book.SaveAs(output);
+
+        var result = ProjectBoqWorkbookParser.Parse(output.ToArray(), Template);
+
+        var added = result.Lines.Single(line => line.SheetName == Factory && line.SourceRow == 12);
+        Assert.Equal("PHẦN BỔ SUNG", added.GroupName);
     }
 
     [Fact]

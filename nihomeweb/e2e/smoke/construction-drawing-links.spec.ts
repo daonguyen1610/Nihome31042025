@@ -50,6 +50,8 @@ for (const width of [390, 768]) {
       await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
       await loginInBrowserAs(page, TEST_USERS.superAdmin);
       await page.goto(`/admin/construction/tasks?taskId=${taskId}`, { waitUntil: "networkidle" });
+      await page.getByRole("link", { name: "Mở trong Kế hoạch tiến độ" }).click();
+      await expect(page).toHaveURL(new RegExp(`tab=plan&projectId=\\d+&taskId=${taskId}$`));
       const section = page.getByTestId("construction-task-drawings");
       await expect(section).toBeVisible();
       await expect(section.getByText("Chưa liên kết bản vẽ nào.")).toBeVisible();

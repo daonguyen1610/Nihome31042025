@@ -1,6 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 import { getDisplaySettings } from "@/lib/displaySettings";
-import { keepsStagedUploads, UPLOAD_SESSIONS_HEADER } from "@/lib/chunkedUpload";
+import { keepsStagedUploads, UPLOAD_SESSIONS_HEADER, type UploadOwner } from "@/lib/chunkedUpload";
 import { discardStagedUploads, forgetStagedUploads, stageUploadForm } from "@/lib/uploadStaging";
 import { uploadTracker } from "@/lib/uploadTracker";
 import { loadTokens, renewSession, tokenUserId, type Tokens } from "@/lib/session";
@@ -9,6 +9,12 @@ import { createLogger, newCorrelationId } from "@/lib/logger";
 import { randomId } from "@/lib/randomId";
 
 const logger = createLogger("nihomeweb/src/lib/api.ts");
+
+declare module "axios" {
+  interface AxiosRequestConfig {
+    photoOwner?: UploadOwner;
+  }
+}
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
@@ -46,9 +52,14 @@ api.interceptors.request.use(async (config: TrackedConfig) => {
     config.headers["Idempotency-Key"] = newIdempotencyKey();
   }
   // A retry already carries the staged form, upload id, progress handler and signal.
-  let expectedUser = config.retryUserId;
+  let expectedUser = config.photoOwner?.userId ?? config.retryUserId;
+  if (config.photoOwner) {
+    if (!tokens || tokenUserId(tokens.accessToken) !== expectedUser)
+      throw new axios.CanceledError(undefined, config);
+  }
   if (isMultipart && !config.retried) {
-    trackUpload(config);
+    // Queued photos have a private progress list. The shared tray outlives sign-out.
+    if (!config.photoOwner) trackUpload(config);
     if (tokens) {
       expectedUser = tokenUserId(tokens.accessToken);
       await stageLargeFiles(config);
@@ -60,7 +71,7 @@ api.interceptors.request.use(async (config: TrackedConfig) => {
 
   if (
     (config.retried && !tokens) ||
-    (expectedUser && tokenUserId(tokens.accessToken) !== expectedUser)
+    (expectedUser && (!tokens || tokenUserId(tokens.accessToken) !== expectedUser))
   ) {
     throw new axios.CanceledError(undefined, config);
   }
@@ -78,6 +89,7 @@ api.interceptors.request.use(async (config: TrackedConfig) => {
   if (rowVersion && !config.headers["If-Match"]) {
     config.headers["If-Match"] = `"${rowVersion}"`;
   }
+  if (config.photoOwner) watchPhotoRequest(config);
   return config;
 });
 
@@ -88,7 +100,35 @@ type TrackedConfig = InternalAxiosRequestConfig & {
   /** Bytes already sent in resumable chunks before this request. */
   stagedBytes?: number;
   uploadResumeKeys?: string[];
+  stopWatching?: () => void;
 };
+
+// A single chunk can take minutes on site. Only time out a stalled request.
+function watchPhotoRequest(config: TrackedConfig) {
+  const controller = new AbortController();
+  const signal = config.signal as AbortSignal | undefined;
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  else signal?.addEventListener("abort", abort, { once: true });
+  config.signal = controller.signal;
+  const progress = config.onUploadProgress;
+  let timer: number;
+  const reset = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(abort, 90_000);
+  };
+  reset();
+  config.onUploadProgress = (event) => {
+    reset();
+    progress?.(event);
+  };
+  config.stopWatching = () => {
+    window.clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+    config.signal = signal;
+    config.onUploadProgress = progress;
+  };
+}
 
 /**
  * Shows a file upload in the upload tray: its progress, and a cancel that
@@ -130,7 +170,7 @@ function trackUpload(config: TrackedConfig) {
  */
 async function stageLargeFiles(config: TrackedConfig) {
   const id = config.uploadTrackerId;
-  if (!id) return;
+  if (!id && !config.photoOwner) return;
   const target = new URL(api.getUri(config), window.location.href).pathname;
   const resumeKeys: string[] = [];
   config.uploadResumeKeys = resumeKeys;
@@ -141,8 +181,9 @@ async function stageLargeFiles(config: TrackedConfig) {
       config.data as FormData,
       target,
       signal,
-      (sent) => uploadTracker.progress(id, sent),
+      (sent) => id && uploadTracker.progress(id, sent),
       resumeKeys,
+      config.photoOwner,
     );
     if (!staged) return;
     config.data = staged.form;
@@ -156,13 +197,14 @@ async function stageLargeFiles(config: TrackedConfig) {
     ) {
       // Larger than every Settings limit: send it directly as before, so a module with
       // its own fixed limit (survey media, process files) still decides.
-      discardStagedUploads(api, resumeKeys);
+      if (config.photoOwner) forgetStagedUploads(resumeKeys);
+      else discardStagedUploads(api, resumeKeys);
       config.uploadResumeKeys = undefined;
-      uploadTracker.progress(id, 0);
+      if (id) uploadTracker.progress(id, 0);
       return;
     }
-    if (signal.aborted) discardStagedUploads(api, resumeKeys);
-    uploadTracker.fail(id, error);
+    if (signal.aborted && !config.photoOwner) discardStagedUploads(api, resumeKeys);
+    if (id) uploadTracker.fail(id, error);
     throw error;
   }
 }
@@ -170,6 +212,7 @@ async function stageLargeFiles(config: TrackedConfig) {
 api.interceptors.response.use(
   (response) => {
     const config = response.config as TrackedConfig;
+    config.stopWatching?.();
     if (config.uploadTrackerId) uploadTracker.finish(config.uploadTrackerId);
     // The server closed the sessions with the successful request.
     if (config.uploadResumeKeys) forgetStagedUploads(config.uploadResumeKeys);
@@ -191,6 +234,7 @@ api.interceptors.response.use(
     const config = axios.isAxiosError(error)
       ? (error.config as TrackedConfig | undefined)
       : undefined;
+    config?.stopWatching?.();
     const sent = config && sentSessions.get(config);
     if (config?.signal?.aborted && !axios.isCancel(error))
       error = new axios.CanceledError(undefined, config);
@@ -217,7 +261,7 @@ api.interceptors.response.use(
     // Cancelled: drop the staged bytes. A failure worth retrying keeps them, so sending
     // the same files again only repeats this request instead of the whole upload; after
     // a final refusal the server already dropped them.
-    if (config?.uploadResumeKeys && axios.isCancel(error))
+    if (config?.uploadResumeKeys && axios.isCancel(error) && !config.photoOwner)
       discardStagedUploads(api, config.uploadResumeKeys);
     else if (
       config?.uploadResumeKeys &&

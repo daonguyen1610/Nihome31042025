@@ -126,19 +126,20 @@ public class ContractService(
         }
 
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
-        // A customer owes nothing on an unsigned, cancelled or liquidated contract, or on a
-        // design-stage milestone that is not opened yet (FR-019).
-        var overdueMilestones = db.ContractPaymentMilestones.Where(m =>
-            m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null && m.DueDate < today &&
+        // Nothing is owed either way on an unsigned, cancelled or liquidated contract; a customer
+        // also owes nothing on a design-stage milestone that is not opened yet (FR-019).
+        var openMilestones = db.ContractPaymentMilestones.Where(m =>
+            m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null &&
             db.Contracts.Any(c => c.Id == m.ContractId &&
+                PaymentDemandService.Receivable.Contains(c.Status) &&
                 (c.Direction != ContractDirection.Upstream ||
-                    ((m.OpensOnDesignStage == null || m.OpenedAt != null) &&
-                        PaymentDemandService.Receivable.Contains(c.Status)))));
+                    m.OpensOnDesignStage == null || m.OpenedAt != null)));
+        var overdueMilestones = openMilestones.Where(m => m.DueDate < today);
         // The list tabs show what each tab would hold, so count before applying the chosen one.
         var statusCounts = await query.GroupBy(c => c.Status)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToListAsync(ct);
-        var overdue = await OverdueAsync(query, overdueMilestones, ct);
+        var overdue = await StillOwedAsync(query, overdueMilestones, ct);
         var overdueIds = overdue.Keys.ToList();
         var allOverdueCount = overdueIds.Count;
         if (status.HasValue) query = query.Where(c => c.Status == status.Value);
@@ -160,9 +161,8 @@ public class ContractService(
         var totalCurrentValue = valueRows.Sum(row =>
             MoneyDisplay.Convert(row.Value + row.ApprovedDeltas.Sum(), row.Currency, displayCurrency, rate));
         var overdueContractCount = await query.CountAsync(c => overdueIds.Contains(c.Id), ct);
-        var dueSoonContractCount = await query.CountAsync(c => db.ContractPaymentMilestones.Any(m =>
-            m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null &&
-            m.DueDate >= today && m.DueDate < dueSoonUpperBound), ct);
+        var dueSoonContractCount = (await StillOwedAsync(query, openMilestones.Where(m =>
+            m.DueDate >= today && m.DueDate < dueSoonUpperBound), ct)).Count;
 
         var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
         var orderedQuery = (sortBy?.Trim().ToLowerInvariant()) switch
@@ -201,6 +201,7 @@ public class ContractService(
             {
                 Contract = c,
                 CustomerName = c.Customer.Name,
+                CustomerArchived = c.Customer.ArchivedAt != null,
                 VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
                 VendorName = c.Vendor != null ? c.Vendor.CompanyName : null,
                 OpportunityTitle = c.Opportunity != null ? c.Opportunity.Name : null,
@@ -210,7 +211,7 @@ public class ContractService(
                         tender.WonOpportunityId == c.OpportunityId)
                     .OrderByDescending(tender => tender.ClosedAt)
                     .ThenByDescending(tender => tender.Id)
-                    .Select(tender => new { tender.Id, tender.Code, tender.Name })
+                    .Select(tender => new { tender.Id, tender.Code, tender.Name, tender.ArchivedAt })
                     .FirstOrDefault(),
                 QuoteCode = c.Quote != null ? c.Quote.Code : null,
                 OwnerName = c.Owner != null ? c.Owner.FullName : null,
@@ -269,7 +270,10 @@ public class ContractService(
                 Outstanding: due.Sum(), ApprovedVoTotal: approvedVoTotal);
         }).ToList();
 
-        return new ContractListResponse
+        var balances = await ContractBalances.LoadAsync(db, rows.Select(r => r.Contract).ToList(),
+            rows.ToDictionary(r => r.Contract.Id, r => r.ApprovedDeltas.Sum()), rate, ct);
+
+        var response = new ContractListResponse
         {
             Total = total,
             Page = page,
@@ -286,6 +290,8 @@ public class ContractService(
                 sourceTenderId: r.SourceTender != null ? r.SourceTender.Id : null,
                 sourceTenderCode: r.SourceTender != null ? r.SourceTender.Code : null,
                 sourceTenderName: r.SourceTender != null ? r.SourceTender.Name : null,
+                sourceTenderArchived: r.SourceTender != null && r.SourceTender.ArchivedAt != null,
+                customerArchived: r.CustomerArchived,
                 milestones: null,
                 approvedVoTotal: next[index].ApprovedVoTotal,
                 hasSignedScan: r.HasSignedScan,
@@ -301,17 +307,25 @@ public class ContractService(
                 overduePaymentMilestoneCount: overdue.GetValueOrDefault(r.Contract.Id).Count,
                 overdueUnrequestedCount: overdue.GetValueOrDefault(r.Contract.Id).Unrequested)).ToList(),
         };
+        for (var index = 0; index < response.Items.Count; index++)
+        {
+            var item = response.Items[index];
+            item.ContractRemaining = balances[rows[index].Contract.Id].Remaining;
+            if (rows[index].Contract.Direction == ContractDirection.Upstream && item.ContractRemaining is decimal left)
+                item.NotScheduledAmount = Math.Max(0, left - next[index].Outstanding);
+        }
+        return response;
     }
 
-    // An instalment with nothing left to collect is not overdue (FR-019). Only the allocation of the
-    // whole schedule knows that, so it cannot be part of the SQL predicate.
-    private async Task<Dictionary<int, (int Count, int Unrequested)>> OverdueAsync(
-        IQueryable<Contract> query, IQueryable<ContractPaymentMilestone> overdueMilestones, CancellationToken ct)
+    // An instalment with nothing left to collect is neither overdue nor due soon (FR-019). Only the
+    // allocation of the whole schedule knows that, so it cannot be part of the SQL predicate.
+    private async Task<Dictionary<int, (int Count, int Unrequested)>> StillOwedAsync(
+        IQueryable<Contract> query, IQueryable<ContractPaymentMilestone> milestones, CancellationToken ct)
     {
-        var late = await overdueMilestones.Where(m => query.Any(c => c.Id == m.ContractId))
+        var matched = await milestones.Where(m => query.Any(c => c.Id == m.ContractId))
             .Select(m => new { m.Id, m.ContractId }).ToListAsync(ct);
-        var lateIds = late.Select(m => m.Id).ToHashSet();
-        var contractIds = late.Select(m => m.ContractId).Distinct().ToList();
+        var matchedIds = matched.Select(m => m.Id).ToHashSet();
+        var contractIds = matched.Select(m => m.ContractId).Distinct().ToList();
         var contracts = await db.Contracts.AsNoTracking()
             .Where(c => contractIds.Contains(c.Id)).ToListAsync(ct);
         var schedules = (await db.ContractPaymentMilestones.AsNoTracking().Include(m => m.Receipts)
@@ -322,19 +336,19 @@ public class ContractService(
             .Select(v => new { v.ContractId, v.ValueDelta }).ToListAsync(ct))
             .ToLookup(v => v.ContractId, v => v.ValueDelta);
 
-        var overdue = new Dictionary<int, (int Count, int Unrequested)>();
+        var owedByContract = new Dictionary<int, (int Count, int Unrequested)>();
         foreach (var contract in contracts)
         {
             var upstream = contract.Direction == ContractDirection.Upstream;
             var owed = CashRules.Outstanding(contract, schedules[contract.Id],
                 CashRules.Cap(contract, approved[contract.Id].Sum()));
             var items = schedules[contract.Id]
-                .Where(m => lateIds.Contains(m.Id) && (!upstream || owed[m.Id] > 0)).ToList();
+                .Where(m => matchedIds.Contains(m.Id) && (!upstream || owed[m.Id] > 0)).ToList();
             if (items.Count > 0)
-                overdue[contract.Id] = (items.Count,
+                owedByContract[contract.Id] = (items.Count,
                     upstream ? items.Count(m => m.Status == PaymentMilestoneStatus.Pending) : 0);
         }
-        return overdue;
+        return owedByContract;
     }
 
     private const int EndingSoonDays = 30;
@@ -361,6 +375,7 @@ public class ContractService(
                 Id = item.Id,
                 Name = item.Name,
                 ConvertedAt = item.ConvertedAt!.Value,
+                Archived = item.ArchivedAt != null,
             }).ToListAsync(ct);
     }
 
@@ -415,6 +430,7 @@ public class ContractService(
             {
                 Contract = c,
                 CustomerName = c.Customer.Name,
+                CustomerArchived = c.Customer.ArchivedAt != null,
                 VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
                 VendorName = c.Vendor != null ? c.Vendor.CompanyName : null,
                 OpportunityTitle = c.Opportunity != null ? c.Opportunity.Name : null,
@@ -425,7 +441,7 @@ public class ContractService(
                         tender.WonOpportunityId == c.OpportunityId)
                     .OrderByDescending(tender => tender.ClosedAt)
                     .ThenByDescending(tender => tender.Id)
-                    .Select(tender => new { tender.Id, tender.Code, tender.Name })
+                    .Select(tender => new { tender.Id, tender.Code, tender.Name, tender.ArchivedAt })
                     .FirstOrDefault(),
                 QuoteCode = c.Quote != null ? c.Quote.Code : null,
                 OwnerName = c.Owner != null ? c.Owner.FullName : null,
@@ -496,9 +512,14 @@ public class ContractService(
             designProjectStage: row.DesignProject?.CurrentStage,
             sourceTenderId: row.SourceTender?.Id,
             sourceTenderCode: row.SourceTender?.Code,
-            sourceTenderName: row.SourceTender?.Name);
+            sourceTenderName: row.SourceTender?.Name,
+            sourceTenderArchived: row.SourceTender?.ArchivedAt != null,
+            customerArchived: row.CustomerArchived);
         response.OpportunityStage = row.OpportunityStage;
         response.HasLegalSetup = hasLegalSetup;
+        if (row.Contract.Direction == ContractDirection.Downstream)
+            response.HasOutstandingHseFines = await HseFineLedger.HasOpenAsync(
+                HseFineLedger.WithHistory(db).Where(x => x.ContractId == id), ct);
         // The contract reads the project's site details rather than keeping copies (feedback row 25),
         // for callers who may open that project. Every contract response is built here, so the
         // rule holds for reads and for the result of each change alike.
@@ -554,8 +575,8 @@ public class ContractService(
     private Task<bool> CanViewProjectAsync(int callerUserId, int projectId, CancellationToken ct) =>
         projectAccess?.CanOpenProjectPageAsync(callerUserId, projectId, ct) ?? Task.FromResult(false);
 
-    public Task<string> PreviewNextNumberAsync(CancellationToken ct = default) =>
-        GenerateNumberAsync(ct);
+    public async Task<string> PreviewNextNumberAsync(CancellationToken ct = default) =>
+        await GenerateNumberAsync(await DisplaySettings.YearAsync(db, ct), ct);
 
     public async Task<ContractResponse> CreateAsync(UpsertContractRequest req, int callerUserId, bool canReassignOwner, CancellationToken ct = default)
     {
@@ -572,10 +593,14 @@ public class ContractService(
             await ValidateMilestoneAccountantsAsync(req.PaymentMilestones, ct);
         }
 
+        var planned = await ReadProjectLinkAsync(req, null, ct);
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
-        await PopulateOpportunityFromQuoteAsync(req, ct);
+        await ProjectMutationLock.AcquireAsync(db, [planned.ProjectId], ct);
+        var projectLink = await ReadProjectLinkAsync(req, null, ct);
+        if (projectLink != planned) throw ContractProjectChanged();
+        req.OpportunityId = projectLink.OpportunityId;
         if (req.OpportunityId is int gateOpportunityId &&
             !await OpportunityAssessmentService.PassedAsync(db, gateOpportunityId, ct))
             throw new ContractValidationException(OpportunityAssessmentService.GateRequiredMessage,
@@ -603,6 +628,7 @@ public class ContractService(
             throw new ContractValidationException("Chỉ hợp đồng đầu ra (với khách hàng) mới tái ký hoặc phát triển được.");
         await ContractContinuationRules.ValidateAsync(db, permissions, req.SourceContractId, req.ContinuationKind,
             req.ContinuationReason, req.SourceContractRowVersion, req.CustomerId, callerUserId, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, req.CustomerId, ct);
         var customerOwnerUserId = await ValidateReferencesAsync(req, ct);
         if (req.QuoteId.HasValue)
         {
@@ -611,10 +637,13 @@ public class ContractService(
             if (req.Direction == ContractDirection.Upstream && RequiresSignedCustomer(req.Status))
                 await EnsureSourceQuoteFinanceReviewAsync(req.QuoteId.Value, ct);
         }
-        var operationalProjectId = await ResolveOperationalProjectIdAsync(req, null, ct);
+        var operationalProjectId = ResolveOperationalProjectId(req, projectLink);
         if (req.SourceContractId.HasValue && operationalProjectId.HasValue &&
             (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
+        if (!canReassignOwner && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
+            throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
+        await EnsureMayJoinProjectAsync(operationalProjectId, null, ct);
 
         // A supplied number is the caller's to own; generated numbers are
         // serialized on SQL Server before reading the current maximum.
@@ -623,8 +652,10 @@ public class ContractService(
 
         if (!callerSupplied)
         {
-            await AcquireNumberAllocationLockAsync(ct);
-            number = await GenerateNumberAsync(ct);
+            // Read the year once: the lock and the number must name the same one.
+            var year = await DisplaySettings.YearAsync(db, ct);
+            await AcquireNumberAllocationLockAsync(year, ct);
+            number = await GenerateNumberAsync(year, ct);
             const int maxAttempts = 5;
             for (var attempt = 1; await NumberExistsAsync(number, excludeId: null, ct); attempt++)
             {
@@ -633,7 +664,7 @@ public class ContractService(
                     throw new ContractDuplicateNumberException(number);
                 }
 
-                number = await GenerateNumberAsync(ct);
+                number = await GenerateNumberAsync(year, ct);
             }
         }
         else if (await NumberExistsAsync(number, excludeId: null, ct))
@@ -641,10 +672,6 @@ public class ContractService(
             throw new ContractDuplicateNumberException(number);
         }
 
-        if (!canReassignOwner && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
-        {
-            throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
-        }
         // Sales of a contract made from an opportunity is the opportunity's owner (M-04).
         var opportunityOwnerUserId = req.OpportunityId.HasValue
             ? await db.Opportunities.AsNoTracking().Where(o => o.Id == req.OpportunityId.Value)
@@ -709,12 +736,22 @@ public class ContractService(
     public async Task<ContractResponse?> UpdateAsync(
         int id, UpsertContractRequest req, int callerUserId, bool canSeeAll, bool canReassignOwner, CancellationToken ct = default)
     {
+        var current = await db.Contracts.AsNoTracking()
+            .Where(c => c.Id == id && (canSeeAll || c.OwnerUserId == callerUserId))
+            .Select(c => new { c.OperationalProjectId })
+            .SingleOrDefaultAsync(ct);
+        if (current is null) return null;
+        var planned = await ReadProjectLinkAsync(req, current.OperationalProjectId, ct);
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
+        await ProjectMutationLock.AcquireAsync(db, [current.OperationalProjectId, planned.ProjectId], ct);
         var entity = await db.Contracts.FindAsync(new object?[] { id }, ct);
         if (entity == null) return null;
         if (!canSeeAll && entity.OwnerUserId != callerUserId) return null;
+        if (entity.OperationalProjectId != current.OperationalProjectId) throw ContractProjectChanged();
+        var projectLink = await ReadProjectLinkAsync(req, entity.OperationalProjectId, ct);
+        if (projectLink != planned) throw ContractProjectChanged();
         if (req.Status != entity.Status)
         {
             throw new ContractValidationException(
@@ -732,6 +769,11 @@ public class ContractService(
                 "Hợp đồng đang xem xét hoặc đã duyệt nên không sửa được. Chuyển về Nháp để sửa rồi gửi xem xét lại.",
                 "CONTRACT_REVIEW_LOCKED");
         }
+
+        if ((req.VendorId != entity.VendorId || req.OperationalProjectId != entity.OperationalProjectId ||
+             req.Direction != entity.Direction) && await db.HseFines.AnyAsync(x => x.ContractId == id, ct))
+            throw new ContractValidationException(
+                "Hợp đồng có hồ sơ phạt phải giữ nguyên dự án, chiều và bên ký.", "HSE_FINE_CONTRACT_LOCKED");
 
         // An RFQ award is the authority for this contract's commercial terms.
         // Check the RFQ binding independently of the current line collection.
@@ -810,7 +852,7 @@ public class ContractService(
             await ValidateMilestoneAccountantsAsync(req.PaymentMilestones, ct);
         }
 
-        await PopulateOpportunityFromQuoteAsync(req, ct);
+        req.OpportunityId = projectLink.OpportunityId;
         // Only a newly attached opportunity needs Cổng 1: a contract already linked keeps working.
         if (req.OpportunityId is int gateOpportunityId && gateOpportunityId != entity.OpportunityId &&
             !await OpportunityAssessmentService.PassedAsync(db, gateOpportunityId, ct))
@@ -819,6 +861,8 @@ public class ContractService(
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, req.OpportunityId, req.CustomerId, req.Status, req.SignedDate, deleting: false, ct: ct);
 
+        if (req.CustomerId != entity.CustomerId)
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, req.CustomerId, ct);
         var customerOwnerUserId = await ValidateReferencesAsync(req, ct, entity.VendorId);
         if ((entity.SourceContractId.HasValue || await db.Contracts.AnyAsync(x => x.SourceContractId == id, ct) ||
             await db.Opportunities.AnyAsync(x => x.SourceContractId == id, ct)) &&
@@ -851,13 +895,14 @@ public class ContractService(
             RequiresSignedCustomer(req.Status) &&
             (!RequiresSignedCustomer(entity.Status) || req.QuoteId != entity.QuoteId))
             await EnsureSourceQuoteFinanceReviewAsync(req.QuoteId.Value, ct);
-        var operationalProjectId = await ResolveOperationalProjectIdAsync(
-            req,
-            entity.OperationalProjectId,
-            ct);
+        var operationalProjectId = ResolveOperationalProjectId(req, projectLink);
         if (entity.SourceContractId.HasValue && operationalProjectId != entity.OperationalProjectId && operationalProjectId.HasValue &&
             (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
+        var customerChanged = entity.CustomerId != req.CustomerId;
+        if (!canReassignOwner && customerChanged && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
+            throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
+        await EnsureMayJoinProjectAsync(operationalProjectId, entity.OperationalProjectId, ct);
         var receipts = db.ContractReceipts.Where(x => x.Milestone.ContractId == id);
         // Linking a contract that has no project is allowed: its receipts then join that project's cash.
         if ((req.Direction != entity.Direction ||
@@ -886,6 +931,13 @@ public class ContractService(
         {
             throw new ContractValidationException(
                 "Không được đổi chiều hợp đồng, đối tác hoặc Dự án khi đã có Đề nghị thanh toán liên kết.");
+        }
+        // Supply contracts need no QS or reason on payments, so this change would lift that control.
+        if (hasPaymentRequests && entity.Type == ContractType.Subcontract && req.Type == ContractType.Supply)
+        {
+            throw new ContractValidationException(
+                "Không được đổi hợp đồng Thầu phụ sang Cung ứng khi đã có Đề nghị thanh toán liên kết.",
+                "CONTRACT_TYPE_LOCKED_BY_PAYMENTS");
         }
         var previousProjectId = entity.OperationalProjectId;
         var previousDirection = entity.Direction;
@@ -919,13 +971,6 @@ public class ContractService(
             await DiscardUnsentDemandsAsync(db, id, ct);
         }
         entity.ContractNumber = newNumber;
-        var customerChanged = entity.CustomerId != req.CustomerId;
-        if (!canReassignOwner && customerChanged
-            && customerOwnerUserId.HasValue
-            && customerOwnerUserId.Value != callerUserId)
-        {
-            throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
-        }
         entity.CustomerId = req.CustomerId;
         entity.Direction = req.Direction;
         entity.Type = req.Type;
@@ -1022,6 +1067,8 @@ public class ContractService(
         if (entity == null) return false;
         if (!canSeeAll && entity.OwnerUserId != callerUserId) return false;
 
+        if (await db.HseFines.AnyAsync(x => x.ContractId == id, ct))
+            throw new ContractValidationException("Không thể xóa hợp đồng có hồ sơ phạt.", "HSE_FINE_CONTRACT_LOCKED");
         CrmConcurrency.Apply(db, entity, rowVersion);
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, entity.OpportunityId, entity.CustomerId, entity.Status, entity.SignedDate, deleting: true, ct: ct);
@@ -1282,6 +1329,9 @@ public class ContractService(
             // manager-scope to avoid a redundant permission check.
             return await GetAsync(id, callerUserId, canSeeAll: true, ct);
         }
+
+        if (newStatus is not (ContractStatus.Cancelled or ContractStatus.Liquidated))
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, entity.CustomerId, ct);
 
         // NICON approval matrix (PRD v2 section 4): a sale contract is checked (Pháp lý + Kế toán) and a
         // purchase contract by limit A (TBP Cung ứng, then PM or BGĐ); either is approved before it is
@@ -1901,15 +1951,6 @@ public class ContractService(
 
     // -------- helpers --------
 
-    private async Task PopulateOpportunityFromQuoteAsync(UpsertContractRequest request, CancellationToken ct)
-    {
-        if (request.OpportunityId.HasValue || !request.QuoteId.HasValue) return;
-        request.OpportunityId = await db.Quotes.AsNoTracking()
-            .Where(quote => quote.Id == request.QuoteId.Value)
-            .Select(quote => (int?)quote.OpportunityId)
-            .SingleOrDefaultAsync(ct);
-    }
-
     private async Task<int?> ValidateReferencesAsync(
         UpsertContractRequest req, CancellationToken ct, int? currentVendorId = null)
     {
@@ -2101,89 +2142,69 @@ public class ContractService(
         await db.Contracts.AsNoTracking()
             .AnyAsync(c => c.ContractNumber == number && (excludeId == null || c.Id != excludeId), ct);
 
-    private async Task<int?> ResolveOperationalProjectIdAsync(
-        UpsertContractRequest request,
-        int? existingProjectId,
-        CancellationToken ct)
+    private static CrmConcurrencyException ContractProjectChanged() =>
+        new("Dự án của hợp đồng đã thay đổi. Tải lại rồi chọn lại Dự án.");
+
+    private sealed record ContractProjectLink(
+        int? ProjectId, int? ProjectCustomerId, int? OpportunityId, int? OpportunityProjectId, int? QuoteProjectId);
+
+    // Read the same links before taking locks and again under them, without changing the request.
+    private async Task<ContractProjectLink> ReadProjectLinkAsync(
+        UpsertContractRequest request, int? existingProjectId, CancellationToken ct)
     {
-        int? opportunityProjectId = null;
-        if (request.OpportunityId.HasValue)
+        var quote = request.QuoteId is int quoteId
+            ? await db.Quotes.AsNoTracking().Where(item => item.Id == quoteId)
+                .Select(item => new { item.OpportunityId, item.OperationalProjectId }).SingleOrDefaultAsync(ct)
+            : null;
+        var opportunityId = request.OpportunityId ?? quote?.OpportunityId;
+        var opportunityProjectId = opportunityId is int id
+            ? await db.Opportunities.AsNoTracking().Where(item => item.Id == id)
+                .Select(item => item.OperationalProjectId).SingleOrDefaultAsync(ct)
+            : null;
+        var quoteProjectId = quote?.OperationalProjectId;
+        var selectedId = request.OperationalProjectId ?? opportunityProjectId ?? quoteProjectId ?? existingProjectId;
+        if (selectedId is int projectId)
         {
-            opportunityProjectId = await db.Opportunities
-                .AsNoTracking()
-                .Where(item => item.Id == request.OpportunityId.Value)
-                .Select(item => item.OperationalProjectId)
-                .SingleAsync(ct);
+            var customerId = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == projectId)
+                .Select(item => (int?)item.CustomerId).SingleOrDefaultAsync(ct);
+            return new(selectedId, customerId, opportunityId, opportunityProjectId, quoteProjectId);
         }
 
-        int? quoteProjectId = null;
-        if (request.QuoteId.HasValue)
-        {
-            quoteProjectId = await db.Quotes
-                .AsNoTracking()
-                .Where(item => item.Id == request.QuoteId.Value)
-                .Select(item => item.OperationalProjectId)
-                .SingleAsync(ct);
-        }
-
-        var inheritedIds = new[] { opportunityProjectId, quoteProjectId }
-            .Where(item => item.HasValue)
-            .Select(item => item!.Value)
-            .Distinct()
-            .ToList();
-        if (inheritedIds.Count > 1)
-        {
-            throw new ContractValidationException(
-                "Cơ hội và Báo giá đang thuộc hai Dự án khác nhau.");
-        }
-
-        var inheritedId = inheritedIds.SingleOrDefault();
-        var selectedId = request.OperationalProjectId ??
-            (inheritedId == 0 ? existingProjectId : inheritedId);
-        if (request.OperationalProjectId.HasValue && inheritedId != 0 &&
-            request.OperationalProjectId.Value != inheritedId)
-        {
-            throw new ContractValidationException(
-                "Hợp đồng, Cơ hội và Báo giá phải thuộc cùng một Dự án.");
-        }
-        if (!selectedId.HasValue)
-        {
-            var customerProjectIds = await db.OperationalProjects
-                .AsNoTracking()
-                .Where(project => project.CustomerId == request.CustomerId)
-                .OrderBy(project => project.Id)
-                .Select(project => project.Id)
-                .Take(2)
-                .ToListAsync(ct);
-            if (customerProjectIds.Count == 1)
-            {
-                return customerProjectIds[0];
-            }
-            throw new ContractValidationException(
-                "Dự án là bắt buộc cho Hợp đồng.");
-        }
-
-        var projectCustomerId = await db.OperationalProjects
-            .AsNoTracking()
-            .Where(item => item.Id == selectedId.Value)
-            .Select(item => (int?)item.CustomerId)
-            .SingleOrDefaultAsync(ct);
-        if (!projectCustomerId.HasValue)
-        {
-            throw new ContractValidationException(
-                $"Dự án {selectedId.Value} không tồn tại.");
-        }
-        if (projectCustomerId.Value != request.CustomerId)
-        {
-            throw new ContractValidationException(
-                "Hợp đồng và Dự án phải thuộc cùng một Khách hàng.");
-        }
-        return selectedId;
+        var customerProjectIds = await db.OperationalProjects.AsNoTracking()
+            .Where(item => item.CustomerId == request.CustomerId)
+            .OrderBy(item => item.Id).Select(item => item.Id).Take(2).ToListAsync(ct);
+        return new(customerProjectIds.Count == 1 ? customerProjectIds[0] : null,
+            request.CustomerId, opportunityId, opportunityProjectId, quoteProjectId);
     }
 
-    private async Task<string> GenerateNumberAsync(CancellationToken ct)
+    private async Task EnsureMayJoinProjectAsync(int? projectId, int? previousProjectId, CancellationToken ct)
     {
-        var year = await DisplaySettings.YearAsync(db, ct);
+        if (projectId is int target && target != previousProjectId &&
+            await ProjectMutationLock.CancelledCodeAsync(db, target, ct) is { } code)
+            throw ProjectCancelledException.Contract(code);
+    }
+
+    private static int? ResolveOperationalProjectId(UpsertContractRequest request, ContractProjectLink link)
+    {
+        if (link.OpportunityProjectId.HasValue && link.QuoteProjectId.HasValue &&
+            link.OpportunityProjectId != link.QuoteProjectId)
+            throw new ContractValidationException("Cơ hội và Báo giá đang thuộc hai Dự án khác nhau.");
+
+        var inheritedId = link.OpportunityProjectId ?? link.QuoteProjectId;
+        if (request.OperationalProjectId.HasValue && inheritedId.HasValue && request.OperationalProjectId != inheritedId)
+            throw new ContractValidationException("Hợp đồng, Cơ hội và Báo giá phải thuộc cùng một Dự án.");
+
+        if (link.ProjectId is not int projectId)
+            throw new ContractValidationException("Dự án là bắt buộc cho Hợp đồng.");
+        if (!link.ProjectCustomerId.HasValue)
+            throw new ContractValidationException($"Dự án {projectId} không tồn tại.");
+        if (link.ProjectCustomerId != request.CustomerId)
+            throw new ContractValidationException("Hợp đồng và Dự án phải thuộc cùng một Khách hàng.");
+        return projectId;
+    }
+
+    private async Task<string> GenerateNumberAsync(int year, CancellationToken ct)
+    {
         var prefix = $"HD-{year}-";
 
         // Numbers can also be typed by hand with any suffix, and a non-numeric one
@@ -2206,11 +2227,11 @@ public class ContractService(
         return $"{prefix}{highestSeq + 1:0000}";
     }
 
-    private async Task AcquireNumberAllocationLockAsync(CancellationToken ct)
+    private async Task AcquireNumberAllocationLockAsync(int year, CancellationToken ct)
     {
         if (!db.Database.IsSqlServer()) return;
 
-        var resource = $"contracts:number:{await DisplaySettings.YearAsync(db, ct)}";
+        var resource = $"contracts:number:{year}";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @result int;
             EXEC @result = sp_getapplock
@@ -2517,7 +2538,9 @@ public class ContractService(
         int overdueUnrequestedCount = 0,
         int? sourceTenderId = null,
         string? sourceTenderCode = null,
-        string? sourceTenderName = null)
+        string? sourceTenderName = null,
+        bool sourceTenderArchived = false,
+        bool customerArchived = false)
     {
         // CurrentValue = base value + approved VO deltas. Milestone Amount
         // still divides the base <c>entity.Value</c> — % refer to the
@@ -2541,8 +2564,8 @@ public class ContractService(
             outstandingScheduledAmount = outstanding.Values.Sum();
             var upstream = entity.Direction == ContractDirection.Upstream;
             var receivable = PaymentDemandService.Receivable.Contains(entity.Status);
-            var overdue = unpaid.Where(m => m.DueDate < today &&
-                (!upstream || (receivable && (m.OpensOnDesignStage == null || m.OpenedAt != null) &&
+            var overdue = unpaid.Where(m => receivable && m.DueDate < today &&
+                (!upstream || ((m.OpensOnDesignStage == null || m.OpenedAt != null) &&
                     outstanding[m.Id] > 0))).ToList();
             overduePaymentMilestoneCount = overdue.Count;
             overdueUnrequestedCount = upstream
@@ -2558,6 +2581,7 @@ public class ContractService(
             ContractNumber = entity.ContractNumber,
             CustomerId = entity.CustomerId,
             CustomerName = customerName,
+            CustomerArchived = customerArchived,
             Direction = entity.Direction,
             Type = entity.Type,
             VendorId = entity.VendorId,
@@ -2570,6 +2594,7 @@ public class ContractService(
             OpportunityTitle = opportunityTitle,
             SourceTenderId = sourceTenderId,
             SourceTenderCode = sourceTenderCode,
+            SourceTenderArchived = sourceTenderArchived,
             SourceTenderName = sourceTenderName,
             QuoteId = entity.QuoteId,
             QuoteCode = quoteCode,

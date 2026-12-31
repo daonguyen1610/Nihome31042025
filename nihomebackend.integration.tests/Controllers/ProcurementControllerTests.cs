@@ -589,6 +589,36 @@ public class ProcurementControllerTests : IntegrationTestBase
         return await db.SaveChangesAsync();
     });
 
+    [Fact]
+    public async Task MaterialRequestSubmit_BoqLineWithoutUnit_IsRefused()
+    {
+        var fixture = await CreateMaterialRequestProjectAsync(100m);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
+        var root = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests";
+        var created = await SendAsync(HttpMethod.Post, root, new
+        {
+            responsibleSiteUserId = fixture.ProjectManagerUserId,
+            assignedProcurementUserId = fixture.ProcurementUserId,
+            requiredAt = DateTime.UtcNow.AddDays(30),
+            lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 1m } },
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var json = await ReadJsonAsync(created);
+        await WithDbAsync(async db =>
+        {
+            (await db.ProjectBoqLines.SingleAsync(line => line.Id == fixture.BoqLineId)).Unit = " ";
+            return await db.SaveChangesAsync();
+        });
+
+        var submitted = await SendAsync(HttpMethod.Post, $"{root}/{json.GetProperty("id").GetInt32()}/submit", new
+        {
+            rowVersion = json.GetProperty("rowVersion").GetString(),
+        });
+
+        submitted.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await submitted.Content.ReadAsStringAsync()).Should().Contain("BOQ_LINE_UNIT_MISSING");
+    }
+
     private async Task SubmitMaterialRequestAsync(
         (int ProjectId, int ProjectManagerUserId, int ProcurementUserId, int BoqLineId) fixture, decimal quantity)
     {
@@ -1411,6 +1441,8 @@ public class ProcurementControllerTests : IntegrationTestBase
     private async Task<(int ProjectId, int ProjectManagerUserId, int ProcurementUserId, int BoqLineId)>
         CreateMaterialRequestProjectAsync(decimal approvedQuantity) => await WithDbAsync(async db =>
         {
+            // Limit A above every material request here, so the PM decides; a blank A sends them to BGĐ.
+            (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = 1_000_000_000m;
             var projectManagerUserId = await db.Users
                 .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
                 .Select(user => user.Id).SingleAsync();

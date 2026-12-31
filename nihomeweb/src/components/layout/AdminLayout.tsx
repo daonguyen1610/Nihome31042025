@@ -3,6 +3,7 @@ import { UploadTray } from "@/components/admin/UploadTray";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
+  LayoutList,
   FileText,
   Newspaper,
   Building2,
@@ -46,7 +47,6 @@ import {
   ClipboardList,
   ClipboardPen,
   ListTodo,
-  NotebookPen,
   PenTool,
   Scale,
   HardHat,
@@ -56,6 +56,8 @@ import {
   ChartNoAxesCombined,
   ShoppingCart,
   Landmark,
+  ReceiptText,
+  Banknote,
   Wallet,
   Boxes,
   FileCheck,
@@ -71,10 +73,12 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/lib/auth";
+import { PhotoSummary } from "@/components/PhotoSession";
 import { useI18n } from "@/lib/i18n";
 import { useAppSelector } from "@/store";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
+import { permittedTabs, type FinanceSectionId } from "@/components/admin/finance/financeSections";
 import LanguageToggle from "@/components/LanguageToggle";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { CommandJumpDialog, type JumpNavEntry } from "@/components/layout/CommandJumpDialog";
@@ -90,6 +94,14 @@ import {
 import logoNicon from "@/assets/logo-nicon.png";
 import type { LucideIcon } from "lucide-react";
 
+import { VisibleNavContext } from "@/components/layout/visibleNav";
+import {
+  departmentAreas,
+  hasOverviewContent,
+  overviewPath,
+  type DepartmentAreaId,
+} from "@/pages/admin/departmentAreas";
+
 const SIDEBAR_STORAGE_KEY = "nicon.admin.sidebar.collapsed";
 
 type NavItem = {
@@ -99,10 +111,15 @@ type NavItem = {
   end?: boolean;
   /** Permission code required to see this entry. Omitted = always visible. */
   permission?: string | readonly string[];
+  /** A finance page with tabs: it links to the first tab the user may open. */
+  section?: FinanceSectionId;
+  /** Further addresses that keep this entry active. */
+  also?: string[];
   /** Hide this entry when the user already has a role-specific entry for the same route. */
   hideWhen?: readonly string[];
 };
 type NavGroup = { id: string; label: string; icon: LucideIcon; items: NavItem[] };
+const overviewAreas = Object.keys(departmentAreas) as DepartmentAreaId[];
 
 const PROCUREMENT_EXECUTION_PATH = "/admin/procurement-control/execution";
 
@@ -115,6 +132,9 @@ function matchesNavRoute(to: string, pathname: string, search: string, end = fal
     Array.from(new URLSearchParams(routeSearch)).every(([key, value]) => params.get(key) === value)
   );
 }
+
+const matchesNavItem = (item: NavItem, pathname: string, search: string) =>
+  [item.to, ...(item.also ?? [])].some((to) => matchesNavRoute(to, pathname, search, item.end));
 
 /** Distinct jewel-toned icon colors for each module group on the deep navy sidebar. */
 const GROUP_ICON_COLOR: Record<string, string> = {
@@ -138,10 +158,11 @@ const TOP_ITEM_ICON_COLOR: Record<string, string> = {
   "/admin/notifications": "text-amber-400",
   "/admin/my-work": "text-sky-400",
   "/admin/hr-requests": "text-lime-400",
-  "/admin/daily-reports": "text-teal-400",
   "/admin/work-packages": "text-indigo-400",
-  "/admin/complaints": "text-orange-400",
 };
+
+/** Not in the menu, but still a place people look for by name. */
+const DAILY_REPORT = "/admin/my-work?tab=manage&section=report";
 
 /** Which part of the company each menu group belongs to; groups keep their own order. */
 const NAV_SECTIONS: { labelKey: string; groupIds: string[] }[] = [
@@ -203,7 +224,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   const dashboardItem: NavItem = useMemo(
     () => ({
       to: "/admin",
-      label: t("nav.dashboard"),
+      label: t("dash.wo.pageTitle"),
       icon: LayoutDashboard,
       end: true,
       permission: ADMIN_PERMS.dashboard,
@@ -246,25 +267,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     }),
     [t],
   );
-  const dailyReportItem: NavItem = useMemo(
-    () => ({
-      to: "/admin/daily-reports",
-      label: t("nav.dailyReports"),
-      icon: NotebookPen,
-      permission: ADMIN_PERMS.workPackages,
-    }),
-    [t],
-  );
-  const complaintsItem: NavItem = useMemo(
-    () => ({
-      to: "/admin/complaints",
-      label: t("nav.complaints"),
-      icon: MessageSquareWarning,
-      permission: COMPLAINT_PERMS,
-    }),
-    [t],
-  );
-
   const rawGroups: NavGroup[] = useMemo(
     () => [
       {
@@ -321,6 +323,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("nav.contracts"),
             icon: FileText,
             permission: ADMIN_PERMS.contracts,
+          },
+          {
+            to: "/admin/complaints",
+            label: t("nav.complaints"),
+            icon: MessageSquareWarning,
+            permission: [...COMPLAINT_PERMS],
           },
           {
             to: "/admin/reports/projects",
@@ -406,36 +414,22 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       },
       {
         id: "finance",
-        label: t("nav.finance"),
+        label: t("financeNav.group"),
         icon: Landmark,
         items: [
+          { to: "", section: "contracts", label: t("financeNav.contracts"), icon: FileText },
+          { to: "", section: "cash", label: t("financeNav.cash"), icon: Wallet },
           {
-            to: "/admin/finance/contracts",
-            label: t("nav.primaryContracts"),
-            icon: FileText,
-            permission: [ADMIN_PERMS.contractsViewAll, ADMIN_PERMS.contractsViewUpstreamAll],
+            to: "/admin/finance/tax",
+            label: t("financeNav.tax"),
+            icon: ReceiptText,
+            permission: ADMIN_PERMS.financeTax,
           },
           {
-            to: "/admin/finance/input-contracts",
-            label: t("nav.inputContracts"),
-            icon: FileText,
-            permission: [ADMIN_PERMS.contractsViewAll, ADMIN_PERMS.contractsViewDownstreamAll],
-          },
-          {
-            to: "/admin/finance/cash-flow",
-            label: t("nav.cashFlow"),
-            icon: Wallet,
-            permission: ADMIN_PERMS.financeCashFlow,
-          },
-          {
-            to: "/admin/finance-control",
-            label: t("nav.financeControl"),
-            icon: Landmark,
-            permission: [
-              ADMIN_PERMS.financePayments,
-              ADMIN_PERMS.financePeriods,
-              ADMIN_PERMS.financeCorrections,
-            ],
+            to: "/admin/finance/loans",
+            label: t("financeNav.loans"),
+            icon: Banknote,
+            permission: ADMIN_PERMS.financeLoans,
           },
         ],
       },
@@ -803,9 +797,13 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   const groups: NavGroup[] = useMemo(
     () =>
       rawGroups
-        .map((g) => ({
-          ...g,
-          items: g.items.filter((it) => {
+        .map((g) => {
+          const resolved = g.items.flatMap((it) => {
+            if (!it.section) return [it];
+            const [first, ...rest] = permittedTabs(it.section, (code) => permissions.has(code));
+            return first ? [{ ...it, to: first.to, also: rest.map((tab) => tab.to) }] : [];
+          });
+          const items = resolved.filter((it) => {
             const scopedFinanceReader =
               (permissions.has(ADMIN_PERMS.contractsViewUpstreamAll) ||
                 permissions.has(ADMIN_PERMS.contractsViewDownstreamAll)) &&
@@ -825,10 +823,26 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                 ? it.permission.some((permission) => permissions.has(permission))
                 : permissions.has(it.permission as string))
             );
-          }),
-        }))
+          });
+          // The overview never shows a group by itself: it joins one that already has a page.
+          const area = overviewAreas.find((id) => departmentAreas[id].groupId === g.id);
+          if (items.length && area && hasOverviewContent(area, (code) => permissions.has(code)))
+            items.unshift({
+              to: overviewPath(area),
+              label: t("nav.overview"),
+              icon: LayoutList,
+              end: true,
+            });
+          return { ...g, items };
+        })
         .filter((g) => g.items.length > 0),
-    [rawGroups, permissions],
+    [rawGroups, permissions, t],
+  );
+
+  const visiblePaths = useMemo(
+    () =>
+      new Set(groups.flatMap((g) => g.items.flatMap((item) => [item.to, ...(item.also ?? [])]))),
+    [groups],
   );
 
   const showDashboard =
@@ -837,16 +851,13 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     !notificationsItem.permission || permissions.has(notificationsItem.permission as string);
   const showWorkPackages =
     !workPackagesItem.permission || permissions.has(workPackagesItem.permission as string);
-  const showComplaints = COMPLAINT_PERMS.some((code) => permissions.has(code));
   const showHrRequests = permissions.has(ADMIN_PERMS.hrRequests);
 
   // Group expand/collapse: keep group containing active route open
   const initialOpen = useMemo(() => {
     const map: Record<string, boolean> = {};
     groups.forEach((g) => {
-      map[g.id] = g.items.some((it) =>
-        matchesNavRoute(it.to, location.pathname, location.search, it.end),
-      );
+      map[g.id] = g.items.some((it) => matchesNavItem(it, location.pathname, location.search));
     });
     return map;
   }, [groups, location.pathname, location.search]);
@@ -856,11 +867,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     setOpenGroups((current) => {
       const next = { ...current };
       groups.forEach((group) => {
-        if (
-          group.items.some((item) =>
-            matchesNavRoute(item.to, location.pathname, location.search, item.end),
-          )
-        ) {
+        if (group.items.some((item) => matchesNavItem(item, location.pathname, location.search))) {
           next[group.id] = true;
         }
       });
@@ -912,11 +919,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
 
   const toggleGroup = (id: string) => setOpenGroups((s) => ({ ...s, [id]: !s[id] }));
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
-
   // Breadcrumb: derive from current path against the flat item list.
   const flatItems = useMemo(() => {
     const all: JumpNavEntry[] = [
@@ -924,8 +926,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       { to: notificationsItem.to, label: notificationsItem.label, icon: notificationsItem.icon },
       { to: workPackagesItem.to, label: workPackagesItem.label, icon: workPackagesItem.icon },
       { to: myWorkItem.to, label: myWorkItem.label, icon: myWorkItem.icon },
-      { to: dailyReportItem.to, label: dailyReportItem.label, icon: dailyReportItem.icon },
-      { to: complaintsItem.to, label: complaintsItem.label, icon: complaintsItem.icon },
+      { to: DAILY_REPORT, label: t("myWork.section.report"), icon: myWorkItem.icon },
       { to: hrRequestsItem.to, label: hrRequestsItem.label, icon: hrRequestsItem.icon },
     ];
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
@@ -935,19 +936,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       }
     }
     return all;
-  }, [
-    dashboardItem,
-    notificationsItem,
-    workPackagesItem,
-    myWorkItem,
-    dailyReportItem,
-    complaintsItem,
-    hrRequestsItem,
-    groups,
-  ]);
+  }, [dashboardItem, notificationsItem, workPackagesItem, myWorkItem, hrRequestsItem, groups, t]);
 
   const breadcrumb = useMemo(() => {
-    const crumbs: { label: string; to?: string }[] = [{ label: t("nav.dashboard"), to: "/admin" }];
+    const crumbs: { label: string; to?: string }[] = [
+      { label: t("dash.wo.pageTitle"), to: "/admin" },
+    ];
     if (location.pathname === "/admin/approval-delegations") {
       return [
         ...crumbs,
@@ -957,7 +951,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     }
     // find longest matching route so nested routes still resolve correctly
     const matches = flatItems
-      .filter((it) => matchesNavRoute(it.to, location.pathname, location.search))
+      .filter((it) => matchesNavItem(it, location.pathname, location.search))
       .sort((a, b) => b.to.length - a.to.length);
     const current = matches[0];
     if (!current) return crumbs;
@@ -974,22 +968,18 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     () => [
       ...(showDashboard ? [] : [dashboardItem.to]),
       ...(showNotifications ? [] : [notificationsItem.to]),
-      ...(showWorkPackages ? [] : [myWorkItem.to, dailyReportItem.to, workPackagesItem.to]),
-      ...(showComplaints ? [] : [complaintsItem.to]),
+      ...(showWorkPackages ? [] : [myWorkItem.to, workPackagesItem.to, DAILY_REPORT]),
       ...(showHrRequests ? [] : [hrRequestsItem.to]),
     ],
     [
       showDashboard,
       showNotifications,
       showWorkPackages,
-      showComplaints,
       showHrRequests,
       dashboardItem.to,
       notificationsItem.to,
       myWorkItem.to,
-      dailyReportItem.to,
       workPackagesItem.to,
-      complaintsItem.to,
       hrRequestsItem.to,
     ],
   );
@@ -1007,7 +997,14 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     navigate(to);
   };
 
-  const pageName = breadcrumb[breadcrumb.length - 1]?.label;
+  // Every group has an "Overview", so its tab also names the group.
+  const pageName = location.pathname.startsWith("/admin/overview/")
+    ? breadcrumb
+        .slice(-2)
+        .map((crumb) => crumb.label)
+        .reverse()
+        .join(" · ")
+    : breadcrumb[breadcrumb.length - 1]?.label;
   useEffect(() => {
     if (pageName) document.title = `${pageName} · Nicon`;
     return () => {
@@ -1024,7 +1021,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const renderItem = (item: NavItem, groupLabel?: string, accentClass?: string) => {
-    const matches = matchesNavRoute(item.to, location.pathname, location.search, item.end);
+    const matches = matchesNavItem(item, location.pathname, location.search);
     const active =
       matches &&
       !flatItems.some(
@@ -1087,7 +1084,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         ref={sidebarRef}
         role={!isDesktop && open ? "dialog" : undefined}
         aria-modal={!isDesktop && open ? true : undefined}
-        aria-label={t("nav.dashboard")}
+        aria-label={t("dash.wo.pageTitle")}
         className={cn(
           "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,width,visibility] duration-200 ease-out bg-gradient-to-b from-[#0F172A] via-[#131F38] to-[#0D1526] text-slate-200 border-r border-slate-800/80 shadow-[4px_0_24px_-8px_rgba(15,23,42,0.35)] flex flex-col",
           effectiveCollapsed ? "lg:w-16" : "lg:w-64",
@@ -1136,9 +1133,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             {showDashboard && renderItem(dashboardItem)}
             {showNotifications && renderItem(notificationsItem)}
             {showWorkPackages && renderItem(myWorkItem)}
-            {showWorkPackages && renderItem(dailyReportItem)}
-            {showWorkPackages && renderItem(workPackagesItem)}
-            {showComplaints && renderItem(complaintsItem)}
             {showHrRequests && renderItem(hrRequestsItem)}
 
             {/* Groups */}
@@ -1148,7 +1142,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                 section &&
                 !groups.slice(0, index).some((other) => section.groupIds.includes(other.id));
               const groupActive = g.items.some((it) =>
-                matchesNavRoute(it.to, location.pathname, location.search, it.end),
+                matchesNavItem(it, location.pathname, location.search),
               );
               const isOpen = openGroups[g.id] ?? false;
               const groupAccent = GROUP_ICON_COLOR[g.id] ?? "text-slate-300";
@@ -1228,7 +1222,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           </Link>
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={logout}
             title={effectiveCollapsed ? t("nav.logout") : undefined}
             className={cn(
               "w-full flex items-center gap-2.5 rounded-lg text-[13px] font-medium hover:bg-rose-500/15 transition-colors duration-150 text-rose-400 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 pointer-coarse:min-h-11",
@@ -1367,7 +1361,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onClick={handleLogout}
+                  onClick={logout}
                   className="text-destructive focus:text-destructive"
                 >
                   <LogOut className="mr-2 h-4 w-4" />
@@ -1383,7 +1377,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           tabIndex={-1}
           className="flex-1 overflow-x-clip bg-workspace p-4 sm:p-5 lg:px-7 lg:py-6"
         >
-          <div className="mx-auto w-full max-w-[1560px]">{children}</div>
+          <div className="mx-auto w-full max-w-[1560px]">
+            <PhotoSummary />
+            <VisibleNavContext.Provider value={visiblePaths}>{children}</VisibleNavContext.Provider>
+          </div>
         </main>
       </div>
       <CommandJumpDialog

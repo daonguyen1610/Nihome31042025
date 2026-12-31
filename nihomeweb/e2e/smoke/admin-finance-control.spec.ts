@@ -1,9 +1,6 @@
 import { expect, test } from "../fixtures/auth";
 
-test("finance control renders payments, periods, corrections, and payment history", async ({
-  page,
-  baseURL,
-}) => {
+test.beforeEach(async ({ page, baseURL }) => {
   const tokens = {
     accessToken: "finance-smoke-access",
     refreshToken: "finance-smoke-refresh",
@@ -81,7 +78,7 @@ test("finance control renders payments, periods, corrections, and payment histor
       body: JSON.stringify({
         languageCode: "vi",
         translations: {
-          "finance.title": "Finance control",
+          "financeNav.tab.control": "Payments and accounting periods",
           "finance.tabs.payments": "Payments",
           "finance.tabs.batches": "Payment batches",
           "finance.action.pay": "Record payment",
@@ -92,6 +89,10 @@ test("finance control renders payments, periods, corrections, and payment histor
           "finance.tabs.corrections": "Corrections",
           "finance.payments.create": "Create request",
           "finance.action.edit": "Edit draft",
+          "finance.action.submit": "Submit payment request",
+          "finance.action.paymentSubmitNoQs": "Submit without QS",
+          "finance.actionDialog.paymentSubmitNoQs.title": "Submit payment request without QS",
+          "finance.validation.reason": "Enter a reason with at least 3 characters.",
           "finance.action.save": "Save draft",
           "finance.action.paymentRevise": "Create revision",
           "finance.dialog.payment.editTitle": "Edit draft payment request",
@@ -119,6 +120,9 @@ test("finance control renders payments, periods, corrections, and payment histor
           contractPaymentMilestoneId: null,
           constructionQsBatchId: 12,
           constructionQsCode: "QS-2026-012",
+          requiresQs: true,
+          noQsReason: null,
+          pendingQsCodes: [],
           supplierInvoiceNumber: "INV-2026-001",
           invoiceDate: "2026-09-01",
           invoiceAmount: 125000000,
@@ -172,6 +176,9 @@ test("finance control renders payments, periods, corrections, and payment histor
           vendorName: "Nicon Materials",
           contractPaymentMilestoneId: null,
           constructionQsBatchId: null,
+          requiresQs: true,
+          noQsReason: null,
+          pendingQsCodes: ["QS-2026-013"],
           supplierInvoiceNumber: "INV-2026-002",
           invoiceDate: "2026-09-02",
           invoiceAmount: 85000000,
@@ -264,7 +271,12 @@ test("finance control renders payments, periods, corrections, and payment histor
       body: JSON.stringify({ total: 0, items: [] }),
     }),
   );
+});
 
+test("finance control renders payments, periods, corrections, and payment history", async ({
+  page,
+  baseURL,
+}) => {
   // Deliberate lookup failure exercises recovery separately from the unmocked
   // RFQ business pipeline. General CRM/user lists remain empty above.
   let referencesAvailable = false;
@@ -281,6 +293,7 @@ test("finance control renders payments, periods, corrections, and payment histor
                   contractNumber: "CT-2026-010",
                   vendorId: 20,
                   vendorName: "Nicon Materials",
+                  requiresQs: true,
                   paymentMilestones: [],
                 },
               ],
@@ -300,7 +313,9 @@ test("finance control renders payments, periods, corrections, and payment histor
   await page.goto(`${baseURL}/admin/finance-control`, { waitUntil: "networkidle" });
 
   await expect(
-    page.getByRole("heading", { name: /Kiểm soát tài chính|Finance control|财务管控|財務管理/i }),
+    page.getByRole("heading", {
+      name: /Thanh toán và kỳ kế toán|Payments and accounting periods|付款与会计期间|支払と会計期間/i,
+    }),
   ).toBeVisible();
   await expect(page.getByText("PAY-000001")).toBeVisible();
   await page
@@ -425,6 +440,7 @@ test("finance control renders payments, periods, corrections, and payment histor
             paymentStatus: enteredRate === undefined ? "Approved" : "Paid",
             paymentRowVersion: "AAAAAAAAB9V=",
             canPay: enteredRate === undefined,
+            qs: null,
           },
         ],
       },
@@ -446,4 +462,40 @@ test("finance control renders payments, periods, corrections, and payment histor
   await expect(confirmation).not.toBeVisible();
   expect(enteredRate).toBe(24678.123456);
   await expect(batchItems.getByText("Paid", { exact: true })).toBeVisible();
+});
+
+test("submitting a draft subcontract payment without QS requires a reason", async ({
+  page,
+  baseURL,
+}) => {
+  const submittedReasons: string[] = [];
+  await page.route(/\/api\/(?:v1\/)?finance\/payment-requests\/4\/submit$/, (route) => {
+    submittedReasons.push(route.request().postDataJSON().reason);
+    return submittedReasons.length === 1
+      ? route.fulfill({ status: 409, json: { message: "Payment request changed." } })
+      : route.fulfill({ json: {} });
+  });
+
+  await page.goto(`${baseURL}/admin/finance-control`);
+  await page.getByRole("button", { name: "Submit payment request", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Submit payment request without QS" });
+  const reason = dialog.locator("#finance-action-reason");
+  const submit = dialog.getByRole("button", { name: "Submit without QS" });
+  await expect(dialog.locator('label[for="finance-action-reason"]')).toContainText("*");
+  await reason.fill("  ab  ");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Enter a reason with at least 3 characters.");
+  await expect(reason).toHaveAttribute("aria-invalid", "true");
+  await expect(reason).toHaveAttribute("aria-describedby", "finance-action-error");
+  expect(submittedReasons).toEqual([]);
+
+  await reason.fill("  Advance payment  ");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Payment request changed.");
+  expect(submittedReasons).toEqual(["Advance payment"]);
+  await expect(reason).not.toHaveAttribute("aria-invalid");
+  await expect(reason).not.toHaveAttribute("aria-describedby");
+  await submit.click();
+  await expect(dialog).not.toBeVisible();
+  expect(submittedReasons).toEqual(["Advance payment", "Advance payment"]);
 });

@@ -25,6 +25,11 @@ public class OpportunityContractLinkResponse
 
 public class OpportunityResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+    /// <summary>Set on the detail only.</summary>
+    public bool WonQuoteArchived { get; set; }
     public int? SourceContractId { get; set; }
     public string? ContinuationKind { get; set; }
     public string? ContinuationReason { get; set; }
@@ -34,6 +39,7 @@ public class OpportunityResponse
     public string Name { get; set; } = string.Empty;
     public int CustomerId { get; set; }
     public string? CustomerName { get; set; }
+    public bool CustomerArchived { get; set; }
     public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public string? DesignProjectCode { get; set; }
@@ -49,6 +55,7 @@ public class OpportunityResponse
     public DateTime? ClosedAt { get; set; }
     public int? WonQuoteId { get; set; }
     public int? WonTenderId { get; set; }
+    public bool WonTenderArchived { get; set; }
     public string? Note { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

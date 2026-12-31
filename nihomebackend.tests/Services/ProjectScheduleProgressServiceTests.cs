@@ -111,6 +111,60 @@ public sealed class ProjectScheduleProgressServiceTests
     }
 
     [Fact]
+    public async Task Get_separates_parent_and_unlinked_site_work_from_the_department_leaf()
+    {
+        var (db, _, service, today) = await SeedLateProjectAsync();
+        var revision = await db.ProjectScheduleRevisions.Include(x => x.Items).SingleAsync();
+        var leaf = revision.Items.Single();
+        var parent = Guid.NewGuid();
+        db.ProjectScheduleNodes.Add(new ProjectScheduleNode { Id = parent, OperationalProjectId = ProjectId });
+        leaf.ParentNodeId = parent;
+        leaf.WbsCode = "1.1";
+        revision.Items.Add(new ProjectScheduleItem
+        {
+            NodeId = parent,
+            WbsCode = "1",
+            Title = "Phần móng",
+            PlannedStart = leaf.PlannedStart,
+            PlannedEnd = leaf.PlannedEnd,
+        });
+        db.ConstructionTasks.AddRange(
+            new ConstructionTask
+            {
+                OperationalProjectId = ProjectId,
+                TaskCode = "CT-01",
+                Name = "Đổ bê tông",
+                ProjectScheduleNodeId = parent,
+                PlannedStart = leaf.PlannedStart,
+                PlannedEnd = today,
+                Status = ConstructionTaskStatus.InProgress,
+                ProgressPercent = 60,
+            },
+            new ConstructionTask
+            {
+                OperationalProjectId = ProjectId,
+                TaskCode = "CT-02",
+                Name = "Lắp cốt thép",
+                PlannedStart = leaf.PlannedStart,
+                PlannedEnd = today.AddDays(-1),
+            });
+        await db.SaveChangesAsync();
+
+        var result = await service.GetAsync(ProjectId, ManagerId, default);
+
+        var site = Assert.Single(result!.SubPlans, row => row.Key == "construction");
+        Assert.Equal(1, site.UncountedCount);
+        Assert.Null(site.ActualPercent);
+        Assert.Equal(0, site.LinkedCount);
+        Assert.Equal(1, site.OverdueCount);
+        Assert.Equal(1, site.UnlinkedOpenCount);
+        var department = Assert.Single(result.SubPlans, row => row.Kind == "Department");
+        Assert.Equal(20m, department.ActualPercent);
+        Assert.Equal(department.Key, Assert.Single(Assert.Single(result.Rows).SubPlanKeys));
+        Assert.Equal(20m, result.ActualPercent);
+    }
+
+    [Fact]
     public async Task Get_returns_nothing_when_the_caller_cannot_read_the_schedule()
     {
         var (_, _, service, _) = await SeedLateProjectAsync(canRead: false);
@@ -230,6 +284,7 @@ public sealed class ProjectScheduleProgressServiceTests
             Id = 1,
             Code = "WP-1",
             Name = "Gói việc",
+            DepartmentRoleGroup = new() { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" },
             OperationalProjectId = ProjectId,
             Status = WorkPackageStatus.Active,
             Tasks = [new DepartmentWorkTask { Id = 1, Title = "Ép cọc", ProjectScheduleNodeId = node, Status = WorkTaskStatus.InProgress, ProgressPercent = 20 }],

@@ -108,8 +108,8 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
       await page.getByRole("menuitem", { name: `Chuyển sang ${target}` }).click();
     };
     const openBoard = async () => {
-      await page.goto("/admin/my-work");
-      await page.getByRole("tab", { name: "Bảng" }).click();
+      // The address the board tab had still opens it.
+      await page.goto("/admin/my-work?tab=board");
     };
 
     // The KTS: Mới -> Đang làm -> Chờ xác nhận, and cannot confirm its own work.

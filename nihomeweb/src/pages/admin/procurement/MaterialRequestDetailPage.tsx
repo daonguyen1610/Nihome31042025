@@ -53,6 +53,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { HiddenProjectRecords } from "@/components/admin/HiddenProjectRecords";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { MaterialSampleWarnings } from "@/components/admin/MaterialSampleWarnings";
@@ -73,6 +74,7 @@ import {
   formatMoney,
   numberFormatter,
   toDateTimeLocalValue,
+  todayIsoDate,
   DATE_TIME_2DIGIT,
 } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
@@ -277,7 +279,7 @@ const MaterialRequestDetailPage = () => {
   const save = () => {
     if (!request) return;
     const requiredAt = dateTimeLocalToIso(form.requiredAt, request.requiredAt);
-    if (!requiredAt || Date.parse(requiredAt) <= Date.now()) {
+    if (!requiredAt || form.requiredAt.slice(0, 10) < todayIsoDate()) {
       setFormError(t("procurement.validation.request"));
       return;
     }
@@ -408,14 +410,23 @@ const MaterialRequestDetailPage = () => {
       : request.status === "Submitted"
         ? canApprove && (request.canDecide || decideOnBehalfOf)
           ? "SubmittedMine"
-          : request.requiresBoardApproval
-            ? "SubmittedBoard"
-            : "Submitted"
+          : "Submitted"
         : request.status;
-  const currentApprover =
-    request.status === "Submitted" || request.status === "PendingSiteCheck"
-      ? request.approvalSteps?.find((step) => step.state === "Current")?.approverName
+  const awaitingApproval = request.status === "Submitted" || request.status === "PendingSiteCheck";
+  // A draft or returned request previews its approval level. It has no limit "when sent" yet.
+  const unsent = EDITABLE_STATUSES.includes(request.status);
+  const boardReason =
+    (awaitingApproval || unsent) && request.requiresBoardApproval
+      ? t(
+          request.approvalLimit == null
+            ? "approval.limit.boardRequiredUnset"
+            : "approval.limit.boardRequiredExceeded",
+          { limitName: "A" },
+        )
       : null;
+  const currentApprover = awaitingApproval
+    ? request.approvalSteps?.find((step) => step.state === "Current")?.approverName
+    : null;
   const lifecycle = [
     {
       label: t("procurement.request.history.created"),
@@ -474,8 +485,10 @@ const MaterialRequestDetailPage = () => {
                 {request.waitingForVariation && (
                   <WaitingForVariationBadge sourceCode={request.waitingSourceCode} />
                 )}
-                {request.requiresBoardApproval && (
-                  <Badge variant="outline">{t("procurement.request.boardApproval")}</Badge>
+                {boardReason && nextStepKey !== "Submitted" && (
+                  <Badge variant="outline" className="max-w-full whitespace-normal text-left">
+                    {boardReason}
+                  </Badge>
                 )}
               </div>
               <ControlProject
@@ -483,7 +496,8 @@ const MaterialRequestDetailPage = () => {
                 name={request.operationalProjectName}
               />
               <p className="text-sm text-muted-foreground">
-                {t(`procurement.request.detail.next.${nextStepKey}`)}
+                {(nextStepKey === "Submitted" && boardReason) ||
+                  t(`procurement.request.detail.next.${nextStepKey}`)}
               </p>
               {currentApprover && (
                 <p className="text-sm [overflow-wrap:anywhere]">
@@ -500,7 +514,7 @@ const MaterialRequestDetailPage = () => {
                 className="mt-1 break-words text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl"
                 data-testid="request-total"
               >
-                {formatMoney(request.requestedAmount)}
+                {formatMoney(request.requestedAmount, "VND")}
               </p>
               {request.unpricedLineCount ? (
                 <p className="mt-1 text-xs text-warning-strong" data-testid="request-unpriced-note">
@@ -527,10 +541,10 @@ const MaterialRequestDetailPage = () => {
                   </>
                 }
               />
-              {request.approvalLimit != null && (
+              {!unsent && request.approvalLimit != null && (
                 <Datum
                   label={t("procurement.field.approvalLimit")}
-                  value={formatMoney(request.approvalLimit)}
+                  value={formatMoney(request.approvalLimit, "VND")}
                 />
               )}
             </dl>
@@ -795,49 +809,49 @@ const MaterialRequestDetailPage = () => {
         </section>
 
         <div className="grid gap-5 lg:grid-cols-2">
-          <section
-            aria-labelledby="request-context-heading"
-            className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
-          >
-            <h2
-              id="request-context-heading"
-              className="flex items-center gap-2 text-base font-semibold"
+          {canViewContracts ? (
+            <section
+              aria-labelledby="request-context-heading"
+              className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
             >
-              <FolderOpen aria-hidden className="h-5 w-5 text-info-strong" />
-              {t("procurement.request.detail.contracts", { count: request.contracts.length })}
-            </h2>
-            {request.contracts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("procurement.request.detail.noContracts")}
-              </p>
-            ) : (
-              <ul className="divide-y border-y text-sm">
-                {request.contracts.map((contract) => (
-                  <li
-                    key={contract.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-3"
-                  >
-                    {canViewContracts ? (
+              <h2
+                id="request-context-heading"
+                className="flex items-center gap-2 text-base font-semibold"
+              >
+                <FolderOpen aria-hidden className="h-5 w-5 text-info-strong" />
+                {t("procurement.request.detail.contracts", { count: request.contracts.length })}
+              </h2>
+              {request.contracts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("procurement.request.detail.noContracts")}
+                </p>
+              ) : (
+                <ul className="divide-y border-y text-sm">
+                  {request.contracts.map((contract) => (
+                    <li
+                      key={contract.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3"
+                    >
                       <Link
                         className="font-medium text-primary hover:underline"
                         to={`/admin/contracts/${contract.id}`}
                       >
                         {contract.contractNumber}
                       </Link>
-                    ) : (
-                      <span className="font-medium">{contract.contractNumber}</span>
-                    )}
-                    <span className="text-muted-foreground">
-                      {contract.vendorName ?? request.customerName}
-                    </span>
-                    <Badge variant="outline" className={contractStatusClass[contract.status]}>
-                      {t(`contracts.status.${contract.status}`)}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                      <span className="text-muted-foreground">
+                        {contract.vendorName ?? request.customerName}
+                      </span>
+                      <Badge variant="outline" className={contractStatusClass[contract.status]}>
+                        {t(`contracts.status.${contract.status}`)}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : (
+            <HiddenProjectRecords kind="contracts" />
+          )}
 
           <section
             aria-labelledby="request-history-heading"

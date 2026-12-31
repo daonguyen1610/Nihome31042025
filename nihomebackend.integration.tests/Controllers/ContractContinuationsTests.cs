@@ -266,6 +266,7 @@ public sealed class ContractContinuationsTests(NihomeWebApplicationFactory facto
             var response = await PostAsync("/api/opportunities", body);
             response.EnsureSuccessStatusCode();
             var id = (await ReadJsonAsync(response)).GetProperty("id").GetInt32();
+            await PreparePurgeAsync<Opportunity>(id);
             var impact = await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{id}/deletion-impact"));
             impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
             impact.GetRawText().Should().Contain("opportunity.continuationSource");

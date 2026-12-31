@@ -168,6 +168,14 @@
     "ja": "購入契約 {ref} がまだ精算または清算されていません。"
   },
   {
+    "key": "projectClosure.hiddenRef",
+    "category": "projectClosure",
+    "vi": "(bạn không có quyền xem)",
+    "en": "(you cannot view it)",
+    "zh": "（您无权查看）",
+    "ja": "（閲覧権限がありません）"
+  },
+  {
     "key": "projectClosure.open",
     "category": "projectClosure",
     "vi": "Mở",

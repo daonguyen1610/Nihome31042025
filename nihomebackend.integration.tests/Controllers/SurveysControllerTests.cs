@@ -136,8 +136,9 @@ public class SurveysControllerTests : IntegrationTestBase
             operationalProjectId = context.ProjectId,
         });
         updateResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // Purge is its own permission, so Sales is refused before the survey is looked up (FR-046).
         (await DeleteSurveyAsync(context.SurveyId, new string('a', 64), "HIDDEN"))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await WithDbAsync(async db =>
         {
@@ -430,6 +431,7 @@ public class SurveysControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateSurveyAsync("Delete me", "residential");
+        await ArchiveForPurgeAsync(id);
         var impact = await GetDeletionImpactAsync(id);
         impact.GetProperty("resourceType").GetString().Should().Be("Survey");
         impact.GetProperty("requiredConfirmation").GetString()
@@ -454,9 +456,31 @@ public class SurveysControllerTests : IntegrationTestBase
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         (await Client.GetAsync($"/api/surveys/{id}/deletion-impact"))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await DeleteSurveyAsync(id, new string('a', 64), "HIDDEN"))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await WithDbAsync(db => db.Surveys.AnyAsync(item => item.Id == id))).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Delete_IsForThePurgePermissionOnly_AndNeedsTheArchiveFirst()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var id = await CreateSurveyAsync("Still in use", "residential");
+        (await Client.GetAsync($"/api/surveys/{id}/deletion-impact"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await DeleteSurveyAsync(id, new string('a', 64), "ANY")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await SignInAsAdminAsync();
+        foreach (var response in new[]
+        {
+            await Client.GetAsync($"/api/surveys/{id}/deletion-impact"),
+            await DeleteSurveyAsync(id, new string('a', 64), "ANY"),
+        })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("RECORD_NOT_ARCHIVED");
+        }
         (await WithDbAsync(db => db.Surveys.AnyAsync(item => item.Id == id))).Should().BeTrue();
     }
 
@@ -465,6 +489,7 @@ public class SurveysControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateSurveyAsync("Rejected delete", "residential");
+        await ArchiveForPurgeAsync(id);
         var impact = await GetDeletionImpactAsync(id);
         var token = impact.GetProperty("planToken").GetString()!;
         var confirmation = impact.GetProperty("requiredConfirmation").GetString()!;
@@ -481,7 +506,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingSurvey_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await SignInAsAdminAsync();
         (await DeleteSurveyAsync(9999999, new string('a', 64), "SV-MISSING"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -560,6 +585,14 @@ public class SurveysControllerTests : IntegrationTestBase
         await db.SaveChangesAsync();
         return project.Id;
     });
+
+    /// <summary>The sales head archives; only the administrator may purge (002-crm-sales FR-052).</summary>
+    private async Task ArchiveForPurgeAsync(int surveyId)
+    {
+        (await Client.PostAsJsonAsync($"/api/surveys/{surveyId}/archive", new { reason = "Nhập trùng" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await SignInAsAdminAsync();
+    }
 
     private async Task<System.Text.Json.JsonElement> GetDeletionImpactAsync(int surveyId)
     {
@@ -1047,6 +1080,9 @@ public class SurveyMediaControllerTests : IntegrationTestBase, IAsyncLifetime
             .SingleAsync());
 
         File.Exists(ResolveStoredPath(storedPath)).Should().BeTrue();
+        (await Client.PostAsJsonAsync($"/api/surveys/{surveyId}/archive", new { reason = "Nhập trùng" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await SignInAsAdminAsync();
 
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/surveys/{surveyId}/deletion-impact"));
         impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();

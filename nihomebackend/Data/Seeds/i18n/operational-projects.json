@@ -728,6 +728,22 @@
     "ja": "保存先の Drive フォルダーが削除されたため、ファイルは待機中です。ゴミ箱から復元するか、プロジェクトページ上部で再作成してください。"
   },
   {
+    "key": "operationalProjects.documents.driveProblem.waitingAccessRevoke",
+    "category": "operationalProjects",
+    "vi": "Tệp chờ thu hồi quyền thư mục của người không được xem tệp. Hệ thống tự thử lại; xem Cài đặt, Google Drive nếu chờ lâu.",
+    "en": "The file is waiting until folder access is taken from people who may not see it. The system retries; check Settings, Google Drive if it takes long.",
+    "zh": "文件正在等待收回无权查看者的文件夹权限。系统会自动重试；如长时间等待，请查看设置中的 Google Drive。",
+    "ja": "このファイルは、閲覧できない人のフォルダー権限が取り消されるまで待機しています。自動で再試行します。長く続く場合は設定の Google Drive を確認してください。"
+  },
+  {
+    "key": "operationalProjects.documents.driveProblem.folderMisplaced",
+    "category": "operationalProjects",
+    "vi": "Tệp đang chờ vì chưa xác minh được thư mục đích nằm trong thư mục gốc trên Drive và ngoài thư mục dự án khác. Nhờ quản trị viên đưa thư mục về đúng chỗ, hệ thống tự thử lại.",
+    "en": "The file is waiting because the destination folder could not be confirmed to be inside the Drive root folder and outside other projects' folders. Ask an administrator to move the folder back. The system retries.",
+    "zh": "文件正在等待：无法确认目标文件夹位于 Drive 根文件夹内且不在其他项目的文件夹下。请让管理员将文件夹移回原位，系统会自动重试。",
+    "ja": "保存先フォルダーが Drive のルートフォルダー内にあり、他のプロジェクトのフォルダー外であることを確認できないため、ファイルは待機中です。管理者にフォルダーを元の場所へ戻すよう依頼してください。自動で再試行します。"
+  },
+  {
     "key": "operationalProjects.documents.driveProblem.summary",
     "category": "operationalProjects",
     "vi": "{count} tệp không còn dùng được trên Google Drive. Xem lý do ở từng tệp rồi chọn cách xử lý.",
@@ -774,6 +790,14 @@
     "en": "The destination Drive folder was deleted. Restore it from the Drive trash, or recreate it at the top of the project page, then try again.",
     "zh": "目标 Drive 文件夹已被删除。请从回收站恢复，或在项目页面顶部重新创建，然后重试。",
     "ja": "保存先の Drive フォルダーが削除されています。ゴミ箱から復元するか、プロジェクトページ上部で再作成してから再試行してください。"
+  },
+  {
+    "key": "operationalProjects.documents.error.folderMisplaced",
+    "category": "operationalProjects",
+    "vi": "Chưa xác minh được thư mục đích nằm trong thư mục gốc trên Drive và ngoài thư mục dự án khác. Nhờ quản trị viên đưa thư mục về đúng chỗ rồi thử lại.",
+    "en": "The destination folder could not be confirmed to be inside the Drive root folder and outside other projects' folders. Ask an administrator to move the folder back, then try again.",
+    "zh": "无法确认目标文件夹位于 Drive 根文件夹内且不在其他项目的文件夹下。请让管理员将文件夹移回原位后重试。",
+    "ja": "保存先フォルダーが Drive のルートフォルダー内にあり、他のプロジェクトのフォルダー外であることを確認できません。管理者にフォルダーを元の場所へ戻すよう依頼してから、再試行してください。"
   },
   {
     "key": "operationalProjects.documents.error.checkUnavailable",
@@ -1888,12 +1912,12 @@
     "ja": "変更"
   },
   {
-    "key": "operationalProjects.error.customerInUse",
+    "key": "operationalProjects.error.customerInUseWithArchived",
     "category": "operationalProjects",
-    "vi": "Chưa đổi được khách hàng vì dự án đã có {opportunities} cơ hội, {quotes} báo giá, {tenders} gói thầu, {contracts} hợp đồng, {designs} hồ sơ thiết kế của khách hàng hiện tại. Nếu chỉ nhập sai tên khách hàng, hãy sửa tên tại Quản lý Khách hàng. Nếu đúng là khách hàng khác, hãy xử lý các bản ghi trên (mở từ trang chi tiết dự án) rồi đổi lại.",
-    "en": "The customer cannot be changed: the project already has {opportunities} opportunities, {quotes} quotes, {tenders} tenders, {contracts} contracts and {designs} design dossiers of the current customer. If only the customer's name is wrong, fix it in Customers. If it really is another customer, deal with those records first (open them from the project page).",
-    "zh": "暂不能更换客户：该项目已有当前客户的 {opportunities} 个商机、{quotes} 份报价、{tenders} 个投标、{contracts} 份合同和 {designs} 个设计档案。若只是客户名称填错，请在“客户管理”中修改名称；若确实是其他客户，请先处理上述记录（可在项目详情页打开）。",
-    "ja": "顧客を変更できません。このプロジェクトには現在の顧客の商談 {opportunities} 件、見積 {quotes} 件、入札 {tenders} 件、契約 {contracts} 件、設計書類 {designs} 件があります。顧客名の入力ミスだけなら「顧客管理」で名前を修正してください。本当に別の顧客の場合は、先にこれらの記録を処理してください（プロジェクト詳細から開けます）。"
+    "vi": "Chưa đổi được khách hàng vì dự án đã có {opportunities} cơ hội, {quotes} báo giá, {tenders} gói thầu, {contracts} hợp đồng, {designs} hồ sơ thiết kế của khách hàng hiện tại (tính cả bản đã lưu trữ). Nếu chỉ nhập sai tên khách hàng, hãy sửa tên tại Quản lý Khách hàng. Nếu đúng là khách hàng khác, hãy xử lý các bản ghi trên (mở từ trang chi tiết dự án) rồi đổi lại.",
+    "en": "The customer cannot be changed: the project already has {opportunities} opportunities, {quotes} quotes, {tenders} tenders, {contracts} contracts and {designs} design dossiers of the current customer (archived records included). If only the customer's name is wrong, fix it in Customers. If it really is another customer, deal with those records first (open them from the project page).",
+    "zh": "暂不能更换客户：该项目已有当前客户的 {opportunities} 个商机、{quotes} 份报价、{tenders} 个投标、{contracts} 份合同和 {designs} 个设计档案（含已归档记录）。若只是客户名称填错，请在“客户管理”中修改名称；若确实是其他客户，请先处理上述记录（可在项目详情页打开）。",
+    "ja": "顧客を変更できません。このプロジェクトには現在の顧客の商談 {opportunities} 件、見積 {quotes} 件、入札 {tenders} 件、契約 {contracts} 件、設計書類 {designs} 件があります（アーカイブ済みを含みます）。顧客名の入力ミスだけなら「顧客管理」で名前を修正してください。本当に別の顧客の場合は、先にこれらの記録を処理してください（プロジェクト詳細から開けます）。"
   },
   {
     "key": "operationalProjects.field.siteAddress",
@@ -2121,5 +2145,24 @@
     "zh": "投诉与保修",
     "ja": "クレームと保証"
   },
-  {"key":"construction.common.openWorkspace","category":"construction","vi":"Mở trang làm việc của dự án","en":"Open project workspace","zh":"打开项目工作区","ja":"プロジェクトの作業画面を開く"}
+  {"key":"construction.common.openWorkspace","category":"construction","vi":"Mở trang làm việc của dự án","en":"Open project workspace","zh":"打开项目工作区","ja":"プロジェクトの作業画面を開く"},
+  {"key":"operationalProjects.error.cancelBlocked","category":"operationalProjects","vi":"Chưa thể hủy Dự án {{projectCode}}.","en":"Project {{projectCode}} cannot be cancelled yet.","zh":"暂时无法取消项目 {{projectCode}}。","ja":"プロジェクト {{projectCode}} はまだ取り消せません。"},
+  {"key":"operationalProjects.cancel.contractsCancellable","category":"operationalProjects","vi":"Hợp đồng {{codes}} còn xử lý. Hủy hợp đồng theo quyền của bạn.","en":"Contracts {{codes}} are still open. Cancel them if you have permission.","zh":"合同 {{codes}} 尚未处理完毕。请由有权限的人员取消合同。","ja":"契約 {{codes}} は処理中です。権限がある場合は契約を取り消してください。"},
+  {"key":"operationalProjects.cancel.contractsSettled","category":"operationalProjects","vi":"Hợp đồng {{codes}} đã quyết toán hoặc thanh lý. Đóng Dự án qua cổng 6 nếu áp dụng và cổng 7, hoặc để Dự án ở Tạm dừng đến khi đủ điều kiện.","en":"Contracts {{codes}} are settled or liquidated. Close the project through gate 6 if applicable and gate 7, or keep it on hold until it can close.","zh":"合同 {{codes}} 已结算或清算。请按适用情况通过第 6 关，并通过第 7 关关闭项目，或暂停项目直至满足关闭条件。","ja":"契約 {{codes}} は精算済みまたは清算済みです。該当する場合はゲート6を経てゲート7でプロジェクトを完了するか、完了できるまで保留してください。"},
+  {"key":"operationalProjects.cancel.materialRequests","category":"operationalProjects","vi":"Hủy yêu cầu vật tư {{codes}} và ghi lý do.","en":"Cancel material requests {{codes}} and enter a reason.","zh":"请取消材料申请 {{codes}} 并填写原因。","ja":"資材申請 {{codes}} を取り消し、理由を入力してください。"},
+  {"key":"operationalProjects.cancel.paymentsToReject","category":"operationalProjects","vi":"Từ chối đề nghị {{codes}}. Khoản đã vào đợt chi thì trả lại trong đợt.","en":"Reject payment requests {{codes}}. Return any batched request in its payment batch.","zh":"请驳回付款申请 {{codes}}。已纳入付款批次的申请请在该批次中退回。","ja":"支払申請 {{codes}} を却下してください。支払バッチに入っている申請は、そのバッチで差し戻してください。"},
+  {"key":"operationalProjects.cancel.paymentsApproved","category":"operationalProjects","vi":"Ghi đã chi hoặc hủy đề nghị đã duyệt {{codes}}.","en":"Record payment for approved requests {{codes}} or cancel them.","zh":"请登记已审批申请 {{codes}} 的付款，或取消这些申请。","ja":"承認済みの支払申請 {{codes}} は、支払いを記録するか取り消してください。"},
+  {"key":"operationalProjects.cancel.variationOrders","category":"operationalProjects","vi":"Trả lại phát sinh {{codes}} ở bước hiện tại và ghi lý do.","en":"Return variation orders {{codes}} at their current step and enter a reason.","zh":"请在当前步骤退回变更单 {{codes}} 并填写原因。","ja":"変更指示書 {{codes}} を現在のステップで差し戻し、理由を入力してください。"},
+  {"key":"operationalProjects.related.hidden","category":"operationalProjects","vi":"{{records}} bị ẩn. Liên hệ quản trị viên để xin quyền xem.","en":"{{records}} are hidden. Ask an administrator for access.","zh":"{{records}}已隐藏。请联系管理员申请查看权限。","ja":"{{records}}は非表示です。管理者に閲覧権限を申請してください。"},
+  {"key":"operationalProjects.cancel.hiddenContracts","category":"operationalProjects","vi":"Còn {{count}} hợp đồng ngoài phạm vi xem. Nhờ người có quyền xem hợp đồng của Dự án kiểm tra.","en":"{{count}} contracts are outside your viewing scope. Ask someone who can view this project's contracts to check.","zh":"另有 {{count}} 份合同超出您的查看范围。请有权查看本项目合同的人员核查。","ja":"閲覧できない契約が {{count}} 件あります。このプロジェクトの契約を閲覧できる担当者に確認を依頼してください。"},
+  {"key":"operationalProjects.cancel.hiddenMaterialRequests","category":"operationalProjects","vi":"Còn {{count}} yêu cầu vật tư ngoài phạm vi xem. Nhờ người có quyền xem yêu cầu vật tư kiểm tra.","en":"{{count}} material requests are outside your viewing scope. Ask someone with access to check.","zh":"另有 {{count}} 份材料申请超出您的查看范围。请有查看权限的人员核查。","ja":"閲覧できない資材申請が {{count}} 件あります。閲覧権限のある担当者に確認を依頼してください。"},
+  {"key":"operationalProjects.cancel.hiddenPaymentRequests","category":"operationalProjects","vi":"Còn {{count}} đề nghị thanh toán ngoài phạm vi xem. Nhờ người có quyền xem đề nghị thanh toán kiểm tra.","en":"{{count}} payment requests are outside your viewing scope. Ask someone with access to check.","zh":"另有 {{count}} 份付款申请超出您的查看范围。请有查看权限的人员核查。","ja":"閲覧できない支払申請が {{count}} 件あります。閲覧権限のある担当者に確認を依頼してください。"},
+  {"key":"operationalProjects.cancel.hiddenVariationOrders","category":"operationalProjects","vi":"Còn {{count}} phát sinh ngoài phạm vi xem. Nhờ người có quyền xem phát sinh kiểm tra.","en":"{{count}} variation orders are outside your viewing scope. Ask someone with access to check.","zh":"另有 {{count}} 份变更单超出您的查看范围。请有查看权限的人员核查。","ja":"閲覧できない変更指示書が {{count}} 件あります。閲覧権限のある担当者に確認を依頼してください。"},
+  {"key":"operationalProjects.error.cancelledRecordAction","category":"operationalProjects","vi":"Dự án {{projectCode}} đã hủy. Hồ sơ chỉ còn xem hoặc kết thúc.","en":"Project {{projectCode}} was cancelled. Records can only be viewed or closed out.","zh":"项目 {{projectCode}} 已取消。相关单据仅可查看或结办。","ja":"プロジェクト {{projectCode}} は取り消されています。対象の記録は閲覧または終了処理のみ可能です。"},
+  {"key":"operationalProjects.cancel.reason","category":"operationalProjects","vi":"Lý do hủy Dự án","en":"Reason for cancelling","zh":"取消项目的原因","ja":"プロジェクトを取り消す理由"},
+  {"key":"operationalProjects.cancel.reasonRequired","category":"operationalProjects","vi":"Nhập lý do hủy Dự án, ít nhất 3 ký tự.","en":"Enter a reason for cancelling the project, at least 3 characters.","zh":"请输入取消项目的原因，至少 3 个字符。","ja":"プロジェクトを取り消す理由を3文字以上で入力してください。"},
+  {"key":"operationalProjects.cancel.warning","category":"operationalProjects","vi":"Dự án Đã hủy không mở lại được. Bản nháp và hồ sơ đã trả lại sẽ chỉ còn xem. Lập đề nghị và chi hết khoản còn phải trả trước khi hủy. Nếu còn khoản chưa xử lý, hãy để Dự án ở Tạm dừng.","en":"A cancelled project cannot be reopened. Drafts and returned records become view-only. Request and pay every outstanding amount before cancelling. If any amount is unresolved, keep the project on hold.","zh":"已取消的项目无法重新打开。草稿和已退回的单据将只能查看。请在取消前为所有应付款项提交申请并完成支付。如仍有未处理款项，请将项目保持暂停状态。","ja":"取り消したプロジェクトは再開できません。下書きと差し戻された記録は閲覧のみになります。取り消す前に未払金をすべて申請して支払ってください。未処理の金額がある場合は、プロジェクトを保留のままにしてください。"},
+  {"key":"error.PROJECT_DOCUMENT_FINANCE_FOLDER","category":"error","vi":"Cần quyền xem thanh toán để đưa tệp vào thư mục hợp đồng hoặc tài chính. Đính tệp ở màn hình Hợp đồng hoặc hồ sơ nguồn.","en":"Filing into the contract or finance folders needs the payment view permission. Attach the file on the Contract screen or its source record.","zh":"将文件放入合同或财务文件夹需要查看付款的权限。请在合同页面或来源记录上添加附件。","ja":"契約または財務フォルダーに入れるには支払い閲覧の権限が必要です。契約画面または元の記録に添付してください。"},
+  {"key":"error.PROJECT_DOCUMENT_NOT_READABLE","category":"error","vi":"Chỉ đính kèm được tài liệu dự án mà bạn được quyền xem.","en":"You can attach only project documents that you are allowed to view.","zh":"只能添加您有权查看的项目文件。","ja":"添付できるのは、閲覧権限のあるプロジェクト文書だけです。"},
+  {"key":"operationalProjects.documents.financeFolderHint","category":"operationalProjects","vi":"Thư mục hợp đồng và tài chính không có trong danh sách vì bạn chưa có quyền xem thanh toán. Đính hợp đồng ở màn hình Hợp đồng.","en":"The contract and finance folders are not listed because you cannot view payments. Attach contracts on the Contract screen.","zh":"由于您没有查看付款的权限，列表中不显示合同和财务文件夹。请在合同页面添加合同附件。","ja":"支払いの閲覧権限がないため、契約と財務のフォルダーは表示されません。契約は契約画面で添付してください。"}
 ]

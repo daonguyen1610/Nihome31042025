@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { isAxiosError } from "axios";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
@@ -16,9 +17,11 @@ import { delegatedProjectFrom } from "./constructionProjectSelection";
 
 export interface ConstructionProjectScope {
   projectId: number | null;
+  label?: string;
   browse: boolean;
   designProjectId: number | null;
   designProjects: { id: number; projectCode: string; name: string }[];
+  delegated?: boolean;
   /** A completed or cancelled project only shows its records. */
   closed?: boolean;
 }
@@ -65,6 +68,7 @@ export function ConstructionWorkspaceShell({
     project: Parameters<typeof ProjectBar>[0]["projects"][number];
     scope: ConstructionProjectScope | null;
     error?: string;
+    notFound?: boolean;
   } | null>(null);
 
   const showsRecord = Boolean(recordView && projectId != null);
@@ -106,6 +110,7 @@ export function ConstructionWorkspaceShell({
           project: data,
           scope: {
             projectId,
+            label: [data.code, data.name].filter(Boolean).join(" · "),
             browse: false,
             designProjectId: data.designProjectId ?? null,
             closed: data.status === "Completed" || data.status === "Cancelled",
@@ -131,7 +136,8 @@ export function ConstructionWorkspaceShell({
               ? t("delegation.onBehalfOf", { name: delegated.approverName })
               : String(projectId),
           },
-          scope: delegated ? { ...allProjects, projectId, browse: false } : null,
+          scope: delegated ? { ...allProjects, projectId, browse: false, delegated: true } : null,
+          notFound: isAxiosError(cause) && cause.response?.status === 404,
           error: delegated ? undefined : uiError(cause, t("construction.common.projectsLoadError")),
         });
       });
@@ -154,6 +160,7 @@ export function ConstructionWorkspaceShell({
     "dossierId",
     "batchId",
     "planId",
+    "taskId",
     "violationId",
   ];
   const backToList = new URLSearchParams(searchParams);
@@ -265,7 +272,14 @@ export function ConstructionWorkspaceShell({
         ) : selected?.scope ? (
           children(selected.scope)
         ) : selected?.error ? (
-          <PageError message={selected.error} onRetry={() => setReload((value) => value + 1)} />
+          <PageError
+            message={
+              selected.notFound && searchParams.has("taskId")
+                ? t("constructionTasks.projectAccessLost")
+                : selected.error
+            }
+            onRetry={() => setReload((value) => value + 1)}
+          />
         ) : (
           <PageLoading />
         )}

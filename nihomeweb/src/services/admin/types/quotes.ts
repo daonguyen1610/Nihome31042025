@@ -1,3 +1,4 @@
+import type { RecordArchiveFields } from "../recordArchiveApi";
 export type QuoteMethod = "UnitCost" | "Boq";
 
 /** The contract types a quote can have; the contract form is pre-filled with it. */
@@ -94,7 +95,7 @@ export interface QuoteVersionResponse {
   isCurrent: boolean;
 }
 
-export interface QuoteResponse {
+export interface QuoteResponse extends RecordArchiveFields {
   id: number;
   code: string;
   opportunityId: number;
@@ -102,6 +103,7 @@ export interface QuoteResponse {
   opportunityName?: string;
   customerId?: number;
   customerName?: string;
+  customerArchived?: boolean;
   ownerUserId?: number;
   ownerName?: string;
   method: QuoteMethod;
@@ -177,12 +179,13 @@ export interface QuoteDocumentResponse {
   uploadedByName?: string;
 }
 
-export interface QuoteListItemResponse {
+export interface QuoteListItemResponse extends RecordArchiveFields {
   id: number;
   code: string;
   opportunityId: number;
   opportunityName?: string;
   customerName?: string;
+  customerArchived?: boolean;
   ownerUserId?: number;
   ownerName?: string;
   approvalApproverUserId?: number | null;
@@ -436,6 +439,7 @@ export interface MaterialRateImportResponse {
 }
 
 export interface QuoteListParams {
+  archived?: boolean;
   status?: QuoteStatus;
   opportunityId?: number;
   customerId?: number;

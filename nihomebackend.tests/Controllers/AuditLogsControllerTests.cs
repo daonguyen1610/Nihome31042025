@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NihomeBackend.Controllers;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services.Audit;
 using nihomebackend.tests.Helpers;
 
@@ -143,8 +144,11 @@ public class AuditLogsControllerTests : IDisposable
     [Fact]
     public async Task Get_FilterByResourceTypeAndId_ReturnsMatching()
     {
+        _db.Roles.Add(new Role { Code = "REVIEWER", Name = "Reviewer" });
+        var entry = Make(resourceType: "Process", resourceId: "1");
+        entry.ActorRole = "REVIEWER";
         _db.AuditLogs.AddRange(
-            Make(resourceType: "Process", resourceId: "1"),
+            entry,
             Make(resourceType: "Process", resourceId: "2"),
             Make(resourceType: "News", resourceId: "1"));
         await _db.SaveChangesAsync();
@@ -155,6 +159,8 @@ public class AuditLogsControllerTests : IDisposable
         Assert.Equal(1, page.Total);
         Assert.Equal("Process", page.Items[0].ResourceType);
         Assert.Equal("1", page.Items[0].ResourceId);
+        Assert.Equal("Reviewer", page.Items[0].ActorRoleName);
+        Assert.Equal(new[] { "News", "Process" }, page.ResourceTypes);
     }
 
     [Fact]

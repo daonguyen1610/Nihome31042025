@@ -74,6 +74,7 @@ export const contractsApi = {
         id: number;
         name: string;
         stage: string;
+        archivedAt: string | null;
         continuationKind: string;
         continuationReason: string;
         lostNote: string | null;

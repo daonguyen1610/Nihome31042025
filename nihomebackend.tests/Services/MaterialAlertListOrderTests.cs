@@ -47,12 +47,12 @@ public sealed class MaterialAlertListOrderTests
             });
         await db.SaveChangesAsync();
         var service = new MaterialAlertService(db, Mock.Of<INotificationService>(), Mock.Of<IAuditLogger>(),
-            NullLogger<MaterialAlertService>.Instance);
+            NullLogger<MaterialAlertService>.Instance, Mock.Of<IPermissionService>());
         var parameters = new MaterialAlertListParams { SortBy = "severity", SortDirection = direction, PageSize = 1 };
 
-        var firstPage = await service.ListAsync(project.Id, parameters);
+        var firstPage = await service.ListAsync(project.Id, parameters, assignee.Id);
         parameters.Page = 2;
-        var secondPage = await service.ListAsync(project.Id, parameters);
+        var secondPage = await service.ListAsync(project.Id, parameters, assignee.Id);
 
         Assert.Equal(first, Assert.Single(firstPage.Items).Severity);
         Assert.Equal(second, Assert.Single(secondPage.Items).Severity);

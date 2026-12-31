@@ -20,13 +20,13 @@ public class ContactMessageService(
             query = query.Where(c => c.IsReplied == replied.Value);
 
         var items = await query.OrderByDescending(c => c.CreatedAt).ToListAsync();
-        return items.Select(MapToResponse).ToList();
+        return await WithLeadStateAsync(items.Select(MapToResponse).ToList());
     }
 
     public async Task<ContactMessageResponse?> GetByIdAsync(int id)
     {
         var entity = await db.ContactMessages.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
-        return entity == null ? null : MapToResponse(entity);
+        return entity == null ? null : (await WithLeadStateAsync([MapToResponse(entity)]))[0];
     }
 
     public async Task<ContactMessageResponse> SubmitAsync(SubmitContactRequest req)
@@ -128,7 +128,7 @@ public class ContactMessageService(
             logger.LogError(ex, "Failed to send reply email for contact {Id}", entity.Id);
         }
 
-        return MapToResponse(entity);
+        return (await WithLeadStateAsync([MapToResponse(entity)]))[0];
     }
 
     public async Task<ContactMessageResponse?> MarkRepliedAsync(int id)
@@ -140,7 +140,7 @@ public class ContactMessageService(
         entity.RepliedAt = DateTime.UtcNow;
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        return MapToResponse(entity);
+        return (await WithLeadStateAsync([MapToResponse(entity)]))[0];
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -150,6 +150,15 @@ public class ContactMessageService(
         db.ContactMessages.Remove(entity);
         await db.SaveChangesAsync();
         return true;
+    }
+
+    private async Task<List<ContactMessageResponse>> WithLeadStateAsync(List<ContactMessageResponse> items)
+    {
+        var linked = items.Where(x => x.LeadId != null).Select(x => x.LeadId!.Value).ToList();
+        var archived = await db.Leads.Where(x => linked.Contains(x.Id) && x.ArchivedAt != null)
+            .Select(x => x.Id).ToListAsync();
+        items.ForEach(x => x.LeadArchived = x.LeadId is int id && archived.Contains(id));
+        return items;
     }
 
     private static ContactMessageResponse MapToResponse(ContactMessage c) => new()

@@ -31,6 +31,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { HiddenProjectRecords } from "@/components/admin/HiddenProjectRecords";
 import { useI18n } from "@/lib/i18n";
 import {
   adminApi,
@@ -453,10 +454,12 @@ const WarehouseTransactionDetailPage = () => {
                       label={t("procurement.warehouse.requestCode")}
                       value={line.materialRequestCode}
                     />
-                    <Datum
-                      label={t("procurement.warehouse.contract")}
-                      value={line.contractNumber ?? t("procurement.request.detail.notAvailable")}
-                    />
+                    {canViewContracts && (
+                      <Datum
+                        label={t("procurement.warehouse.contract")}
+                        value={line.contractNumber ?? t("procurement.request.detail.notAvailable")}
+                      />
+                    )}
                   </dl>
                 ) : (
                   "issuedQuantity" in line && (
@@ -547,37 +550,39 @@ const WarehouseTransactionDetailPage = () => {
                 value={`${record.operationalProjectCode} · ${record.operationalProjectName}`}
               />
             </dl>
-            <h3 className="text-sm font-semibold">
-              {t("procurement.request.detail.contracts", { count: record.contracts.length })}
-            </h3>
-            {record.contracts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("procurement.request.detail.noContracts")}
-              </p>
-            ) : (
-              <ul className="divide-y border-y text-sm">
-                {record.contracts.map((contract) => (
-                  <li
-                    className="flex flex-wrap items-center justify-between gap-2 py-3"
-                    key={contract.id}
-                  >
-                    {canViewContracts ? (
-                      <Link
-                        className="font-medium text-primary hover:underline"
-                        to={`/admin/contracts/${contract.id}`}
+            {canViewContracts ? (
+              <>
+                <h3 className="text-sm font-semibold">
+                  {t("procurement.request.detail.contracts", { count: record.contracts.length })}
+                </h3>
+                {record.contracts.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("procurement.request.detail.noContracts")}
+                  </p>
+                ) : (
+                  <ul className="divide-y border-y text-sm">
+                    {record.contracts.map((contract) => (
+                      <li
+                        className="flex flex-wrap items-center justify-between gap-2 py-3"
+                        key={contract.id}
                       >
-                        {contract.contractNumber}
-                      </Link>
-                    ) : (
-                      <span className="font-medium">{contract.contractNumber}</span>
-                    )}
-                    <span className="text-muted-foreground">
-                      {contract.vendorName ?? record.customerName} ·{" "}
-                      {t(`contracts.status.${contract.status}`)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                        <Link
+                          className="font-medium text-primary hover:underline"
+                          to={`/admin/contracts/${contract.id}`}
+                        >
+                          {contract.contractNumber}
+                        </Link>
+                        <span className="text-muted-foreground">
+                          {contract.vendorName ?? record.customerName} ·{" "}
+                          {t(`contracts.status.${contract.status}`)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <HiddenProjectRecords kind="contracts" />
             )}
           </section>
           <section aria-labelledby="warehouse-history-heading" className="space-y-3 border-t pt-5">

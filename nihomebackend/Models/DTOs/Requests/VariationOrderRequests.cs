@@ -21,7 +21,7 @@ public sealed class VariationOrderLineRequest
     [MaxLength(500)] public string? Description { get; set; }
     [MaxLength(50)] public string? Unit { get; set; }
     [Range(typeof(decimal), "-999999999999.999999", "999999999999.999999")] public decimal QuantityDelta { get; set; }
-    /// <summary>VND before VAT; defaults to the BOQ budget price for an existing line.</summary>
+    /// <summary>VND before VAT; an existing line takes its BOQ price, or the client's price when the VO changes it.</summary>
     [Range(typeof(decimal), "0", "99999999999999")] public decimal? UnitPrice { get; set; }
 }
 

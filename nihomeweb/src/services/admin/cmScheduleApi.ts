@@ -30,7 +30,27 @@ export interface CmScheduleReport {
   throughDate: string;
   points: CmScheduleReportPoint[];
 }
+export interface CmVariationOrder {
+  id: number;
+  code: string;
+  title: string;
+  contractNumber: string;
+  value: number;
+  approvedAt: string | null;
+  clientConfirmationMissing: boolean;
+  clientConfirmedOn: string | null;
+  scheduleVersions: number[];
+  preparationVersions: number[];
+}
+type ScopeTask = Pick<CmScheduleLine, "taskId" | "wbs" | "name">;
 export interface CmBaseline {
+  variationOrderId: number | null;
+  scopeChange: {
+    addedTasks: ScopeTask[];
+    removedTasks: ScopeTask[];
+    weightChanges: { taskId: number; name: string; from: number; to: number }[];
+    requiresVariationOrder: boolean;
+  } | null;
   id: number;
   version: number;
   crmRevisionId: number;
@@ -70,6 +90,8 @@ export interface CmSnapshot {
 }
 export interface CmActualInput {
   taskId: number;
+  actualStart: string | null;
+  actualEnd: string | null;
   progressPercent: number;
   updatedAt: string;
   progressReportedAt: string | null;
@@ -77,11 +99,13 @@ export interface CmActualInput {
 }
 export interface CmMailPreview {
   previewToken: string;
-  emails: { toEmail: string; subject: string; body: string }[];
+  emails: { toEmail: string; ccEmails?: string[]; subject: string; body: string }[];
   /** False when ADMIN turned this email off: the plan is still sent for approval, without an email. */
   emailEnabled: boolean;
 }
 export interface CmScheduleWorkspace {
+  inConstruction: boolean;
+  variationOrders: CmVariationOrder[];
   emailDeliveries: { id: number; baselineId: number; status: string; attemptCount: number }[];
   asOfDate: string;
   actualInputs: CmActualInput[];
@@ -107,6 +131,7 @@ export const cmScheduleApi = {
       weightBasisNote: string;
       siteManagerUserId: number;
       scheduleExtensionRequestId?: number;
+      variationOrderId?: number;
       workingDaysOfWeek: number[];
       nonWorkingDates: string[];
       items: CmScheduleLine[];
@@ -137,6 +162,8 @@ export const cmScheduleApi = {
     postIdempotent<CmScheduleWorkspace>(`${root(id)}/tasks/${input.taskId}/actual`, {
       expectedUpdatedAt: input.updatedAt,
       progressPercent,
+      actualStart: input.actualStart || undefined,
+      actualEnd: progressPercent === 100 ? input.actualEnd || undefined : undefined,
     }),
   capture: (id: number) => postIdempotent<CmSnapshot>(`${root(id)}/snapshots`, {}),
   recover: (

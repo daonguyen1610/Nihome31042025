@@ -5,14 +5,21 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
-import type { ConfirmDeletionRequest, DeletionImpactResponse } from "@/services/adminApi";
+import type {
+  ConfirmDeletionRequest,
+  DeletionImpactResponse,
+  HardDeleteOperationResult,
+} from "@/services/adminApi";
 
 interface ConstructionDeletionControlProps {
   rowVersion?: string;
   getImpact: () => Promise<{ data: DeletionImpactResponse }>;
-  deleteRecord: (request: ConfirmDeletionRequest) => Promise<unknown>;
+  deleteRecord: (
+    request: ConfirmDeletionRequest,
+  ) => Promise<{ status: number; data: HardDeleteOperationResult | null }>;
   onDeleted: () => void;
   label?: string;
+  successMessage?: string;
   disabled?: boolean;
 }
 
@@ -22,6 +29,7 @@ export function ConstructionDeletionControl({
   deleteRecord,
   onDeleted,
   label,
+  successMessage,
   disabled,
 }: ConstructionDeletionControlProps) {
   const { t } = useI18n();
@@ -36,6 +44,7 @@ export function ConstructionDeletionControl({
   const showImpact = async () => {
     setOpen(true);
     setLoading(true);
+    setImpact(null);
     setError(null);
     try {
       const response = await getImpact();
@@ -71,12 +80,12 @@ export function ConstructionDeletionControl({
           setDeleting(true);
           setError(null);
           try {
-            await deleteRecord({
+            const response = await deleteRecord({
               confirmation,
               planToken: impact.planToken,
-              rowVersion,
+              rowVersion: impact.rowVersion ?? rowVersion,
             });
-            return null;
+            return response.status === 204 || !response.data?.operationId ? null : response.data;
           } catch (cause) {
             setError(uiError(cause, t("construction.common.actionError")));
             throw cause;
@@ -87,7 +96,7 @@ export function ConstructionDeletionControl({
         onCompleted={() => {
           setOpen(false);
           setImpact(null);
-          toast({ title: t("construction.actions.deleted") });
+          toast({ title: successMessage ?? t("construction.actions.deleted") });
           onDeleted();
         }}
       />

@@ -77,6 +77,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { localizedName } from "@/lib/category";
 import { isManagedDocumentPath, resolveSafeLinkUrl } from "@/lib/url";
 import {
   adminApi,
@@ -160,7 +161,7 @@ export function HandoverRecordsPanel({
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
   const projectFilter = useContext(ConstructionProjectFilterContext);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
   const canReadDossiers = has(ADMIN_PERMS.designProjects);
@@ -1137,6 +1138,21 @@ export function HandoverRecordsPanel({
                         "{count}",
                         String(detail.readiness.approvedAcceptanceRecords),
                       )}
+                    />
+                    <ReadinessIndicator
+                      // No approved list does not block, but it is a warning, not a pass.
+                      ready={
+                        detail.readiness.hasRequiredTemplateList &&
+                        detail.readiness.missingRequiredTemplates.length === 0
+                      }
+                      label={t("handover.readiness.requiredTemplates")}
+                      value={
+                        detail.readiness.hasRequiredTemplateList
+                          ? detail.readiness.missingRequiredTemplates
+                              .map((item) => `${item.code} · ${localizedName(item, lang)}`)
+                              .join(", ") || undefined
+                          : t("handover.readiness.noRequiredTemplates")
+                      }
                     />
                     <ReadinessIndicator
                       ready={detail.readiness.commissioningCompleted}

@@ -88,6 +88,14 @@
     "ja": "許認可"
   },
   {
+    "key": "dash.work.supply",
+    "category": "dash",
+    "vi": "Cung ứng",
+    "en": "Procurement",
+    "zh": "采购",
+    "ja": "調達"
+  },
+  {
     "key": "dash.work.construction",
     "category": "dash",
     "vi": "Thi công",
@@ -166,6 +174,54 @@
     "en": "Overdue acceptance records",
     "zh": "逾期的验收记录",
     "ja": "期限超過の検収記録"
+  },
+  {
+    "key": "dash.work.pendingRequests",
+    "category": "dash",
+    "vi": "Yêu cầu vật tư chờ duyệt",
+    "en": "Material requests awaiting approval",
+    "zh": "待审批的物资申请",
+    "ja": "承認待ちの資材依頼"
+  },
+  {
+    "key": "dash.work.openAlerts",
+    "category": "dash",
+    "vi": "Cảnh báo vật tư chưa xử lý",
+    "en": "Unhandled material alerts",
+    "zh": "未处理的物资预警",
+    "ja": "未対応の資材アラート"
+  },
+  {
+    "key": "dash.work.rfqsUnderEvaluation",
+    "category": "dash",
+    "vi": "Hỏi giá đang đánh giá",
+    "en": "RFQs under evaluation",
+    "zh": "评审中的询价",
+    "ja": "評価中の見積依頼"
+  },
+  {
+    "key": "dash.work.hseToFix",
+    "category": "dash",
+    "vi": "Vi phạm HSE chờ khắc phục",
+    "en": "HSE violations awaiting remediation",
+    "zh": "待整改的 HSE 违规",
+    "ja": "是正待ちの HSE 違反"
+  },
+  {
+    "key": "dash.work.rfisOpen",
+    "category": "dash",
+    "vi": "RFI đang mở",
+    "en": "Open RFIs",
+    "zh": "未结 RFI",
+    "ja": "未完了の RFI"
+  },
+  {
+    "key": "dash.work.qaqcWithOwner",
+    "category": "dash",
+    "vi": "Hồ sơ QA/QC chờ chủ đầu tư",
+    "en": "QA/QC dossiers awaiting the client",
+    "zh": "等待业主确认的质检档案",
+    "ja": "発注者確認待ちの QA/QC 書類"
   },
   {
     "key": "dash.work.error",
@@ -902,5 +958,669 @@
     "en": "Delete logs before",
     "zh": "删除此日期之前的日志",
     "ja": "この日付より前のログを削除"
+  },
+  {
+    "key": "nav.overview",
+    "category": "nav",
+    "vi": "Tổng quan",
+    "en": "Overview",
+    "zh": "概览",
+    "ja": "概要"
+  },
+  {
+    "key": "dash.work.design",
+    "category": "dash",
+    "vi": "Hồ sơ thiết kế",
+    "en": "Design dossiers",
+    "zh": "设计档案",
+    "ja": "設計案件"
+  },
+  {
+    "key": "departmentOverview.title.crm",
+    "category": "departmentOverview",
+    "vi": "Tổng quan CRM",
+    "en": "CRM overview",
+    "zh": "CRM 概览",
+    "ja": "CRM 概要"
+  },
+  {
+    "key": "departmentOverview.title.design",
+    "category": "departmentOverview",
+    "vi": "Tổng quan thiết kế",
+    "en": "Design overview",
+    "zh": "设计概览",
+    "ja": "設計の概要"
+  },
+  {
+    "key": "departmentOverview.title.procurement",
+    "category": "departmentOverview",
+    "vi": "Tổng quan cung ứng",
+    "en": "Procurement overview",
+    "zh": "采购概览",
+    "ja": "調達の概要"
+  },
+  {
+    "key": "departmentOverview.title.finance",
+    "category": "departmentOverview",
+    "vi": "Tổng quan tài chính",
+    "en": "Finance overview",
+    "zh": "财务概览",
+    "ja": "財務の概要"
+  },
+  {
+    "key": "departmentOverview.title.legal",
+    "category": "departmentOverview",
+    "vi": "Tổng quan pháp lý",
+    "en": "Legal overview",
+    "zh": "法务概览",
+    "ja": "法務の概要"
+  },
+  {
+    "key": "departmentOverview.title.site",
+    "category": "departmentOverview",
+    "vi": "Tổng quan công trường",
+    "en": "Site overview",
+    "zh": "工地概览",
+    "ja": "現場の概要"
+  },
+  {
+    "key": "departmentOverview.title.cm",
+    "category": "departmentOverview",
+    "vi": "Tổng quan Phòng CM",
+    "en": "CM overview",
+    "zh": "施工管理部概览",
+    "ja": "CM 部門の概要"
+  },
+  {
+    "key": "departmentOverview.projectList",
+    "category": "departmentOverview",
+    "vi": "Danh sách dự án",
+    "en": "Projects",
+    "zh": "项目列表",
+    "ja": "プロジェクト一覧"
+  },
+  {
+    "key": "departmentOverview.noProject",
+    "category": "departmentOverview",
+    "vi": "Chưa có dự án nào trong phạm vi của bạn.",
+    "en": "There is no project in your scope yet.",
+    "zh": "您的范围内暂无项目。",
+    "ja": "担当範囲のプロジェクトはまだありません。"
+  },
+  {
+    "key": "departmentOverview.emptyHint",
+    "category": "departmentOverview",
+    "vi": "Nhờ quản lý dự án thêm bạn vào đội dự án.",
+    "en": "Ask the project manager to add you to the project team.",
+    "zh": "请项目经理将您加入项目团队。",
+    "ja": "プロジェクトマネージャーにチームへの追加を依頼してください。"
+  },
+  {
+    "key": "dash.wo.pageTitle",
+    "category": "dash",
+    "vi": "Tổng quan công việc",
+    "en": "Work overview",
+    "zh": "工作总览",
+    "ja": "業務概要"
+  },
+  {
+    "key": "dash.wo.title",
+    "category": "dash",
+    "vi": "Số liệu công việc",
+    "en": "Work figures",
+    "zh": "工作数据",
+    "ja": "業務の数値"
+  },
+  {
+    "key": "dash.wo.groups",
+    "category": "dash",
+    "vi": "Phạm vi số liệu",
+    "en": "Figure scope",
+    "zh": "数据范围",
+    "ja": "数値の範囲"
+  },
+  {
+    "key": "dash.wo.group.company",
+    "category": "dash",
+    "vi": "Toàn công ty",
+    "en": "Company",
+    "zh": "全公司",
+    "ja": "全社"
+  },
+  {
+    "key": "dash.wo.group.department",
+    "category": "dash",
+    "vi": "Theo phòng ban",
+    "en": "By department",
+    "zh": "按部门",
+    "ja": "部門別"
+  },
+  {
+    "key": "dash.wo.group.mine",
+    "category": "dash",
+    "vi": "Của tôi",
+    "en": "Mine",
+    "zh": "我的",
+    "ja": "自分"
+  },
+  {
+    "key": "dash.wo.measure.projects",
+    "category": "dash",
+    "vi": "Dự án và hợp đồng",
+    "en": "Projects and contracts",
+    "zh": "项目与合同",
+    "ja": "プロジェクトと契約"
+  },
+  {
+    "key": "dash.wo.measure.progress",
+    "category": "dash",
+    "vi": "Tiến độ",
+    "en": "Progress",
+    "zh": "进度",
+    "ja": "進捗"
+  },
+  {
+    "key": "dash.wo.measure.quantity",
+    "category": "dash",
+    "vi": "Khối lượng",
+    "en": "Quantity",
+    "zh": "工程量",
+    "ja": "数量"
+  },
+  {
+    "key": "dash.wo.measure.cost",
+    "category": "dash",
+    "vi": "Chi phí",
+    "en": "Cost",
+    "zh": "成本",
+    "ja": "コスト"
+  },
+  {
+    "key": "dash.wo.noDepartment.quantity",
+    "category": "dash",
+    "vi": "Khối lượng được ghi theo dự án, chưa ghi theo phòng ban",
+    "en": "Quantity is recorded per project, not yet per department",
+    "zh": "工程量按项目记录，尚未按部门记录",
+    "ja": "数量はプロジェクトごとに記録され、部門別にはまだ記録されていません"
+  },
+  {
+    "key": "dash.wo.noDepartment.cost",
+    "category": "dash",
+    "vi": "Chi phí được ghi theo dự án và mã BOQ, chưa ghi theo phòng ban",
+    "en": "Cost is recorded per project and BOQ code, not yet per department",
+    "zh": "成本按项目和 BOQ 编码记录，尚未按部门记录",
+    "ja": "コストはプロジェクトとBOQコードごとに記録され、部門別にはまだ記録されていません"
+  },
+  {
+    "key": "dash.wo.allDepartments",
+    "category": "dash",
+    "vi": "Tất cả phòng ban",
+    "en": "All departments",
+    "zh": "所有部门",
+    "ja": "すべての部門"
+  },
+  {
+    "key": "dash.wo.department",
+    "category": "dash",
+    "vi": "Phòng ban",
+    "en": "Department",
+    "zh": "部门",
+    "ja": "部門"
+  },
+  {
+    "key": "dash.wo.tasks.assigned",
+    "category": "dash",
+    "vi": "Việc được giao cho tôi: {count} đang mở",
+    "en": "Assigned to me: {count} open",
+    "zh": "分派给我的任务：{count} 项未完成",
+    "ja": "自分に割り当てられた作業：未完了 {count} 件"
+  },
+  {
+    "key": "dash.wo.tasks.late",
+    "category": "dash",
+    "vi": "Trễ",
+    "en": "Late",
+    "zh": "逾期",
+    "ja": "遅延"
+  },
+  {
+    "key": "dash.wo.tasks.onTime",
+    "category": "dash",
+    "vi": "Đúng hạn",
+    "en": "On time",
+    "zh": "按期",
+    "ja": "予定どおり"
+  },
+  {
+    "key": "dash.wo.tasks.early",
+    "category": "dash",
+    "vi": "Sớm",
+    "en": "Early",
+    "zh": "提前",
+    "ja": "前倒し"
+  },
+  {
+    "key": "dash.wo.tasks.loadFailed",
+    "category": "dash",
+    "vi": "Chưa tải được việc của bạn.",
+    "en": "Your tasks could not be loaded.",
+    "zh": "未能加载您的任务。",
+    "ja": "作業を読み込めませんでした。"
+  },
+  {
+    "key": "dash.wo.measure.departmentTasks",
+    "category": "dash",
+    "vi": "Công việc trong dự án",
+    "en": "Project tasks",
+    "zh": "项目任务",
+    "ja": "プロジェクトの作業"
+  },
+  {
+    "key": "dash.wo.departmentsFailed",
+    "category": "dash",
+    "vi": "Chưa tải được danh sách phòng ban.",
+    "en": "The department list could not be loaded.",
+    "zh": "未能加载部门列表。",
+    "ja": "部署一覧を読み込めませんでした。"
+  },
+  {
+    "key": "dash.wo.reason.NoCountableLine",
+    "category": "dash",
+    "vi": "Chưa có dòng khối lượng tính được",
+    "en": "No quantity line can be counted yet",
+    "zh": "尚无可计算的工程量项",
+    "ja": "計算できる数量明細がまだありません"
+  },
+  {
+    "key": "dash.wo.reason.NoSnapshot",
+    "category": "dash",
+    "vi": "Chưa chụp số liệu tiến độ",
+    "en": "No progress snapshot yet",
+    "zh": "尚未生成进度快照",
+    "ja": "進捗の記録がまだありません"
+  },
+  {
+    "key": "dash.wo.reason.NoTasks",
+    "category": "dash",
+    "vi": "Chưa có công việc",
+    "en": "No tasks yet",
+    "zh": "暂无任务",
+    "ja": "作業がまだありません"
+  },
+  {
+    "key": "dash.wo.unmatched",
+    "category": "dash",
+    "vi": "Mã QS không có trong BOQ: {count}",
+    "en": "QS codes not in the BOQ: {count}",
+    "zh": "BOQ 中没有的 QS 编码：{count}",
+    "ja": "BOQ にない QS コード：{count}"
+  },
+  {
+    "key": "dash.wo.managedOnly",
+    "category": "dash",
+    "vi": "Chỉ tính dự án bạn làm quản lý dự án",
+    "en": "Counts only projects you manage",
+    "zh": "仅统计您担任项目经理的项目",
+    "ja": "あなたがプロジェクトマネージャーの案件のみを集計します"
+  },
+  {
+    "key": "dash.wo.totals",
+    "category": "dash",
+    "vi": "Tổng: chi phí đã dùng {actual} trên Dự chi {budget}",
+    "en": "Total: {actual} spent of a {budget} budget",
+    "zh": "合计：预算 {budget}，已用 {actual}",
+    "ja": "合計：予算 {budget} のうち {actual} を使用"
+  },
+  {
+    "key": "dash.wo.noActive",
+    "category": "dash",
+    "vi": "Chưa có dự án đang chạy trong phạm vi này",
+    "en": "No running projects in this scope yet",
+    "zh": "此范围内暂无进行中的项目",
+    "ja": "この範囲には進行中のプロジェクトがまだありません"
+  },
+  {
+    "key": "dash.wo.noData",
+    "category": "dash",
+    "vi": "Chưa có số liệu để tính",
+    "en": "No figures to calculate yet",
+    "zh": "暂无可计算的数据",
+    "ja": "計算できる数値がまだありません"
+  },
+  {
+    "key": "dash.wo.noProjects",
+    "category": "dash",
+    "vi": "Chưa có dự án nào trong phạm vi này",
+    "en": "No projects in this scope yet",
+    "zh": "此范围内暂无项目",
+    "ja": "この範囲にはプロジェクトがまだありません"
+  },
+  {
+    "key": "dash.wo.noProjectsMine",
+    "category": "dash",
+    "vi": "Bạn chưa có dự án hoặc việc được giao",
+    "en": "You have no projects or assigned tasks yet",
+    "zh": "您还没有项目或分配的任务",
+    "ja": "担当するプロジェクトや作業はまだありません"
+  },
+  {
+    "key": "dash.wo.showRows",
+    "category": "dash",
+    "vi": "Xem số liệu",
+    "en": "View figures",
+    "zh": "查看数据",
+    "ja": "数値を見る"
+  },
+  {
+    "key": "dash.wo.centre.open",
+    "category": "dash",
+    "vi": "việc chưa xong",
+    "en": "not done",
+    "zh": "未完成",
+    "ja": "未完了"
+  },
+  {
+    "key": "dash.wo.centre.running",
+    "category": "dash",
+    "vi": "đang chạy",
+    "en": "active",
+    "zh": "进行中",
+    "ja": "進行中"
+  },
+  {
+    "key": "dash.wo.centre.used",
+    "category": "dash",
+    "vi": "đã dùng",
+    "en": "used",
+    "zh": "已使用",
+    "ja": "使用済み"
+  },
+  {
+    "key": "dash.wo.centre.done",
+    "category": "dash",
+    "vi": "đã làm",
+    "en": "done",
+    "zh": "已完成",
+    "ja": "完了"
+  },
+  {
+    "key": "dash.wo.overBudget",
+    "category": "dash",
+    "vi": "Vượt Dự chi {percent}%",
+    "en": "{percent}% over the cost budget",
+    "zh": "超出成本预算 {percent}%",
+    "ja": "原価予算を {percent}% 超過"
+  },
+  {
+    "key": "dash.wo.part.Planning",
+    "category": "dash",
+    "vi": "Chuẩn bị",
+    "en": "Planning",
+    "zh": "筹备中",
+    "ja": "準備中"
+  },
+  {
+    "key": "dash.wo.part.Active",
+    "category": "dash",
+    "vi": "Đang chạy",
+    "en": "Active",
+    "zh": "进行中",
+    "ja": "進行中"
+  },
+  {
+    "key": "dash.wo.part.OnHold",
+    "category": "dash",
+    "vi": "Tạm dừng",
+    "en": "On hold",
+    "zh": "暂停",
+    "ja": "保留中"
+  },
+  {
+    "key": "dash.wo.part.Completed",
+    "category": "dash",
+    "vi": "Hoàn thành",
+    "en": "Completed",
+    "zh": "已完成",
+    "ja": "完了"
+  },
+  {
+    "key": "dash.wo.part.NotStarted",
+    "category": "dash",
+    "vi": "Chưa bắt đầu",
+    "en": "Not started",
+    "zh": "未开始",
+    "ja": "未着手"
+  },
+  {
+    "key": "dash.wo.part.InProgress",
+    "category": "dash",
+    "vi": "Đang làm",
+    "en": "In progress",
+    "zh": "处理中",
+    "ja": "対応中"
+  },
+  {
+    "key": "dash.wo.part.Overdue",
+    "category": "dash",
+    "vi": "Quá hạn",
+    "en": "Overdue",
+    "zh": "已逾期",
+    "ja": "期限超過"
+  },
+  {
+    "key": "dash.wo.part.TaskDone",
+    "category": "dash",
+    "vi": "Xong",
+    "en": "Completed",
+    "zh": "完成",
+    "ja": "完了"
+  },
+  {
+    "key": "dash.wo.part.Done",
+    "category": "dash",
+    "vi": "Đã làm",
+    "en": "Done",
+    "zh": "已做",
+    "ja": "実施済み"
+  },
+  {
+    "key": "dash.wo.part.Delayed",
+    "category": "dash",
+    "vi": "Chậm",
+    "en": "Behind",
+    "zh": "落后",
+    "ja": "遅れ"
+  },
+  {
+    "key": "dash.wo.part.Remaining",
+    "category": "dash",
+    "vi": "Còn lại",
+    "en": "Remaining",
+    "zh": "剩余",
+    "ja": "残り"
+  },
+  {
+    "key": "dash.wo.part.Used",
+    "category": "dash",
+    "vi": "Đã dùng",
+    "en": "Used",
+    "zh": "已用",
+    "ja": "使用済み"
+  },
+  {
+    "key": "dash.wo.part.Over",
+    "category": "dash",
+    "vi": "Vượt Dự chi",
+    "en": "Over budget",
+    "zh": "超预算",
+    "ja": "予算超過"
+  },
+  {
+    "key": "dash.wo.contracts",
+    "category": "dash",
+    "vi": "Hợp đồng chủ đầu tư đang thực hiện: {count}",
+    "en": "Owner contracts in progress: {count}",
+    "zh": "执行中的业主合同：{count}",
+    "ja": "履行中の発注者契約：{count}"
+  },
+  {
+    "key": "dash.wo.counted",
+    "category": "dash",
+    "vi": "Tính trên {included} trong {total} dự án đang chạy",
+    "en": "Based on {included} of {total} active projects",
+    "zh": "基于 {total} 个进行中项目中的 {included} 个",
+    "ja": "進行中 {total} 件のうち {included} 件で算出"
+  },
+  {
+    "key": "dash.wo.delayed",
+    "category": "dash",
+    "vi": "{count} dự án trễ",
+    "en": "{count} projects behind",
+    "zh": "{count} 个项目延期",
+    "ja": "遅延プロジェクト {count} 件"
+  },
+  {
+    "key": "dash.wo.noneDelayed",
+    "category": "dash",
+    "vi": "Không có dự án trễ quá ngưỡng",
+    "en": "No project is behind beyond the threshold",
+    "zh": "没有超过阈值的延期项目",
+    "ja": "しきい値を超えて遅延しているプロジェクトはありません"
+  },
+  {
+    "key": "dash.wo.asOf",
+    "category": "dash",
+    "vi": "Số liệu tiến độ cũ nhất: {date}",
+    "en": "Oldest progress figure: {date}",
+    "zh": "最早的进度数据：{date}",
+    "ja": "最も古い進捗データ：{date}"
+  },
+  {
+    "key": "dash.wo.reason.NoPublishedSchedule",
+    "category": "dash",
+    "vi": "Chưa phát hành tiến độ",
+    "en": "No published schedule",
+    "zh": "尚未发布进度计划",
+    "ja": "工程表が未公開"
+  },
+  {
+    "key": "dash.wo.reason.NoLinkedWork",
+    "category": "dash",
+    "vi": "Chưa có việc gắn vào tiến độ",
+    "en": "No work linked to the schedule",
+    "zh": "没有关联到进度计划的任务",
+    "ja": "工程表に紐づく作業がありません"
+  },
+  {
+    "key": "dash.wo.reason.StaleSnapshot",
+    "category": "dash",
+    "vi": "Số liệu tiến độ đã cũ",
+    "en": "Progress figure is out of date",
+    "zh": "进度数据已过期",
+    "ja": "進捗データが古くなっています"
+  },
+  {
+    "key": "dash.wo.reason.NoContractBoq",
+    "category": "dash",
+    "vi": "Chưa có BOQ hợp đồng được duyệt",
+    "en": "No approved contract BOQ",
+    "zh": "没有已批准的合同 BOQ",
+    "ja": "承認済みの契約BOQがありません"
+  },
+  {
+    "key": "dash.wo.reason.NoApprovedQs",
+    "category": "dash",
+    "vi": "Chưa có đợt QS được duyệt",
+    "en": "No approved QS batch",
+    "zh": "没有已批准的 QS 批次",
+    "ja": "承認済みのQSがありません"
+  },
+  {
+    "key": "dash.wo.reason.NoCostPlan",
+    "category": "dash",
+    "vi": "Chưa có Dự chi",
+    "en": "No cost budget",
+    "zh": "没有成本预算",
+    "ja": "原価予算がありません"
+  },
+  {
+    "key": "dash.wo.unpriced",
+    "category": "dash",
+    "vi": "Dự án có mã BOQ chưa có đơn giá: {count}",
+    "en": "Projects with BOQ codes without a unit price: {count}",
+    "zh": "存在无单价 BOQ 编码的项目：{count}",
+    "ja": "単価のないBOQコードがあるプロジェクト：{count}"
+  },
+  {
+    "key": "dash.wo.column.project",
+    "category": "dash",
+    "vi": "Dự án",
+    "en": "Project",
+    "zh": "项目",
+    "ja": "プロジェクト"
+  },
+  {
+    "key": "dash.wo.column.status",
+    "category": "dash",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状態"
+  },
+  {
+    "key": "dash.wo.column.note",
+    "category": "dash",
+    "vi": "Ghi chú",
+    "en": "Note",
+    "zh": "备注",
+    "ja": "備考"
+  },
+  {
+    "key": "dash.wo.column.details",
+    "category": "dash",
+    "vi": "Chi tiết",
+    "en": "Details",
+    "zh": "明细",
+    "ja": "詳細"
+  },
+  {
+    "key": "dash.wo.column.plan",
+    "category": "dash",
+    "vi": "Kế hoạch",
+    "en": "Plan",
+    "zh": "计划",
+    "ja": "計画"
+  },
+  {
+    "key": "dash.wo.column.actual",
+    "category": "dash",
+    "vi": "Chi phí đã dùng",
+    "en": "Cost used",
+    "zh": "已用成本",
+    "ja": "使用済み原価"
+  },
+  {
+    "key": "dash.wo.column.budget",
+    "category": "dash",
+    "vi": "Dự chi hiện hành",
+    "en": "Current cost budget",
+    "zh": "现行成本预算",
+    "ja": "現行原価予算"
+  },
+  {
+    "key": "dash.wo.openComparison",
+    "category": "dash",
+    "vi": "So sánh BOQ",
+    "en": "BOQ comparison",
+    "zh": "BOQ 对比",
+    "ja": "BOQ比較"
+  },
+  {
+    "key": "dash.wo.openCost",
+    "category": "dash",
+    "vi": "Báo cáo chi phí",
+    "en": "Cost report",
+    "zh": "成本报表",
+    "ja": "原価レポート"
   }
 ]

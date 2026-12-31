@@ -238,6 +238,32 @@ public class LeadServiceTests : IDisposable
         Assert.Null(found);
     }
 
+    [Theory]
+    [InlineData(true, "Công ty A")]
+    [InlineData(false, null)]
+    public async Task GetAsync_NamesTheConvertedCustomerOnlyToSomeoneWhoMaySeeIt(bool maySee, string? expected)
+    {
+        var sales = await SeedUserAsync(UserRole.USER);
+        SeedSource("marketing");
+        _db.Customers.Add(new Customer { Id = 9, Name = "Công ty A", OwnerUserId = sales.Id });
+        _db.Leads.Add(new Lead
+        {
+            Id = 43,
+            Name = "L",
+            SourceCode = "marketing",
+            Phone = "1",
+            OwnerUserId = sales.Id,
+            ConvertedCustomerId = 9,
+        });
+        await _db.SaveChangesAsync();
+        _permissions.Setup(p => p.HasAsync(sales.Id, "crm.customers.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(maySee);
+
+        var found = await _sut.GetAsync(43, sales.Id, canSeeAll: false);
+
+        Assert.Equal(expected, found!.ConvertedCustomerName);
+    }
+
     [Fact]
     public async Task GetAsync_ReturnsActivitiesOrderedByCreatedAtDesc()
     {
@@ -509,6 +535,30 @@ public class LeadServiceTests : IDisposable
         Assert.Equal(lead.SourceCode, customer.SourceCode);
         // Verify owner is preserved from lead
         Assert.Equal(lead.OwnerUserId, customer.OwnerUserId);
+    }
+
+    [Fact]
+    public async Task ConvertAsync_ReportsAHiddenArchivedCustomerAsMissing()
+    {
+        var sales = await SeedUserAsync(UserRole.USER);
+        var other = await SeedUserAsync(UserRole.USER);
+        SeedSource("marketing");
+        var lead = await SeedLeadAsync(ownerId: sales.Id);
+        var customer = new Customer
+        {
+            Type = CustomerType.Individual,
+            Name = "Khách của người khác",
+            SourceCode = "marketing",
+            OwnerUserId = other.Id,
+            ArchivedAt = DateTime.UtcNow,
+        };
+        _db.Customers.Add(customer);
+        await _db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<LeadOperationException>(() => _sut.ConvertAsync(
+            lead.Id, new ConvertLeadRequest { CustomerId = customer.Id }, sales.Id, canConvert: true));
+
+        Assert.Contains("Không tìm thấy", ex.Message);
     }
 
     [Fact]
@@ -989,6 +1039,27 @@ public class LeadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UnconvertAsync_OnlyUnlinks_WhenOpportunityHasAnAssessment()
+    {
+        var sales = await SeedUserAsync(UserRole.USER);
+        SeedSource("marketing");
+        var lead = await SeedLeadAsync(LeadStatus.Interested, ownerId: sales.Id);
+        var converted = await _sut.ConvertAsync(
+            lead.Id, new ConvertLeadRequest(), sales.Id, canConvert: true);
+        _db.OpportunityAssessments.Add(new OpportunityAssessment
+        {
+            OpportunityId = converted!.ConvertedOpportunityId!.Value,
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _sut.UnconvertAsync(lead.Id, sales.Id, canConvert: true);
+
+        Assert.Equal(UnconvertOutcome.UnlinkedOnly, result!.Outcome);
+        Assert.Single(_db.Opportunities);
+        Assert.Single(_db.OpportunityAssessments);
+    }
+
+    [Fact]
     public async Task UnconvertAsync_OnlyUnlinks_WhenPastTwentyFourHours()
     {
         var sales = await SeedUserAsync(UserRole.USER);
@@ -1099,6 +1170,8 @@ public class LeadServiceTests : IDisposable
         SeedSource("marketing");
         var lead = await SeedLeadAsync(status: status);
 
+        await ArchiveAsync(lead);
+
         var impact = await _sut.GetDeletionImpactAsync(lead.Id, manager.Id, true, true);
         var deleted = await _sut.DeleteAsync(lead.Id, Confirm(impact!, lead), manager.Id, true, true);
 
@@ -1127,6 +1200,8 @@ public class LeadServiceTests : IDisposable
         lead.ConvertedOpportunityId = opportunity.Id;
         await _db.SaveChangesAsync();
 
+        await ArchiveAsync(lead);
+
         var impact = await _sut.GetDeletionImpactAsync(lead.Id, manager.Id, true, true);
         var deleted = await _sut.DeleteAsync(lead.Id, Confirm(impact!, lead), manager.Id, true, true);
 
@@ -1142,7 +1217,7 @@ public class LeadServiceTests : IDisposable
     {
         var manager = await SeedUserAsync(UserRole.USER);
         var deleted = await _sut.DeleteAsync(
-            99999, new ConfirmDeletionRequest(), manager.Id, canManage: true, canSeeAll: true);
+            99999, new ConfirmDeletionRequest(), manager.Id, canPurge: true, canSeeAll: true);
         Assert.Null(deleted);
     }
 
@@ -1156,7 +1231,7 @@ public class LeadServiceTests : IDisposable
         var lead = await SeedLeadAsync(ownerId: other.Id);
 
         var deleted = await _sut.DeleteAsync(
-            lead.Id, new ConfirmDeletionRequest(), sales.Id, canManage: true, canSeeAll: false);
+            lead.Id, new ConfirmDeletionRequest(), sales.Id, canPurge: true, canSeeAll: false);
 
         Assert.Null(deleted);
         Assert.Single(_db.Leads);
@@ -1169,10 +1244,37 @@ public class LeadServiceTests : IDisposable
         SeedSource("marketing");
         var lead = await SeedLeadAsync(ownerId: sales.Id);
 
+        await ArchiveAsync(lead);
+
         var impact = await _sut.GetDeletionImpactAsync(lead.Id, sales.Id, true, false);
         Assert.True((await _sut.DeleteAsync(
             lead.Id, Confirm(impact!, lead), sales.Id, true, false))!.IsComplete);
         Assert.Empty(_db.Leads);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_LeadNotArchived_IsRefused()
+    {
+        var manager = await SeedUserAsync(UserRole.USER);
+        SeedSource("marketing");
+        var lead = await SeedLeadAsync();
+
+        var preview = await Assert.ThrowsAsync<RecordArchiveException>(() =>
+            _sut.GetDeletionImpactAsync(lead.Id, manager.Id, true, true));
+        var delete = await Assert.ThrowsAsync<RecordArchiveException>(() =>
+            _sut.DeleteAsync(lead.Id, new ConfirmDeletionRequest(), manager.Id, true, true));
+
+        Assert.Equal(RecordArchiving.NotArchivedCode, preview.Code);
+        Assert.Equal(RecordArchiving.NotArchivedCode, delete.Code);
+        Assert.Single(_db.Leads);
+        Assert.Empty(_db.HardDeleteOperations);
+    }
+
+    /// <summary>Permanent deletion starts from an archived record.</summary>
+    private async Task ArchiveAsync(Lead lead)
+    {
+        lead.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
     }
 
     private static ConfirmDeletionRequest Confirm(DeletionImpactResponse impact, Lead lead) => new()

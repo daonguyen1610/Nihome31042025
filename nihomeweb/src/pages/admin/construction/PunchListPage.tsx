@@ -4,7 +4,7 @@ import {
   RecordArchiveViews,
   ArchivedBadge,
   RecordArchiveInfo,
-  SiteRecordArchiveActions,
+  RecordArchiveActions,
   type ArchiveTarget,
 } from "@/components/admin/RecordArchive";
 import { punchArchiveApi } from "@/services/admin/constructionApi";
@@ -177,9 +177,10 @@ export const PunchListPanel = ({
   const { toast } = useToast();
   const { has } = usePermissions();
   const [archived, setArchived] = useState(false);
-  const canArchive = !archived && has("construction.punch.archive");
+  const hasVerify = has(ADMIN_PERMS.constructionPunchVerify);
+  const canArchive = !archived && hasVerify && has(ADMIN_PERMS.constructionPunchArchive);
   const canManage = !archived && has(ADMIN_PERMS.constructionPunchManage);
-  const canVerify = !archived && scope === "review" && has(ADMIN_PERMS.constructionPunchVerify);
+  const canVerify = !archived && scope === "review" && hasVerify;
   const canListUsers = has(ADMIN_PERMS.peopleDirectory);
 
   // list state
@@ -475,7 +476,10 @@ export const PunchListPanel = ({
   // ---- transitions ----
   const changeStatus = async (row: PunchItemResponse, next: PunchStatus) => {
     try {
-      const { data: updated } = await adminApi.transitionPunchStatus(row.id, { status: next });
+      const { data: updated } =
+        next === "Cancelled"
+          ? await adminApi.cancelPunchItem(row.id)
+          : await adminApi.transitionPunchStatus(row.id, { status: next });
       toast({ title: t("punch.statusChanged") });
       if (detail?.id === row.id) setDetail(updated);
       await fetchList();
@@ -660,11 +664,13 @@ export const PunchListPanel = ({
   }
 
   const archiveActions = detail && (
-    <SiteRecordArchiveActions
+    <RecordArchiveActions
       record={detail}
       name={detail.punchCode}
       api={punchArchiveApi}
-      module="construction.punch"
+      canArchive={canArchive}
+      canRestore={hasVerify && has(ADMIN_PERMS.constructionPunchRestore)}
+      canPurge={has("construction.punch.purge")}
       onChanged={() => {
         closeDetail();
         void fetchList();
@@ -837,7 +843,7 @@ export const PunchListPanel = ({
         >
           <div className="p-3 empty:hidden">
             <BulkActionBar
-              selectedCount={selected.size}
+              selectedCount={canArchive ? selected.size : 0}
               bulkDeleting={false}
               onClear={() => setSelected(new Set())}
               onBulkDelete={openBulkArchive}
@@ -1331,6 +1337,7 @@ export const PunchListPanel = ({
                     <Label>{t("punch.field.resolutionNote")}</Label>
                     <Textarea
                       rows={2}
+                      maxLength={2000}
                       value={detailForm.resolutionNote}
                       onChange={(e) =>
                         setDetailForm((f) => f && { ...f, resolutionNote: e.target.value })
@@ -1373,11 +1380,7 @@ export const PunchListPanel = ({
                     </div>
                   )}
 
-                  <PunchEvidence
-                    key={`${detail.id}-${detail.reopenCount}`}
-                    item={detail}
-                    canManage={canManageDetail}
-                  />
+                  <PunchEvidence key={detail.id} item={detail} canManage={canManageDetail} />
                   {detailError && <div className="text-sm text-destructive">{detailError}</div>}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -1431,6 +1434,7 @@ export const PunchListPanel = ({
                           </Button>
                         )}
                       {canManageDetail &&
+                        hasVerify &&
                         (detail.status === "Open" ||
                           detail.status === "InProgress" ||
                           detail.status === "Fixed") && (
@@ -1579,7 +1583,7 @@ export const PunchListPanel = ({
         </AlertDialog>
 
         <ArchiveRecordDialog
-          target={archiveTarget}
+          target={canArchive ? archiveTarget : null}
           api={punchArchiveApi}
           onClose={() => setArchiveTarget(null)}
           onArchived={() => {

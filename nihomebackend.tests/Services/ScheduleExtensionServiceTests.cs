@@ -237,6 +237,24 @@ public sealed class ScheduleExtensionServiceTests : IDisposable
         await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId, request, Site, default));
     }
 
+    [Fact]
+    public async Task EvidenceAlreadyAttached_IsKept_WhenTheRequesterCanNoLongerReadIt()
+    {
+        var document = new ProjectDocument { OperationalProjectId = _projectId, OriginalFileName = "bien-ban.pdf" };
+        _db.ProjectDocuments.Add(document);
+        await _db.SaveChangesAsync();
+        var form = Draft(7);
+        form.EvidenceDocumentIds = [document.Id];
+        var draft = await _sut.CreateAsync(_projectId, form, Site, default);
+        _unreadable.Add(document.Id);
+        form.ExtraDays = 9;
+        form.RowVersion = draft.RowVersion;
+
+        var saved = await _sut.UpdateAsync(_projectId, draft.Id, form, Site, default);
+
+        Assert.Equal(9, saved!.ExtraDays);
+    }
+
     private async Task<NihomeBackend.Models.DTOs.Responses.ScheduleExtensionResponse> SubmittedAsync(int days)
     {
         var draft = await _sut.CreateAsync(_projectId, Draft(days), Site, default);

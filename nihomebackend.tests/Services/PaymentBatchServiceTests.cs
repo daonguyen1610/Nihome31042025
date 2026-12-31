@@ -31,6 +31,20 @@ public class PaymentBatchServiceTests
         Assert.Equal(early.Id, Assert.Single(batch.Items).PaymentRequestId);
     }
 
+    [Fact]
+    public async Task Submit_LeavesACancelledProjectOutAndStillLocksTheOthers()
+    {
+        await using var db = DbContextFactory.Create();
+        var held = await SeedAsync(db, 1, DateTime.UtcNow.AddDays(-8));
+        var payable = await SeedAsync(db, 2, DateTime.UtcNow.AddDays(-8));
+        held.Contract.OperationalProject!.Status = OperationalProjectStatus.Cancelled;
+        await db.SaveChangesAsync();
+
+        var batch = await SubmitAsync(Service(db));
+
+        Assert.Equal(payable.Id, Assert.Single(batch.Items).PaymentRequestId);
+    }
+
     [Theory]
     [InlineData(AccountantId)]
     [InlineData(99)]
@@ -79,6 +93,22 @@ public class PaymentBatchServiceTests
 
         Assert.Equal("PAYMENT_BATCH_NOT_APPROVER", error.Code);
         Assert.Equal(PaymentRequestStatus.ReadyForApproval, request.Status);
+    }
+
+    [Fact]
+    public async Task ALineReplacedByANewerRevision_DoesNotBorrowItsStatus()
+    {
+        await using var db = DbContextFactory.Create();
+        var request = await SeedAsync(db, 1, DateTime.UtcNow.AddDays(-8));
+        var service = Service(db);
+        var batch = await SubmitAsync(service);
+        request.RevisionNumber++;
+        request.Status = PaymentRequestStatus.Paid;
+        await db.SaveChangesAsync();
+
+        var shown = await service.GetAsync(batch.Id, BoardId);
+
+        Assert.Equal("Superseded", Assert.Single(shown!.Items).PaymentStatus);
     }
 
     private static PaymentBatchDecisionRequest Decision(bool approved, string? reason = null) =>

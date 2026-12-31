@@ -15,7 +15,7 @@ public enum MaterialSampleRegisterFormat
     Docx,
 }
 
-/// <summary>What form TC-M05 prints, shared by the Excel and Word files. A cell is a string, an int, a date or empty.</summary>
+/// <summary>What form TC-M05 or TC-M06 prints. A cell is a string, an int, a date or empty.</summary>
 public sealed record MaterialSampleRegisterForm(
     string Title,
     string[] Lines,
@@ -24,19 +24,27 @@ public sealed record MaterialSampleRegisterForm(
     IReadOnlyList<object?[]> Rows,
     string[] ClosingNotes,
     string ProjectCode,
-    string FooterTitle);
+    string FooterTitle,
+    string FormCode,
+    bool Portrait = false);
 
 public interface IMaterialSampleRegisterExportService
 {
     Task<MaterialSampleRegisterExport> ExportAsync(
         int projectId, CancellationToken ct, MaterialSampleRegisterFormat format = MaterialSampleRegisterFormat.Xlsx);
+
+    /// <summary>
+    /// Form TC-M06 of one round, or without a round the lines that would be sent next, for signing before they are.
+    /// Null when the slip or the round is not in the project. Closed projects can still print.
+    /// </summary>
+    Task<MaterialSampleRegisterExport?> ExportSlipAsync(int projectId, int sampleId, int? roundId, CancellationToken ct);
 }
 
 /// <summary>
 /// Exports the material sample slips of a project as form TC-M05 (PH-06, "Danh mục tiến độ trình duyệt vật liệu"),
-/// one row per material in each round. A download only: the form's storage folder is not agreed yet, so nothing is filed.
+/// one row per material in each round, and one slip as form TC-M06. Downloads only: the signed evidence is what is filed.
 /// </summary>
-public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMaterialSampleRegisterExportService
+public sealed partial class MaterialSampleRegisterExportService(AppDbContext db) : IMaterialSampleRegisterExportService
 {
     public const string FormCode = "TC-M05";
     public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -120,7 +128,8 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
             Rows: rows,
             ClosingNotes: [ClosingNoteVi, ClosingNoteEn],
             ProjectCode: project.Code,
-            FooterTitle: $"{FormCode} Danh mục tiến độ trình duyệt vật liệu");
+            FooterTitle: $"{FormCode} Danh mục tiến độ trình duyệt vật liệu",
+            FormCode: FormCode);
 
         var word = format == MaterialSampleRegisterFormat.Docx;
         var fileName = $"{FormCode}_VatLieu_{project.Code}_{DisplaySettings.UtcNowIn(zone):yyyyMMdd-HHmm}.{(word ? "docx" : "xlsx")}";

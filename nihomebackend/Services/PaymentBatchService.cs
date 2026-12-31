@@ -58,7 +58,8 @@ public sealed class PaymentBatchService(
 
         var open = new PaymentBatchOpenRunResponse(DateOnly.FromDateTime(run.Cutoff), run.CutoffUtc, run.PayDate,
             run.CutoffPassed, canSubmit && run.CutoffPassed && items.Count > 0, run.LaterCount,
-            items.Select(line => Map(line.Item, line.Request)).ToList(), TotalsOf(items.Select(line => line.Item)),
+            await WithQsAsync(items.Select(line => line.Item).ToList(),
+                items.Select(line => Map(line.Item, line.Request)).ToList(), ct), TotalsOf(items.Select(line => line.Item)),
             ProjectTotalsOf(items.Select(line => line.Item)),
             run.Blocked.Where(x => visible is null || visible.Contains(x.ProjectId)).Select(x => x.Code).ToList());
         return new PaymentBatchBoardResponse(open, summaries);
@@ -78,17 +79,18 @@ public sealed class PaymentBatchService(
 
         var today = await DisplaySettings.TodayAsync(db, ct);
         var canPay = await permissions.HasAsync(userId, Module + ".pay", ct) && batch.PayDate <= today;
+        var blocked = await HseFineLedger.BlockedIdsAsync(db, shown.Select(x => x.PaymentRequestId).ToArray(), ct);
         var items = shown.Select(item => Map(item, item.PaymentRequest) with
         {
             CanDecide = canDecide && IsWaiting(item) && !IsInvolved(item.PaymentRequest, userId),
-            CanPay = canPay && item.Decision == PaymentBatchDecision.Approved &&
+            CanPay = canPay && !blocked.Contains(item.PaymentRequestId) && item.Decision == PaymentBatchDecision.Approved &&
                 item.PaymentRequest.Status == PaymentRequestStatus.Approved &&
                 item.PaymentRequest.RevisionNumber == item.RevisionNumber,
         }).ToList();
         return new PaymentBatchResponse(batch.Id, batch.Code, batch.CutoffDate, batch.PayDate, StatusOf(batch),
             Name(batch.SubmittedBy), DateTime.SpecifyKind(batch.SubmittedAt, DateTimeKind.Utc), batch.ApproverUserId,
             Name(batch.Approver), canSubmit && batch.Items.Any(IsWaiting), CrmConcurrency.Encode(batch.RowVersion),
-            items, TotalsOf(shown), ProjectTotalsOf(shown));
+            await WithQsAsync(shown, items, ct), TotalsOf(shown), ProjectTotalsOf(shown));
     }
 
     public async Task<IReadOnlyList<PaymentBatchApproverResponse>?> ListApproversAsync(int? batchId, int userId,
@@ -118,14 +120,20 @@ public sealed class PaymentBatchService(
     public async Task<PaymentBatchResponse> SubmitAsync(PaymentBatchSubmitRequest request, int userId,
         CancellationToken ct = default)
     {
+        // Read the run once to know which projects to lock, then build it again under those locks.
+        var planned = (await OpenRunAsync(ct)).Lines.Select(x => (int?)x.Item.OperationalProjectId).ToHashSet();
         await using var transaction = await BeginSerializableAsync(ct);
+        await ProjectMutationLock.AcquireAsync(db, planned, ct);
         var run = await OpenRunAsync(ct);
-        if (DateOnly.FromDateTime(run.Cutoff) != request.CutoffDate)
+        if (DateOnly.FromDateTime(run.Cutoff) != request.CutoffDate ||
+            run.Lines.Any(x => !planned.Contains(x.Item.OperationalProjectId)))
             throw Error("PAYMENT_BATCH_RUN_CHANGED", "Đợt chi đã thay đổi. Tải lại trang rồi khóa lại.", 409);
         if (!run.CutoffPassed)
             throw Error("PAYMENT_BATCH_CUTOFF_NOT_PASSED", "Chưa đến giờ chốt nên chưa khóa được đợt chi.");
         if (run.Lines.Count == 0)
             throw Error("PAYMENT_BATCH_EMPTY", "Đợt chi chưa có đề nghị nào đã kiểm tra.");
+        foreach (var projectId in run.Lines.Select(x => x.Item.OperationalProjectId).Distinct().Order())
+            await ProjectMutationLock.EnsureNotCancelledAsync(db, projectId, ct);
         await EnsureApproverAsync(request.ApproverUserId, run.Lines.Select(x => x.Request).ToList(), [userId], ct);
 
         var batch = new PaymentBatch
@@ -181,7 +189,13 @@ public sealed class PaymentBatchService(
     public async Task<PaymentBatchResponse?> DecideAsync(int id, int itemId, PaymentBatchDecisionRequest request, int actor,
         int actedByUserId, CancellationToken ct = default)
     {
+        // Only an approval moves money forward, so only it waits for a cancellation; a return stays open.
+        var planned = request.Approved
+            ? await db.PaymentBatchItems.AsNoTracking().Where(x => x.Id == itemId && x.PaymentBatchId == id)
+                .Select(x => x.PaymentRequest.Contract.OperationalProjectId).SingleOrDefaultAsync(ct)
+            : null;
         await using var transaction = await BeginSerializableAsync(ct);
+        await ProjectMutationLock.AcquireAsync(db, [planned], ct);
         var batch = await TrackedQuery().SingleOrDefaultAsync(x => x.Id == id, ct);
         var item = batch?.Items.SingleOrDefault(x => x.Id == itemId);
         if (batch is null || item is null) return null;
@@ -190,6 +204,14 @@ public sealed class PaymentBatchService(
         var payment = item.PaymentRequest;
         if (IsInvolved(payment, actor) || IsInvolved(payment, actedByUserId) || batch.SubmittedByUserId == actedByUserId)
             throw Error("PAYMENT_BATCH_SELF_APPROVAL", "Người lập, gửi, kiểm tra đề nghị hoặc người trình đợt không được tự duyệt khoản này.", 403);
+        if (request.Approved)
+        {
+            var projectId = await db.Contracts.AsNoTracking().Where(x => x.Id == payment.ContractId)
+                .Select(x => x.OperationalProjectId).SingleOrDefaultAsync(ct);
+            if (projectId != planned)
+                throw Error("PAYMENT_BATCH_RUN_CHANGED", "Đợt chi đã thay đổi. Tải lại trang rồi khóa lại.", 409);
+            if (projectId is int target) await ProjectMutationLock.EnsureNotCancelledAsync(db, target, ct);
+        }
         if (!IsWaiting(item))
             throw Error("PAYMENT_BATCH_ITEM_DECIDED", "Khoản này đã được quyết định hoặc đã rút để lập lại.", 409);
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
@@ -198,6 +220,7 @@ public sealed class PaymentBatchService(
         if (request.Approved && payment.ConstructionQsBatchId is { } qsId &&
             !await FinanceService.IsPaymentQsValidAsync(db, qsId, payment.ContractId, ct))
             throw Error("PAYMENT_BATCH_QS_INVALID", "QS đã liên kết không còn hiệu lực. Trả lại khoản này để lập revision.");
+        if (request.Approved) await HseFineLedger.EnsurePayableAsync(db, payment, ct);
         if (request.Approved) await PaymentCeilings.EnsureAsync(db, payment, PaymentCeilings.CountedAtApproval, ct);
 
         CrmConcurrency.Apply(db, payment, request.RowVersion);
@@ -263,7 +286,15 @@ public sealed class PaymentBatchService(
         DateTime Utc(DateTime local) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone);
         var last = schedule.LastCutoff(now);
         var lastDate = DateOnly.FromDateTime(last);
-        var cutoff = !await db.PaymentBatches.AnyAsync(x => x.CutoffDate == lastDate, ct) && ready.Any(x => x.ValidatedAt < Utc(last))
+        var held = await HseFineLedger.BlockedIdsAsync(db, ready.Select(x => x.Id).ToArray(), ct);
+        foreach (var request in ready)
+            if (request.Contract.OperationalProject!.Status == OperationalProjectStatus.Cancelled ||
+                request.ConstructionQsBatchId is { } qsId &&
+                !await FinanceService.IsPaymentQsValidAsync(db, qsId, request.ContractId, ct))
+                held.Add(request.Id);
+        // A held request cannot be paid, so it must not pull the run back to a past cut-off (FR-053).
+        var cutoff = !await db.PaymentBatches.AnyAsync(x => x.CutoffDate == lastDate, ct) &&
+            ready.Any(x => x.ValidatedAt < Utc(last) && !held.Contains(x.Id))
             ? last
             : schedule.CutoffFor(now);
         var cutoffUtc = Utc(cutoff);
@@ -272,8 +303,7 @@ public sealed class PaymentBatchService(
         var blocked = new List<(string, int)>();
         foreach (var request in ready.Where(x => x.ValidatedAt < cutoffUtc))
         {
-            if (request.ConstructionQsBatchId is { } qsId &&
-                !await FinanceService.IsPaymentQsValidAsync(db, qsId, request.ContractId, ct))
+            if (held.Contains(request.Id))
                 blocked.Add((request.Code, request.Contract.OperationalProjectId!.Value));
             else
                 lines.Add(new RunLine(Snapshot(request), request));
@@ -293,7 +323,7 @@ public sealed class PaymentBatchService(
         VendorName = request.Vendor.CompanyName,
         ContractNumber = request.Contract.ContractNumber,
         SupplierInvoiceNumber = request.SupplierInvoiceNumber,
-        Amount = request.InvoiceAmount,
+        Amount = request.InvoiceAmount - request.FineDeduction,
         Currency = request.Currency,
     };
 
@@ -354,7 +384,8 @@ public sealed class PaymentBatchService(
 
     private static string StatusOf(PaymentBatch batch) =>
         batch.Items.Any(IsWaiting) ? PaymentBatchStatuses.AwaitingApproval
-        : batch.Items.Any(x => x.Decision == PaymentBatchDecision.Approved && x.PaymentRequest.Status == PaymentRequestStatus.Approved)
+        : batch.Items.Any(x => x.Decision == PaymentBatchDecision.Approved && x.PaymentRequest.RevisionNumber == x.RevisionNumber &&
+            x.PaymentRequest.Status == PaymentRequestStatus.Approved)
             ? PaymentBatchStatuses.AwaitingPayment
             : PaymentBatchStatuses.Completed;
 
@@ -362,8 +393,39 @@ public sealed class PaymentBatchService(
         item.Id, item.PaymentRequestId, request.Code, item.VendorName, item.ProjectCode, item.ProjectName, item.ContractNumber,
         item.SupplierInvoiceNumber, item.Amount, item.Currency,
         item.Decision?.ToString() ?? (item.Id == 0 || IsWaiting(item) ? "Pending" : "Withdrawn"),
-        item.DecisionReason, item.DecidedBy is null ? null : Name(item.DecidedBy), request.Status.ToString(),
-        CrmConcurrency.Encode(request.RowVersion), false, false);
+        item.DecisionReason, item.DecidedBy is null ? null : Name(item.DecidedBy),
+        // A newer revision's status says nothing about the amount this line was sent with.
+        item.RevisionNumber == request.RevisionNumber ? request.Status.ToString() : "Superseded",
+        CrmConcurrency.Encode(request.RowVersion), false, false)
+    { ContractId = request.ContractId };
+
+    /// <summary>FR-052. Read from the request, so only for a line whose sent revision is still the current one.</summary>
+    private async Task<List<PaymentBatchItemResponse>> WithQsAsync(IReadOnlyList<PaymentBatchItem> items,
+        IReadOnlyList<PaymentBatchItemResponse> responses, CancellationToken ct)
+    {
+        var ids = items.Select(x => x.PaymentRequestId).ToList();
+        var requests = await db.PaymentRequests.AsNoTracking()
+            .Include(x => x.Contract).Include(x => x.ConstructionQsBatch).Include(x => x.Events)
+            .Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var contractIds = requests.Values.Where(x => PaymentQsRules.Applies(x.Contract)).Select(x => x.ContractId)
+            .Distinct().ToList();
+        var pending = await PaymentQsRules.PendingCodesAsync(db, contractIds, ct);
+        var counted = await PaymentQsRules.CountedTotalsAsync(db, contractIds, ct);
+        return items.Zip(responses, (item, response) =>
+        {
+            var request = requests[item.PaymentRequestId];
+            if (!PaymentQsRules.Applies(request.Contract) || request.RevisionNumber != item.RevisionNumber) return response;
+            // Id 0 is a line of the run not locked yet.
+            var open = item.Id == 0 || IsWaiting(item);
+            var linked = request.ConstructionQsBatchId is not null;
+            return response with
+            {
+                Qs = new PaymentLineQs(request.ConstructionQsBatch?.Code, PaymentQsRules.NoQsReason(request),
+                    open && !linked ? pending[request.ContractId].ToList() : [],
+                    open ? counted[(request.ContractId, !linked)].ToList() : []),
+            };
+        }).ToList();
+    }
 
     public static List<PaymentBatchTotalResponse> TotalsOf(IEnumerable<PaymentBatchItem> items) => items
         .GroupBy(x => x.Currency).OrderBy(x => x.Key)

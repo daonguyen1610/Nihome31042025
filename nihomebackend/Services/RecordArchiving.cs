@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
@@ -47,7 +49,8 @@ public static class RecordArchiving
             or ConstructionReviewStatus.ResourceApproved or ConstructionReviewStatus.MaterialRequestSubmitted;
 
     public static bool ReservesQsBoq(ConstructionReviewStatus status) =>
-        status is ConstructionReviewStatus.PendingCmReview or ConstructionReviewStatus.CmApproved;
+        status is ConstructionReviewStatus.PendingCmReview or ConstructionReviewStatus.PendingQsPmApproval
+            or ConstructionReviewStatus.CmApproved;
 
     public static RecordArchiveException SiteBlocked(List<string> records) =>
         new($"Hồ sơ liên quan: {string.Join(", ", records)}.", SiteBlockedCode,
@@ -56,6 +59,10 @@ public static class RecordArchiving
     public static RecordArchiveException QsBatchArchived(string batchCode) =>
         new($"Đợt QS {batchCode} đã lưu trữ. Khôi phục đợt QS trước.", "RECORD_QS_BATCH_ARCHIVED",
             StatusCodes.Status409Conflict, new { records = batchCode });
+
+    public static RecordArchiveException QsBatchDispatched(string batchCode) =>
+        new($"Đợt QS {batchCode} đã ghi nhận gửi chủ đầu tư nên không lưu trữ được. Lập đợt điều chỉnh hoặc đảo để sửa.",
+            "RECORD_QS_BATCH_DISPATCHED", StatusCodes.Status409Conflict, new { records = batchCode });
 
     public static string RequireReason(string? reason)
     {
@@ -70,6 +77,99 @@ public static class RecordArchiving
     {
         var now = DateTime.UtcNow;
         return (now, now.AddDays(await SiteSettingsService.GetArchiveRetentionDaysAsync(db, ct)));
+    }
+
+    /// <summary>What one kind of record adds to archiving and restoring.</summary>
+    internal interface IArchiveRules<in T> where T : class, IArchivableRecord
+    {
+        /// <summary>The review permission also needed to archive or restore this row, or null.</summary>
+        string? ApprovalPermission(T row);
+        string StatusOf(T row);
+        /// <summary>Checks that hold for both moves.</summary>
+        Task EnsureMovableAsync(T row, CancellationToken ct);
+        Task EnsureArchivableAsync(T row, int userId, CancellationToken ct);
+        Task EnsureRestorableAsync(T row, CancellationToken ct);
+    }
+
+    /// <summary>
+    /// Archives the row when a reason is given, restores it otherwise, in one serializable transaction.
+    /// <paramref name="load"/> takes any lock and applies the caller's data scope; false means not found.
+    /// </summary>
+    internal static async Task<bool> MoveAsync<T>(
+        AppDbContext db, IPermissionService permissions, Func<Task<T?>> load, IArchiveRules<T> rules,
+        int userId, string? reason, Action<T, object, object>? log, CancellationToken ct,
+        Action<T, object, object>? beforeSave = null)
+        where T : class, IArchivableRecord
+    {
+        await using var tx = await BeginSerializableAsync(db, ct);
+        var row = await load();
+        if (row is null) return false;
+        try
+        {
+            if (reason is null) EnsureRestorable(row.ArchivedAt, row.RestoreUntil);
+            else EnsureNotYetArchived(row.ArchivedAt);
+
+            var approval = rules.ApprovalPermission(row);
+            if (approval is not null) EnsureApprover(true, await permissions.HasAsync(userId, approval, ct));
+            await rules.EnsureMovableAsync(row, ct);
+
+            var before = Snapshot(row, rules.StatusOf(row), userId);
+            if (reason is not null)
+            {
+                await rules.EnsureArchivableAsync(row, userId, ct);
+                if (row is Customer)
+                {
+                    row.ArchivedAt = DateTime.UtcNow;
+                    row.RestoreUntil = null;
+                }
+                else
+                {
+                    var window = await WindowAsync(db, ct);
+                    row.ArchivedAt = window.ArchivedAt;
+                    row.RestoreUntil = window.RestoreUntil;
+                }
+                row.ArchivedByUserId = userId;
+                row.ArchiveReason = reason;
+            }
+            else
+            {
+                await rules.EnsureRestorableAsync(row, ct);
+                row.ArchivedAt = null;
+                row.RestoreUntil = null;
+                row.ArchivedByUserId = null;
+                row.ArchiveReason = null;
+            }
+
+            var after = Snapshot(row, rules.StatusOf(row), userId);
+            beforeSave?.Invoke(row, before, after);
+            using (db.AllowArchivedChanges()) await db.SaveChangesAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+            log?.Invoke(row, before, after);
+            return true;
+        }
+        finally
+        {
+            db.Entry(row).State = EntityState.Detached;
+        }
+    }
+
+    internal static object Snapshot(IArchivableRecord row, string status, int userId) =>
+        new { Status = status, row.ArchivedAt, row.ArchivedByUserId, row.ArchiveReason, row.RestoreUntil, UserId = userId };
+
+    /// <summary>
+    /// What the archive holds about a record about to be purged, for its completion audit (010 FR-027).
+    /// Null for a resource that has no archive.
+    /// </summary>
+    internal static async Task<string?> PurgeSnapshotAsync(
+        AppDbContext db, string resourceType, string resourceId, string requestedBy, CancellationToken ct)
+    {
+        var type = db.Model.GetEntityTypes().Select(entity => entity.ClrType)
+            .FirstOrDefault(clr => clr.Name == resourceType && clr.IsAssignableTo(typeof(IReadOnlyWhenArchived)));
+        if (type is null || !int.TryParse(resourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            || await db.FindAsync(type, [id], ct) is not IReadOnlyWhenArchived row) return null;
+        db.Entry(row).State = EntityState.Detached;
+        _ = int.TryParse(requestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var userId);
+        return SensitiveDataMasker.Serialize(Snapshot(row, row.ArchiveStatus, userId));
     }
 
     /// <summary>An archived record is read only until it is restored.</summary>
@@ -100,7 +200,7 @@ public static class RecordArchiving
     {
         if (locked && !canApprove)
             throw new RecordArchiveException(
-                "Hồ sơ đã gửi hoặc đã duyệt: cần thêm quyền duyệt loại hồ sơ này.",
+                "Bạn cần thêm quyền duyệt hoặc xác nhận loại hồ sơ này.",
                 LockedCode, StatusCodes.Status403Forbidden);
     }
 
@@ -110,15 +210,17 @@ public static class RecordArchiving
     /// </summary>
     public static async Task EnsureNotGateEvidenceAsync(AppDbContext db, int projectId, CancellationToken ct)
     {
-        var used = await db.HandoverRecords.AnyAsync(x => x.OperationalProjectId == projectId &&
-                x.ArchivedAt == null && x.Status == HandoverStatus.HandedOver, ct)
-            || await db.ProjectClosureGates.AnyAsync(x => x.OperationalProjectId == projectId &&
-                x.Status != ProjectClosureGateStatus.Rejected, ct);
-        if (used)
+        if (await HoldsGateEvidenceAsync(db, projectId, ct))
             throw new RecordArchiveException(
                 "Hồ sơ đang là bằng chứng bàn giao hoặc đóng dự án (cổng 6, cổng 7) nên không lưu trữ, hủy hay mở lại được.",
                 GateEvidenceCode, StatusCodes.Status409Conflict);
     }
+
+    public static async Task<bool> HoldsGateEvidenceAsync(AppDbContext db, int projectId, CancellationToken ct) =>
+        await db.HandoverRecords.AnyAsync(x => x.OperationalProjectId == projectId &&
+            x.ArchivedAt == null && x.Status == HandoverStatus.HandedOver, ct)
+        || await db.ProjectClosureGates.AnyAsync(x => x.OperationalProjectId == projectId &&
+            x.Status != ProjectClosureGateStatus.Rejected, ct);
 
     /// <summary>
     /// Cancelling or reopening approved evidence needs what archiving it needs, or the archive rule is bypassed.
@@ -147,7 +249,8 @@ public static class RecordArchiving
         return impact;
     }
 
-    public static void EnsureConfirmed(DeletionImpactResponse impact, string? planToken, string? confirmation)
+    public static void EnsureConfirmed(DeletionImpactResponse impact, string? planToken, string? confirmation,
+        int blockedStatusCode = StatusCodes.Status409Conflict)
     {
         if (!string.Equals(planToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
             throw new RecordArchiveException(
@@ -156,7 +259,7 @@ public static class RecordArchiving
         if (!impact.CanDelete)
             throw new RecordArchiveException(
                 "Còn tệp đang đồng bộ hoặc hồ sơ liên kết nên chưa xoá được.",
-                PurgeBlockedCode, StatusCodes.Status409Conflict);
+                PurgeBlockedCode, blockedStatusCode);
         if (!string.Equals(confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
             throw new RecordArchiveException(
                 $"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.",

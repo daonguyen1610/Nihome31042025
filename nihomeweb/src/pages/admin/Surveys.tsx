@@ -16,10 +16,15 @@ import {
   Plus,
   RefreshCcw,
   Search,
-  Trash2,
 } from "lucide-react";
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+} from "@/components/admin/RecordArchive";
+import { surveyArchiveApi } from "@/services/admin/recordArchiveApi";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
@@ -60,7 +65,6 @@ import {
   SURVEY_STATUSES,
   type SurveyStatus,
   type CreateSurveyRequest,
-  type DeletionImpactResponse,
   type MasterDataOption,
   type OperationalProjectListItemResponse,
   type OpportunityResponse,
@@ -213,6 +217,7 @@ const AdminSurveys = () => {
   const [statusFilter, setStatusFilter] = useState<SurveyStatus | "">("");
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
+  const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const pageSize = 20;
@@ -310,7 +315,7 @@ const AdminSurveys = () => {
     setLoading(true);
     setError(null);
     try {
-      const { data } = await adminApi.listSurveys({ ...listFilters, page, pageSize });
+      const { data } = await adminApi.listSurveys({ ...listFilters, archived, page, pageSize });
       if (!isCurrent()) return;
       setRows(data.items ?? []);
       setTotal(data.total ?? 0);
@@ -325,7 +330,7 @@ const AdminSurveys = () => {
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, [startListRequest, page, listFilters, uiError, toast, t]);
+  }, [startListRequest, archived, page, listFilters, uiError, toast, t]);
 
   useEffect(() => {
     void fetchList();
@@ -336,7 +341,7 @@ const AdminSurveys = () => {
     exportList<SurveyListItemResponse>({
       filename: "surveys",
       loadPage: (nextPage) =>
-        adminApi.listSurveys({ ...listFilters, page: nextPage, pageSize: 100 }),
+        adminApi.listSurveys({ ...listFilters, archived, page: nextPage, pageSize: 100 }),
       columns: [
         { header: t("surveys.field.code"), value: "code" },
         { header: t("surveys.field.location"), value: "location" },
@@ -423,6 +428,7 @@ const AdminSurveys = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingDetail, setEditingDetail] = useState<SurveyResponse | null>(null);
   const [form, setForm] = useState<CreateSurveyRequest>(emptyForm());
+  const formProject = operationalProjects.find((item) => item.id === form.operationalProjectId);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const isEdit = !!editingDetail;
@@ -438,6 +444,10 @@ const AdminSurveys = () => {
     setSaving(true);
     try {
       const { data } = await adminApi.getSurvey(id);
+      if (data.archivedAt) {
+        openDetail(id);
+        return;
+      }
       setEditingDetail(data);
       setForm({
         location: data.location,
@@ -518,49 +528,16 @@ const AdminSurveys = () => {
     }
   };
 
-  // -------- delete confirmation --------
-  const [deleting, setDeleting] = useState<SurveyListItemResponse | null>(null);
-  const [busyDelete, setBusyDelete] = useState(false);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const openDelete = async (row: SurveyListItemResponse) => {
-    setDeleting(row);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    setDeleteImpactLoading(true);
-    try {
-      const response = await adminApi.getSurveyDeletionImpact(row.id);
-      setDeleteImpact(response.data);
-    } catch (err) {
-      setDeleteError(uiError(err));
-    } finally {
-      setDeleteImpactLoading(false);
-    }
-  };
-  const confirmDelete = async (confirmation: string) => {
-    if (!deleting || !deleteImpact) return null;
-    setBusyDelete(true);
-    setDeleteError(null);
-    try {
-      const response = await adminApi.deleteSurvey(deleting.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-      });
-      return response.status === 204 ? null : response.data;
-    } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
-    } finally {
-      setBusyDelete(false);
-    }
-  };
-  const completeDelete = async () => {
-    setDeleting(null);
-    setDeleteImpact(null);
-    toast({ title: t("surveys.deleted") });
-    await fetchList();
-  };
+  const renderArchiveActions = (r: SurveyListItemResponse) => (
+    <RecordArchiveActions
+      record={r}
+      name={r.location}
+      api={surveyArchiveApi}
+      {...r.archiveActions}
+      showArchivedInfo={false}
+      onChanged={() => void fetchList()}
+    />
+  );
 
   // ----------------------------- render -----------------------------
 
@@ -586,7 +563,7 @@ const AdminSurveys = () => {
                 disabled={total === 0 || exporting}
                 label={exporting ? t("common.exporting") : undefined}
               />
-              {canManage && (
+              {canManage && !archived && (
                 <Button onClick={openCreate}>
                   <Plus className="mr-2 h-4 w-4" />
                   {t("surveys.new")}
@@ -596,6 +573,13 @@ const AdminSurveys = () => {
           }
         />
 
+        <RecordArchiveViews
+          archived={archived}
+          onChange={(next) => {
+            setPage(1);
+            setArchived(next);
+          }}
+        />
         <ListPanel
           search={
             <div className="relative">
@@ -770,9 +754,10 @@ const AdminSurveys = () => {
               <PageNoMatches onClear={resetFilters} />
             ) : (
               <PageEmpty
-                message={t("surveys.empty")}
+                message={t(archived ? "recordArchive.empty" : "surveys.empty")}
                 action={
-                  canManage && (
+                  canManage &&
+                  !archived && (
                     <Button variant="outline" size="sm" onClick={openCreate}>
                       {t("surveys.new")}
                     </Button>
@@ -785,7 +770,6 @@ const AdminSurveys = () => {
               {/* Mobile / tablet card view */}
               <div className="divide-y xl:hidden">
                 {rows.map((r) => {
-                  const canDelete = canManage;
                   return (
                     <article
                       key={r.id}
@@ -798,6 +782,8 @@ const AdminSurveys = () => {
                             <h3 className="break-words text-sm font-semibold leading-tight">
                               {r.location}
                             </h3>
+                            <ArchivedBadge record={r} />
+                            <RecordArchiveInfo record={r} />
                             <p className="mt-0.5 text-xs text-muted-foreground">
                               {r.code}
                               {r.constructionTypeLabel ? ` · ${r.constructionTypeLabel}` : ""}
@@ -826,31 +812,24 @@ const AdminSurveys = () => {
                           </dt>
                           <dd className="break-words font-medium">
                             {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
+                            <ArchivedBadge
+                              archived={!r.linkedProjectName && r.linkedOpportunityArchived}
+                            />
                           </dd>
                         </div>
                       </dl>
-                      {canManage ? (
-                        <div
-                          className="mt-2 flex justify-end gap-1.5"
-                          onClick={(e) => e.stopPropagation()}
-                        >
+                      <div
+                        className="mt-2 flex flex-wrap justify-end gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {canManage && !r.archivedAt && (
                           <Button variant="ghost" size="sm" onClick={() => void openEdit(r.id)}>
                             <Pencil className="mr-1 h-3.5 w-3.5" />
                             {t("common.edit")}
                           </Button>
-                          {canDelete ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive hover:bg-destructive/10 hover:text-danger-strong"
-                              onClick={() => void openDelete(r)}
-                            >
-                              <Trash2 className="mr-1 h-3.5 w-3.5" />
-                              {t("common.delete")}
-                            </Button>
-                          ) : null}
-                        </div>
-                      ) : null}
+                        )}
+                        {renderArchiveActions(r)}
+                      </div>
                     </article>
                   );
                 })}
@@ -872,12 +851,11 @@ const AdminSurveys = () => {
                           <DriveStatusHelp />
                         </span>
                       </th>
-                      {canManage ? <th className="px-3 py-2 text-right"></th> : null}
+                      <th className="px-3 py-2 text-right">{t("common.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r) => {
-                      const canDelete = canManage;
                       return (
                         <tr
                           key={r.id}
@@ -889,6 +867,8 @@ const AdminSurveys = () => {
                           </td>
                           <td className="min-w-[200px] px-3 py-2 break-words">
                             <span className="font-medium">{r.location}</span>
+                            <ArchivedBadge record={r} />
+                            <RecordArchiveInfo record={r} />
                             {r.constructionTypeLabel ? (
                               <span className="block text-xs text-muted-foreground">
                                 {r.constructionTypeLabel}
@@ -904,15 +884,18 @@ const AdminSurveys = () => {
                           </td>
                           <td className="min-w-[140px] px-3 py-2 text-xs">
                             {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
+                            <ArchivedBadge
+                              archived={!r.linkedProjectName && r.linkedOpportunityArchived}
+                            />
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">
                             <DriveStatusBadge status={r.driveSyncStatus} error={r.driveSyncError} />
                           </td>
-                          {canManage ? (
-                            <td
-                              className="whitespace-nowrap px-3 py-2 text-right"
-                              onClick={(e) => e.stopPropagation()}
-                            >
+                          <td
+                            className="whitespace-nowrap px-3 py-2 text-right"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {canManage && !r.archivedAt && (
                               <Button
                                 aria-label={t("common.edit")}
                                 variant="ghost"
@@ -921,19 +904,9 @@ const AdminSurveys = () => {
                               >
                                 <Pencil className="h-3.5 w-3.5" />
                               </Button>
-                              {canDelete ? (
-                                <Button
-                                  aria-label={t("common.delete")}
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-destructive hover:bg-destructive/10 hover:text-danger-strong"
-                                  onClick={() => void openDelete(r)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              ) : null}
-                            </td>
-                          ) : null}
+                            )}
+                            {renderArchiveActions(r)}
+                          </td>
                         </tr>
                       );
                     })}
@@ -1082,6 +1055,11 @@ const AdminSurveys = () => {
                   ]}
                   placeholder={t("surveys.form.operationalProjectPlaceholder")}
                 />
+                {formProject && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("operationalProjects.field.customer")}: {formProject.customerName}
+                  </p>
+                )}
               </FieldScope>
               <FieldScope className="space-y-1">
                 <Label>{t("surveys.field.linkedOpportunity")}</Label>
@@ -1147,23 +1125,6 @@ const AdminSurveys = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <DeletionImpactDialog
-        open={deleting != null}
-        impact={deleteImpact}
-        loading={deleteImpactLoading}
-        deleting={busyDelete}
-        error={deleteError}
-        onOpenChange={(open) => {
-          if (!open && !busyDelete) {
-            setDeleting(null);
-            setDeleteImpact(null);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={confirmDelete}
-        onCompleted={completeDelete}
-      />
     </AdminLayout>
   );
 };

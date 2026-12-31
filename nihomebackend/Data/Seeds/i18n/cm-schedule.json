@@ -46,6 +46,14 @@
     "ja": "CM版"
   },
   {
+    "key": "cmSchedule.noPublished",
+    "category": "construction",
+    "vi": "Chưa có kế hoạch thi công nào được phát hành.",
+    "en": "No construction baseline has been published yet.",
+    "zh": "尚未发布施工基准计划。",
+    "ja": "施工の基準計画はまだ公開されていません。"
+  },
+  {
     "key": "cmSchedule.noBaseline",
     "category": "construction",
     "vi": "Chưa có kế hoạch CM. Liên kết WBS và lập bản nháp trước.",
@@ -244,12 +252,12 @@
     "ja": "計画終了"
   },
   {
-    "key": "cmSchedule.independent",
+    "key": "cmSchedule.reviewGuide",
     "category": "construction",
-    "vi": "Chỉ PM được chỉ định và khác người lập được duyệt. Phát hành giữ nguyên bản cũ trong lịch sử.",
-    "en": "Only the assigned PM, distinct from the author, can approve. Previous published versions remain in history.",
-    "zh": "仅指定PM且非编制者可批准。以前发布的版本保留在历史中。",
-    "ja": "作成者と異なる指定PMのみが承認できます。以前の発行版は履歴に残ります。"
+    "vi": "Chỉ PM được chỉ định hoặc người được PM ủy quyền được duyệt, và không phải người lập hay người gửi. Phát hành giữ nguyên bản cũ trong lịch sử.",
+    "en": "The assigned PM or the PM's delegate approves, never the author or the sender. Previous published versions remain in history.",
+    "zh": "仅指定PM或其受托人可批准，且不能是编制者或提交者。以前发布的版本保留在历史中。",
+    "ja": "指定PMまたはPMの代理人が承認します。作成者と送信者は承認できません。以前の発行版は履歴に残ります。"
   },
   {
     "key": "cmSchedule.recoveryHint",
@@ -372,12 +380,124 @@
     "ja": "基準作成前に有効なプロジェクトPMを指定してください。"
   },
   {
+    "key": "cmSchedule.error.actualDateInvalid",
+    "category": "construction",
+    "vi": "Ngày thực tế không được ở tương lai, và ngày hoàn thành không được trước ngày bắt đầu.",
+    "en": "Actual dates cannot be in the future, and the finish date cannot be before the start date.",
+    "zh": "实际日期不能晚于今天，完成日期不能早于开始日期。",
+    "ja": "実績日は未来日にできません。完了日は開始日より前にできません。"
+  },
+  {
     "key": "cmSchedule.error.siteManagerRequired",
     "category": "construction",
     "vi": "Chọn chỉ huy trưởng là thành viên đang được phân công trong dự án. Người này tự nhập giải trình.",
     "en": "Select an active project member as Site Manager. That user records the recovery plan.",
     "zh": "请选择当前项目成员作为现场负责人，由该用户填写恢复计划。",
     "ja": "有効な案件メンバーを現場責任者として選択してください。その本人が回復計画を入力します。"
+  },
+  {
+    "key": "cmSchedule.variationOrder",
+    "category": "construction",
+    "vi": "Lệnh phát sinh (VO)",
+    "en": "Variation order (VO)",
+    "zh": "变更令（VO）",
+    "ja": "変更指示書（VO）"
+  },
+  {
+    "key": "cmSchedule.noVo",
+    "category": "construction",
+    "vi": "Không chọn VO",
+    "en": "No VO selected",
+    "zh": "未选择变更令",
+    "ja": "変更指示書を選択しない"
+  },
+  {
+    "key": "cmSchedule.voHint",
+    "category": "construction",
+    "vi": "Khi thêm hoặc bỏ công việc có tỷ trọng, hãy chọn VO đã duyệt của dự án.",
+    "en": "Select an approved VO for this project when adding or removing weighted tasks.",
+    "zh": "增减有权重的任务时，请选择本项目已批准的变更令。",
+    "ja": "重み付きの作業を追加または削除する場合は、このプロジェクトで承認済みの変更指示書を選んでください。"
+  },
+  {
+    "key": "cmSchedule.confirmationMissing",
+    "category": "construction",
+    "vi": "VO này làm thay đổi giá hợp đồng. Chủ đầu tư chưa xác nhận thay đổi này.",
+    "en": "This VO changes the contract price. The client has yet to confirm the change.",
+    "zh": "此变更令会调整合同价款，业主尚未确认。",
+    "ja": "この変更指示書に伴う契約金額の変更は、発注者の確認待ちです。"
+  },
+  {
+    "key": "cmSchedule.voValue",
+    "category": "construction",
+    "vi": "Giá trị VO {value}",
+    "en": "VO value {value}",
+    "zh": "变更金额 {value}",
+    "ja": "変更金額 {value}"
+  },
+  {
+    "key": "cmSchedule.voApproved",
+    "category": "construction",
+    "vi": "Duyệt ngày {date}",
+    "en": "Approved on {date}",
+    "zh": "批准日期 {date}",
+    "ja": "承認日 {date}"
+  },
+  {
+    "key": "cmSchedule.voVersions",
+    "category": "construction",
+    "vi": "Các phiên bản khác dùng VO này: {versions}",
+    "en": "Other versions using this VO: {versions}",
+    "zh": "使用此变更令的其他版本：{versions}",
+    "ja": "この変更指示書を使用した他のバージョン：{versions}"
+  },
+  {
+    "key": "cmSchedule.addedTasks",
+    "category": "construction",
+    "vi": "Công việc thêm vào",
+    "en": "Tasks added",
+    "zh": "新增任务",
+    "ja": "追加した作業"
+  },
+  {
+    "key": "cmSchedule.removedTasks",
+    "category": "construction",
+    "vi": "Công việc đã bỏ",
+    "en": "Tasks removed",
+    "zh": "移除的任务",
+    "ja": "削除した作業"
+  },
+  {
+    "key": "cmSchedule.weightChanges",
+    "category": "construction",
+    "vi": "Thay đổi tỷ trọng",
+    "en": "Weight changes",
+    "zh": "权重变化",
+    "ja": "重みの変更"
+  },
+  {
+    "key": "cmSchedule.error.variationOrderRequired",
+    "category": "construction",
+    "vi": "Phạm vi công việc đã thay đổi. Hãy chọn một VO đã duyệt của dự án.",
+    "en": "The scope has changed. Select an approved VO for this project.",
+    "zh": "工作范围已变更。请选择本项目已批准的变更令。",
+    "ja": "作業範囲が変わりました。このプロジェクトで承認済みの変更指示書を選んでください。"
+  },
+  {
+    "key": "cmSchedule.error.variationOrderInvalid",
+    "category": "construction",
+    "vi": "Không thể dùng VO này. Hãy chọn một VO đã duyệt của dự án.",
+    "en": "This VO is unavailable. Select an approved VO for this project.",
+    "zh": "此变更令不可用。请选择本项目已批准的变更令。",
+    "ja": "この変更指示書は使用できません。このプロジェクトで承認済みの変更指示書を選んでください。"
+  },
+  {
+    "key": "cmSchedule.replaceDraft",
+    "category": "construction",
+    "vi": "Hãy hủy bản nháp và tạo bản mới với VO đã duyệt.",
+    "en": "Cancel the draft and create a new one with an approved VO.",
+    "zh": "请取消草稿并使用已批准的变更令新建草稿。",
+    "ja": "下書きを取り消し、承認済みの変更指示書を指定して新しく作成してください。"
   },
   {
     "key": "cmSchedule.error.reasonRequired",
@@ -462,10 +582,10 @@
   {
     "key": "cmSchedule.error.independentReview",
     "category": "construction",
-    "vi": "Người duyệt phải là PM được chỉ định và khác người lập; người kiểm tra phục hồi phải khác người giải trình.",
-    "en": "The assigned PM must be distinct from the baseline author. Recovery reviewers must differ from the recovery author.",
-    "zh": "指定PM须不同于基准编制者；恢复计划审核者须不同于填报者。",
-    "ja": "指定PMは基準作成者と異なる必要があります。回復計画も作成者以外が確認してください。"
+    "vi": "Người duyệt phải là PM được chỉ định hoặc người được PM ủy quyền, không phải người lập hay người gửi; người kiểm tra phục hồi phải khác người giải trình.",
+    "en": "Only the assigned PM or the PM's delegate can approve, never the author or the sender. Recovery reviewers must differ from the recovery author.",
+    "zh": "仅指定PM或其受托人可批准，且不能是基准的编制者或提交者；恢复计划审核者须不同于填报者。",
+    "ja": "承認できるのは指定PMまたはPMの代理人で、基準の作成者と送信者はできません。回復計画も作成者以外が確認してください。"
   },
   {
     "key": "cmSchedule.error.crmChanged",

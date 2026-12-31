@@ -1,8 +1,12 @@
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -198,6 +202,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         receiptCreated.StatusCode.Should().Be(HttpStatusCode.Created, await receiptCreated.Content.ReadAsStringAsync());
         var receiptDraft = await ReadJsonAsync(receiptCreated);
         var receiptId = receiptDraft.GetProperty("id").GetInt32();
+        receiptDraft.GetProperty("lines")[0].GetProperty("contractNumber").ValueKind.Should().Be(JsonValueKind.Null);
         var receiptReplay = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{context.ProjectId}/procurement/receipts",
             new
@@ -231,11 +236,11 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
 
         var receiptDetail = await ReadJsonAsync(await Client.GetAsync(
             $"/api/operational-projects/{context.ProjectId}/procurement/receipts/{receiptId}"));
-        // The project also carries the upstream contract that unlocks its
-        // Execution BOQ, so count only the downstream supplier contract.
-        receiptDetail.GetProperty("contracts").EnumerateArray()
-            .Count(item => item.GetProperty("direction").GetString() == "Downstream")
-            .Should().Be(1);
+        receiptDetail.GetProperty("contracts").GetArrayLength().Should().Be(0);
+        var receivedLine = receiptDetail.GetProperty("lines")[0];
+        receivedLine.GetProperty("contractLineId").GetInt32().Should().Be(contractLineId);
+        receivedLine.GetProperty("contractNumber").ValueKind.Should().Be(JsonValueKind.Null);
+        receivedLine.GetProperty("vendorName").ValueKind.Should().Be(JsonValueKind.Null);
         receiptDetail.GetProperty("lines")[0].GetProperty("materialRequestCode").GetString()
             .Should().Be(requestDraft.GetProperty("code").GetString());
         var warehousePayload = receiptDetail.GetRawText();
@@ -254,6 +259,55 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         issueCreated.StatusCode.Should().Be(HttpStatusCode.Created, await issueCreated.Content.ReadAsStringAsync());
         var issueDraft = await ReadJsonAsync(issueCreated);
         var issueId = issueDraft.GetProperty("id").GetInt32();
+        var procurementUrl = $"/api/operational-projects/{context.ProjectId}/procurement";
+        var issueDetail = await ReadJsonAsync(await Client.GetAsync($"{procurementUrl}/issues/{issueId}"));
+        issueDetail.GetProperty("contracts").GetArrayLength().Should().Be(0);
+
+        var boqUrl = $"{procurementUrl}/boq-revisions";
+        var restrictedBoq = await ReadJsonAsync(await Client.GetAsync($"{boqUrl}/{boqId}"));
+        restrictedBoq.GetProperty("upstreamContractNumber").ValueKind.Should().Be(JsonValueKind.Null);
+        var restrictedList = await ReadJsonAsync(await Client.GetAsync(boqUrl));
+        restrictedList.GetProperty("items")[0].GetProperty("upstreamContractNumber").ValueKind.Should().Be(JsonValueKind.Null);
+
+        await LoginAsRoleAsync("PROCUREMENT");
+        var visibleBoq = await ReadJsonAsync(await Client.GetAsync($"{boqUrl}/{boqId}"));
+        visibleBoq.GetProperty("upstreamContractNumber").GetString().Should().NotBeNullOrEmpty();
+        var visibleList = await ReadJsonAsync(await Client.GetAsync(boqUrl));
+        visibleList.GetProperty("items")[0].GetProperty("upstreamContractNumber").GetString()
+            .Should().Be(visibleBoq.GetProperty("upstreamContractNumber").GetString());
+        foreach (var path in new[] { $"receipts/{receiptId}", $"issues/{issueId}" })
+        {
+            var detail = await ReadJsonAsync(await Client.GetAsync($"{procurementUrl}/{path}"));
+            var supplier = detail.GetProperty("contracts").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetInt32() == contractId);
+            supplier.GetProperty("vendorName").GetString().Should().Be("Pipeline Cement Supplier");
+            supplier.GetProperty("contractNumber").GetString()
+                .Should().Be(signedContract.GetProperty("contractNumber").GetString());
+            supplier.GetProperty("status").GetString().Should().Be("Signed");
+        }
+        await LoginAsRoleAsync("WAREHOUSE");
+
+        // FR-023: a PDF that cannot be stored keeps the slip unposted.
+        using (var broken = Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped(_ => DispatchProxy.Create<IBusinessDocumentStorageService,
+                ApprovalDelegationConcurrencyTests.UnusedProxy>()))))
+        {
+            using var client = broken.CreateClient();
+            await AuthTestHelper.AuthenticateAsync(client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
+            using var post = new HttpRequestMessage(HttpMethod.Post,
+                $"/api/operational-projects/{context.ProjectId}/procurement/issues/{issueId}/post")
+            {
+                Content = JsonContent.Create(new { }),
+            };
+            post.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            post.Headers.TryAddWithoutValidation("If-Match", $"\"{issueDraft.GetProperty("rowVersion").GetString()}\"");
+            using var refused = await client.SendAsync(post);
+            refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("LOCKED_PDF_FAILED");
+            (await WithDbAsync(db => db.WarehouseIssues.AsNoTracking().SingleAsync(item => item.Id == issueId)))
+                .Status.Should().Be(WarehouseLedgerStatus.Draft);
+        }
+
         var issuePostedResponse = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{context.ProjectId}/procurement/issues/{issueId}/post",
             new { }, rowVersion: issueDraft.GetProperty("rowVersion").GetString());
@@ -320,6 +374,23 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         (await WithDbAsync(db => db.MaterialRequests.AsNoTracking().SingleAsync(item => item.Id == requestId)))
             .Status.Should().Be(MaterialRequestStatus.Approved);
 
+        // FR-023: each posted or reversing slip filed one PDF under the project.
+        var slips = await WithDbAsync(db => db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.OperationalProjectId == context.ProjectId && item.SourceSlot == LockedRecordPdfs.Slot)
+            .Select(item => new { item.SourceEntityType, item.SourceRecordId, item.Category })
+            .ToListAsync());
+        slips.Should().OnlyContain(item => item.Category == ProjectDocumentCategory.Procurement);
+        slips.Select(item => $"{item.SourceEntityType}:{item.SourceRecordId}").Should().BeEquivalentTo(
+            $"WarehouseReceipt:{receiptId}", $"WarehouseReceipt:{receiptReversalId}",
+            $"WarehouseIssue:{issueId}", $"WarehouseIssue:{issueReversalId}");
+
+        // The site commander is on the project but holds no warehouse view right.
+        await LoginAsRoleAsync("SITE_COMMANDER");
+        var visible = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/operational-projects/{context.ProjectId}/documents"));
+        visible.EnumerateArray().Should().NotContain(item =>
+            item.GetProperty("sourceSlot").GetString() == LockedRecordPdfs.Slot);
+
         await LoginAsRoleAsync("SUPER_ADMIN");
         var correctedCostKpi = await CalculateKpiAsync(contractPeriod.Year, contractPeriod.Month, context.ProcurementUserId);
         Score(correctedCostKpi, "PROCUREMENT_COST").GetProperty("rawValue").GetDecimal().Should().Be(10m);
@@ -346,6 +417,8 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
 
     private async Task<PipelineContext> CreatePipelineContextAsync() => await WithDbAsync(async db =>
     {
+        // Limit A above every material request here, so the PM decides; a blank A sends them to BGĐ.
+        (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = 1_000_000_000m;
         var superAdminUserId = await db.Users.Where(user => user.PhoneNumber == "0335240370")
             .Select(user => user.Id).SingleAsync();
         var projectManagerUserId = await db.Users

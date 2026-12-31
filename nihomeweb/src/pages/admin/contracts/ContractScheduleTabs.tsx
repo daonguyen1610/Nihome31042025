@@ -48,6 +48,7 @@ const RECEIVABLE_STATUSES: ContractResponse["status"][] = [
 
 export interface ScheduleTabProps {
   contract: ContractResponse;
+  receiptTarget?: string | null;
   canManage: boolean;
   onMilestoneStatus: (milestoneId: number, next: PaymentMilestoneStatus) => Promise<void>;
   onEditActualPaymentDate: (milestoneId: number, actualPaymentDate?: string | null) => void;
@@ -58,6 +59,7 @@ export interface ScheduleTabProps {
 
 export const ScheduleTab = ({
   contract,
+  receiptTarget,
   canManage,
   onMilestoneStatus,
   onEditActualPaymentDate,
@@ -68,7 +70,8 @@ export const ScheduleTab = ({
   const milestones = contract.paymentMilestones;
   const upstream = contract.direction === "Upstream";
   const demands = usePaymentDemands(contract.id);
-  const receivable = upstream && RECEIVABLE_STATUSES.includes(contract.status);
+  const billable = RECEIVABLE_STATUSES.includes(contract.status);
+  const receivable = upstream && billable;
   const receipts = useContractReceipts(contract.id, upstream);
   const receiptsChanged = async () => {
     await Promise.all([receipts.reload(), demands.reload(), onReceiptsChanged()]);
@@ -90,7 +93,7 @@ export const ScheduleTab = ({
         <PageError message={demands.error} onRetry={() => void demands.reload()} />
       ) : null}
       {milestones.map((m) => {
-        const overdue = isOverdue(m.dueDate, m.status);
+        const overdue = billable && isOverdue(m.dueDate, m.status);
         const busy = busyMilestoneId === m.id;
         const unrequested =
           overdue &&
@@ -219,6 +222,7 @@ export const ScheduleTab = ({
             {upstream ? (
               <MilestoneReceipts
                 contract={contract}
+                target={receiptTarget}
                 milestone={m}
                 receipts={receipts}
                 onChanged={receiptsChanged}

@@ -7,6 +7,8 @@ import type { PersonIdentity } from "@/lib/people";
 import type { BoqCeilingMode } from "./types/contracts";
 import type { WorkPackageApprovalPreview, WorkPackageApprovalRecipients } from "./types/content";
 import api from "@/lib/api";
+import type { UploadOwner } from "@/lib/chunkedUpload";
+import { recordArchiveApi } from "./recordArchiveApi";
 import { withIdempotencyKey } from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
 import type { ConfirmDeletionRequest, DeletionImpactResponse } from "./types/operationalProjects";
@@ -18,7 +20,6 @@ import type {
   CreateConstructionTaskRequest,
   UpdateConstructionTaskRequest,
   UpdateConstructionTaskProgressRequest,
-  SetConstructionTaskPredecessorsRequest,
 } from "./types/constructionTasks";
 import type {
   SiteDiaryListParams,
@@ -40,6 +41,7 @@ import type {
   PunchPinPosition,
 } from "./types/punchList";
 import type {
+  CostPlanReport,
   ProcurementWorkspaceResponse,
   MaterialRequestListParams,
   MaterialRequestListResponse,
@@ -92,7 +94,11 @@ import type {
   UpdateAcceptanceRecordRequest,
   TransitionAcceptanceStatusRequest,
   CashFlowProject,
+  AccountingLayout,
   CashFlowReport,
+  ProfitProject,
+  ProfitReport,
+  ProjectCostReport,
   CashOpeningResponse,
   ContractReceiptResponse,
   RecordReceiptRequest,
@@ -212,22 +218,6 @@ export interface ConstructionBoqComparisonResponse {
   lines: ConstructionBoqComparisonLine[];
 }
 
-/** Archive, restore and permanent delete of acceptance, as-built and handover records. */
-export function recordArchiveApi<T>(base: string) {
-  return {
-    archive: (id: number, reason: string) => api.post(`${base}/${id}/archive`, { reason }),
-    bulkArchive: (ids: number[], reason: string) =>
-      api.post<BulkArchiveRecordsResponse>(`${base}/bulk-archive`, { ids, reason }),
-    restore: (id: number) => api.post<T>(`${base}/${id}/restore`),
-    deletionImpact: (id: number) =>
-      api.get<DeletionImpactResponse>(`${base}/${id}/deletion-impact`),
-    purge: (id: number, { planToken, confirmation }: ConfirmDeletionRequest) =>
-      api.delete(`${base}/${id}`, { data: { planToken, confirmation } }),
-  };
-}
-
-export type RecordArchiveApi<T> = ReturnType<typeof recordArchiveApi<T>>;
-
 export const acceptanceArchiveApi =
   recordArchiveApi<AcceptanceRecordResponse>("/acceptance-records");
 
@@ -240,17 +230,6 @@ export const siteOperationsArchiveApi = (projectId: number, path: string) =>
   recordArchiveApi(`/operational-projects/${projectId}/construction/${path}`);
 export const hseArchiveApi = (projectId: number) =>
   recordArchiveApi(`/operational-projects/${projectId}/hse-violations`);
-
-export interface BulkArchiveRecordsResponse {
-  requested: number;
-  archivedIds: number[];
-  failures: {
-    id: number;
-    message: string;
-    code?: string | null;
-    params?: Record<string, string>;
-  }[];
-}
 
 export const constructionApi = {
   getQuantityPlan: (
@@ -340,8 +319,6 @@ export const constructionApi = {
     api
       .get<TaskPriorityChangeResponse[]>(`/construction-tasks/${id}/priority-history`)
       .then((response) => response.data),
-  setConstructionTaskPredecessors: (id: number, body: SetConstructionTaskPredecessorsRequest) =>
-    api.put<ConstructionTaskResponse>(`/construction-tasks/${id}/predecessors`, body),
   listSiteDiaries: (params: SiteDiaryListParams = {}) => {
     const q = new URLSearchParams();
     if (params.archived != null) q.append("archived", String(params.archived));
@@ -375,7 +352,7 @@ export const constructionApi = {
     api.get<DeletionImpactResponse>(`/site-diaries/${id}/deletion-impact`),
   purgeSiteDiary: (id: number, { planToken, confirmation }: ConfirmDeletionRequest) =>
     api.delete(`/site-diaries/${id}`, { data: { planToken, confirmation } }),
-  listPunchItems: (params: PunchItemListParams = {}) => {
+  listPunchItems: (params: PunchItemListParams = {}, signal?: AbortSignal, timeout?: number) => {
     const q = new URLSearchParams();
     if (params.archived) q.append("archived", "true");
     if (params.operationalProjectId != null)
@@ -390,16 +367,26 @@ export const constructionApi = {
     if (params.page) q.append("page", String(params.page));
     if (params.pageSize) q.append("pageSize", String(params.pageSize));
     const qs = q.toString();
-    return api.get<PunchItemListResponse>(`/punch-items${qs ? `?${qs}` : ""}`);
+    return api.get<PunchItemListResponse>(`/punch-items${qs ? `?${qs}` : ""}`, {
+      signal,
+      timeout,
+    });
   },
-  getPunchItem: (id: number) => api.get<PunchItemResponse>(`/punch-items/${id}`),
+  getPunchItem: (id: number, signal?: AbortSignal, timeout?: number) =>
+    api.get<PunchItemResponse>(`/punch-items/${id}`, { signal, timeout }),
   getPunchEvidence: (id: number, signal: AbortSignal) =>
     api.get<PunchEvidenceResponse>(`/punch-items/${id}/evidence`, { signal }),
-  addPunchEvidence: (id: number, file: File, reopenCycle: number) => {
+  addPunchEvidence: (
+    id: number,
+    file: File,
+    reopenCycle: number,
+    photoOwner?: UploadOwner,
+    signal?: AbortSignal,
+  ) => {
     const body = new FormData();
     body.append("file", file);
     body.append("reopenCycle", String(reopenCycle));
-    return api.post<void>(`/punch-items/${id}/evidence`, body);
+    return api.post<void>(`/punch-items/${id}/evidence`, body, { photoOwner, signal });
   },
   getPunchEvidenceContent: (id: number, evidenceId: number) =>
     api.get<Blob>(`/punch-items/${id}/evidence/${evidenceId}/content`, { responseType: "blob" }),
@@ -418,6 +405,7 @@ export const constructionApi = {
     api.post<PunchItemResponse>(`/punch-items/${id}/status`, body),
   verifyPunchItem: (id: number, body?: Partial<TransitionPunchStatusRequest>) =>
     api.post<PunchItemResponse>(`/punch-items/${id}/verify`, body ?? {}),
+  cancelPunchItem: (id: number) => api.post<PunchItemResponse>(`/punch-items/${id}/cancel`, {}),
   getProcurementWorkspace: (projectId: number) =>
     api.get<ProcurementWorkspaceResponse>(`/operational-projects/${projectId}/procurement`),
   listMaterialRequests: (projectId: number, params: MaterialRequestListParams = {}) => {
@@ -434,6 +422,13 @@ export const constructionApi = {
     api.get<Array<PersonIdentity & { userId: number; userName: string }>>(
       `/operational-projects/${projectId}/procurement/buyers`,
     ),
+  getCostPlan: (projectId: number, signal?: AbortSignal) =>
+    api.get<CostPlanReport>(`/operational-projects/${projectId}/procurement/cost-plan`, { signal }),
+  exportCostPlan: (projectId: number, language: string) =>
+    api.get<Blob>(`/operational-projects/${projectId}/procurement/cost-plan/export`, {
+      params: { language },
+      responseType: "blob",
+    }),
   listProjectBoqRevisions: (projectId: number, params: ProjectBoqRevisionListParams = {}) =>
     api.get<ProjectBoqRevisionListResponse>(
       `/operational-projects/${projectId}/procurement/boq-revisions`,
@@ -828,10 +823,16 @@ export const constructionApi = {
       rowVersion,
       reason,
     }),
-  validatePaymentRequest: (id: number, rowVersion: string, reason?: string) =>
+  validatePaymentRequest: (
+    id: number,
+    rowVersion: string,
+    reason?: string,
+    fine?: { fineDeductionLimit: number; fineReductionReason: string },
+  ) =>
     postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/validate`, {
       rowVersion,
       reason,
+      ...fine,
     }),
   decidePaymentRequest: (id: number, approved: boolean, rowVersion: string, reason?: string) =>
     postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/decision`, {
@@ -875,6 +876,12 @@ export const constructionApi = {
       `/contracts/${contractId}/receipts/${id}/reverse`,
       body,
     ),
+  listProjectProfit: (year: number) =>
+    api.get<ProfitProject[]>("/finance/project-profit", { params: { year } }),
+  getProjectProfit: (projectId: number, year: number) =>
+    api.get<ProfitReport>(`/finance/project-profit/${projectId}`, { params: { year } }),
+  getProjectCost: (projectId: number) =>
+    api.get<ProjectCostReport>(`/finance/project-profit/${projectId}/cost`),
   listCashFlow: (year: number) =>
     api.get<CashFlowProject[]>("/finance/cash-flow", { params: { year } }),
   getCashFlow: (projectId: number, year: number) =>
@@ -884,6 +891,14 @@ export const constructionApi = {
       params: { year },
       responseType: "blob",
     }),
+  exportVouchers: (from: string, to: string) =>
+    api.get<Blob>("/finance/cash-flow/vouchers/export", {
+      params: { from, to },
+      responseType: "blob",
+    }),
+  getAccountingLayout: () => api.get<AccountingLayout>("/finance/cash-flow/vouchers/layout"),
+  saveAccountingLayout: (layout: AccountingLayout) =>
+    api.put<AccountingLayout>("/finance/cash-flow/vouchers/layout", layout),
   saveCashOpening: (
     projectId: number,
     body: { balanceDate: string; amountVnd: number; note: string; rowVersion?: string | null },

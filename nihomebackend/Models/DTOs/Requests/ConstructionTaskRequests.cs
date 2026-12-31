@@ -61,6 +61,10 @@ public class UpdateConstructionTaskRequest
     public string? Priority { get; set; }
     /// <summary>Required when the edit changes the priority.</summary>
     public string? PriorityReason { get; set; }
+    /// <summary>The updatedAt the form was opened with; a newer task refuses the save.</summary>
+    public DateTime? ExpectedUpdatedAt { get; set; }
+    /// <summary>Replaces the predecessors in the same transaction; omitted keeps them.</summary>
+    public List<int>? PredecessorTaskIds { get; set; }
 }
 
 public class UpdateConstructionTaskProgressRequest

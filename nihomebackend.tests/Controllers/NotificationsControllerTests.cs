@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Moq;
 using NihomeBackend.Controllers;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -20,7 +21,7 @@ public class NotificationsControllerTests : IDisposable
     {
         _db = DbContextFactory.Create();
         _service = NotificationServiceTestFactory.Create(_db);
-        _sut = new NotificationsController(_service);
+        _sut = new NotificationsController(_service, Mock.Of<IRequestLanguage>());
     }
 
     public void Dispose() => _db.Dispose();

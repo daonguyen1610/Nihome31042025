@@ -29,7 +29,9 @@ public interface ICustomerService
         DateTime? createdTo = null,
         int page = 1,
         int pageSize = 20,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        bool archived = false,
+        bool includeArchived = false);
 
     Task<CustomerResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 
@@ -75,6 +77,7 @@ public interface ICustomerService
         int callerUserId,
         bool canManage,
         bool canSeeAll,
+        string? duplicateOverrideReason = null,
         CancellationToken ct = default);
 
     // Activities

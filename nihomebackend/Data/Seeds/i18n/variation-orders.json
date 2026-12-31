@@ -328,6 +328,14 @@
     "ja": "BOQ行を追加"
   },
   {
+    "key": "variationOrders.noContract",
+    "category": "variationOrders",
+    "vi": "Dự án chưa có hợp đồng đã ký với chủ đầu tư (còn hiệu lực). Phát sinh chỉ lập được trên hợp đồng đó.",
+    "en": "This project has no signed, open owner contract. A variation can only be raised on one.",
+    "zh": "该项目没有已签署且未结束的业主合同。变更只能在此类合同上登记。",
+    "ja": "このプロジェクトには締結済みで未完了の発注者契約がありません。変更はその契約にのみ登録できます。"
+  },
+  {
     "key": "variationOrders.addNewItem",
     "category": "variationOrders",
     "vi": "Thêm hạng mục mới",
@@ -424,12 +432,12 @@
     "ja": "VOを差し戻しました。"
   },
   {
-    "key": "variationOrders.waitBoard",
+    "key": "variationOrders.grossAbsoluteAmount",
     "category": "variationOrders",
-    "vi": "Vượt hạn mức B: chờ BGĐ phê duyệt.",
-    "en": "Above limit B: waiting for the Board.",
-    "zh": "超过限额B：等待董事会批准。",
-    "ja": "限度額B超過：役員会の承認待ち。"
+    "vi": "Tổng trị tuyệt đối các dòng trước VAT",
+    "en": "Sum of absolute line amounts before VAT",
+    "zh": "各行未税金额绝对值之和",
+    "ja": "税抜明細金額の絶対値の合計"
   },
   {
     "key": "variationOrders.validation.required",
@@ -456,12 +464,12 @@
     "ja": "VO承認限度額 (B)"
   },
   {
-    "key": "variationOrders.limitHint",
+    "key": "variationOrders.grossLimitHint",
     "category": "variationOrders",
-    "vi": "Ma trận phê duyệt NICON: phát sinh có giá trị (trước VAT) đến hạn mức này do PM duyệt, vượt thì BGĐ duyệt. Để trống thì mọi phát sinh do BGĐ duyệt.",
-    "en": "NICON approval matrix: a VO worth up to this amount (before VAT) is approved by the PM, above it by the Board. Leave empty to send every VO to the Board.",
-    "zh": "NICON审批矩阵：不超过此金额（税前）的变更单由PM批准，超过由董事会批准。留空则全部由董事会批准。",
-    "ja": "NICON承認マトリクス：この金額（税抜）以下のVOはPM、超えるものは役員会が承認します。空欄ならすべて役員会が承認します。"
+    "vi": "Cộng trị tuyệt đối của các dòng trước VAT để so với hạn mức B. Vượt B hoặc để trống thì cần Ban giám đốc duyệt.",
+    "en": "Compare the sum of absolute line amounts before VAT with limit B. Board approval is required when B is blank or exceeded.",
+    "zh": "将各行未税金额绝对值之和与限额 B 比较。限额留空或超限时，须由董事会审批。",
+    "ja": "税抜明細金額の絶対値の合計を限度額 B と比較します。空欄または超過の場合は取締役会の承認が必要です。"
   },
   {
     "key": "variationOrders.limitLabel",
@@ -814,5 +822,53 @@
     "en": "The project is closed, so the client confirmation cannot be recorded or withdrawn.",
     "zh": "项目已关闭，无法记录或撤回业主确认。",
     "ja": "プロジェクトは終了しているため、発注者の確認は記録も取り下げもできません。"
+  },
+  {
+    "key": "variationOrders.line.boqAmount",
+    "category": "variationOrders",
+    "vi": "Vào BOQ: {amount}. Hạn mức B tính theo số lớn hơn.",
+    "en": "Into the BOQ: {amount}. Limit B uses the larger figure.",
+    "zh": "计入 BOQ：{amount}。限额 B 按较大金额计算。",
+    "ja": "BOQ への反映額：{amount}。上限 B は大きい方の金額で判定します。"
+  },
+  {
+    "key": "variationOrders.line.priceLocked",
+    "category": "variationOrders",
+    "vi": "Theo đơn giá BOQ vì phát sinh không thay đổi giá với chủ đầu tư.",
+    "en": "Uses the BOQ price because this variation does not change the client price.",
+    "zh": "采用 BOQ 单价，因为此变更不改变与业主的价格。",
+    "ja": "発注者との価格を変更しないため、BOQ 単価を使用します。"
+  },
+  {
+    "key": "variationOrders.error.VO_NEW_ITEM_PRICE_REQUIRED",
+    "category": "variationOrders",
+    "vi": "Hạng mục mới {itemCode} cần đơn giá lớn hơn 0. Nhập đơn giá rồi lưu lại; nếu phát sinh đang chờ duyệt, trả lại để người lập sửa.",
+    "en": "New item {itemCode} needs a unit price above 0. Enter the price and save; if the variation is waiting for approval, return it to the preparer.",
+    "zh": "新项目 {itemCode} 的单价必须大于 0。请填写单价后保存；如变更正在审批，请退回给编制人修改。",
+    "ja": "新規項目 {itemCode} には 0 より大きい単価が必要です。単価を入力して保存してください。承認待ちの場合は作成者に差し戻してください。"
+  },
+  {
+    "key": "variationOrders.error.VO_BOQ_PRICE_MISSING",
+    "category": "variationOrders",
+    "vi": "Mã {itemCode} chưa có đơn giá BOQ. Nhập đơn giá lớn hơn 0; nếu phát sinh đang chờ duyệt, trả lại để người lập sửa.",
+    "en": "Item {itemCode} has no BOQ price. Enter a price above 0; if the variation is waiting for approval, return it to the preparer.",
+    "zh": "项目 {itemCode} 没有 BOQ 单价。请填写大于 0 的单价；如变更正在审批，请退回给编制人修改。",
+    "ja": "項目 {itemCode} には BOQ 単価がありません。0 より大きい単価を入力してください。承認待ちの場合は作成者に差し戻してください。"
+  },
+  {
+    "key": "variationOrders.error.VO_NEGATIVE_PRICE",
+    "category": "variationOrders",
+    "vi": "Đơn giá của mã {itemCode} không được âm.",
+    "en": "The unit price for item {itemCode} cannot be negative.",
+    "zh": "项目 {itemCode} 的单价不能为负数。",
+    "ja": "項目 {itemCode} の単価に負の値は指定できません。"
+  },
+  {
+    "key": "variationOrders.error.VO_BOQ_PRICE_LOCKED",
+    "category": "variationOrders",
+    "vi": "Mã {itemCode} phải giữ đơn giá BOQ vì phát sinh không thay đổi giá với chủ đầu tư. Lưu lại theo đơn giá BOQ; nếu phát sinh đang chờ duyệt, trả lại để người lập sửa.",
+    "en": "Item {itemCode} must keep the BOQ price because this variation does not change the client price. Save it at the BOQ price; if the variation is waiting for approval, return it to the preparer.",
+    "zh": "项目 {itemCode} 必须采用 BOQ 单价，因为此变更不改变与业主的价格。请按 BOQ 单价保存；如变更正在审批，请退回给编制人修改。",
+    "ja": "発注者との価格を変更しないため、項目 {itemCode} は BOQ 単価のままにする必要があります。BOQ 単価で保存してください。承認待ちの場合は作成者に差し戻してください。"
   }
 ]

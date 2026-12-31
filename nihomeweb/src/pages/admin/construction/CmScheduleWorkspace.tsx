@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { isAxiosError } from "axios";
 import { RefreshCw } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from "recharts";
 import {
@@ -24,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { LocalizedDateInput } from "@/components/ui/localized-inputs";
+import { FieldScope } from "@/components/ui/field-scope";
 import { MoneyInput } from "@/components/ui/money-input";
 import { PageLoading, PageError } from "@/components/PageState";
 import {
@@ -45,7 +47,55 @@ import { ConstructionStatusBadge } from "./constructionUi";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 
+import { NO_VO, OrderPicker, OrderSummary, ApprovalPreview } from "./CmBaselineApproval";
+
 const NO_EXTENSION = "none";
+function VersionChanges({ row, data }: { row: CmBaseline; data: Workspace }) {
+  const { t } = useI18n();
+  const order = data.variationOrders.find((x) => x.id === row.variationOrderId);
+  const scope = row.scopeChange;
+  if (
+    !order &&
+    !scope?.addedTasks.length &&
+    !scope?.removedTasks.length &&
+    !scope?.weightChanges.length
+  )
+    return null;
+  const weight = (value: number) => formatNumber(value, null, { maximumFractionDigits: 4 });
+  return (
+    <div className="space-y-2 text-sm [overflow-wrap:anywhere]">
+      {order && <OrderSummary order={order} scheduleVersion={row.version} />}
+      {scope &&
+        (["addedTasks", "removedTasks"] as const).map(
+          (key) =>
+            scope[key].length > 0 && (
+              <div key={key}>
+                <p className="font-medium">{t(`cmSchedule.${key}`)}</p>
+                <ul>
+                  {scope[key].map((task) => (
+                    <li key={task.taskId}>
+                      {task.wbs} {task.name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ),
+        )}
+      {scope && scope.weightChanges.length > 0 && (
+        <div>
+          <p className="font-medium">{t("cmSchedule.weightChanges")}</p>
+          <ul className="tabular-nums">
+            {scope.weightChanges.map((task) => (
+              <li key={task.taskId}>
+                {task.name} · {weight(task.from)}% → {weight(task.to)}%
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const CM_STATUS_TONE = {
   Draft: "muted",
@@ -57,11 +107,16 @@ const CM_STATUS_TONE = {
 
 export function CmScheduleWorkspace({
   projectId,
-  standalone = false,
+  mode,
+  scheduleVersion,
+  onChanged,
 }: {
   projectId: number;
-  standalone?: boolean;
+  mode: "plan" | "control";
+  scheduleVersion: number;
+  onChanged: () => void;
 }) {
+  const planning = mode === "plan";
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const { has } = usePermissions();
@@ -82,6 +137,8 @@ export function CmScheduleWorkspace({
   const [reason, setReason] = useState("");
   const [siteManager, setSiteManager] = useState("");
   const [extensionId, setExtensionId] = useState(NO_EXTENSION);
+  const [voId, setVoId] = useState(NO_VO);
+  const draftOrder = data?.variationOrders.find((x) => String(x.id) === voId);
   const [decision, setDecision] = useState<CmBaseline | null>(null);
   const [note, setNote] = useState("");
   const [recovery, setRecovery] = useState<CmSnapshot | null>(null);
@@ -95,6 +152,13 @@ export function CmScheduleWorkspace({
   const [due, setDue] = useState("");
   const [actual, setActual] = useState<CmActualInput | null>(null);
   const [progress, setProgress] = useState(0);
+  const actualStart = actual?.actualStart ?? "";
+  const actualEnd = progress === 100 ? (actual?.actualEnd ?? "") : "";
+  const invalidDates =
+    data &&
+    (actualStart > data.asOfDate ||
+      actualEnd > data.asOfDate ||
+      (actualEnd !== "" && actualEnd < actualStart));
   const [weightBasisNote, setWeightBasisNote] = useState("");
   const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
   const [holidayDate, setHolidayDate] = useState("");
@@ -109,7 +173,9 @@ export function CmScheduleWorkspace({
         if (active) setData(data);
       })
       .catch((cause) => {
-        if (active) setError(uiError(cause));
+        if (!active) return;
+        setData(null);
+        setError(uiError(cause));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -117,7 +183,7 @@ export function CmScheduleWorkspace({
     return () => {
       active = false;
     };
-  }, [projectId, revision, uiError]);
+  }, [projectId, revision, scheduleVersion, uiError]);
   const refresh = useCallback(() => setRevision((x) => x + 1), []);
   async function act(work: () => Promise<unknown>, done?: () => void) {
     if (busy) return;
@@ -126,17 +192,41 @@ export function CmScheduleWorkspace({
     try {
       await work();
       done?.();
-      refresh();
+      onChanged();
     } catch (cause) {
-      setError(uiError(cause));
+      const failure = isAxiosError<{
+        code: string;
+        values?: { addedTasks: string[]; removedTasks: string[] };
+      }>(cause)
+        ? cause.response?.data
+        : undefined;
+      if (
+        failure?.code === "CM_SCHEDULE_variationOrderRequired" ||
+        failure?.code === "CM_SCHEDULE_variationOrderInvalid"
+      ) {
+        const details = (["addedTasks", "removedTasks"] as const).map((key) => {
+          const tasks = failure.values?.[key];
+          return tasks?.length ? [t(`cmSchedule.${key}`), tasks.join(", ")].join(" · ") : null;
+        });
+        setError(
+          [uiError(cause), !createOpen && t("cmSchedule.replaceDraft"), ...details]
+            .filter(Boolean)
+            .join("\n"),
+        );
+      } else {
+        setError(uiError(cause));
+      }
     } finally {
       setBusy(false);
     }
   }
+  const published = data?.baselines.find((x) => x.status === "Published");
   const selected =
     data?.baselines.find((x) => String(x.id) === baselineId) ??
-    data?.baselines.find((x) => x.status === "Draft" || x.status === "PendingApproval") ??
-    data?.baselines.find((x) => x.status === "Published") ??
+    (planning
+      ? data?.baselines.find((x) => x.status === "Draft" || x.status === "PendingApproval")
+      : undefined) ??
+    published ??
     data?.baselines[0];
   const approverName = data?.members.find(
     (member) => member.userId === selected?.approverUserId,
@@ -152,7 +242,7 @@ export function CmScheduleWorkspace({
     [data, selected],
   );
   useEffect(() => {
-    if (!selected || !anchor) {
+    if (planning || !selected || !anchor) {
       setReport(null);
       return;
     }
@@ -174,7 +264,7 @@ export function CmScheduleWorkspace({
     return () => {
       active = false;
     };
-  }, [projectId, selected, period, anchor, revision, uiError]);
+  }, [planning, projectId, selected, period, anchor, revision, uiError]);
   const chart = useMemo(
     () =>
       report?.points.map((x) => ({
@@ -217,7 +307,7 @@ export function CmScheduleWorkspace({
           <li key={task.id}>
             <Link
               className="text-sm text-foreground underline decoration-border underline-offset-4 hover:decoration-current"
-              to={`/admin/construction/cm/schedule?tab=tasks&projectId=${projectId}&taskId=${task.id}`}
+              to={`/admin/construction/cm/schedule?tab=plan&projectId=${projectId}&taskId=${task.id}`}
             >
               {task.taskCode} · {task.name}
             </Link>
@@ -232,7 +322,7 @@ export function CmScheduleWorkspace({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="min-w-0 flex-1 text-base font-semibold">
           {t(
-            standalone
+            planning
               ? selected
                 ? "cmSchedule.planSection"
                 : "cmSchedule.setupTitle"
@@ -257,7 +347,20 @@ export function CmScheduleWorkspace({
       )}
       {data && (
         <>
-          {!selected && (
+          {!planning && !published && (
+            <p
+              role="status"
+              className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+            >
+              {t("cmSchedule.noPublished")}
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/admin/construction/cm/schedule?tab=plan&projectId=${projectId}`}>
+                  {t("cmAreas.tab.plan")}
+                </Link>
+              </Button>
+            </p>
+          )}
+          {planning && !selected && (
             <div
               className="space-y-5 rounded-xl border border-border/80 border-t-[3px] border-t-danger/50 bg-card p-5 sm:p-6 erp-surface"
               data-testid="cm-schedule-setup"
@@ -321,9 +424,7 @@ export function CmScheduleWorkspace({
                       data.unlinked.length === 0 &&
                       !data.proposed.length && (
                         <Button asChild size="sm" variant="outline">
-                          <Link to="/admin/construction/cm/schedule?tab=tasks">
-                            {t("cmSchedule.openTasks")}
-                          </Link>
+                          <a href="#construction-tasks">{t("cmSchedule.openTasks")}</a>
                         </Button>
                       )}
                   </div>
@@ -354,7 +455,7 @@ export function CmScheduleWorkspace({
               </ol>
             </div>
           )}
-          {selected && unlinkedTasks && (
+          {planning && selected && unlinkedTasks && (
             <div className="space-y-3 rounded-xl border bg-card p-5 sm:p-6">{unlinkedTasks}</div>
           )}
           {selected && (
@@ -377,6 +478,7 @@ export function CmScheduleWorkspace({
               )}
             </div>
           )}
+          {selected && <VersionChanges row={selected} data={data} />}
           <div className="flex flex-wrap gap-3 items-end">
             {data.baselines.length > 0 && (
               <div className="w-full space-y-1.5 sm:w-80">
@@ -399,12 +501,13 @@ export function CmScheduleWorkspace({
                 </Select>
               </div>
             )}
-            {selected && !data.hasSignedContract && (
+            {planning && selected && !data.hasSignedContract && (
               <p className="w-full text-sm text-muted-foreground">
                 {t("cmSchedule.error.signedContractRequired")}
               </p>
             )}
-            {manage &&
+            {planning &&
+              manage &&
               data.hasSignedContract &&
               (selected || planReady) &&
               !data.baselines.some(
@@ -422,6 +525,7 @@ export function CmScheduleWorkspace({
                     setReason("");
                     setSiteManager("");
                     setExtensionId(NO_EXTENSION);
+                    setVoId(NO_VO);
                     setWeightBasisNote("");
                     setWorkingDays([1, 2, 3, 4, 5, 6]);
                     setNonWorkingDates([]);
@@ -433,31 +537,39 @@ export function CmScheduleWorkspace({
                   {t("cmSchedule.create")}
                 </Button>
               )}
-            {selected?.status === "Draft" && manage && selected.approverUserId !== userId && (
-              <>
+            {planning &&
+              selected?.status === "Draft" &&
+              manage &&
+              selected.approverUserId !== userId && (
+                <>
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void act(async () => {
+                        const { data } = await cmScheduleApi.previewSubmit(projectId, selected);
+                        setSubmission({ row: selected, preview: data });
+                      })
+                    }
+                  >
+                    {t("cmSchedule.submit")}
+                  </Button>
+                </>
+              )}
+            {planning &&
+              selected &&
+              ["Draft", "PendingApproval"].includes(selected.status) &&
+              manage && (
                 <Button
+                  variant="outline"
                   disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      const { data } = await cmScheduleApi.previewSubmit(projectId, selected);
-                      setSubmission({ row: selected, preview: data });
-                    })
-                  }
+                  onClick={() => void act(() => cmScheduleApi.cancel(projectId, selected))}
                 >
-                  {t("cmSchedule.submit")}
+                  {t("cmSchedule.discard")}
                 </Button>
-              </>
-            )}
-            {selected && ["Draft", "PendingApproval"].includes(selected.status) && manage && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => void act(() => cmScheduleApi.cancel(projectId, selected))}
-              >
-                {t("cmSchedule.discard")}
-              </Button>
-            )}
-            {selected?.status === "PendingApproval" &&
+              )}
+            {planning &&
+              has(ADMIN_PERMS.constructionCmPreparation) &&
+              selected?.status === "PendingApproval" &&
               (selected.approverUserId === userId || onBehalfOf("CmSchedule", selected.id)) &&
               selected.createdByUserId !== userId && (
                 <>
@@ -473,18 +585,17 @@ export function CmScheduleWorkspace({
                   </Button>
                 </>
               )}
-            {selected?.status === "Published" &&
-              selected.id === data.baselines.find((x) => x.status === "Published")?.id && (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void act(() => cmScheduleApi.capture(projectId))}
-                >
-                  {t("cmSchedule.capture")}
-                </Button>
-              )}
+            {!planning && selected && selected.id === published?.id && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void act(() => cmScheduleApi.capture(projectId))}
+              >
+                {t("cmSchedule.capture")}
+              </Button>
+            )}
           </div>
-          {selected && (
+          {planning && selected && (
             <>
               <DelegatedDecisionHistory
                 source="CmSchedule"
@@ -541,6 +652,10 @@ export function CmScheduleWorkspace({
                     </div>
                   ))}
               {selected.reviewNote && <p>{selected.reviewNote}</p>}
+            </>
+          )}
+          {!planning && selected && (
+            <>
               <div className="space-y-2">
                 <h3 className="font-semibold flex items-center gap-2">
                   {t("scheduleUx.curveTitle")}
@@ -699,10 +814,14 @@ export function CmScheduleWorkspace({
                   {t("cmSchedule.reportIncomplete")}
                 </p>
               )}
+            </>
+          )}
+          {selected && (
+            <>
               <div className="space-y-2 pt-3">
                 <h3 className="font-semibold flex items-center gap-2">
                   {t("scheduleUx.taskProgress")}
-                  <InfoTip>{t("scheduleUx.actualGuidance")}</InfoTip>
+                  {!planning && <InfoTip>{t("scheduleUx.actualGuidance")}</InfoTip>}
                 </h3>
               </div>
               <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
@@ -765,14 +884,14 @@ export function CmScheduleWorkspace({
                                 })}
                               </p>
                             )}
-                          {x.isLeaf &&
-                            selected.id ===
-                              data.baselines.find((b) => b.status === "Published")?.id &&
+                          {!planning &&
+                            x.isLeaf &&
+                            selected.id === published?.id &&
                             selected.siteManagerUserId === userId && (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                disabled={busy}
+                                disabled={busy || loading}
                                 onClick={() => {
                                   const input = data.actualInputs.find(
                                     (input) => input.taskId === x.taskId,
@@ -817,6 +936,10 @@ export function CmScheduleWorkspace({
                   </tbody>
                 </table>
               </div>
+            </>
+          )}
+          {!planning && selected && (
+            <>
               <h3 className="font-semibold">{t("scheduleUx.history")}</h3>
               {snapshots.length === 0 && (
                 <p className="text-sm text-muted-foreground">{t("scheduleUx.noSnapshots")}</p>
@@ -884,58 +1007,22 @@ export function CmScheduleWorkspace({
           </details>
         </>
       )}
-      <Dialog
-        open={submission !== null}
-        onOpenChange={(open) => !open && !busy && setSubmission(null)}
-      >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{t("cmSchedule.submit")}</DialogTitle>
-            <DialogDescription>{t("cmSchedule.emailPreviewHint")}</DialogDescription>
-          </DialogHeader>
-          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pr-1 [overflow-wrap:anywhere]">
-            {submission?.preview.emails.map((email) => (
-              <div key={email.toEmail} className="space-y-2">
-                <p>{email.toEmail}</p>
-                <p className="font-medium">{email.subject}</p>
-                <iframe
-                  className="h-[32rem] w-full border"
-                  sandbox=""
-                  title={t("cmSchedule.emailTemplate")}
-                  srcDoc={email.body}
-                />
-              </div>
-            ))}
-            {submission?.preview.emailEnabled === false && (
-              <p role="status">{t("approvalEmail.disabledNotice")}</p>
-            )}
-          </div>
-          <DialogFooter className="flex-col sm:flex-col sm:items-end [overflow-wrap:anywhere]">
-            {error && (
-              <p role="alert" className="w-full text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <Button
-              disabled={busy}
-              onClick={() =>
-                submission &&
-                void act(
-                  () =>
-                    cmScheduleApi.submit(
-                      projectId,
-                      submission.row,
-                      submission.preview.previewToken,
-                    ),
-                  () => setSubmission(null),
-                )
-              }
-            >
-              {t("cmSchedule.submit")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {submission && (
+        <ApprovalPreview
+          preview={submission.preview}
+          title={t("cmSchedule.submit")}
+          busy={busy}
+          error={error}
+          close={() => setSubmission(null)}
+          submit={() =>
+            void act(
+              () =>
+                cmScheduleApi.submit(projectId, submission.row, submission.preview.previewToken),
+              () => setSubmission(null),
+            )
+          }
+        />
+      )}
       <Dialog open={actual !== null} onOpenChange={(open) => !open && setActual(null)}>
         <DialogContent>
           <DialogHeader>
@@ -950,14 +1037,43 @@ export function CmScheduleWorkspace({
             value={progress}
             onChange={setProgress}
           />
-          {error && (
+          {actual && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FieldScope>
+                <Label>{t("constructionTasks.field.actualStart")}</Label>
+                <LocalizedDateInput
+                  max={data?.asOfDate}
+                  value={actualStart}
+                  onChange={(e) => setActual({ ...actual, actualStart: e.target.value })}
+                />
+              </FieldScope>
+              {progress === 100 && (
+                <FieldScope>
+                  <Label>{t("constructionTasks.field.actualEnd")}</Label>
+                  <LocalizedDateInput
+                    min={actualStart || undefined}
+                    max={data?.asOfDate}
+                    value={actualEnd}
+                    onChange={(e) => setActual({ ...actual, actualEnd: e.target.value })}
+                  />
+                </FieldScope>
+              )}
+            </div>
+          )}
+          {(invalidDates || error) && (
             <p role="alert" className="text-destructive">
-              {error}
+              {invalidDates ? t("cmSchedule.error.actualDateInvalid") : error}
             </p>
           )}
           <DialogFooter>
             <Button
-              disabled={busy || !Number.isInteger(progress) || progress < 0 || progress > 100}
+              disabled={
+                busy ||
+                invalidDates ||
+                !Number.isInteger(progress) ||
+                progress < 0 ||
+                progress > 100
+              }
               onClick={() =>
                 actual &&
                 void act(
@@ -1027,6 +1143,15 @@ export function CmScheduleWorkspace({
                 ))}
               </SelectContent>
             </Select>
+            {data?.inConstruction && (
+              <OrderPicker
+                id="cm-vo"
+                orders={data.variationOrders}
+                value={voId}
+                onChange={setVoId}
+                hint={t("cmSchedule.voHint")}
+              />
+            )}
             <Label htmlFor="cm-weight-basis">
               {t("cmSchedule.weightBasisNote")} <span aria-hidden>*</span>
             </Label>
@@ -1173,7 +1298,10 @@ export function CmScheduleWorkspace({
           </div>
           <DialogFooter className="flex-col sm:flex-col sm:items-end [overflow-wrap:anywhere]">
             {error && (
-              <p role="alert" className="w-full text-sm text-destructive">
+              <p
+                role="alert"
+                className="max-h-32 w-full overflow-y-auto whitespace-pre-line text-destructive"
+              >
                 {error}
               </p>
             )}
@@ -1191,6 +1319,7 @@ export function CmScheduleWorkspace({
                       changeReason: reason,
                       weightBasisNote,
                       siteManagerUserId: Number(siteManager),
+                      variationOrderId: data?.inConstruction ? draftOrder?.id : undefined,
                       scheduleExtensionRequestId:
                         extensionId === NO_EXTENSION ? undefined : Number(extensionId),
                       workingDaysOfWeek: workingDays,
@@ -1210,8 +1339,9 @@ export function CmScheduleWorkspace({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("cmSchedule.review")}</DialogTitle>
-            <DialogDescription>{t("cmSchedule.independent")}</DialogDescription>
+            <DialogDescription>{t("cmSchedule.reviewGuide")}</DialogDescription>
           </DialogHeader>
+          {decision && data && <VersionChanges row={decision} data={data} />}
           <Label htmlFor="cm-review-note">{t("cmSchedule.reason")}</Label>
           <Textarea
             id="cm-review-note"

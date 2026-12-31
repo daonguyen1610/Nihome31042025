@@ -497,7 +497,7 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         delegation.RevokedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         var service = new ApprovalDelegationService(_db, null!, _permissions.Object, null!, null!,
-            NullLogger<ApprovalDelegationService>.Instance, _sut, null!);
+            NullLogger<ApprovalDelegationService>.Instance, _sut, null!, _access.Object);
         _grants.Add((Stranger, ProjectComplaintService.ViewPermission));
 
         Assert.Empty(await service.UsesAsync(Stranger, PendingApprovalSources.Complaint, assigned.Id));
@@ -571,6 +571,22 @@ public sealed class ProjectComplaintServiceTests : IDisposable
             _sut.RecordResolutionAsync(assigned.Id, Resolution(assigned), Author, default));
 
         Assert.Equal("COMPLAINT_DELEGATE_IS_AUTHOR", error.Code);
+    }
+
+    [Fact]
+    public async Task ATicketFiledAfterItWasReceived_KeepsItsLateDays_WhenTheTimeZoneChanges()
+    {
+        var today = await DisplaySettings.TodayAsync(_db, default);
+        Assert.Equal(0, (await _sut.CreateAsync(Draft(receivedOn: today), Author, default)).LateEntryDays);
+        var late = await _sut.CreateAsync(Draft(receivedOn: today.AddDays(-3)), Author, default);
+        Assert.Equal(3, late.LateEntryDays);
+
+        var settings = await _db.SiteSettings.SingleOrDefaultAsync();
+        if (settings is null) _db.SiteSettings.Add(settings = new SiteSettings());
+        settings.DisplayTimeZoneId = "Pacific/Kiritimati";
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(3, (await _sut.GetAsync(Author, late.Id, default))!.LateEntryDays);
     }
 
     [Fact]

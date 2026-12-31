@@ -7,10 +7,12 @@ public class ContractSourceLeadResponse
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public DateTime ConvertedAt { get; set; }
+    public bool Archived { get; set; }
 }
 
 public class ContractResponse
 {
+    public bool HasOutstandingHseFines { get; set; }
     public int? SourceContractId { get; set; }
     public string? ContinuationKind { get; set; }
     public string? ContinuationReason { get; set; }
@@ -21,6 +23,7 @@ public class ContractResponse
 
     public int CustomerId { get; set; }
     public string? CustomerName { get; set; }
+    public bool CustomerArchived { get; set; }
 
     public ContractDirection Direction { get; set; }
     public ContractType Type { get; set; }
@@ -52,6 +55,7 @@ public class ContractResponse
     /// </summary>
     public int? SourceTenderId { get; set; }
     public string? SourceTenderCode { get; set; }
+    public bool SourceTenderArchived { get; set; }
     public string? SourceTenderName { get; set; }
 
     public int? QuoteId { get; set; }
@@ -103,6 +107,10 @@ public class ContractResponse
     public DateTime? NextPaymentDueDate { get; set; }
     public decimal? NextPaymentAmount { get; set; }
     public decimal? OutstandingScheduledAmount { get; set; }
+    /// <summary>Still to collect or pay by contract (007 FR-067); lists only.</summary>
+    public decimal? ContractRemaining { get; set; }
+    /// <summary>The part of the sale remainder no instalment asks for yet; lists only.</summary>
+    public decimal? NotScheduledAmount { get; set; }
     public int OverduePaymentMilestoneCount { get; set; }
     /// <summary>Overdue milestones for which no payment request was made yet.</summary>
     public int OverdueUnrequestedCount { get; set; }

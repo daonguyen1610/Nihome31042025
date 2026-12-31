@@ -22,15 +22,11 @@ import type {
   UpsertInvestmentRateLineRequest,
   MaterialRateImportResponse,
 } from "./types/quotes";
-import type {
-  DeletionImpactResponse,
-  ConfirmDeletionRequest,
-  HardDeleteOperationResult,
-} from "./types/operationalProjects";
 
 export const quotesApi = {
   listQuotes: (params: QuoteListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived != null) q.append("archived", String(params.archived));
     if (params.status) q.append("status", params.status);
     if (params.opportunityId != null) q.append("opportunityId", String(params.opportunityId));
     if (params.customerId != null) q.append("customerId", String(params.customerId));
@@ -100,10 +96,6 @@ export const quotesApi = {
   },
   deleteQuoteDocument: (id: number, documentId: number) =>
     api.delete(`/quotes/${id}/documents/${documentId}`),
-  getQuoteDeletionImpact: (id: number) =>
-    api.get<DeletionImpactResponse>(`/quotes/${id}/deletion-impact`),
-  deleteQuote: (id: number, body: ConfirmDeletionRequest) =>
-    api.delete<HardDeleteOperationResult>(`/quotes/${id}`, { data: body }),
   listMaterialRateCatalogs: (
     search?: string,
     includeInactive = false,

@@ -6,6 +6,7 @@ import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isAxiosError } from "axios";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   BriefcaseBusiness,
@@ -31,7 +32,13 @@ import { ListPagination } from "@/components/admin/ListPagination";
 import { ActivityTimeline } from "@/components/admin/ActivityTimeline";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+} from "@/components/admin/RecordArchive";
+import { customerArchiveApi } from "@/services/admin/recordArchiveApi";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
@@ -75,7 +82,6 @@ import {
   type CustomerContactResponse,
   type CustomerDocumentResponse,
   type CustomerDuplicateDetail,
-  type DeletionImpactResponse,
   type CustomerListParams,
   type CustomerRelationshipStatus,
   type CustomerResponse,
@@ -183,6 +189,12 @@ const formatFileSize = (bytes: number) => {
   return `${groupNumber((bytes / (1024 * 1024)).toFixed(1))} MB`;
 };
 
+const duplicateFromError = (err: unknown) => {
+  if (!isAxiosError<CustomerDuplicateDetail>(err) || err.response?.status !== 409) return null;
+  const match = err.response.data;
+  return match?.field === "Phone" || match?.field === "TaxId" ? match : null;
+};
+
 const AdminCustomers = () => {
   const uiError = useUiError();
   // The per-file limit from Settings, so the picker refuses what the server would.
@@ -193,6 +205,10 @@ const AdminCustomers = () => {
   const { has } = usePermissions();
   const canSeeAll = has(ADMIN_PERMS.customersViewAll);
   const canManage = has(ADMIN_PERMS.customersManage);
+  const canArchive = has(ADMIN_PERMS.customersArchive);
+  const canRestore = has(ADMIN_PERMS.customersRestore);
+  const canPurge = has(ADMIN_PERMS.customersPurge);
+  const [archived, setArchived] = useState(false);
   const ownerOptions = useResponsibleOptions(canSeeAll);
   const canViewOpportunities = has(ADMIN_PERMS.opportunities);
   const canViewQuotes = has(ADMIN_PERMS.quotes);
@@ -225,10 +241,15 @@ const AdminCustomers = () => {
   const [saving, setSaving] = useState(false);
   const [createForm, setCreateForm] = useState<CreateCustomerRequest>(emptyCreate);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [duplicate, setDuplicate] = useState<CustomerDuplicateDetail | null>(null);
+  const [duplicate, setDuplicate] = useState<{
+    match: CustomerDuplicateDetail;
+    retry: (reason: string) => Promise<void>;
+    deletingContact?: boolean;
+  } | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
 
   const [detail, setDetail] = useState<CustomerResponse | null>(null);
+  const canEditDetail = canManage && !detail?.archivedAt;
   const [detailLoading, setDetailLoading] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState<UpdateCustomerRequest | null>(null);
@@ -269,11 +290,6 @@ const AdminCustomers = () => {
   const [relatedErrors, setRelatedErrors] = useState<
     Partial<Record<"projects" | "opportunities" | "quotes" | "contracts", string>>
   >({});
-  const [deletingCustomer, setDeletingCustomer] = useState<CustomerResponse | null>(null);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     const h = window.setTimeout(() => {
@@ -298,7 +314,7 @@ const AdminCustomers = () => {
     setLoading(true);
     setError(null);
     try {
-      const { data } = await adminApi.listCustomers({ ...listFilters, page, pageSize });
+      const { data } = await adminApi.listCustomers({ ...listFilters, archived, page, pageSize });
       setRows(data.items);
       setTotal(data.total);
       setTabCounts(data.statusCounts ?? {});
@@ -307,7 +323,7 @@ const AdminCustomers = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, listFilters, uiError]);
+  }, [archived, page, listFilters, uiError]);
 
   useEffect(() => {
     void fetchList();
@@ -446,7 +462,7 @@ const AdminCustomers = () => {
         fetchRelatedRecords(id),
       ]);
       setDetail(data);
-      if (options.startEditing && canManage) {
+      if (options.startEditing && canManage && !data.archivedAt) {
         setEditForm({
           rowVersion: data.rowVersion,
           type: data.type,
@@ -508,9 +524,27 @@ const AdminCustomers = () => {
     setDocumentLabel("");
   };
 
-  const handleSaveCreate = async (opts?: { overrideReason?: string }) => {
+  const duplicateMessage = (match: CustomerDuplicateDetail) =>
+    t(
+      match.existingCustomerArchived
+        ? match.existingCustomerPurgeBlocking
+          ? match.existingCustomerId == null
+            ? "customers.duplicate.bodyPurgingHidden"
+            : "customers.duplicate.bodyPurging"
+          : match.existingCustomerId == null
+            ? "customers.duplicate.bodyArchivedHidden"
+            : "customers.duplicate.bodyArchived"
+        : "customers.duplicate.body",
+      {
+        name: match.existingCustomerName ?? "",
+        id: match.existingCustomerId ?? "",
+        field: t(match.field === "TaxId" ? "customers.field.taxId" : "customers.contact.phone"),
+        value: match.value,
+      },
+    );
+
+  const handleSaveCreate = async (duplicateOverrideReason?: string) => {
     setCreateError(null);
-    setDuplicate(null);
 
     const type = createForm.type;
     if (!createForm.name.trim() || !createForm.sourceCode) {
@@ -559,21 +593,16 @@ const AdminCustomers = () => {
           // The server marks the legal representative from representativeName.
           isLegalRepresentative: false,
         },
-        duplicateOverrideReason: opts?.overrideReason,
+        duplicateOverrideReason,
       });
       toast({ title: t("customers.created") });
       setCreating(false);
       setCreateForm(emptyCreate);
-      setOverrideReason("");
       await fetchList();
     } catch (err) {
-      const anyErr = err as { response?: { status?: number; data?: CustomerDuplicateDetail } };
-      if (
-        anyErr.response?.status === 409 &&
-        anyErr.response.data &&
-        "field" in anyErr.response.data
-      ) {
-        setDuplicate(anyErr.response.data);
+      const match = duplicateFromError(err);
+      if (match) {
+        setDuplicate({ match, retry: handleSaveCreate });
       } else {
         setCreateError(uiError(err));
       }
@@ -582,7 +611,7 @@ const AdminCustomers = () => {
     }
   };
 
-  const handleSaveEdit = async () => {
+  const handleSaveEdit = async (duplicateOverrideReason?: string) => {
     if (!detail || !editForm) return;
     if (birthYearInvalid(editForm)) {
       toast({ title: t("customers.validation.representativeBirthYear"), variant: "destructive" });
@@ -597,6 +626,7 @@ const AdminCustomers = () => {
         representativeName: editForm.representativeName?.trim() || undefined,
         ...companyOptional(editForm),
         note: editForm.note?.trim() || undefined,
+        duplicateOverrideReason,
       });
       setDetail(data);
       setEditing(false);
@@ -607,6 +637,11 @@ const AdminCustomers = () => {
       // updated row, so nothing needs re-reading.
       setRows((prev) => prev.map((row) => (row.id === data.id ? data : row)));
     } catch (err) {
+      const match = duplicateFromError(err);
+      if (match?.existingCustomerArchived) {
+        setDuplicate({ match, retry: handleSaveEdit });
+        return;
+      }
       toast({
         title: t("common.error"),
         description: uiError(err),
@@ -618,50 +653,25 @@ const AdminCustomers = () => {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    const customer = detail?.id === id ? detail : rows.find((row) => row.id === id);
-    if (!customer) return;
-    setDeletingCustomer(customer);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    setDeleteImpactLoading(true);
-    try {
-      const response = await adminApi.getCustomerDeletionImpact(id);
-      setDeleteImpact(response.data);
-    } catch (err) {
-      setDeleteError(uiError(err));
-    } finally {
-      setDeleteImpactLoading(false);
-    }
-  };
-
-  const confirmDelete = async (confirmation: string) => {
-    if (!deletingCustomer || !deleteImpact) return null;
-    setDeleteBusy(true);
-    setDeleteError(null);
-    try {
-      const response = await adminApi.deleteCustomer(deletingCustomer.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-        rowVersion: deletingCustomer.rowVersion,
-      });
-      return response.status === 204 ? null : response.data;
-    } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
-    } finally {
-      setDeleteBusy(false);
-    }
-  };
-
-  const completeDelete = async () => {
-    const deletedId = deletingCustomer?.id;
-    setDeletingCustomer(null);
-    setDeleteImpact(null);
-    toast({ title: t("customers.deleted") });
-    if (detail?.id === deletedId) closeDetail();
-    await fetchList();
-  };
+  const archiveActions = (customer: CustomerResponse) => (
+    <RecordArchiveActions
+      record={customer}
+      name={customer.name}
+      api={customerArchiveApi}
+      canArchive={canArchive}
+      canRestore={canRestore}
+      canPurge={canPurge}
+      restoreWithoutDeadline
+      showArchivedInfo={false}
+      onChanged={(change) => {
+        if (detail?.id === customer.id) {
+          if (change === "purged") closeDetail();
+          else void openDetail(customer.id);
+        }
+        void fetchList();
+      }}
+    />
+  );
 
   const contactIssueMessage = (issue: Exclude<ContactIssue, null>) =>
     issue === "missing"
@@ -670,7 +680,7 @@ const AdminCustomers = () => {
         ? t("validation.phone.invalid")
         : t("validation.email.invalid");
 
-  const handleSaveContact = async () => {
+  const handleSaveContact = async (duplicateOverrideReason?: string) => {
     if (!detail || !contactForm) return;
     if (!contactForm.fullName.trim()) {
       toast({ title: t("customers.validation.primaryContact"), variant: "destructive" });
@@ -691,12 +701,18 @@ const AdminCustomers = () => {
         email: contactForm.email?.trim() || undefined,
         isPrimary: contactForm.isPrimary,
         isLegalRepresentative: contactForm.isLegalRepresentative,
+        duplicateOverrideReason,
       });
       const { data } = await adminApi.getCustomer(detail.id);
       setDetail(data);
       setContactForm(null);
       toast({ title: t("customers.updated") });
     } catch (err) {
+      const match = duplicateFromError(err);
+      if (match) {
+        setDuplicate({ match, retry: handleSaveContact });
+        return;
+      }
       toast({
         title: t("common.error"),
         description: uiError(err),
@@ -707,7 +723,10 @@ const AdminCustomers = () => {
     }
   };
 
-  const handleDeleteContact = async (contact: CustomerContactResponse) => {
+  const handleDeleteContact = async (
+    contact: CustomerContactResponse,
+    duplicateOverrideReason?: string,
+  ) => {
     if (!detail) return;
     if (detail.contacts.length <= 1) {
       toast({ title: t("customers.contact.lastOneCannotDelete"), variant: "destructive" });
@@ -720,16 +739,28 @@ const AdminCustomers = () => {
       });
       return;
     }
+    setSavingContact(true);
     try {
-      await adminApi.deleteCustomerContact(detail.id, contact.id);
+      await adminApi.deleteCustomerContact(detail.id, contact.id, duplicateOverrideReason);
       const { data } = await adminApi.getCustomer(detail.id);
       setDetail(data);
     } catch (err) {
+      const match = duplicateFromError(err);
+      if (match) {
+        setDuplicate({
+          match,
+          retry: (reason) => handleDeleteContact(contact, reason),
+          deletingContact: true,
+        });
+        return;
+      }
       toast({
         title: t("common.error"),
         description: uiError(err),
         variant: "destructive",
       });
+    } finally {
+      setSavingContact(false);
     }
   };
 
@@ -887,11 +918,13 @@ const AdminCustomers = () => {
               <Button variant="outline" onClick={() => void fetchList()}>
                 <RefreshCw className="mr-1.5 h-4 w-4" /> {t("common.refresh")}
               </Button>
-              <AdminExportButton
-                onClick={() => void exportCustomers()}
-                disabled={total === 0 || exporting}
-                label={exporting ? t("common.exporting") : undefined}
-              />
+              {!archived && (
+                <AdminExportButton
+                  onClick={() => void exportCustomers()}
+                  disabled={total === 0 || exporting}
+                  label={exporting ? t("common.exporting") : undefined}
+                />
+              )}
               {canManage && (
                 <Button onClick={() => setCreating(true)}>
                   <Plus className="mr-1.5 h-4 w-4" /> {t("customers.new")}
@@ -901,6 +934,14 @@ const AdminCustomers = () => {
           }
         />
 
+        <RecordArchiveViews
+          archived={archived}
+          onChange={(value) => {
+            setArchived(value);
+            setTabCounts(null);
+            setPage(1);
+          }}
+        />
         <ListPanel
           views={
             <ListTabs
@@ -1059,8 +1100,8 @@ const AdminCustomers = () => {
               <div className="rounded-full bg-muted p-3">
                 <Search className="h-5 w-5" aria-hidden />
               </div>
-              <p>{t("customers.empty")}</p>
-              {canManage && (
+              <p>{t(archived ? "recordArchive.empty" : "customers.empty")}</p>
+              {canManage && !archived && (
                 <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
                   <Plus className="mr-1.5 h-4 w-4" /> {t("customers.new")}
                 </Button>
@@ -1077,15 +1118,23 @@ const AdminCustomers = () => {
                   header: t("customers.field.name"),
                   className: "w-1/3",
                   cell: (c) => (
-                    <RecordName
-                      title={c.name}
-                      meta={[
-                        t(`customers.type.${c.type}`),
-                        c.type === "Company" && c.taxId ? `MST: ${c.taxId}` : null,
-                        sourceLabelByCode.get(c.sourceCode) ?? c.sourceCode,
-                        `${t("customers.field.createdAt")} ${formatDate(c.createdAt)}`,
-                      ]}
-                    />
+                    <>
+                      <RecordName
+                        title={
+                          <>
+                            {c.name}
+                            <ArchivedBadge record={c} />
+                          </>
+                        }
+                        meta={[
+                          t(`customers.type.${c.type}`),
+                          c.type === "Company" && c.taxId ? `MST: ${c.taxId}` : null,
+                          sourceLabelByCode.get(c.sourceCode) ?? c.sourceCode,
+                          `${t("customers.field.createdAt")} ${formatDate(c.createdAt)}`,
+                        ]}
+                      />
+                      <RecordArchiveInfo record={c} restoreWithoutDeadline />
+                    </>
                   ),
                 },
                 {
@@ -1127,39 +1176,29 @@ const AdminCustomers = () => {
                     </span>
                   ),
                 },
-                ...(canManage
+                ...(canManage || canArchive || canRestore || canPurge
                   ? [
                       {
                         header: t("common.actions"),
                         className: "text-right",
                         cell: (c: CustomerResponse) => (
-                          <div className="row-actions-reveal flex gap-0.5 md:justify-end">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-muted-foreground hover:text-foreground"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void openDetail(c.id, { startEditing: true });
-                              }}
-                              title={t("common.edit")}
-                              aria-label={t("common.edit")}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void handleDelete(c.id);
-                              }}
-                              title={t("common.delete")}
-                              aria-label={t("common.delete")}
-                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                          <div
+                            className="flex flex-wrap gap-1 md:justify-end"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {canManage && !c.archivedAt && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-muted-foreground hover:text-foreground"
+                                onClick={() => void openDetail(c.id, { startEditing: true })}
+                                title={t("common.edit")}
+                                aria-label={t("common.edit")}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                            )}
+                            {archiveActions(c)}
                           </div>
                         ),
                       },
@@ -1391,13 +1430,7 @@ const AdminCustomers = () => {
           <DialogHeader>
             <DialogTitle>{t("customers.duplicate.title")}</DialogTitle>
             <DialogDescription>
-              {duplicate
-                ? t("customers.duplicate.body")
-                    .replace("{name}", duplicate.existingCustomerName)
-                    .replace("{id}", String(duplicate.existingCustomerId))
-                    .replace("{field}", duplicate.field)
-                    .replace("{value}", duplicate.value)
-                : ""}
+              {duplicate ? duplicateMessage(duplicate.match) : ""}
             </DialogDescription>
           </DialogHeader>
           <Textarea
@@ -1405,6 +1438,7 @@ const AdminCustomers = () => {
             value={overrideReason}
             onChange={(e) => setOverrideReason(e.target.value)}
             placeholder={t("customers.duplicate.reasonPlaceholder")}
+            maxLength={500}
             rows={3}
           />
           <DialogFooter>
@@ -1419,10 +1453,19 @@ const AdminCustomers = () => {
               {t("common.cancel")}
             </Button>
             <Button
-              onClick={() => void handleSaveCreate({ overrideReason })}
+              variant={duplicate?.deletingContact ? "destructive" : "default"}
+              onClick={() => {
+                setDuplicate(null);
+                setOverrideReason("");
+                void duplicate?.retry(overrideReason.trim());
+              }}
               disabled={saving || !overrideReason.trim()}
             >
-              {saving ? "…" : t("customers.duplicate.saveAnyway")}
+              {saving
+                ? "…"
+                : duplicate?.deletingContact
+                  ? t("common.delete")
+                  : t("customers.duplicate.saveAnyway")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1447,6 +1490,7 @@ const AdminCustomers = () => {
               <DialogHeader>
                 <DialogTitle className="flex flex-wrap items-center gap-2">
                   {detail.name}
+                  <ArchivedBadge record={detail} />
                   <Badge
                     variant="outline"
                     className={cn(
@@ -1466,7 +1510,7 @@ const AdminCustomers = () => {
                     {t(`customers.status.${detail.relationshipStatus}`)}
                   </Badge>
                 </DialogTitle>
-                <DialogDescription className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-start">
+                <DialogDescription className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span>
                     {t("customers.field.source")}:{" "}
                     {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode}
@@ -1476,6 +1520,11 @@ const AdminCustomers = () => {
                     {detail.ownerName ? <PersonChip name={detail.ownerName} size="xs" /> : "—"}
                   </span>
                 </DialogDescription>
+                {/* Kept in the header: the dialog grid has one row each for header, tabs and footer. */}
+                <div className="flex flex-wrap items-start gap-2 pt-1.5 text-left empty:hidden">
+                  <RecordArchiveInfo record={detail} restoreWithoutDeadline />
+                  {archiveActions(detail)}
+                </div>
               </DialogHeader>
 
               <Tabs defaultValue="general" className="flex min-h-0 flex-col">
@@ -1657,7 +1706,7 @@ const AdminCustomers = () => {
                             }))}
                           />
                         )}
-                        {detail.relationshipStatus !== "Suspended" && canManage && (
+                        {detail.relationshipStatus !== "Suspended" && canEditDetail && (
                           <div className="flex flex-col gap-2 border-t border-border/80 pt-3">
                             <div className="flex flex-col gap-2 sm:flex-row">
                               <Select
@@ -1921,7 +1970,7 @@ const AdminCustomers = () => {
                             {c.phone || "—"} · {c.email || "—"}
                           </div>
                         </div>
-                        {canManage && (
+                        {canEditDetail && (
                           <div className="flex gap-1">
                             <Button
                               variant="ghost"
@@ -1936,6 +1985,7 @@ const AdminCustomers = () => {
                               variant="ghost"
                               size="icon"
                               disabled={
+                                savingContact ||
                                 detail.contacts.length <= 1 ||
                                 (detail.type === "Company" && c.isLegalRepresentative)
                               }
@@ -1951,7 +2001,7 @@ const AdminCustomers = () => {
                       </li>
                     ))}
                   </ul>
-                  {canManage && !contactForm && (
+                  {canEditDetail && !contactForm && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -2169,7 +2219,7 @@ const AdminCustomers = () => {
                   value="documents"
                   className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 pt-3"
                 >
-                  {canManage && (
+                  {canEditDetail && (
                     <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                       <div className="space-y-1.5">
                         <Label htmlFor="customer-document-file">
@@ -2280,7 +2330,7 @@ const AdminCustomers = () => {
                                   .data
                               }
                             />
-                            {canManage && (
+                            {canEditDetail && (
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -2311,22 +2361,6 @@ const AdminCustomers = () => {
           ) : null}
         </DialogContent>
       </Dialog>
-      <DeletionImpactDialog
-        open={deletingCustomer != null}
-        impact={deleteImpact}
-        loading={deleteImpactLoading}
-        deleting={deleteBusy}
-        error={deleteError}
-        onOpenChange={(open) => {
-          if (!open && !deleteBusy) {
-            setDeletingCustomer(null);
-            setDeleteImpact(null);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={confirmDelete}
-        onCompleted={completeDelete}
-      />
     </AdminLayout>
   );
 };

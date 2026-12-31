@@ -26,6 +26,9 @@ const project = {
   contracts: [],
 };
 
+// Sales records are purged from the archived view only (002-crm-sales FR-048).
+const ARCHIVED_VIEW = /^(Archived|Đã lưu trữ|已归档|アーカイブ済み)$/;
+
 test("hard-delete dialog discloses impact and requires exact typed confirmation", async ({
   page,
   loginInBrowserAs,
@@ -74,8 +77,9 @@ test("hard-delete dialog discloses impact and requires exact typed confirmation"
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/timeline$`),
     (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
-  await page.route(new RegExp("/api/(?:v1/)?operational-projects/document-categories$"), (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  await page.route(
+    new RegExp("/api/(?:v1/)?operational-projects/document-categories(\\?.*)?$"),
+    (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/documents$`),
@@ -88,7 +92,8 @@ test("hard-delete dialog discloses impact and requires exact typed confirmation"
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Opportunity A");
-  await expect(dialog).toContainText("1");
+  // A total of 2 is the Project and one related record.
+  await expect(dialog).toContainText(/và 1 mục liên quan|and 1 related items/);
   const confirmButton = dialog.getByRole("button", {
     name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i,
   });
@@ -162,7 +167,7 @@ test("hard-delete dialog shows blockers and disables deletion", async ({
     );
   await page
     .context()
-    .route(new RegExp("/api/(?:v1/)?operational-projects/document-categories$"), (route) =>
+    .route(new RegExp("/api/(?:v1/)?operational-projects/document-categories(\\?.*)?$"), (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
     );
   await page
@@ -287,8 +292,9 @@ test("hard-delete dialog polls pending work and completes only after retry succe
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/timeline$`),
     (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
-  await page.route(new RegExp("/api/(?:v1/)?operational-projects/document-categories$"), (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  await page.route(
+    new RegExp("/api/(?:v1/)?operational-projects/document-categories(\\?.*)?$"),
+    (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/documents$`),
@@ -410,6 +416,9 @@ test("Lead deletion uses preview confirmation and removes the row only after com
     createdAt: "2026-09-03T00:00:00Z",
     updatedAt: "2026-09-03T00:00:00Z",
     rowVersion: "AAAAAAAAB9Q=",
+    archivedAt: "2026-09-03T00:00:00Z",
+    archiveReason: "Duplicate",
+    restoreUntil: "2099-01-01T00:00:00Z",
     activities: [],
   };
   let deleted = false;
@@ -462,9 +471,12 @@ test("Lead deletion uses preview confirmation and removes the row only after com
 
   await page.goto("/admin/leads");
   const table = page.getByRole("table");
+  await page.getByRole("button", { name: ARCHIVED_VIEW }).click();
   await expect(table.getByText(lead.name)).toBeVisible();
   const row = table.getByText(lead.name).locator("xpath=ancestor::tr");
-  await row.getByRole("button", { name: /Delete|Xoá|删除|削除/i }).click();
+  await row
+    .getByRole("button", { name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i })
+    .click();
   const dialog = page.getByRole("alertdialog");
   await dialog.getByRole("textbox").fill(`LEAD-${lead.id}`);
   await dialog
@@ -502,6 +514,9 @@ test("Tender deletion uses typed preview confirmation without bulk selection", a
     checklistCompletionPercent: 0,
     isDeadlineImminent: false,
     updatedAt: "2026-09-03T00:00:00Z",
+    archivedAt: "2026-09-03T00:00:00Z",
+    archiveReason: "Duplicate",
+    restoreUntil: "2099-01-01T00:00:00Z",
   };
   let deleted = false;
   let deleteBody: Record<string, unknown> | null = null;
@@ -566,10 +581,13 @@ test("Tender deletion uses typed preview confirmation without bulk selection", a
 
   await page.goto("/admin/tenders");
   const table = page.getByRole("table");
+  await page.getByRole("button", { name: ARCHIVED_VIEW }).click();
   await expect(table.getByText(tender.name)).toBeVisible();
   await expect(table.getByRole("checkbox")).toHaveCount(0);
   const row = table.getByText(tender.name).locator("xpath=ancestor::tr");
-  await row.getByRole("button", { name: /Delete|Xoá|删除|削除/i }).click();
+  await row
+    .getByRole("button", { name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i })
+    .click();
   const dialog = page.getByRole("alertdialog");
   const confirmButton = dialog.getByRole("button", {
     name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i,
@@ -596,6 +614,7 @@ test("Customer deletion discloses downstream blockers without bulk selection", a
     id: 456105,
     type: "Company",
     name: "Blocked deletion customer",
+    archivedAt: "2026-09-03T00:00:00Z",
     sourceCode: "REFERRAL",
     relationshipStatus: "Signed",
     ownerUserId: 1,
@@ -607,13 +626,11 @@ test("Customer deletion discloses downstream blockers without bulk selection", a
     activities: [],
   };
   let deleteRequested = false;
-  await page.route(new RegExp("/api/(?:v1/)?customers(?:\\?.*)?$"), (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ total: 1, page: 1, pageSize: 20, items: [customer] }),
-    }),
-  );
+  await page.route(new RegExp("/api/(?:v1/)?customers(?:\\?.*)?$"), (route) => {
+    const archived = new URL(route.request().url()).searchParams.get("archived") === "true";
+    const items = archived ? [customer] : [];
+    return route.fulfill({ json: { total: items.length, page: 1, pageSize: 20, items } });
+  });
   await page.route(new RegExp(`/api/(?:v1/)?customers/${customer.id}/deletion-impact$`), (route) =>
     route.fulfill({
       status: 200,
@@ -668,11 +685,13 @@ test("Customer deletion discloses downstream blockers without bulk selection", a
   });
 
   await page.goto("/admin/customers");
+  await page.getByTestId("record-archived-view").click();
   const table = page.getByRole("table");
   await expect(table.getByText(customer.name)).toBeVisible();
   await expect(table.getByRole("checkbox")).toHaveCount(0);
   const row = table.getByText(customer.name).locator("xpath=ancestor::tr");
-  await row.getByRole("button", { name: /Delete|Xóa|Xoá|删除|削除/i }).click();
+  const purge = /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i;
+  await row.getByRole("button", { name: purge }).click();
 
   const dialog = page.getByRole("alertdialog");
   const detailLink = dialog.getByRole("link", {
@@ -703,11 +722,7 @@ test("Customer deletion discloses downstream blockers without bulk selection", a
   await expect(dialog.getByRole("link", { name: "External unsafe file" })).toHaveCount(0);
   await expect(dialog.locator('a[href="/admin/customers"]')).toHaveCount(0);
   await expect(dialog.getByRole("textbox")).toHaveCount(0);
-  await expect(
-    dialog.getByRole("button", {
-      name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i,
-    }),
-  ).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: purge })).toBeDisabled();
   expect(deleteRequested).toBe(false);
 });
 
@@ -733,6 +748,9 @@ test("Quote deletion uses shared exact confirmation without bulk selection", asy
     isExpiringSoon: false,
     updatedAt: "2026-09-03T00:00:00Z",
     rowVersion: "AAAAAAAAB9Q=",
+    archivedAt: "2026-09-03T00:00:00Z",
+    archiveReason: "Duplicate",
+    restoreUntil: "2099-01-01T00:00:00Z",
   };
   let deleted = false;
   let deleteBody: Record<string, unknown> | null = null;
@@ -790,10 +808,13 @@ test("Quote deletion uses shared exact confirmation without bulk selection", asy
 
   await page.goto("/admin/quotes");
   const table = page.getByRole("table");
+  await page.getByRole("button", { name: ARCHIVED_VIEW }).click();
   await expect(table.getByText(quote.code)).toBeVisible();
   await expect(table.getByRole("checkbox")).toHaveCount(0);
   const row = table.getByText(quote.code).locator("xpath=ancestor::tr");
-  await row.getByRole("button", { name: /Delete|Xóa|Xoá|删除|削除/i }).click();
+  await row
+    .getByRole("button", { name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i })
+    .click();
   const dialog = page.getByRole("alertdialog");
   const confirmButton = dialog.getByRole("button", {
     name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i,

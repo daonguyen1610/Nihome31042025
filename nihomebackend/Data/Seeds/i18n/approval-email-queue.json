@@ -968,12 +968,12 @@
     "ja": "プロジェクトPMまたはBOQ承認権限を持つ取締役会メンバー"
   },
   {
-    "key": "approvalEmail.noDecider.materialRequest",
+    "key": "approvalEmail.noDecider.materialRequestPm",
     "category": "emailTemplates",
-    "vi": "PM dự án hoặc thành viên Ban Giám đốc có quyền duyệt yêu cầu vật tư",
-    "en": "the project PM or a Board member with the material request approval right",
-    "zh": "项目PM或拥有材料申请审批权限的董事会成员",
-    "ja": "プロジェクトPMまたは資材請求承認権限を持つ取締役会メンバー"
+    "vi": "PM dự án có quyền xem và duyệt yêu cầu vật tư",
+    "en": "the project PM with permission to view and approve material requests",
+    "zh": "拥有材料申请查看和审批权限的项目PM",
+    "ja": "資材請求の閲覧・承認権限を持つプロジェクトPM"
   },
   {
     "key": "approvalEmail.noDecider.materialRequestBoard",

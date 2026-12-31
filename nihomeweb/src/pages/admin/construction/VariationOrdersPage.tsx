@@ -5,6 +5,7 @@ import {
   useConstructionProjectPage,
 } from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import Decimal from "decimal.js";
 import { useSearchParams } from "react-router-dom";
 import { FilePlus2, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -94,7 +95,8 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("voId");
+  const { page, setPage, total, readTotal, countAddedRow, recordId } =
+    useConstructionProjectPage("voId");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -139,6 +141,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
     setActionError(null);
     try {
       const { data } = await action();
+      if (!items.some((x) => x.id === data.id)) countAddedRow();
       setItems((rows) =>
         rows.some((x) => x.id === data.id)
           ? rows.map((x) => (x.id === data.id ? data : x))
@@ -174,7 +177,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               <span>
                 {limit == null
                   ? t("variationOrders.limitUnset")
-                  : t("variationOrders.limit", { limit: formatMoney(limit) })}
+                  : t("variationOrders.limit", { limit: formatMoney(limit, "VND") })}
               </span>
               {references?.boqRevisionNumber ? (
                 <span>
@@ -204,7 +207,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               pageSize={constructionProjectPageSize}
               total={total}
               onPageChange={setPage}
-              disabled={loading}
+              disabled={loading || busy}
             />
           )
         }
@@ -228,7 +231,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               className: "text-right",
               cell: (item) => (
                 <span className="block font-mono font-semibold tabular-nums md:text-right">
-                  {formatMoney(item.totalAmount)}
+                  {formatMoney(item.totalAmount, "VND")}
                 </span>
               ),
             },
@@ -297,7 +300,15 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             </div>
             <div>
               <dt className="text-muted-foreground">{t("variationOrders.total")}</dt>
-              <dd className="font-semibold tabular-nums">{formatMoney(selected.totalAmount)}</dd>
+              <dd className="font-semibold tabular-nums">
+                {formatMoney(selected.totalAmount, "VND")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("variationOrders.grossAbsoluteAmount")}</dt>
+              <dd className="font-semibold tabular-nums">
+                {formatMoney(selected.grossAbsoluteAmount, "VND")}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">{t("variationOrders.priceImpact")}</dt>
@@ -372,8 +383,19 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                       {line.quantityDelta > 0 ? "+" : ""}
                       {formatNumber(line.quantityDelta)}
                     </td>
-                    <td className="p-2 text-right tabular-nums">{formatMoney(line.unitPrice)}</td>
-                    <td className="p-2 text-right tabular-nums">{formatMoney(line.amount)}</td>
+                    <td className="p-2 text-right tabular-nums">
+                      {formatMoney(line.unitPrice, "VND")}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {formatMoney(line.amount, "VND")}
+                      {line.boqAmount !== line.amount ? (
+                        <p className="text-xs text-muted-foreground">
+                          {t("variationOrders.line.boqAmount", {
+                            amount: formatMoney(line.boqAmount, "VND"),
+                          })}
+                        </p>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -443,7 +465,14 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             {selected.status === "Checked" &&
             selected.requiresBoardApproval &&
             !canApproveOverLimit ? (
-              <p className="text-sm text-muted-foreground">{t("variationOrders.waitBoard")}</p>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  selected.approvalLimit == null
+                    ? "approval.limit.boardRequiredUnset"
+                    : "approval.limit.boardRequiredExceeded",
+                  { limitName: "B" },
+                )}
+              </p>
             ) : null}
             {selected.status === "Checked" &&
             !selected.requiresBoardApproval &&
@@ -468,6 +497,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
           if (!open) {
             setDeciding(null);
             setReason("");
+            setActionError(null);
           }
         }}
       >
@@ -486,6 +516,11 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                   ? "variationOrders.approveHintInternal"
                   : "variationOrders.approveHint",
               )}
+            </p>
+          ) : null}
+          {actionError ? (
+            <p role="alert" className="text-sm text-danger-strong">
+              {actionError}
             </p>
           ) : null}
           <div className="space-y-1.5">
@@ -615,10 +650,23 @@ function VariationOrderForm({
   const [localError, setLocalError] = useState<string | null>(null);
   const update = (key: number, patch: Partial<LineState>) =>
     setLines((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
-  const total = lines.reduce(
-    (sum, line) => sum + (Number(line.quantityDelta) || 0) * (Number(line.unitPrice) || 0),
-    0,
-  );
+  // Without a client price change a BOQ item keeps its BOQ price; an unpriced item still needs one.
+  const boqPrice = (line: LineState) =>
+    references.boqLines.find((x) => x.id === line.projectBoqLineId)?.budgetUnitPrice ?? 0;
+  const lockedPrice = (line: LineState) => (changesContractPrice ? 0 : boqPrice(line));
+  const storedPrice = (line: LineState) =>
+    new Decimal(lockedPrice(line) || Number(line.unitPrice) || 0).toDecimalPlaces(4);
+  const total = lines
+    .reduce(
+      (sum, line) =>
+        sum.plus(
+          storedPrice(line)
+            .times(Number(line.quantityDelta) || 0)
+            .toDecimalPlaces(2),
+        ),
+      new Decimal(0),
+    )
+    .toNumber();
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -630,13 +678,26 @@ function VariationOrderForm({
       lines.some(
         (line) =>
           !Number(line.quantityDelta) ||
-          line.unitPrice === "" ||
-          Number(line.unitPrice) < 0 ||
+          (!lockedPrice(line) &&
+            ((boqPrice(line) !== 0 && line.unitPrice === "") || Number(line.unitPrice) < 0)) ||
           (!line.projectBoqLineId &&
             (!line.itemCode.trim() || !line.description.trim() || !line.unit.trim())),
       )
     ) {
       setLocalError(t("variationOrders.validation.lines"));
+      return;
+    }
+    // The server keeps four decimals, so a smaller price counts as 0.
+    const unpriced = lines.find((line) => !boqPrice(line) && storedPrice(line).isZero());
+    if (unpriced) {
+      const boq = references.boqLines.find((x) => x.id === unpriced.projectBoqLineId);
+      setLocalError(
+        boq
+          ? t("variationOrders.error.VO_BOQ_PRICE_MISSING", { itemCode: boq.itemCode })
+          : t("variationOrders.error.VO_NEW_ITEM_PRICE_REQUIRED", {
+              itemCode: unpriced.itemCode.trim(),
+            }),
+      );
       return;
     }
     setLocalError(null);
@@ -651,7 +712,7 @@ function VariationOrderForm({
         description: line.projectBoqLineId ? undefined : line.description.trim(),
         unit: line.projectBoqLineId ? undefined : line.unit.trim(),
         quantityDelta: Number(line.quantityDelta),
-        unitPrice: Number(line.unitPrice),
+        unitPrice: lockedPrice(line) ? null : Number(line.unitPrice),
       })),
     });
   }
@@ -688,6 +749,9 @@ function VariationOrderForm({
                   ))}
                 </SelectContent>
               </Select>
+              {references.contracts.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t("variationOrders.noContract")}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="vo-title">{t("variationOrders.field.title")}</Label>
@@ -721,9 +785,9 @@ function VariationOrderForm({
             </p>
           </div>
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium">{t("variationOrders.lines")}</p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -867,9 +931,21 @@ function VariationOrderForm({
                       type="number"
                       min={0}
                       step="any"
-                      value={line.unitPrice}
+                      value={lockedPrice(line) || line.unitPrice}
+                      disabled={!!lockedPrice(line)}
+                      aria-describedby={
+                        lockedPrice(line) ? `vo-line-${line.key}-price-hint` : undefined
+                      }
                       onChange={(e) => update(line.key, { unitPrice: e.target.value })}
                     />
+                    {lockedPrice(line) ? (
+                      <p
+                        id={`vo-line-${line.key}-price-hint`}
+                        className="text-xs text-muted-foreground"
+                      >
+                        {t("variationOrders.line.priceLocked")}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex items-end sm:col-span-1">
                     <Button
@@ -886,7 +962,7 @@ function VariationOrderForm({
               );
             })}
             <p className="text-right text-sm font-semibold">
-              {t("variationOrders.total")}: {formatMoney(total)}
+              {t("variationOrders.total")}: {formatMoney(total, "VND")}
             </p>
           </div>
           <DialogFooter>

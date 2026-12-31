@@ -22,7 +22,7 @@ public sealed partial class DepartmentWorkPackageService
                 .SingleOrDefaultAsync(item => item.Id == offerId && item.WorkPackageId == packageId, ct)
                 ?? throw Error("Không tìm thấy báo giá đầu vào.");
             if (offer.Status is not (InputPriceOfferStatus.Draft or InputPriceOfferStatus.Rejected) ||
-                offer.ValidUntil <= DateTime.UtcNow || offer.Lines.Count == 0)
+                offer.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)) || offer.Lines.Count == 0)
                 throw Error("Báo giá phải ở trạng thái Nháp/Bị từ chối, còn hiệu lực và có chi tiết trước khi gửi duyệt.");
             return await approvalEmails.PreviewAsync(package, WorkPackageApprovalEmailService.InputPriceOfferType, offer.Id, offer.SupplierReference,
                 offer.CreatedByUserId, CrmConcurrency.Encode(offer.RowVersion), callerUserId, ct, recipients);
@@ -148,7 +148,7 @@ public sealed partial class DepartmentWorkPackageService
         if (offer.Status == InputPriceOfferStatus.Submitted) return await LoadOfferAsync(packageId, offerId, ct);
         if (offer.Status is not (InputPriceOfferStatus.Draft or InputPriceOfferStatus.Rejected))
             throw Error("Giá đầu vào không thể gửi duyệt từ trạng thái hiện tại.");
-        if (offer.ValidUntil <= DateTime.UtcNow || offer.Lines.Count == 0)
+        if (offer.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)) || offer.Lines.Count == 0)
             throw Error("Giá đầu vào phải còn hiệu lực và có ít nhất một dòng trước khi gửi duyệt.");
         await using var transaction = await BeginTransactionAsync(ct);
         CrmConcurrency.EnsureMatches(offer.RowVersion, request.RowVersion);
@@ -183,13 +183,14 @@ public sealed partial class DepartmentWorkPackageService
         if (!await IsAdministratorAsync(callerUserId, ct) &&
             !ApprovalDecisionRules.IsNamedApprover(offer.ApprovalApproverUserId, package.LeadUserId, callerUserId))
             throw ScopeError();
+        await EnsureMayApprovePriceAsync(request.Approved, callerUserId, ct);
         if (offer.Status != InputPriceOfferStatus.Submitted)
             throw Error("Chỉ giá đầu vào đã gửi duyệt mới được quyết định.");
         if (offer.CreatedByUserId == callerUserId)
             throw Error("Người lập giá đầu vào không được tự phê duyệt hoặc từ chối cùng hồ sơ.");
         if (!request.Approved && string.IsNullOrWhiteSpace(request.Reason))
             throw Error("Vui lòng nhập lý do từ chối giá đầu vào.");
-        if (request.Approved && offer.ValidUntil <= DateTime.UtcNow)
+        if (request.Approved && offer.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
             throw Error("Không thể duyệt giá đầu vào đã hết hiệu lực.");
         CrmConcurrency.Apply(db, offer, request.RowVersion);
         var now = DateTime.UtcNow;
@@ -209,6 +210,17 @@ public sealed partial class DepartmentWorkPackageService
         var response = await LoadOfferAsync(packageId, offerId, ct);
         await AddHistoryAsync(packageId, "InputPriceOffer", offerId, request.Approved ? "Approved" : "Rejected", response, callerUserId, ct);
         return response;
+    }
+
+    /// <summary>
+    /// The chosen approver must still hold the price right to approve (001-projects FR-099). Rejecting stays
+    /// open, so a record whose approver lost the right can be sent to someone else.
+    /// </summary>
+    private async Task EnsureMayApprovePriceAsync(bool approving, int approverUserId, CancellationToken ct)
+    {
+        if (approving && !await permissions.HasAsync(approverUserId, WorkPackageApprovalEmailService.PriceApprovalPermission, ct))
+            throw Error("Bạn không còn quyền duyệt giá đầu vào và BOQ. Hãy từ chối kèm lý do để người gửi chọn người duyệt khác.",
+                WorkPackageApprovalEmailService.PriceApprovalRevokedCode);
     }
 
     public async Task<FinanceReviewResponse> SaveFinanceReviewAsync(
@@ -354,8 +366,8 @@ public sealed partial class DepartmentWorkPackageService
     private async Task ValidateInputPriceOfferAsync(
         int packageId, UpsertInputPriceOfferRequest request, int? offerId, CancellationToken ct)
     {
-        if (request.ValidUntil <= DateTime.UtcNow)
-            throw Error("Hạn hiệu lực giá đầu vào phải ở tương lai.");
+        if (request.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
+            throw Error("Hạn hiệu lực giá đầu vào phải từ hôm nay trở đi.");
         if (request.Lines is null || request.Lines.Count is < 1 or > 1000)
             throw Error("Giá đầu vào phải có từ 1 đến 1,000 dòng.");
         if (!await db.Vendors.AsNoTracking().AnyAsync(item => item.Id == request.VendorId && item.IsActive, ct))

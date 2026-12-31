@@ -127,11 +127,11 @@ export interface ProjectReportPermitItemResponse {
 export interface ProjectReportContractualFinanceResponse {
   availability: ProjectReportAvailability;
   label: string;
-  quoteGrandTotal: number;
+  quoteGrandTotal: number | null;
   quoteTotalsByStatus: Record<string, number>;
-  contractBaseValue: number;
-  approvedVariationOrderDelta: number;
-  contractCurrentValue: number;
+  contractBaseValue: number | null;
+  approvedVariationOrderDelta: number | null;
+  contractCurrentValue: number | null;
   milestoneLabel: string;
   milestoneScheduledValuesByStatus: Record<string, number>;
 }

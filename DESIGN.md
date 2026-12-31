@@ -440,12 +440,17 @@ When the header shows both the status and the next step, the facts column may
 follow the body.
 
 **Dashboard.** Executive greeting and action items waiting for this person
-(overdue, due soon, open, most urgent first) -> headline KPI tiles -> charts and
-company summaries.
+(overdue, due soon, open, most urgent first) -> the work overview (one group at a
+time: company, department, mine; donut rings, each with its figures table and a
+note of what it leaves out) -> department tiles -> company summaries.
 
 **Sidebar.** Groups sit under four headings: My work, Projects, Company,
 Administration. Command jump (`Ctrl K` / "Find a page") searches every page the
 account can open and ignores Vietnamese accents.
+
+### Department overview
+
+The first entry of a department menu group. A page heading, then the department's home page count blocks, then one `WorkBlockCard` with the projects the person may see (`RegisterTable`, ten rows a page). It adds no charts and no second navigation. The menu decides who sees it; the page follows the menu.
 
 ### Project workspace patterns
 

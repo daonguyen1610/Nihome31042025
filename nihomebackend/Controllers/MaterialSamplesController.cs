@@ -53,6 +53,23 @@ public sealed class MaterialSamplesController(
         return File(result.Content, result.ContentType, result.FileName);
     }
 
+    /// <summary>PH-06: form TC-M06 of a round, or of the lines to send next when no round is named.</summary>
+    [HttpGet("{id:int}/slip"), RequirePermission(Module, "view")]
+    public async Task<IActionResult> Slip(int projectId, int id, CancellationToken ct, [FromQuery] int? roundId = null)
+    {
+        if (!TryUserId(out var userId)) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId, projectId, ct)) return NotFound();
+        try
+        {
+            var result = await register.ExportSlipAsync(projectId, id, roundId, ct);
+            return result is null ? NotFound() : File(result.Content, result.ContentType, result.FileName);
+        }
+        catch (MaterialSampleException ex)
+        {
+            return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message });
+        }
+    }
+
     [HttpGet("{id:int}"), RequirePermission(Module, "view")]
     public Task<IActionResult> Get(int projectId, int id, CancellationToken ct) => Run(projectId, _ => service.GetAsync(projectId, id, ct));
 

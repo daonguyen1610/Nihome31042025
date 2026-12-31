@@ -30,6 +30,24 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
             db, files.Object, drive.Object, registry.Object, Mock.Of<ILogger<HardDeleteOperationService>>());
     }
 
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, HardDeleteItem.DriveNotFoundCode)]
+    public async Task ProcessAsync_DriveItem_RecordsWhetherDriveStillHadIt(bool found, string? code)
+    {
+        drive.Setup(item => item.PermanentDeleteOwnedAsync(It.IsAny<DrivePermanentDeleteRequest>(), default))
+            .ReturnsAsync(found);
+        handler.Setup(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default))
+            .Returns(Task.CompletedTask);
+        var operation = await service.CreateAsync(Request(DriveItem(0, "drive-1"), DatabaseItem(1)));
+
+        await service.ProcessAsync(operation.OperationId);
+
+        var item = await db.HardDeleteItems.SingleAsync(row => row.Kind == HardDeleteItemKind.DriveFolder ||
+            row.Kind == HardDeleteItemKind.DriveFile);
+        Assert.Equal((HardDeleteItemStatus.Completed, code), (item.Status, item.LastErrorCode));
+    }
+
     [Fact]
     public async Task ProcessAsync_ValidPlan_CompletesInExternalDatabasePurgeOrder()
     {
@@ -40,7 +58,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
                 "/files/quotes/a.pdf", "/files/.hard-delete-quarantine/op/a.pdf", false));
         drive.Setup(item => item.PermanentDeleteOwnedAsync(It.IsAny<DrivePermanentDeleteRequest>(), default))
             .Callback(() => calls.Add("drive"))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(true);
         handler.Setup(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default))
             .Callback(() => calls.Add("database"))
             .Returns(Task.CompletedTask);
@@ -156,13 +174,16 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
             It.IsAny<HardDeleteResourceContext>(), default), Times.Never);
     }
 
-    [Fact]
-    public async Task ProcessAsync_TenderPermissionRevoked_StopsBeforeEveryDeleteEffect()
+    [Theory]
+    [InlineData("crm.tenders.purge")]
+    [InlineData("crm.tenders.view")]
+    public async Task ProcessAsync_TenderPermissionRevoked_StopsBeforeEveryDeleteEffect(string revokedPermission)
     {
         var plans = new Mock<ICrmHardDeletePlanService>();
         var permissions = new Mock<IPermissionService>();
-        permissions.Setup(item => item.HasAsync(77, "crm.tenders.manage", default))
-            .ReturnsAsync(false);
+        var revoked = false;
+        permissions.Setup(item => item.HasAsync(77, It.IsAny<string>(), default))
+            .ReturnsAsync((int _, string permission, CancellationToken _) => !revoked || permission != revokedPermission);
         var tenderHandler = new TenderHardDeleteHandler(db, plans.Object, permissions.Object);
         var tenderService = new HardDeleteOperationService(
             db,
@@ -178,12 +199,13 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
             "TD-42",
             "77",
             [LocalItem(0), DriveItem(1, "drive-1"), DatabaseItem(2)]));
+        revoked = true;
 
         var result = await tenderService.ProcessAsync(operation.OperationId);
 
         Assert.Equal(HardDeleteOperationStatus.ManualActionRequired, result.Status);
         Assert.Equal("hard_delete_authorization_changed", result.ErrorCode);
-        permissions.Verify(item => item.HasAsync(77, "crm.tenders.manage", default), Times.Once);
+        permissions.Verify(item => item.HasAsync(77, revokedPermission, default), Times.Once);
         plans.Verify(item => item.ForTenderAsync(It.IsAny<int>(), default), Times.Never);
         files.Verify(item => item.QuarantineAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), default), Times.Never);
@@ -198,7 +220,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
         var plans = new Mock<ICrmHardDeletePlanService>();
         plans.Setup(item => item.ForTenderAsync(42, default)).ReturnsAsync((CrmHardDeletePlan?)null);
         var permissions = new Mock<IPermissionService>();
-        permissions.Setup(item => item.HasAsync(77, "crm.tenders.manage", default)).ReturnsAsync(true);
+        permissions.Setup(item => item.HasAsync(77, It.IsAny<string>(), default)).ReturnsAsync(true);
         var tenderHandler = new TenderHardDeleteHandler(db, plans.Object, permissions.Object);
         var tenderService = new HardDeleteOperationService(
             db, files.Object, drive.Object,
@@ -250,7 +272,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
             .ReturnsAsync(new HardDeleteQuarantineResult(
                 "/files/quotes/a.pdf", "/files/.hard-delete-quarantine/op/a.pdf", false));
         drive.SetupSequence(item => item.PermanentDeleteOwnedAsync(It.IsAny<DrivePermanentDeleteRequest>(), default))
-            .Returns(Task.CompletedTask)
+            .ReturnsAsync(true)
             .ThrowsAsync(new IOException("temporary Drive outage"));
         var operation = await service.CreateAsync(Request(
             LocalItem(0), DriveItem(1, "drive-1"), DriveItem(2, "drive-2"), DatabaseItem(3)));
@@ -374,7 +396,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
     public async Task ProcessAsync_PlanChangesAfterADriveDelete_StillRequiresManualAction()
     {
         drive.Setup(item => item.PermanentDeleteOwnedAsync(It.IsAny<DrivePermanentDeleteRequest>(), default))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(true);
         handler.Setup(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default))
             .ThrowsAsync(new DeletionPlanChangedException("plan changed"));
         var operation = await service.CreateAsync(Request(DriveItem(0, "drive-1"), DatabaseItem(1)));

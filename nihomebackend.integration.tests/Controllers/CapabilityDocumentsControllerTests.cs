@@ -237,6 +237,28 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase, IClassFix
     }
 
     [Fact]
+    public async Task Delete_IsForThePurgePermissionOnly_AndNeedsTheArchiveFirst()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var id = await UploadAndCreateAsync("still-in-use.pdf", "iso");
+        (await Client.GetAsync($"/api/capability-documents/{id}/deletion-impact"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await DeleteCapabilityAsync(id, new string('a', 64), "ANY")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await SignInAsAdminAsync();
+        foreach (var response in new[]
+        {
+            await Client.GetAsync($"/api/capability-documents/{id}/deletion-impact"),
+            await DeleteCapabilityAsync(id, new string('a', 64), "ANY"),
+        })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("RECORD_NOT_ARCHIVED");
+        }
+        (await WithDbAsync(db => db.CapabilityDocuments.AnyAsync(item => item.Id == id))).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Delete_WithPreviewConfirmationRemovesDocumentAndManagedFile()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
@@ -246,6 +268,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase, IClassFix
         var environment = Factory.Services.GetRequiredService<IWebHostEnvironment>();
         var fullPath = Path.Combine(environment.ContentRootPath, "wwwroot",
             filePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+        await ArchiveForPurgeAsync(docId);
         var impact = await GetDeletionImpactAsync(docId);
         impact.GetProperty("resourceType").GetString().Should().Be("CapabilityDocument");
         impact.GetProperty("requiredConfirmation").GetString().Should().Be($"CAPABILITY-{docId}");
@@ -262,6 +285,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase, IClassFix
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var docId = await UploadAndCreateAsync("reject-delete.pdf", "iso");
+        await ArchiveForPurgeAsync(docId);
         var impact = await GetDeletionImpactAsync(docId);
         var token = impact.GetProperty("planToken").GetString()!;
         var confirmation = impact.GetProperty("requiredConfirmation").GetString()!;
@@ -306,8 +330,13 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase, IClassFix
             };
             db.Add(checklist);
             await db.SaveChangesAsync();
+            // A document a preparing tender chose cannot be archived through the API, so it is archived here.
+            var document = await db.CapabilityDocuments.SingleAsync(item => item.Id == docId);
+            document.ArchivedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
             return checklist.Id;
         });
+        await SignInAsAdminAsync();
 
         var impact = await GetDeletionImpactAsync(docId);
         impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
@@ -387,6 +416,14 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase, IClassFix
         var response = await Client.GetAsync($"/api/capability-documents/{documentId}/deletion-impact");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         return await ReadJsonAsync(response);
+    }
+
+    /// <summary>The sales head archives; only the administrator may purge (002-crm-sales FR-052).</summary>
+    private async Task ArchiveForPurgeAsync(int docId)
+    {
+        (await Client.PostAsJsonAsync($"/api/capability-documents/{docId}/archive", new { reason = "Hết hiệu lực" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await SignInAsAdminAsync();
     }
 
     private Task<HttpResponseMessage> ConfirmDeleteAsync(

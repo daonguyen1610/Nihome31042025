@@ -28,7 +28,8 @@ export type WorkPackagePurpose =
   | "FinanceCommercialReview"
   | "FinanceTenderReview"
   | "TenderPlanning"
-  | "LegalPermitting";
+  | "LegalPermitting"
+  | "Tax";
 
 export type WorkPackageStatus = "Planned" | "Active" | "Completed" | "Cancelled";
 
@@ -111,9 +112,11 @@ export interface DepartmentWorkPackageResponse {
   sourceOpportunityName?: string | null;
   sourceQuoteId?: number | null;
   sourceQuoteCode?: string | null;
+  sourceQuoteArchived?: boolean;
   sourceQuoteVersion?: number | null;
   sourceTenderId?: number | null;
   sourceTenderCode?: string | null;
+  sourceTenderArchived?: boolean;
   departmentRoleGroupId: number;
   departmentCode: string;
   departmentLabelKey: string;
@@ -352,6 +355,7 @@ export interface DeletionImpactItemResponse {
 }
 
 export interface DeletionImpactResponse {
+  rowVersion?: string | null;
   resourceType: string;
   resourceId: number;
   resourceLabel: string;
@@ -392,6 +396,7 @@ export interface OperationalProjectListItemResponse {
   name: string;
   customerId: number;
   customerName: string;
+  customerArchived?: boolean;
   projectManagerUserId?: number | null;
   projectManagerName?: string | null;
   status: OperationalProjectStatus;
@@ -652,6 +657,7 @@ export interface ProjectScheduleProgressRowResponse {
   actualPercent?: number | null;
   delayPercent?: number | null;
   status: ProjectScheduleProgressRowStatus;
+  subPlanKeys: string[];
   linkedCount: number;
   overrunCount: number;
 }
@@ -678,6 +684,16 @@ export interface ProjectScheduleProgressResponse {
     daysDifference?: number | null;
   };
   rows: ProjectScheduleProgressRowResponse[];
+  subPlans: {
+    key: string;
+    kind: "Design" | "Construction" | "Department";
+    departmentLabelKey: string | null;
+    linkedCount: number;
+    actualPercent: number | null;
+    uncountedCount: number;
+    overdueCount: number;
+    unlinkedOpenCount: number;
+  }[];
   overrunTaskCount: number;
   needsActionCount: number;
 }
@@ -882,6 +898,30 @@ export interface QaQcTemplateResponse {
   rowVersion: string;
 }
 
+export type RequiredQaQcTemplateAction = "approve" | "require" | "not-applicable" | "remove";
+
+export interface RequiredQaQcTemplateResponse {
+  id: number;
+  qaQcTemplateId: number;
+  code: string;
+  version: number;
+  nameVi: string;
+  name: string;
+  nameZh: string;
+  nameJa: string;
+  selectedByName?: string | null;
+  selectedAt: string;
+  approvedByName?: string | null;
+  approvedAt?: string | null;
+  notApplicableReason?: string | null;
+  notApplicableRequestedByName?: string | null;
+  notApplicableRequestedAt?: string | null;
+  notApplicableApprovedByName?: string | null;
+  notApplicableApprovedAt?: string | null;
+  hasApprovedDossier: boolean;
+  rowVersion: string;
+}
+
 export interface QaQcDossierResponse {
   archivedAt?: string | null;
   archivedByUserId?: number | null;
@@ -1002,7 +1042,16 @@ export interface ConstructionQsBatchResponse {
     settled: boolean;
   } | null;
   evidenceDocumentIds: number[];
-  status: ConstructionWorkflowStatus;
+  status: ConstructionWorkflowStatus | "PendingQsPmApproval";
+  approvalHistory?: ResourceApprovalHistoryItem[];
+  currentApproverName?: string | null;
+  canDecide?: boolean;
+  canWithdraw?: boolean;
+  canTakeOver?: boolean;
+  needsResubmission?: boolean;
+  legacyApproval?: boolean;
+  useBlock?: string | null;
+  ownerDispatchRecorded?: boolean;
   createdByUserId: number;
   lastEditedByUserId: number;
   cmDecisionReason?: string | null;
@@ -1483,9 +1532,37 @@ export type HseViolationStatus =
 
 export type HseViolationSeverity = "Low" | "Medium" | "High" | "Critical";
 
+export type HseRecordType = "Violation" | "Incident";
+export type HseIncidentKind =
+  "Fatality" | "SeriousInjury" | "MachineryIncident" | "StructureIncident" | "FireExplosion";
+export type HseIncidentDuty =
+  | "LabourDeclaration"
+  | "MachineryDeclaration"
+  | "StructureDeclaration"
+  | "StructureWrittenReport"
+  | "InvestigationMinutes";
+
+export interface HseIncidentDeclaration {
+  duty: HseIncidentDuty;
+  declaredBy?: string | null;
+  receivingAgency?: string | null;
+  declaredAt?: string | null;
+  exemptionReason?: string | null;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface RecordHseDeclarationRequest {
+  duty: HseIncidentDuty;
+  declaredBy?: string | null;
+  receivingAgency?: string | null;
+  declaredAt?: string | null;
+  exemptionReason?: string | null;
+}
+
 export interface HseViolationEventResponse {
   id: number;
-  type: "Created" | "Transition" | "Correction";
+  type: "Created" | "Transition" | "Correction" | "Declaration";
   fromStatus?: HseViolationStatus | null;
   toStatus: HseViolationStatus;
   reason?: string | null;
@@ -1509,6 +1586,16 @@ export interface HseViolationResponse {
   location: string;
   category: string;
   severity: HseViolationSeverity;
+  recordType: HseRecordType;
+  incidentKinds: HseIncidentKind[];
+  seriouslyInjuredCount?: number | null;
+  incidentCause?: string | null;
+  alertSentAt?: string | null;
+  alertRecipientCount: number;
+  alertFailedCount: number;
+  requiredDuties: HseIncidentDuty[];
+  pendingDuties: HseIncidentDuty[];
+  declarations: HseIncidentDeclaration[];
   description: string;
   regulatoryReference?: string | null;
   evidenceDocuments: string[];
@@ -1535,6 +1622,92 @@ export interface HseViolationResponse {
   updatedAt: string;
   rowVersion: string;
   events: HseViolationEventResponse[];
+  remediationRound: number;
+  closeExcludedUserIds: number[];
+  evidence: HseViolationEvidence[];
+}
+
+export type HseFineAction =
+  | "submit"
+  | "approve"
+  | "reject"
+  | "cancel"
+  | "notify"
+  | "consent"
+  | "dispute"
+  | "resolve"
+  | "collect"
+  | "reverse";
+export interface HseFineContract {
+  id: number;
+  contractNumber: string;
+  vendorName: string;
+  currency: string;
+}
+export interface HseFineProposal {
+  contractId: number;
+  penaltyClause: string;
+  deductionClause: string;
+  maximumAmount: number;
+  amount: number;
+  evidenceDocumentId: number;
+}
+export interface HseFineActionBody {
+  bookedOn?: string;
+  reference?: string;
+  exchangeRateToVnd?: number;
+  collectionId?: number;
+  rowVersion: string;
+  approverUserId?: number;
+  approved?: boolean;
+  reason?: string;
+  notifiedOn?: string;
+  replyDueOn?: string;
+  documentId?: number;
+  amount?: number;
+}
+export interface HseFine extends HseFineProposal {
+  id: number;
+  contractNumber: string;
+  currency: string;
+  proposedByUserId: number;
+  status: string;
+  approverUserId?: number | null;
+  notifiedOn?: string | null;
+  replyDueOn?: string | null;
+  consentDocumentId?: number | null;
+  resolvedAmount?: number | null;
+  received: number;
+  outstanding: number;
+  available: number;
+  eligible: boolean;
+  hasLiveAllocation: boolean;
+  rowVersion: string;
+  events: {
+    id: number;
+    action: string;
+    reversed: boolean;
+    userId: number;
+    userName: string;
+    createdAt: string;
+    reason?: string | null;
+    documentId?: number | null;
+    amount?: number | null;
+    bookedOn?: string | null;
+    reference?: string | null;
+    exchangeRateToVnd?: number | null;
+  }[];
+}
+
+export interface HseViolationEvidence {
+  documentId: number;
+  fileName: string;
+  contentType: string;
+  size: number;
+  kind: "Violation" | "Remediation" | "FineDocument" | HseIncidentDuty;
+  round: number;
+  createdByName?: string | null;
+  createdAt: string;
 }
 
 export interface HseViolationListResponse {
@@ -1560,9 +1733,14 @@ export interface HseViolationFieldsRequest {
   location: string;
   category: string;
   severity: HseViolationSeverity;
+  recordType: HseRecordType;
+  incidentKinds: HseIncidentKind[];
+  seriouslyInjuredCount?: number | null;
+  incidentCause?: string | null;
   description: string;
   regulatoryReference?: string | null;
   evidenceDocuments: string[];
+  /** 0 lets the server choose for a serious incident. */
   responsibleSiteUserId: number;
   remediationOwnerUserId?: number | null;
   remediationDeadline?: string | null;
@@ -1576,10 +1754,12 @@ export interface UpdateHseViolationRequest extends HseViolationFieldsRequest {
 }
 
 export interface TransitionHseViolationRequest {
+  incidentCause?: string | null;
   reason?: string | null;
   remediationNote?: string | null;
   remediationOwnerUserId?: number | null;
   remediationDeadline?: string | null;
+  noEvidenceReason?: string | null;
   rowVersion: string;
 }
 
@@ -1618,6 +1798,8 @@ export interface UpdateOperationalProjectRequest {
   siteAreaM2?: number | null;
   status: OperationalProjectStatus;
   rowVersion?: string;
+  /** Required only when the edit cancels the project. */
+  reason?: string | null;
 }
 
 export interface RenameOperationalProjectRequest {
@@ -1639,6 +1821,8 @@ export interface ProjectDocumentCategoryResponse {
   value: string;
   folderPath: string;
   translationKey: string;
+  /** False when this person may not file into the folder of this project. */
+  canUpload?: boolean;
 }
 
 export type ProjectDocumentSyncStatus =
@@ -1657,6 +1841,8 @@ export interface ProjectDocumentResponse {
   sourceSlot?: string | null;
   sourceRecordId?: number | null;
   customerId?: number | null;
+  customerName?: string | null;
+  customerArchived?: boolean;
   contractId?: number | null;
   originalFileName: string;
   contentType: string;
@@ -1688,6 +1874,7 @@ export interface ContractSourceLeadResponse {
   id: number;
   name: string;
   convertedAt: string;
+  archived?: boolean;
 }
 
 export interface ContractProgressSource {
@@ -1724,6 +1911,7 @@ export interface ContractExecutionProgressResponse {
 }
 
 export interface ContractResponse {
+  hasOutstandingHseFines?: boolean;
   warrantyMonths?: number | null;
   sourceContractId?: number | null;
   continuationKind?: string | null;
@@ -1733,6 +1921,7 @@ export interface ContractResponse {
   contractNumber: string;
   customerId: number;
   customerName?: string;
+  customerArchived?: boolean;
   direction: ContractDirection;
   type: ContractType;
   vendorId?: number | null;
@@ -1743,6 +1932,7 @@ export interface ContractResponse {
   opportunityStage?: OpportunityStage | null;
   sourceTenderId?: number | null;
   sourceTenderCode?: string | null;
+  sourceTenderArchived?: boolean;
   sourceTenderName?: string | null;
   quoteId?: number | null;
   operationalProjectId?: number | null;
@@ -1789,6 +1979,8 @@ export interface ContractResponse {
   nextPaymentDueDate?: string | null;
   nextPaymentAmount?: number | null;
   outstandingScheduledAmount: number | null;
+  contractRemaining?: number | null;
+  notScheduledAmount?: number | null;
   overduePaymentMilestoneCount: number;
   overdueUnrequestedCount: number;
   /** At least one attachment of kind SignedScan exists. */

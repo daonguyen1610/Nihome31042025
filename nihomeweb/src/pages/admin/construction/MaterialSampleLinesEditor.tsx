@@ -25,12 +25,14 @@ export interface EditorRow {
   key: string;
   number: number;
   input: MaterialSampleLineInput;
+  locked?: MaterialSampleLine;
 }
 
 export function editorRow(line?: MaterialSampleLine): EditorRow {
   return {
     key: line ? String(line.id) : randomId(),
     number: line?.lineNumber ?? 1,
+    locked: line?.passed ? line : undefined,
     input: {
       id: line ? String(line.id) : null,
       materialCode: line?.materialCode ?? null,
@@ -42,7 +44,7 @@ export function editorRow(line?: MaterialSampleLine): EditorRow {
       usageLocation: line?.usageLocation ?? "",
       note: line?.note ?? null,
       contractStartDate: line?.contractStartDate ?? null,
-      plannedSubmitDate: line?.plannedSubmitDate ?? "",
+      plannedSubmitDate: line ? line.plannedSubmitDate : "",
       boqLineIds: line?.boqLines.map((x) => String(x.projectBoqLineId)) ?? [],
     },
   };
@@ -132,7 +134,8 @@ export function validateRows(rows: EditorRow[], t: ReturnType<typeof useI18n>["t
   if (rows.length < 1 || rows.length > MAX_LINES)
     return { id: "ms-error", message: t("materialSamples.error.fieldInvalid") };
 
-  for (const { key, input } of rows) {
+  for (const { key, input, locked } of rows) {
+    if (locked) continue;
     for (const [field, maxLength] of fields) {
       const value = input[field]?.trim() ?? "";
       if (isRequired(field) && !value)
@@ -314,7 +317,10 @@ export function MaterialSampleLinesEditor({
     const key = focusLine.current;
     if (!key) return;
     focusLine.current = null;
-    document.getElementById(lineFeedbackId(key, "materialCode"))?.focus();
+    (
+      document.getElementById(lineFeedbackId(key, "materialCode")) ??
+      document.getElementById(lineFeedbackId(key))
+    )?.focus();
   }, [rows]);
   const failed = item?.status === "Failed";
   const outcomes = new Map<number, MaterialSampleRoundLine>();
@@ -335,11 +341,21 @@ export function MaterialSampleLinesEditor({
   }, [item, options]);
   return (
     <>
-      {rows.map(({ key, number, input }, index) => {
+      {rows.map(({ key, number, input, locked }, index) => {
         const outcome = outcomes.get(number);
         const selected = input.boqLineIds ?? [];
         const rowId = lineFeedbackId(key);
         const rowError = error?.id === rowId ? error.message : null;
+        if (locked) {
+          return (
+            <div key={key} id={rowId} tabIndex={-1}>
+              <SampleLineCard line={locked} showBoqInSummary>
+                <p className="text-muted-foreground">{t("materialSamples.lockedLine")}</p>
+                <AdminFieldError message={rowError} />
+              </SampleLineCard>
+            </div>
+          );
+        }
         const linksId = lineFeedbackId(key, "boqLineIds");
         const linksError = error?.id === linksId ? error.message : null;
         const pickerId = `${linksId}-options`;

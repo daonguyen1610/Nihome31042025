@@ -103,7 +103,7 @@ const SUBMISSION_STATUSES: PermitStatus[] = [
   "Rejected",
   "Expired",
 ];
-const SUBMITTED_REQUIRED: PermitStatus[] = ["Submitted", "UnderReview", "NeedMoreDocs"];
+const SUBMITTED_REQUIRED: PermitStatus[] = ["Submitted", "UnderReview", "NeedMoreDocs", "Rejected"];
 
 /** Which parts of the form matter for the chosen status, and what the server will still ask for. */
 export const formSections = (row: PermitChecklistItemResponse, form: PermitForm) => {

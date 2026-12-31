@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { Archive, ArchiveRestore } from "lucide-react";
 import { ConstructionDeletionControl } from "@/pages/admin/construction/ConstructionDeletionControl";
 import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
@@ -30,14 +30,12 @@ import { archiveFailureLine } from "@/lib/apiError";
 import { formatDateTime, toDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
-import type { RecordArchiveApi } from "@/services/admin/constructionApi";
+import type { RecordArchiveApi, RecordArchiveFields } from "@/services/admin/recordArchiveApi";
 
 /** Archive fields every archivable record exposes. */
-export interface ArchivableRecord {
+export interface ArchivableRecord extends RecordArchiveFields {
   id: number;
-  archivedAt?: string | null;
-  archiveReason?: string | null;
-  restoreUntil?: string | null;
+  rowVersion?: string;
 }
 
 const MIN_REASON = 3;
@@ -74,17 +72,32 @@ export function RecordArchiveViews({
   );
 }
 
-export function ArchivedBadge({ record }: { record: ArchivableRecord }) {
+export function ArchivedBadge({
+  record,
+  archived = Boolean(record?.archivedAt),
+}: {
+  record?: RecordArchiveFields;
+  archived?: boolean;
+}) {
   const { t } = useI18n();
-  if (!record.archivedAt) return null;
+  if (!archived) return null;
   return (
-    <ConstructionStatusBadge tone="muted">
-      {t("recordArchive.status.archived")}
-    </ConstructionStatusBadge>
+    <>
+      {/* Keeps the badge off a name it follows inline; flex rows drop the space. */}{" "}
+      <ConstructionStatusBadge tone="muted">
+        {t("recordArchive.status.archived")}
+      </ConstructionStatusBadge>
+    </>
   );
 }
 
-export function RecordArchiveInfo({ record }: { record: ArchivableRecord }) {
+export function RecordArchiveInfo({
+  record,
+  restoreWithoutDeadline = false,
+}: {
+  record: ArchivableRecord;
+  restoreWithoutDeadline?: boolean;
+}) {
   const { t, lang } = useI18n();
   if (!record.archivedAt) return null;
   return (
@@ -93,8 +106,10 @@ export function RecordArchiveInfo({ record }: { record: ArchivableRecord }) {
       <span className="[overflow-wrap:anywhere]">
         {t("recordArchive.reasonValue", { reason: record.archiveReason ?? "" })}
         {" · "}
-        {t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}
-        {!restoreOpen(record) && (
+        {restoreWithoutDeadline
+          ? t("customers.archive.restoreAnytime")
+          : t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}
+        {!restoreWithoutDeadline && !restoreOpen(record) && (
           <>
             {" · "}
             {t("recordArchive.error.restoreExpired")}
@@ -119,12 +134,14 @@ export function ArchiveRecordDialog({
   onClose,
   onArchived,
   note,
+  restoreWithoutDeadline = false,
 }: {
   target: ArchiveTarget;
   api: Pick<RecordArchiveApi<unknown>, "archive" | "bulkArchive">;
   onClose: () => void;
   onArchived: () => void;
   note?: string;
+  restoreWithoutDeadline?: boolean;
 }) {
   const { t } = useI18n();
   const { toast } = useToast();
@@ -195,7 +212,12 @@ export function ArchiveRecordDialog({
           <DialogDescription>
             {Array.isArray(target)
               ? t("recordArchive.confirmBulkArchive", { count: groupNumber(target.length) })
-              : t("recordArchive.confirmArchive", { name: target.name })}
+              : t(
+                  restoreWithoutDeadline
+                    ? "recordArchive.confirmArchiveAnyTime"
+                    : "recordArchive.confirmArchive",
+                  { name: target.name },
+                )}
           </DialogDescription>
         </DialogHeader>
         {note && <p className="text-sm text-muted-foreground">{note}</p>}
@@ -235,7 +257,7 @@ export function ArchiveRecordDialog({
                 {t("recordArchive.reasonHint")}
               </p>
               {error && (
-                <p role="alert" className="text-destructive">
+                <p role="alert" className="whitespace-pre-line text-destructive">
                   {error}
                 </p>
               )}
@@ -266,12 +288,14 @@ export function ArchivedRecordActions({
   canRestore,
   canPurge,
   onChanged,
+  restoreWithoutDeadline = false,
 }: {
   record: ArchivableRecord;
   name: string;
   api: Pick<RecordArchiveApi<unknown>, "restore" | "deletionImpact" | "purge">;
   canRestore: boolean;
   canPurge: boolean;
+  restoreWithoutDeadline?: boolean;
   onChanged: (change: ArchiveChange) => void;
 }) {
   const { t } = useI18n();
@@ -297,7 +321,7 @@ export function ArchivedRecordActions({
 
   return (
     <>
-      {canRestore && restoreOpen(record) && (
+      {canRestore && (restoreWithoutDeadline || restoreOpen(record)) && (
         <Button
           size="sm"
           variant="outline"
@@ -313,6 +337,8 @@ export function ArchivedRecordActions({
       {canPurge && (
         <ConstructionDeletionControl
           label={t("deletionImpact.confirm")}
+          successMessage={t("recordArchive.purged")}
+          rowVersion={record.rowVersion}
           getImpact={() => api.deletionImpact(record.id)}
           deleteRecord={(request) => api.purge(record.id, request)}
           onDeleted={() => onChanged("purged")}
@@ -338,43 +364,50 @@ export function ArchivedRecordActions({
   );
 }
 
-/** The archive controls for a site record use its own module permissions. */
-export function SiteRecordArchiveActions({
+export function RecordArchiveActions({
   record,
   name,
   api,
-  module,
+  canArchive,
+  canRestore,
+  canPurge,
   onChanged,
   note,
   showArchivedInfo = true,
+  restoreWithoutDeadline = false,
 }: {
   record: ArchivableRecord;
   name: string;
   api: RecordArchiveApi<unknown>;
-  module: string;
+  canArchive: boolean;
+  canRestore: boolean;
+  canPurge: boolean;
   onChanged: (change: ArchiveChange) => void;
   note?: string;
   showArchivedInfo?: boolean;
+  restoreWithoutDeadline?: boolean;
 }) {
-  const { has } = usePermissions();
   const { t } = useI18n();
   const [target, setTarget] = useState<ArchiveTarget>(null);
   if (record.archivedAt) {
     return (
       <>
-        {showArchivedInfo && <RecordArchiveInfo record={record} />}
+        {showArchivedInfo && (
+          <RecordArchiveInfo record={record} restoreWithoutDeadline={restoreWithoutDeadline} />
+        )}
         <ArchivedRecordActions
           record={record}
           name={name}
           api={api}
-          canRestore={has(`${module}.restore`)}
-          canPurge={has(`${module}.purge`)}
+          canRestore={canRestore}
+          restoreWithoutDeadline={restoreWithoutDeadline}
+          canPurge={canPurge}
           onChanged={onChanged}
         />
       </>
     );
   }
-  if (!has(`${module}.archive`)) return null;
+  if (!canArchive) return null;
   return (
     <>
       <Button
@@ -390,9 +423,27 @@ export function SiteRecordArchiveActions({
         target={target}
         api={api}
         note={note}
+        restoreWithoutDeadline={restoreWithoutDeadline}
         onClose={() => setTarget(null)}
         onArchived={() => onChanged("archived")}
       />
     </>
+  );
+}
+
+export function SiteRecordArchiveActions({
+  module,
+  ...props
+}: Omit<ComponentProps<typeof RecordArchiveActions>, "canArchive" | "canRestore" | "canPurge"> & {
+  module: string;
+}) {
+  const { has } = usePermissions();
+  return (
+    <RecordArchiveActions
+      {...props}
+      canArchive={has(`${module}.archive`)}
+      canRestore={has(`${module}.restore`)}
+      canPurge={has(`${module}.purge`)}
+    />
   );
 }

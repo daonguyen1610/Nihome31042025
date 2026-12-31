@@ -54,6 +54,9 @@ public sealed class SalesFunnelService(AppDbContext db)
         var won = Count(OpportunityStage.Won);
         var lost = Count(OpportunityStage.Lost);
         var created = stages.Sum(item => item.Count);
+        // Period counts keep archived rows; only the work still open drops them.
+        var archivedOpen = await opportunities.CountAsync(opportunity => opportunity.ArchivedAt != null &&
+            opportunity.Stage != OpportunityStage.Won && opportunity.Stage != OpportunityStage.Lost, ct);
 
         return new SalesFunnelResponse
         {
@@ -63,7 +66,7 @@ public sealed class SalesFunnelService(AppDbContext db)
             LeadsCreated = leadsCreated,
             LeadsConverted = leadsConverted,
             OpportunitiesCreated = created,
-            OpportunitiesOpen = created - won - lost,
+            OpportunitiesOpen = created - won - lost - archivedOpen,
             OpportunitiesWon = won,
             OpportunitiesLost = lost,
             ContractsSigned = await contracts.CountAsync(ct),

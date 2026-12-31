@@ -49,6 +49,7 @@
   {"key":"workPackages.field.contract","category":"work-packages","vi":"Hợp đồng (không bắt buộc)","en":"Contract (optional)","zh":"合同（可选）","ja":"契約（任意）"},
   {"key":"workPackages.field.requiredContract","category":"work-packages","vi":"Hợp đồng","en":"Contract","zh":"合同","ja":"契約"},
   {"key":"workPackages.field.sourceQuote","category":"work-packages","vi":"Báo giá nguồn","en":"Source quote","zh":"来源报价","ja":"元の見積"},
+  {"key":"workPackages.sourceTenderArchivedNote","category":"work-packages","vi":"Gói thầu nguồn đã lưu trữ nên gói công việc chỉ xem được. Khôi phục gói thầu để làm tiếp.","en":"The source tender is archived, so this work package is read-only. Restore the tender to continue.","zh":"来源投标已归档，此工作包仅可查看。恢复该投标后才能继续。","ja":"元の入札はアーカイブ中のため、この作業パッケージは閲覧のみです。再開するには入札を復元してください。"},
   {"key":"workPackages.field.name","category":"work-packages","vi":"Tên nhóm công việc","en":"Package name","zh":"工作包名称","ja":"作業パッケージ名"},
   {"key":"workPackages.field.department","category":"work-packages","vi":"Phòng ban nhận việc","en":"Receiving department","zh":"接收部门","ja":"受入部門"},
   {"key":"workPackages.field.participants","category":"work-packages","vi":"Phòng ban phối hợp","en":"Participating departments","zh":"参与部门","ja":"参加部門"},
@@ -195,6 +196,7 @@
   ,{"key":"workPackages.businessStatus.Approved","category":"work-packages","vi":"Đã duyệt","en":"Approved","zh":"已批准","ja":"承認済み"}
   ,{"key":"workPackages.businessStatus.Rejected","category":"work-packages","vi":"Từ chối","en":"Rejected","zh":"已拒绝","ja":"却下"}
   ,{"key":"workPackages.purpose.LegalPermitting","category":"work-packages","vi":"Pháp lý và xin phép","en":"Legal permitting","zh":"法务与许可","ja":"法務・許認可"}
+  ,{"key":"workPackages.purpose.Tax","category":"work-packages","vi":"Việc thuế","en":"Tax work","zh":"税务工作","ja":"税務業務"}
   ,{"key":"workPackages.reject.title","category":"work-packages","vi":"Trả lại công việc Pháp lý","en":"Return legal task","zh":"退回法务任务","ja":"法務タスクを差し戻す"}
   ,{"key":"workPackages.reject.taskTitle","category":"work-packages","vi":"Trả lại đầu việc","en":"Return task","zh":"退回任务","ja":"タスクを差し戻す"}
   ,{"key":"workPackages.reject.reason","category":"work-packages","vi":"Lý do trả lại","en":"Return reason","zh":"退回原因","ja":"差し戻し理由"}
@@ -244,6 +246,9 @@
   {"key":"workPackages.confirm.restoreTask","category":"work-packages","vi":"Khôi phục “{title}” và các công việc con về trạng thái trước khi vô hiệu hóa?","en":"Restore “{title}” and its subtasks to their previous statuses?","zh":"将“{title}”及其子任务恢复到停用前的状态？","ja":"「{title}」とサブタスクを無効化前の状態に戻しますか？"},
   {"key":"workPackages.error.subtaskConfirmationRequired","category":"work-packages","vi":"Hãy xác nhận trước khi hoàn thành công việc cha và các công việc con.","en":"Confirm before completing the parent task and its subtasks.","zh":"请先确认是否完成父任务及其子任务。","ja":"親タスクとサブタスクを完了する前に確認してください。"},
   {"key":"workPackages.error.hierarchyDependency","category":"work-packages","vi":"Không thể chọn công việc cha hoặc công việc con làm công việc tiền nhiệm. Hãy chọn một công việc khác.","en":"A parent or subtask cannot be a prerequisite. Choose another task.","zh":"父任务或子任务不能设为前置任务，请选择其他任务。","ja":"親タスクやサブタスクを先行タスクには設定できません。別のタスクを選択してください。"},
+  {"key":"workPackages.error.taskOperateForbidden","category":"work-packages","vi":"Chỉ người được giao, trưởng nhóm, PM dự án hoặc người quản lý nhóm công việc mới được thao tác đầu việc này.","en":"Only the assignee, the package lead, the project PM or the package manager can work on this task.","zh":"只有执行人、工作包负责人、项目经理或工作包管理者才能操作此任务。","ja":"このタスクを操作できるのは、担当者、パッケージリーダー、プロジェクトPM、パッケージ管理者だけです。"},
+  {"key":"workPackages.error.priceApproverNotEligible","category":"work-packages","vi":"Báo giá đầu vào và BOQ chỉ do người được cấp quyền duyệt giá duyệt. Hãy chọn người duyệt khác.","en":"Only people with the price approval right can approve input prices and BOQs. Choose another approver.","zh":"投入报价和BOQ只能由拥有价格审批权限的人审批。请选择其他审批人。","ja":"仕入見積とBOQを承認できるのは価格承認権限を持つ人だけです。別の承認者を選んでください。"},
+  {"key":"workPackages.error.priceApprovalRevoked","category":"work-packages","vi":"Bạn không còn quyền duyệt giá đầu vào và BOQ. Hãy từ chối kèm lý do để người gửi chọn người duyệt khác.","en":"You no longer have the right to approve input prices and BOQs. Reject with a reason so the sender can choose another approver.","zh":"您已无权审批投入报价和BOQ。请填写理由后驳回，以便发送人选择其他审批人。","ja":"仕入見積とBOQの承認権限がなくなりました。理由を入力して差し戻し、送信者が別の承認者を選べるようにしてください。"},
   {"key":"workPackages.error.subtasksNotReady","category":"work-packages","vi":"Công việc con chưa bắt đầu cần được bắt đầu hoặc hủy trước khi hoàn thành công việc cha.","en":"Start or cancel subtasks that have not begun before completing the parent task.","zh":"完成父任务前，请先开始或取消尚未开始的子任务。","ja":"親タスクを完了する前に、未着手の子タスクを開始またはキャンセルしてください。"},
   {"key":"workPackages.path.title","category":"work-packages","vi":"Đường hoàn tất","en":"Path to close","zh":"完成路径","ja":"完了までの道筋"},
   {"key":"workPackages.path.aria","category":"work-packages","vi":"Các bước hoàn tất nhóm công việc","en":"Work package completion steps","zh":"工作包完成步骤","ja":"作業パッケージ完了の手順"},

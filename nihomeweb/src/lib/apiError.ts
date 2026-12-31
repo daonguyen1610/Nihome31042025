@@ -1,5 +1,10 @@
 import { formatDate } from "@/lib/displaySettings";
 
+export const RFQ_FEW_QUOTES_ERRORS = {
+  justificationRequired: "RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED",
+  reasonNotAllowed: "RFQ_FEW_QUOTES_REASON_NOT_ALLOWED",
+} as const;
+
 /** The translation key of a coded KPI error or lock blocker, e.g. KPI_LOCK_REVIEW_MISSING. */
 export const kpiCodeKey = (code: string) =>
   `kpi.error.${code
@@ -57,9 +62,23 @@ const CODED_ERRORS: Record<string, string> = {
   PAYMENT_IN_BATCH: "finance.payments.error.inBatch",
   PAYMENT_BEFORE_PAY_DAY: "finance.payments.error.beforePayDay",
   HSE_INDEPENDENT_REVIEW_REQUIRED: "hse.independentReviewRequired",
+  HSE_EVIDENCE_INVALID: "hse.error.evidenceInvalid",
+  HSE_DUTY_FILE_INVALID: "hse.error.dutyFileInvalid",
+  HSE_EVIDENCE_STATUS: "hse.error.evidenceStatus",
+  HSE_EVIDENCE_ROUND_CHANGED: "hse.error.evidenceRoundChanged",
+  HSE_REMEDIATION_INCOMPLETE: "hse.error.remediationIncomplete",
+  HSE_CLOSE_EVIDENCE_REQUIRED: "hse.error.closeFilesMissing",
+  HSE_REOPEN_STATUS: "hse.error.reopenStatus",
+  HSE_EVIDENCE_MISSING: "hse.error.evidenceMissing",
+  HSE_INCIDENT_KIND: "hse.error.incidentKind",
+  HSE_INCIDENT_CAUSE_REQUIRED: "hse.error.incidentCauseRequired",
+  HSE_DECLARATIONS_PENDING: "hse.error.declarationsPending",
+  HSE_DECLARATION_INVALID: "hse.error.declarationInvalid",
+  HSE_EXEMPTION_PM_ONLY: "hse.error.exemptionByManager",
   IFC_RELEASED_FILE_CHANGED: "procurement.ifc.fileChanged",
   CONTRACT_SIGNED_SCAN_REQUIRED: "contracts.detail.transition.needScan",
   CONTRACT_NOT_SIGNED: "contracts.cancel.error.notSigned",
+  CONTRACT_TYPE_LOCKED_BY_PAYMENTS: "contracts.error.typeLockedByPayments",
   CONTRACT_NOTE_TOO_LONG: "contracts.cancel.error.noteTooLong",
   CONTRACT_CANCEL_REASON_INVALID: "contracts.cancel.error.reasonInvalid",
   CONTRACT_REVIEW_NOT_DRAFT: "contracts.review.error.notDraft",
@@ -74,6 +93,7 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_REVIEW_NOT_ALLOWED: "contracts.review.error.notEligible",
   CONTRACT_REVIEW_LOCKED: "contracts.review.error.locked",
   BOQ_LINE_NOT_SELECTABLE: "boqWorkbook.error.lineNotSelectable",
+  BOQ_LINE_UNIT_MISSING: "boqWorkbook.error.lineUnitMissing",
   BOQ_FORECAST_QUANTITY_INVALID: "procurement.boq.forecast.error.quantity",
   BOQ_FORECAST_LINE_NOT_CURRENT: "procurement.boq.forecast.error.notCurrent",
   BOQ_FORECAST_STALE: "procurement.boq.forecast.error.stale",
@@ -84,6 +104,8 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_BOQ_CEILING_MODE_INVALID: "contracts.boqCeiling.error.modeInvalid",
   OPPORTUNITY_GATE1_REQUIRED: "opportunities.assessment.error.gateRequired",
   OPPORTUNITY_ASSESSMENT_INCOMPLETE: "opportunities.assessment.error.incomplete",
+  OPPORTUNITY_ASSESSMENT_SURVEY_REQUIRED: "opportunities.assessment.error.surveyRequired",
+  SURVEY_GATE1_EVIDENCE: "surveys.error.gateEvidence",
   OPPORTUNITY_ASSESSMENT_OWNER_ONLY: "opportunities.assessment.error.ownerOrViewAll",
   OPPORTUNITY_ASSESSMENT_NOT_DRAFT: "opportunities.assessment.error.notDraft",
   OPPORTUNITY_ASSESSMENT_NOTE_REQUIRED: "opportunities.assessment.error.noteRequired",
@@ -127,11 +149,18 @@ const CODED_ERRORS: Record<string, string> = {
   WORK_PACKAGE_NOT_COMPLETABLE: "workPackages.error.notCompletable",
   WORK_TASK_SUBTASK_CONFIRMATION_REQUIRED: "workPackages.error.subtaskConfirmationRequired",
   WORK_TASK_SUBTASKS_NOT_READY: "workPackages.error.subtasksNotReady",
+  WORK_TASK_OPERATE_FORBIDDEN: "workPackages.error.taskOperateForbidden",
+  WORK_PACKAGE_PRICE_APPROVER_NOT_ELIGIBLE: "workPackages.error.priceApproverNotEligible",
+  WORK_PACKAGE_PRICE_APPROVAL_REVOKED: "workPackages.error.priceApprovalRevoked",
   WORK_TASK_HIERARCHY_DEPENDENCY_INVALID: "workPackages.error.hierarchyDependency",
-  OPERATIONAL_PROJECT_CUSTOMER_IN_USE: "operationalProjects.error.customerInUse",
+  OPERATIONAL_PROJECT_CUSTOMER_IN_USE: "operationalProjects.error.customerInUseWithArchived",
   OPERATIONAL_PROJECT_CODE_LOCKED: "operationalProjects.error.codeLocked",
   DESIGN_RECORDS_DELETE_PERMISSION_REQUIRED: "operationalProjects.error.designRecordsDeleteRight",
   PROJECT_COMPLETE_VIA_GATE_7: "operationalProjects.error.completeViaGate7",
+  PROJECT_CANCEL_BLOCKED: "operationalProjects.error.cancelBlocked",
+  PROJECT_CANCEL_REASON_REQUIRED: "operationalProjects.cancel.reasonRequired",
+  PROJECT_CANCELLED_CONTRACT: "contracts.error.projectCancelled",
+  PROJECT_CANCELLED_RECORD_ACTION: "operationalProjects.error.cancelledRecordAction",
   PROJECT_CLOSED_READ_ONLY: "operationalProjects.error.closedReadOnly",
   SITE_DIARY_HANDOVER_REQUIRED: "siteDiary.error.handoverRequired",
   SITE_DIARY_DATE_TAKEN: "siteDiary.error.dateTaken",
@@ -150,8 +179,13 @@ const CODED_ERRORS: Record<string, string> = {
   PUNCH_CYCLE_CHANGED: "punch.error.cycleChanged",
   PUNCH_SOURCE_DOSSIER_FIXED: "punch.error.sourceDossierFixed",
   PUNCH_SOURCE_DOSSIER_DESIGN_ONLY: "punch.error.sourceDossierDesignOnly",
+  PERSONAL_TASK_CLOSED: "myWork.error.personalClosed",
+  PERSONAL_TASK_DATES: "myWork.error.personalDates",
+  PERSONAL_TASK_NO_DEPARTMENT: "myWork.error.personalNoDepartment",
   CONSTRUCTION_CODE_CONFLICT: "construction.error.codeConflict",
   CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT: "construction.error.assigneeOutsideProject",
+  CONSTRUCTION_ASSIGNEE_NO_TASK_VIEW: "construction.error.assigneeNoTaskView",
+  CONSTRUCTION_PROGRESS_REPORTER_ONLY: "construction.error.progressReporterOnly",
   ROLLING_PLAN_WEEK_INVALID: "rollingPlans.error.weekInvalid",
   ROLLING_PLAN_NO_BASELINE: "rollingPlans.error.noBaseline",
   ROLLING_PLAN_EXISTS: "rollingPlans.error.exists",
@@ -172,19 +206,32 @@ const CODED_ERRORS: Record<string, string> = {
   HANDOVER_TRIAL_RUN_REQUIRED: "handover.error.trialRunRequired",
   HANDOVER_TRIAL_RUN_NOTE_REQUIRED: "handover.error.trialRunNoteRequired",
   HANDOVER_RETURN_REASON_REQUIRED: "handover.error.returnReasonRequired",
+  HANDOVER_REQUIRED_TEMPLATES_MISSING: "handover.error.requiredTemplatesMissing",
+  REQUIRED_TEMPLATE_NOT_PUBLISHED: "construction.requiredTemplates.error.notPublished",
+  REQUIRED_TEMPLATE_LISTED: "construction.requiredTemplates.error.listed",
+  REQUIRED_TEMPLATE_APPROVED: "construction.requiredTemplates.error.approved",
+  REQUIRED_TEMPLATE_REASON: "construction.requiredTemplates.error.reason",
+  REQUIRED_TEMPLATE_STATE: "construction.requiredTemplates.error.state",
+  REQUIRED_TEMPLATE_LOCKED: "construction.requiredTemplates.error.locked",
   PUNCH_CHANGED: "punch.error.changed",
+  PUNCH_TRANSITION_REFUSED: "punch.error.transitionRefused",
+  PUNCH_STATUS_REQUIRES_ACTION: "punch.error.statusRequiresAction",
   PUNCH_LOCKED: "punch.error.locked",
   PUNCH_PIN_INVALID: "punch.error.pinInvalid",
   PUNCH_EVIDENCE_INVALID: "punch.error.evidenceInvalid",
   PUNCH_EVIDENCE_MISSING: "punch.error.evidenceMissing",
-  RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED: "rfq.error.fewQuotes",
+  [RFQ_FEW_QUOTES_ERRORS.justificationRequired]: "rfq.error.fewQuotes",
+  [RFQ_FEW_QUOTES_ERRORS.reasonNotAllowed]: "rfq.error.fewQuotesReasonNotAllowed",
+  RFQ_MIN_QUOTES_INVALID: "rfq.settings.minimumQuotes.invalid",
   RFQ_DOCUMENTS_INVALID: "rfq.error.documentsInvalid",
   RFQ_VENDOR_INACTIVE: "rfq.error.vendorInactive",
+  RFQ_TENDER_UNAVAILABLE: "rfq.tender.unavailable",
   RFQ_VENDOR_NOT_APPROVED: "rfq.error.vendorNotApproved",
   CONTRACT_VENDOR_NOT_APPROVED: "proc.vendors.error.notApproved",
   CONTRACT_VENDOR_UNUSABLE: "proc.vendors.error.unusableOnContract",
   VENDOR_NOT_APPROVED: "proc.vendors.error.alreadyApproved",
   VENDOR_ALREADY_APPROVED: "proc.vendors.error.alreadyApproved",
+  VENDOR_SELF_APPROVAL: "proc.vendors.error.selfApproval",
   VENDOR_INACTIVE: "proc.vendors.error.inactive",
   VENDOR_APPROVAL_NOTE_INVALID: "proc.vendors.error.noteInvalid",
   RBAC_ROLE_GROUP_BY_DEPARTMENT: "adminRbac.error.roleGroupByDepartment",
@@ -217,12 +264,14 @@ const CODED_ERRORS: Record<string, string> = {
   DRIVE_FILE_MISSING: "operationalProjects.documents.error.fileMissing",
   DRIVE_CHECK_UNAVAILABLE: "operationalProjects.documents.error.checkUnavailable",
   DRIVE_FOLDER_MISSING: "operationalProjects.documents.error.folderMissing",
+  DRIVE_FOLDER_MISPLACED: "operationalProjects.documents.error.folderMisplaced",
   DAILY_REPORT_NO_DEPARTMENT: "dailyReport.error.noDepartment",
   DAILY_REPORT_REVIEWED: "dailyReport.error.reviewed",
   DAILY_REPORT_OWN_REVIEW: "dailyReport.error.ownReview",
   USER_TOO_MANY_SUPER_ADMINS: "adminUsers.error.tooManySuperAdmins",
   USER_DEPARTMENT_REQUIRED: "adminUsers.validation.department",
   WORKFLOW_TOO_MANY_STEPS: "workflow.error.tooManySteps",
+  WORKFLOW_QS_TWO_STEPS_REQUIRED: "workflow.error.qsTwoSteps",
   WORKFLOW_STEP_NAME_REQUIRED: "workflow.error.stepNameRequired",
   WORKFLOW_STEP_ROLES_REQUIRED: "workflow.error.stepRolesRequired",
   WORKFLOW_STEP_ROLE_INVALID: "workflow.error.stepRoleInvalid",
@@ -231,7 +280,9 @@ const CODED_ERRORS: Record<string, string> = {
   WORK_TASK_OVERDUE_INTERVAL_INVALID: "myWork.error.overdueIntervalInvalid",
   PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",
   PROJECT_RECORD_PM_OR_BOARD_ONLY: "procurement.error.pmOrBoardOnly",
-  MATERIAL_REQUEST_BOARD_ONLY: "procurement.error.boardOnly",
+  MATERIAL_REQUEST_BOARD_ONLY: "approval.limit.boardRequiredExceeded",
+  BOARD_APPROVAL_LIMIT_UNSET: "approval.limit.boardRequiredUnset",
+  BOARD_APPROVAL_LIMIT_EXCEEDED: "approval.limit.boardRequiredExceeded",
   RESOURCE_APPROVAL_WORKFLOW_REQUIRED: "procurement.error.resourceWorkflowRequired",
   RESOURCE_APPROVAL_CANDIDATE_REQUIRED: "procurement.error.resourceCandidateRequired",
   RESOURCE_APPROVAL_DISTINCT_APPROVERS_REQUIRED: "procurement.error.resourceDistinctApprovers",
@@ -247,6 +298,9 @@ const CODED_ERRORS: Record<string, string> = {
   MATERIAL_REQUEST_NEED_DATE_PAST: "procurement.error.requestDatePast",
   RESOURCE_REQUEST_LATE_REASON_REQUIRED: "procurement.error.lateReasonRequired",
   RESOURCE_REQUEST_LEAD_DAYS_INVALID: "procurement.error.leadDaysInvalid",
+  CONSTRUCTION_EVIDENCE_LINKED: "error.CONSTRUCTION_EVIDENCE_LINKED",
+  PROJECT_DOCUMENT_FINANCE_FOLDER: "error.PROJECT_DOCUMENT_FINANCE_FOLDER",
+  PROJECT_DOCUMENT_NOT_READABLE: "error.PROJECT_DOCUMENT_NOT_READABLE",
   CONSTRUCTION_START_BLOCKED: "construction.cm.error.startBlocked",
   CONSTRUCTION_READINESS_NOT_EVALUATED: "construction.cm.error.notEvaluated",
   PROCUREMENT_LIMIT_INVALID: "procurement.limit.invalid",
@@ -265,7 +319,19 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_NOT_ARCHIVED: "recordArchive.error.notArchived",
   RECORD_ARCHIVED: "recordArchive.error.readOnly",
   RECORD_RESTORE_EXPIRED: "recordArchive.error.restoreExpired",
-  RECORD_ARCHIVE_NEEDS_APPROVE: "recordArchive.error.needsApprove",
+  RECORD_ARCHIVE_NEEDS_APPROVE: "recordArchive.error.needsApprovalPermission",
+  RECORD_ARCHIVE_BLOCKED: "recordArchive.error.blocked",
+  RECORD_ARCHIVE_IN_APPROVAL: "recordArchive.error.inApproval",
+  RECORD_ARCHIVE_EMAIL_PENDING: "recordArchive.error.emailPending",
+  RECORD_ARCHIVE_SENDING: "recordArchive.error.sending",
+  RECORD_ARCHIVE_FILE_SYNCING: "recordArchive.error.fileSyncing",
+  RECORD_PARENT_ARCHIVED: "recordArchive.error.parentArchived",
+  CUSTOMER_ARCHIVE_BLOCKED: "customers.archive.error.blocked",
+  CUSTOMER_ARCHIVE_PARENT: "customers.archive.error.parent",
+  CUSTOMER_ARCHIVE_RELATED_PURGE: "customers.archive.error.relatedPurge",
+  CUSTOMER_PURGE_FORBIDDEN: "customers.archive.error.purgePermission",
+  CUSTOMER_PURGE_CONFLICT: "customers.archive.error.purgeConflict",
+  RECORD_PURGE_IN_PROGRESS: "recordArchive.error.purgeInProgress",
   RECORD_IS_GATE_EVIDENCE: "recordArchive.error.evidenceInUse",
   RECORD_DELETION_PLAN_CHANGED: "recordArchive.error.planChanged",
   RECORD_CONFIRMATION_MISMATCH: "recordArchive.error.confirmation",
@@ -309,7 +375,7 @@ const CODED_ERRORS: Record<string, string> = {
   IFC_RETURN_REASON_REQUIRED: "ifcRelease.error.IFC_RETURN_REASON_REQUIRED",
   IFC_WITHDRAW_NOT_AUTHOR: "ifcRelease.error.IFC_WITHDRAW_NOT_AUTHOR",
   PAYMENT_OVER_CONTRACT: "financeControl.error.PAYMENT_OVER_CONTRACT",
-  RECEIPT_CONTRACT_INVALID: "cashFlow.error.RECEIPT_CONTRACT_INVALID",
+  RECEIPT_CONTRACT_INVALID: "cashFlow.error.receiptContract",
   RECEIPT_AMOUNT_INVALID: "cashFlow.error.RECEIPT_AMOUNT_INVALID",
   RECEIPT_NOTE_INVALID: "cashFlow.error.RECEIPT_NOTE_INVALID",
   RECEIPT_DATE_INVALID: "cashFlow.error.RECEIPT_DATE_INVALID",
@@ -330,7 +396,58 @@ const CODED_ERRORS: Record<string, string> = {
   CASH_REVERSAL_REASON_INVALID: "cashFlow.error.CASH_REVERSAL_REASON_INVALID",
   CASH_REVERSAL_DATE_INVALID: "cashFlow.error.CASH_REVERSAL_DATE_INVALID",
   CASH_YEAR_INVALID: "cashFlow.error.CASH_YEAR_INVALID",
+  TAX_ASSIGNEE_NO_ACCESS: "taxTasks.error.assigneeNoAccess",
+  TAX_CC_NO_ACCESS: "taxTasks.error.ccNoAccess",
+  TAX_APPROVER_NO_ACCESS: "taxTasks.error.approverNoAccess",
+  TAX_ASSIGNEE_NO_DEPARTMENT: "taxTasks.error.assigneeNoDepartment",
+  TAX_APPROVER_REQUIRED: "taxTasks.error.approverRequired",
+  LOAN_FIELD_INVALID: "loans.error.FIELD_INVALID",
+  LOAN_OPENING_NOTE_REQUIRED: "loans.error.OPENING_NOTE_REQUIRED",
+  LOAN_DATE_ORDER: "loans.error.DATE_ORDER",
+  LOAN_NUMBER_DUPLICATE: "loans.error.NUMBER_DUPLICATE",
+  LOAN_LIMIT_EXCEEDED: "loans.error.LIMIT_EXCEEDED",
+  LOAN_AMOUNT_BELOW_USED: "loans.error.AMOUNT_BELOW_USED",
+  LOAN_LOCKED_FIELD: "loans.error.LOCKED_FIELD",
+  LOAN_HAS_DRAWDOWNS: "loans.error.HAS_DRAWDOWNS",
+  LOAN_NOT_ACTIVE: "loans.error.NOT_ACTIVE",
+  LOAN_NOT_SETTLEABLE: "loans.error.NOT_SETTLEABLE",
+  LOAN_DRAWDOWN_HAS_REPAYMENT: "loans.error.DRAWDOWN_HAS_REPAYMENT",
+  LOAN_SCHEDULE_EXCEEDS: "loans.error.SCHEDULE_EXCEEDS",
+  LOAN_REPAYMENT_EXCEEDS: "loans.error.REPAYMENT_EXCEEDS",
+  LOAN_REPAYMENT_REVERSED: "loans.error.REPAYMENT_REVERSED",
+  LOAN_REASON_REQUIRED: "loans.error.REASON_REQUIRED",
+  LOAN_FILE_INVALID: "loans.error.FILE_INVALID",
+  LOAN_STALE: "loans.error.STALE",
+  HSE_FINE_VIOLATION: "hse.fine.error.VIOLATION",
+  HSE_FINE_CONTRACT: "hse.fine.error.CONTRACT",
+  HSE_FINE_CLAUSES: "hse.fine.error.CLAUSES",
+  HSE_FINE_AMOUNT: "hse.fine.error.AMOUNT",
+  HSE_FINE_DOCUMENT: "hse.fine.error.DOCUMENT",
+  HSE_FINE_STATE: "hse.fine.error.STATE",
+  HSE_FINE_REASON: "hse.fine.error.REASON",
+  HSE_FINE_WORKFLOW: "hse.fine.error.WORKFLOW",
+  HSE_FINE_NO_APPROVER: "hse.fine.error.NO_APPROVER",
+  HSE_FINE_APPROVER: "hse.fine.error.APPROVER",
+  HSE_FINE_NOT_APPROVER: "hse.fine.error.NOT_APPROVER",
+  HSE_FINE_DECISION: "hse.fine.error.DECISION",
+  HSE_FINE_NOTICE: "hse.fine.error.NOTICE",
+  HSE_FINE_CONSENT: "hse.fine.error.CONSENT",
+  HSE_FINE_NOTICE_LOCKED: "hse.fine.error.NOTICE_LOCKED",
+  HSE_FINE_COLLECTION_INVALID: "hse.fine.error.COLLECTION_INVALID",
+  HSE_FINE_RECEIPT_DATE: "hse.fine.error.RECEIPT_DATE",
+  HSE_FINE_RECEIPT_REFERENCE: "hse.fine.error.RECEIPT_REFERENCE",
+  HSE_FINE_REVERSAL_DATE: "hse.fine.error.REVERSAL_DATE",
+  HSE_FINE_RECEIPT_USED: "hse.fine.error.RECEIPT_USED",
+  HSE_FINE_OPEN: "hse.fine.error.CANCEL_VIOLATION",
+  HSE_FINE_LINKED: "hse.fine.error.LINKED",
+  HSE_FINE_CONTRACT_LOCKED: "hse.fine.error.CONTRACT_LOCKED",
+  HSE_FINE_LIMIT_INVALID: "hse.fine.error.LIMIT_INVALID",
+  HSE_FINE_RECHECK_REQUIRED: "hse.fine.error.RECHECK_REQUIRED",
+  HSE_FINE_RESTORE_REQUIRED: "hse.fine.error.RESTORE_REQUIRED",
+  HSE_FINE_OVERFLOW: "hse.fine.error.OVERFLOW",
   CASH_OPENING_DATE_INVALID: "cashFlow.error.CASH_OPENING_DATE_INVALID",
+  ACCOUNTING_RANGE_INVALID: "cashFlow.error.ACCOUNTING_RANGE_INVALID",
+  ACCOUNTING_LAYOUT_INVALID: "cashFlow.error.ACCOUNTING_LAYOUT_INVALID",
   CASH_OPENING_AMOUNT_INVALID: "cashFlow.error.CASH_OPENING_AMOUNT_INVALID",
   CASH_OPENING_NOTE_INVALID: "cashFlow.error.CASH_OPENING_NOTE_INVALID",
   CASH_OPENING_EXISTS: "cashFlow.error.CASH_OPENING_EXISTS",
@@ -338,8 +455,28 @@ const CODED_ERRORS: Record<string, string> = {
   PAYMENT_OVER_SETTLEMENT: "financeControl.error.PAYMENT_OVER_SETTLEMENT",
   PAYMENT_OVER_QS: "financeControl.error.PAYMENT_OVER_QS",
   PAYMENT_OVER_QS_CONTRACT: "financeControl.error.PAYMENT_OVER_QS_CONTRACT",
+  PAYMENT_QS_REASON_REQUIRED: "financeControl.error.PAYMENT_QS_REASON_REQUIRED",
   CONCURRENT_UPDATE_RETRY: "common.error.CONCURRENT_UPDATE_RETRY",
   QS_OVER_BOQ: "construction.qs.error.QS_OVER_BOQ",
+  QS_RESUBMIT_REQUIRED: "construction.qs.error.QS_RESUBMIT_REQUIRED",
+  QS_STEP_NOT_PENDING: "construction.qs.error.QS_STEP_NOT_PENDING",
+  QS_WITHDRAW_NOT_ALLOWED: "construction.qs.error.QS_WITHDRAW_NOT_ALLOWED",
+  QS_TAKEOVER_NOT_ALLOWED: "construction.qs.error.QS_TAKEOVER_NOT_ALLOWED",
+  RECORD_QS_BATCH_DISPATCHED: "construction.qs.error.RECORD_QS_BATCH_DISPATCHED",
+  QS_NOTE_REQUIRED: "construction.qs.error.QS_NOTE_REQUIRED",
+  QS_CREATOR_MUST_SUBMIT: "construction.qs.error.QS_CREATOR_MUST_SUBMIT",
+  QS_APPROVAL_WORKFLOW_REQUIRED: "construction.qs.error.QS_APPROVAL_WORKFLOW_REQUIRED",
+  QS_DISTINCT_APPROVERS_REQUIRED: "construction.qs.error.QS_DISTINCT_APPROVERS_REQUIRED",
+  QS_CM_CANDIDATE_REQUIRED: "construction.qs.error.QS_CM_CANDIDATE_REQUIRED",
+  QS_PM_CANDIDATE_REQUIRED: "construction.qs.error.QS_PM_CANDIDATE_REQUIRED",
+  QS_INDEPENDENT_DECISION_REQUIRED: "construction.qs.error.QS_INDEPENDENT_DECISION_REQUIRED",
+  QS_PM_CANNOT_CHECK: "construction.qs.error.QS_PM_CANNOT_CHECK",
+  QS_NOT_ASSIGNED: "construction.qs.error.QS_NOT_ASSIGNED",
+  QS_PREDECESSOR_CHANGED: "construction.qs.error.QS_PREDECESSOR_CHANGED",
+  QS_BATCH_INACTIVE: "construction.qs.error.QS_BATCH_INACTIVE",
+  QS_PM_APPROVAL_REQUIRED: "construction.qs.error.QS_PM_APPROVAL_REQUIRED",
+  QS_OWNER_DISPATCH_UPSTREAM_ONLY: "construction.qs.error.QS_OWNER_DISPATCH_UPSTREAM_ONLY",
+  QS_OWNER_DISPATCH_ALREADY_RECORDED: "construction.qs.error.QS_OWNER_DISPATCH_ALREADY_RECORDED",
   QS_ALL_PENDING_VO: "construction.qs.error.QS_ALL_PENDING_VO",
   QS_UNIT_MISMATCH: "construction.qs.error.QS_UNIT_MISMATCH",
   BOQ_COMPARISON_CONTRACT_INVALID: "construction.qs.comparison.error.contract",
@@ -361,6 +498,10 @@ const CODED_ERRORS: Record<string, string> = {
   QUANTITY_PLAN_APPROVER_REQUIRED: "construction.qs.plan.error.APPROVER_REQUIRED",
   QUANTITY_PLAN_SELF_APPROVAL: "construction.qs.plan.error.SELF_APPROVAL",
   QUANTITY_PLAN_NOTE_REQUIRED: "construction.qs.plan.error.NOTE_REQUIRED",
+  VO_NEW_ITEM_PRICE_REQUIRED: "variationOrders.error.VO_NEW_ITEM_PRICE_REQUIRED",
+  VO_BOQ_PRICE_MISSING: "variationOrders.error.VO_BOQ_PRICE_MISSING",
+  VO_NEGATIVE_PRICE: "variationOrders.error.VO_NEGATIVE_PRICE",
+  VO_BOQ_PRICE_LOCKED: "variationOrders.error.VO_BOQ_PRICE_LOCKED",
   VO_CONFIRMATION_NOT_ALLOWED: "variationOrders.client.error.VO_CONFIRMATION_NOT_ALLOWED",
   VO_CONFIRMATION_DATE_INVALID: "variationOrders.client.error.VO_CONFIRMATION_DATE_INVALID",
   VO_CONFIRMATION_FILE_REQUIRED: "variationOrders.client.error.VO_CONFIRMATION_FILE_REQUIRED",
@@ -400,11 +541,50 @@ function taskBlockedMessage(t: Translate, key: string, records: string): string 
   return cancellable ? `${message} ${t("recordArchive.ref.cancelTask")}` : message;
 }
 
+/** The open records a cancel refusal names, and those it only counts, in the server's order. */
+const CANCEL_CODE_LINES = [
+  ["contractsCancellable", "contracts", "cancellable"],
+  ["contractsSettled", "contracts", "settled"],
+  ["materialRequests", "materialRequests", "visible"],
+  ["paymentsToReject", "paymentRequests", "toReject"],
+  ["paymentsApproved", "paymentRequests", "approved"],
+  ["variationOrders", "variationOrders", "visible"],
+] as const;
+const CANCEL_HIDDEN_LINES = [
+  ["hiddenContracts", "contracts"],
+  ["hiddenMaterialRequests", "materialRequests"],
+  ["hiddenPaymentRequests", "paymentRequests"],
+  ["hiddenVariationOrders", "variationOrders"],
+] as const;
+
+function cancelBlockedMessage(t: Translate, params: Record<string, unknown>): string {
+  const group = (name: string) => (params[name] ?? {}) as Record<string, unknown>;
+  const lines = [
+    t("operationalProjects.error.cancelBlocked", { projectCode: String(params.projectCode) }),
+  ];
+  for (const [key, name, field] of CANCEL_CODE_LINES) {
+    const codes = group(name)[field];
+    if (Array.isArray(codes) && codes.length > 0)
+      lines.push(t(`operationalProjects.cancel.${key}`, { codes: codes.join(", ") }));
+  }
+  for (const [key, name] of CANCEL_HIDDEN_LINES) {
+    const count = group(name).hiddenCount;
+    if (typeof count === "number" && count > 0)
+      lines.push(t(`operationalProjects.cancel.${key}`, { count }));
+  }
+  return lines.join(" ");
+}
+
 /** The localized message for a coded business error, or null when the code is not one of them. */
 export function codedErrorMessage(data: unknown, t: Translate): string | null {
   if (!data || typeof data !== "object" || !("code" in data) || typeof data.code !== "string")
     return null;
-  const key = CODED_ERRORS[data.code];
+  const key = data.code.startsWith("RFQ_SELECTION_")
+    ? `rfq.error.selection.${data.code
+        .slice("RFQ_SELECTION_".length)
+        .toLowerCase()
+        .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`
+    : CODED_ERRORS[data.code];
   if (!key) return null;
   const nested =
     "params" in data && data.params && typeof data.params === "object"
@@ -414,6 +594,9 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   const raw: Record<string, unknown> = /^(IFC_|APPROVAL_NO_HOLDER)/.test(data.code)
     ? { ...(data as Record<string, unknown>), ...nested }
     : nested;
+  if (data.code === "PROJECT_CANCEL_BLOCKED") return cancelBlockedMessage(t, raw);
+  if (data.code === "OPERATIONAL_PROJECT_CODE_LOCKED" && !raw.contract)
+    return t("operationalProjects.rename.locked");
   const params: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(raw))
     if (typeof value === "string" || typeof value === "number") params[name] = value;
@@ -430,6 +613,34 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   else if (typeof raw.roleName === "string") params.role = raw.roleName;
   if (data.code === "RECORD_SITE_ARCHIVE_BLOCKED" && typeof params.records === "string")
     return taskBlockedMessage(t, key, params.records);
+  if (data.code === "CUSTOMER_ARCHIVE_BLOCKED") {
+    const lines = [t(key)];
+    for (const group of [
+      "opportunities",
+      "tenders",
+      "quotes",
+      "contracts",
+      "designProjects",
+      "projects",
+      "complaints",
+    ]) {
+      if (Number(params[group]) > 0)
+        lines.push(`${t(`customers.archive.blocker.${group}`)} (${params[group]})`);
+    }
+    if (params.warrantyEndsOn)
+      lines.push(
+        t("customers.archive.blocker.warranty", {
+          date: formatDate(String(params.warrantyEndsOn)),
+        }),
+      );
+    if (params.workPackageCodes)
+      lines.push(t("customers.archive.blocker.workPackages", { codes: params.workPackageCodes }));
+    if (Number(params.workPackagesHidden) > 0)
+      lines.push(
+        t("customers.archive.blocker.workPackagesHidden", { count: params.workPackagesHidden }),
+      );
+    return lines.join("\n");
+  }
   const message = t(key, params);
   return data.code === "MEETING_SCHEDULE_ITEM_INVALID" && message === key ? null : message;
 }
@@ -515,6 +726,8 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
             .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
         );
       }
+      if (typeof data.code === "string" && data.code.startsWith("CM_PREPARATION_CHANGE_"))
+        return translate(`error.${data.code}`);
       const errorCode = typeof data.code === "string" ? data.code : "";
       const optionalNamespace = OPTIONAL_ERROR_NAMESPACES.find(([prefix]) =>
         errorCode.startsWith(prefix),

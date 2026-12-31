@@ -96,6 +96,28 @@ test("material request list filters and exports within the selected project on m
         ]),
       }),
   );
+  // The mocked project does not exist on the server, so its cost plan is mocked too.
+  await page.route(
+    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement/cost-plan$`),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          state: "NoContract",
+          projectCode: "PJ-0180",
+          projectName: "Foundation Project",
+          originalAmount: null,
+          currentAmount: null,
+          unconfirmedAmount: null,
+          projectedAmount: null,
+          usdVndRate: 25000,
+          staleMrBoq: false,
+          lines: [],
+          unallocated: [],
+        }),
+      }),
+  );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement$`),
     (route) => {
@@ -289,9 +311,13 @@ test("material request list filters and exports within the selected project on m
     page.getByRole("option", { name: /MAT-CEMENT.*60 remaining.*95% used including pending/ }),
   ).toBeVisible();
   await page.getByRole("option", { name: /MAT-CEMENT.*60 remaining/ }).click();
-  await page.locator("#request-site-user").click();
+  const sitePicker = page.locator("#request-site-user");
+  await sitePicker.click();
   await personOption(page, "Super Admin").click();
-  await page.locator("#request-proc-user").click();
+  await expect(sitePicker).toBeFocused();
+  const buyerPicker = page.getByRole("dialog").getByRole("combobox", { name: "Procurement owner" });
+  await buyerPicker.click();
+  await expect(buyerPicker).toHaveAttribute("aria-expanded", "true");
   await expect(personOption(page, "Super Admin")).toHaveCount(0);
   await personOption(page, "Procurement Owner").click();
   const requiredAt = page.locator("#request-required-at");
@@ -481,9 +507,9 @@ test("MR-only user creates from limited BOQ context without BOQ access", async (
   await expect(
     page.getByRole("tab", { name: /Yêu cầu vật tư|Material requests|材料申请|資材依頼/i }),
   ).toHaveAttribute("data-state", "active");
-  await expect(
-    page.getByRole("tab", { name: /Phiên bản BOQ|BOQ revisions|BOQ 版本|BOQ改訂/i }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /Dự chi|Cost plan|支出计划|支出計画/i })).toHaveCount(
+    0,
+  );
   await page
     .getByRole("button", { name: /Tạo yêu cầu|Create request|创建申请|依頼を作成/i })
     .click();
@@ -516,6 +542,9 @@ test("material request detail edits safely and completes its workflow", async ({
     siteRequesterUserId: 1,
     siteRequesterName: "Super Admin",
     canDecide: false,
+    requestedAmount: 150_000_000,
+    approvalLimit: 100_000_000,
+    requiresBoardApproval: false,
     requiredAt: "2099-09-20T08:00:00Z",
     submittedAt: null as string | null,
     submittedByUserId: null as number | null,
@@ -663,6 +692,7 @@ test("material request detail edits safely and completes its workflow", async ({
       detail = {
         ...detail,
         status: "Submitted",
+        requiresBoardApproval: true,
         waitingForVariation: false,
         submittedAt: "2026-09-08T09:00:00Z",
         submittedByUserId: 1,
@@ -841,27 +871,22 @@ test("material request detail edits safely and completes its workflow", async ({
   await expect(page.getByText(/Đã trình|Submitted|已提交|提出済み/i).first()).toBeVisible();
   // The person who raised the request does not decide it.
   await expect(page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i })).toHaveCount(0);
-  // The request is above limit A, so it goes to BGĐ; BGĐ opens it and the actions appear.
+  const boardReason = page.getByText(/vượt hạn mức A|exceeds limit A|超过限额 A|限度額 A を超え/i);
+  await expect(boardReason).toBeVisible();
+
   const detailUrl = page.url();
-  detail = {
-    ...detail,
-    canDecide: true,
-    requestedAmount: 150_000_000,
-    approvalLimit: 100_000_000,
-    requiresBoardApproval: true,
-  };
+  detail = { ...detail, canDecide: true };
   await page.context().clearCookies();
   await loginInBrowserAs(page, TEST_USERS.bgd);
   await page.goto(detailUrl, { waitUntil: "networkidle" });
-  await expect(
-    page.getByText(/Vượt hạn mức A|Above limit A|超过限额A|限度額A超過/i).first(),
-  ).toBeVisible();
+  await expect(boardReason).toBeVisible();
   await page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i })
     .click();
   await expect(page.getByText(/Đã duyệt|Approved|已批准|承認済み/i).first()).toBeVisible();
+  await expect(boardReason).toHaveCount(0);
 
   // The requester withdraws the approved request.
   detail = { ...detail, canDecide: false };
@@ -908,8 +933,8 @@ test("material request detail edits safely and completes its workflow", async ({
   await expect(
     page.getByRole("button", { name: /Hủy yêu cầu|Cancel request|取消申请|依頼をキャンセル/i }),
   ).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "HD-CUSTOMER-0180" })).toHaveCount(0);
-  await expect(page.getByText("HD-CUSTOMER-0180", { exact: true })).toBeVisible();
+  await expect(page.getByText("HD-CUSTOMER-0180", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Supplier Eight", { exact: true })).toHaveCount(0);
 
   for (const viewport of [
     { width: 768, height: 1024 },

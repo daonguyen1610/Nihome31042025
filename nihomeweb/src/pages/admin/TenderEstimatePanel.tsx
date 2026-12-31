@@ -77,10 +77,10 @@ const importErrorsFrom = (error: unknown): CsvImportError[] => {
 
 export default function TenderEstimatePanel({
   tender,
-  canManage,
-  canSubmit,
-  canMarkResult,
-  canApprove,
+  canManage: hasManagePermission,
+  canSubmit: hasSubmitPermission,
+  canMarkResult: hasMarkResultPermission,
+  canApprove: hasApprovePermission,
   planReady,
   financeReady,
   onTenderChanged,
@@ -90,6 +90,11 @@ export default function TenderEstimatePanel({
   const { t } = useI18n();
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
+  const readOnly = Boolean(tender.archivedAt);
+  const canManage = !readOnly && hasManagePermission;
+  const canApprove = !readOnly && hasApprovePermission;
+  const canSubmit = !readOnly && hasSubmitPermission;
+  const canMarkResult = !readOnly && hasMarkResultPermission;
   const [revisions, setRevisions] = useState<TenderEstimateRevisionResponse[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -353,7 +358,7 @@ export default function TenderEstimatePanel({
         )}
       </section>
 
-      <Dialog open={submitOpen} onOpenChange={(open) => !busy && setSubmitOpen(open)}>
+      <Dialog open={!readOnly && submitOpen} onOpenChange={(open) => !busy && setSubmitOpen(open)}>
         <DialogContent className="w-[calc(100vw-2rem)] max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("tenders.lifecycle.submitDialogTitle")}</DialogTitle>

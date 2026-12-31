@@ -601,7 +601,7 @@ public partial class ContractsController(
         }
         catch (ContractValidationException ex)
         {
-            return BadRequest(new { code = ex.Code, message = ex.Message });
+            return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Details });
         }
         catch (CrmConcurrencyTokenException ex)
         {
@@ -1392,17 +1392,11 @@ public partial class ContractsController(
         };
     }
 
-    private async Task<bool> CanListAcrossOwnersAsync(
+    private Task<bool> CanListAcrossOwnersAsync(
         int userId,
         ContractDirection? direction,
-        CancellationToken ct)
-    {
-        if (await permissions.HasAsync(userId, "crm.contracts.view.all", ct)) return true;
-        var scopedPermission = DirectionPortfolioPermission(direction);
-        return scopedPermission is not null &&
-            await permissions.HasAsync(userId, scopedPermission, ct) &&
-            await permissions.HasAsync(userId, "operations.projects.view.all", ct);
-    }
+        CancellationToken ct) =>
+        ContractAccess.CanListAcrossOwnersAsync(permissions, userId, direction, ct);
 
     /// <summary>
     /// Owners see only their own contracts. A user who does not own the rows
@@ -1424,49 +1418,12 @@ public partial class ContractsController(
         return await projectAccess.CanViewOperationalProjectAsync(userId, operationalProjectId.Value, ct);
     }
 
-    private async Task<bool> CanReadContractAcrossOwnersAsync(
+    private Task<bool> CanReadContractAcrossOwnersAsync(
         int userId,
         int contractId,
         CancellationToken ct,
-        bool includeReviewers = true)
-    {
-        if (await permissions.HasAsync(userId, "crm.contracts.view.all", ct)) return true;
-
-        var scope = await db.Contracts.AsNoTracking()
-            .Where(contract => contract.Id == contractId)
-            .Select(contract => new { contract.Direction, contract.OperationalProjectId, contract.ReviewStepsJson })
-            .SingleOrDefaultAsync(ct);
-        if (scope is null) return false;
-        // Reviewers read the contract they are asked to review, before and after their turn.
-        if (includeReviewers)
-        {
-            if (ContractReviewService.InChain(scope.ReviewStepsJson, userId)) return true;
-            // A delegate reads the contract a reviewer they decide for is asked to review, while it waits.
-            if (await projectAccess.ReachesDelegatedRecordAsync(userId, entry =>
-                    entry.Item.Source == PendingApprovalSources.ContractReview && entry.Key == contractId, ct)) return true;
-        }
-
-        // Project members read the contracts of their own project (see
-        // WidenToRequestedProjectAsync); portfolio roles need the permission
-        // that matches the contract direction.
-        if (scope.OperationalProjectId is int projectId &&
-            await projectAccess.CanViewOperationalProjectAsync(userId, projectId, ct))
-        {
-            return true;
-        }
-
-        if (!await permissions.HasAsync(userId, "operations.projects.view.all", ct)) return false;
-        var scopedPermission = DirectionPortfolioPermission(scope.Direction);
-        return scopedPermission is not null &&
-            await permissions.HasAsync(userId, scopedPermission, ct);
-    }
-
-    private static string? DirectionPortfolioPermission(ContractDirection? direction) => direction switch
-    {
-        ContractDirection.Upstream => "crm.contracts.view.upstream.all",
-        ContractDirection.Downstream => "crm.contracts.view.downstream.all",
-        _ => null,
-    };
+        bool includeReviewers = true) =>
+        projectAccess.CanReadContractAcrossOwnersAsync(userId, contractId, ct, includeReviewers);
 
     private async Task<bool> ContractExistsForCallerAsync(int contractId, int callerUserId, bool canSeeAll, CancellationToken ct)
     {

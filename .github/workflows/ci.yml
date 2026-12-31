@@ -92,7 +92,7 @@ jobs:
       sqlserver:
         image: mcr.microsoft.com/mssql/server:2022-latest
         env:
-          ACCEPT_EULA: Y
+          ACCEPT_EULA: "Y"
           MSSQL_SA_PASSWORD: Sql-ci-${{ github.run_id }}
         ports:
           - 1433:1433
@@ -131,6 +131,20 @@ jobs:
              --logger "trx;LogFileName=integration-results.trx"
              --logger "junit;LogFileName=integration-results.xml"
              --results-directory TestResults
+
+      - name: Verify SQL Server migration tests ran
+        run: |
+          python3 - <<'PY'
+          from xml.etree import ElementTree
+
+          results = ElementTree.parse("TestResults/integration-results.trx")
+          migration_tests = [
+              result for result in results.findall(".//{*}UnitTestResult")
+              if ".MaterialSampleLinesMigrationTests." in result.get("testName", "")
+          ]
+          if not migration_tests or any(test.get("outcome") != "Passed" for test in migration_tests):
+              raise SystemExit("Material sample migration tests must run and pass on SQL Server.")
+          PY
 
       - name: Publish test results to PR check
         if: always()
@@ -237,7 +251,6 @@ jobs:
     # side by side without sharing mutable rows. Each shard stays serial.
     # Playwright 1.60 cannot install Chromium on the ubuntu-latest 26.04 image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
     env:
       # Use the binary E2E image plus non-relaying local mailboxes, one per shard.
       COMPOSE_FILE: docker-compose.yaml:docker-compose-e2e.yaml:docker-compose-e2e-shards.yaml

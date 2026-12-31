@@ -246,6 +246,20 @@ public class PermitChecklistServiceTests : IDisposable
         Assert.Equal(2, list.Items.Single().ReturnCount);
     }
 
+    [Fact]
+    public async Task Update_PermitNeverSent_CannotBeRejected()
+    {
+        var id = await SubmittedPermitAsync(_userId);
+        var permit = await _db.PermitChecklistItems.SingleAsync(x => x.Id == id);
+        permit.Status = PermitStatus.Preparing;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<PermitChecklistOperationException>(() =>
+            _sut.UpdateAsync(id, new UpdatePermitChecklistItemRequest { Status = "Rejected" }, _userId));
+
+        Assert.Equal(0, (await _sut.GetAsync(id))!.ReturnCount);
+    }
+
     // ---------------- Create / Delete ----------------
 
     [Fact]
@@ -524,6 +538,60 @@ public class PermitChecklistServiceTests : IDisposable
         Assert.Equal(expected == PermitExemptionStatus.Superseded,
             await _db.PermitChecklistHistory.AnyAsync(x => x.Action == "ExemptionSuperseded"));
         Assert.Empty(_db.ApprovalEmails);
+    }
+
+    [Theory]
+    [InlineData(ConstructionPreparationStatus.Draft, true)]
+    [InlineData(ConstructionPreparationStatus.InConstruction, false)]
+    public async Task Ending_an_exemption_touches_the_preparation_only_before_the_start(
+        ConstructionPreparationStatus status, bool touched)
+    {
+        await SeedPermitsAsync();
+        var permit = _db.PermitChecklistItems.First();
+        var preparation = new ConstructionPreparation
+        {
+            OperationalProjectId = _operationalProjectId,
+            Version = 1,
+            Status = status,
+        };
+        _db.ConstructionPreparations.Add(preparation);
+        _db.PermitExemptions.Add(new PermitExemption
+        {
+            PermitChecklistItemId = permit.Id,
+            Status = PermitExemptionStatus.Approved,
+            RequestedByUserId = _userId,
+        });
+        await _db.SaveChangesAsync();
+
+        await _sut.UpdateAsync(permit.Id,
+            new UpdatePermitChecklistItemRequest { ExpiresAt = DateTime.UtcNow.Date.AddDays(30) }, _userId);
+
+        Assert.Equal(touched, preparation.UpdatedByUserId == _userId);
+    }
+
+    [Fact]
+    public async Task Deadlines_CountByTheCompanyCalendarDay()
+    {
+        await SeedPermitsAsync();
+        // In UTC-12 the company day began in the past, so comparing instants would call today's deadline overdue.
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        var today = DateTime.SpecifyKind(
+            DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12")), DateTimeKind.Utc);
+        var items = await _db.PermitChecklistItems.ToListAsync();
+        items[0].TargetDeadline = today;
+        items[1].TargetDeadline = today.AddDays(-1);
+        items[2].Status = PermitStatus.Issued;
+        items[2].ExpiresAt = today;
+        await _db.SaveChangesAsync();
+
+        var list = await _sut.ListAsync(new PermitChecklistListParams { PageSize = 100 });
+        var rows = list.Items.ToDictionary(x => x.Id);
+
+        Assert.True(rows[items[0].Id].IsDueSoon);
+        Assert.False(rows[items[0].Id].IsOverdue);
+        Assert.True(rows[items[1].Id].IsOverdue);
+        Assert.True(rows[items[2].Id].IsExpiringSoon);
+        Assert.Equal((1, 1, 1), (list.Risk.Overdue, list.Risk.DueSoon, list.Risk.ExpiringSoon));
     }
 
     private async Task SeedPermitsAsync()

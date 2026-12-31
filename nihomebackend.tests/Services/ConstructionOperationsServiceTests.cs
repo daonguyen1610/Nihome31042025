@@ -4,6 +4,7 @@ using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -14,6 +15,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     private const int ProjectId = 41;
     private const int BchUserId = 101;
     private const int CmUserId = 202;
+    private const int PmUserId = 303;
     private static readonly Guid WbsNodeId = Guid.Parse("a4c18d9a-f7ab-4e6f-9ca2-019b71000041");
 
     private readonly AppDbContext _db = DbContextFactory.Create();
@@ -45,7 +47,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
             ],
         });
         _db.SaveChanges();
-        _sut = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db));
+        _sut = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db),
+            ProjectDocumentsFake.Readable());
     }
 
     [Fact]
@@ -204,6 +207,29 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Approved_material_request_is_needed_from_the_start_of_its_day_in_the_company_zone()
+    {
+        // Issue #846: a date stored as 00:00 UTC read as 07:00 on the material request.
+        var lineId = await SeedMaterialReferencesAsync(100m);
+        var needBy = DateTime.UtcNow.Date.AddDays(7);
+        var input = MaterialRequest(lineId, 40m);
+        input.NeedByDate = needBy;
+        MaterialRequestUpsertRequest? sent = null;
+        _procurement.Setup(x => x.CreateHandoffMaterialRequestAsync(ProjectId, It.IsAny<MaterialRequestUpsertRequest>(), BchUserId, It.IsAny<CancellationToken>()))
+            .Callback<int, MaterialRequestUpsertRequest, int, CancellationToken>((_, request, _, _) => sent = request)
+            .ReturnsAsync(new MaterialRequestResponse { Id = 1 });
+        var created = await _sut.CreateResourceAsync(ProjectId, input, BchUserId, default);
+        var submitted = await _sut.SubmitResourceAsync(ProjectId, created.Id, created.RowVersion, BchUserId, default);
+
+        await _sut.DecideResourceAsync(ProjectId, created.Id,
+            new CmDecisionRequest { Approved = true, Reason = "Needed for the pour.", RowVersion = submitted!.RowVersion },
+            CmUserId, default);
+
+        // Vietnam is seven hours ahead: the day starts at 17:00 UTC the day before.
+        Assert.Equal(needBy.AddHours(-7), sent!.RequiredAt);
+    }
+
+    [Fact]
     public async Task Rejected_request_preserves_downstream_state()
     {
         var created = await _sut.CreateResourceAsync(ProjectId, EquipmentRequest(), BchUserId, default);
@@ -353,6 +379,35 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         legacy.EvidenceDocumentIds = [903];
         var legacyCreated = await _sut.CreateDossierAsync(ProjectId, legacy, BchUserId, default);
         Assert.Equal(QaQcEvidenceType.General, Assert.Single(legacyCreated.Evidence).EvidenceType);
+    }
+
+    [Fact]
+    public async Task Evidence_the_author_cannot_read_is_refused_but_attached_files_stay_on_update()
+    {
+        var templateId = await SeedQaQcReferencesAsync();
+        var documents = new Mock<IProjectDocumentService>();
+        var readable = new List<ProjectDocumentResponse> { new() { Id = 901 } };
+        documents.Setup(x => x.ListAsync(ProjectId, BchUserId, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => readable);
+        var sut = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db), documents.Object);
+        var request = QaQcRequest(templateId);
+        request.EvidenceDocumentIds = [902];
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            sut.CreateDossierAsync(ProjectId, request, BchUserId, default));
+
+        request.EvidenceDocumentIds = [901];
+        var created = await sut.CreateDossierAsync(ProjectId, request, BchUserId, default);
+        readable.Clear();
+
+        var updated = await sut.UpdateDossierAsync(ProjectId, created.Id, request, created.RowVersion, BchUserId, default);
+        Assert.Equal(901, Assert.Single(updated!.EvidenceDocumentIds));
+
+        await SeedDownstreamContractAsync();
+        var qs = QsRequest();
+        qs.EvidenceDocumentIds = [901];
+        var refused = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            sut.CreateQsAsync(ProjectId, qs, BchUserId, default));
+        Assert.Equal(ProjectDocumentReadability.Code, refused.Code);
     }
 
     [Fact]
@@ -806,6 +861,22 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Material_resource_with_a_boq_line_without_unit_cannot_be_sent()
+    {
+        var lineId = await SeedMaterialReferencesAsync(100m);
+        var created = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40m), BchUserId, default);
+        var line = await _db.ProjectBoqLines.FindAsync(lineId);
+        line!.Unit = "";
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProcurementOperationException>(() =>
+            _sut.SubmitResourceForSiteCheckAsync(
+                ProjectId, created.Id, new() { RowVersion = created.RowVersion }, BchUserId, default));
+
+        Assert.Equal("BOQ_LINE_UNIT_MISSING", error.Code);
+    }
+
+    [Fact]
     public async Task Material_resource_requires_handoff_assignees_before_submit()
     {
         var request = EquipmentRequest();
@@ -1254,19 +1325,20 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     [Fact]
     public async Task Qs_upstream_submit_rechecks_the_quantity_left_and_refuses_a_batch_with_nothing_to_bill()
     {
+        await SeedQsApprovalAsync();
         await SeedUpstreamBoqAsync();
         var first = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(500m), BchUserId, default);
         var second = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(500m), BchUserId, default);
-        await _sut.SubmitQsAsync(ProjectId, first.Id, first.RowVersion, BchUserId, default);
+        await _sut.SubmitQsAsync(ProjectId, first.Id, QsSubmission(first), BchUserId, default);
 
         var over = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
-            _sut.SubmitQsAsync(ProjectId, second.Id, second.RowVersion, BchUserId, default));
+            _sut.SubmitQsAsync(ProjectId, second.Id, QsSubmission(second), BchUserId, default));
         Assert.Equal("QS_OVER_BOQ", over.Code);
 
         var empty = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(1m), BchUserId, default);
         Assert.Equal(0m, empty.CertifiedAmount);
         var nothing = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
-            _sut.SubmitQsAsync(ProjectId, empty.Id, empty.RowVersion, BchUserId, default));
+            _sut.SubmitQsAsync(ProjectId, empty.Id, QsSubmission(empty), BchUserId, default));
         Assert.Equal("QS_ALL_PENDING_VO", nothing.Code);
     }
 
@@ -1287,9 +1359,10 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     [Fact]
     public async Task Qs_upstream_keeps_the_BOQ_in_force_when_the_first_batch_was_sent()
     {
+        await SeedQsApprovalAsync();
         await SeedUpstreamBoqAsync();
         var first = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(100m), BchUserId, default);
-        await _sut.SubmitQsAsync(ProjectId, first.Id, first.RowVersion, BchUserId, default);
+        await _sut.SubmitQsAsync(ProjectId, first.Id, QsSubmission(first), BchUserId, default);
         _db.ProjectBoqRevisions.Add(SteelBoq(2, 900m, DateTime.UtcNow.AddMinutes(1)));
         await _db.SaveChangesAsync();
 
@@ -1348,12 +1421,13 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     [Fact]
     public async Task Qs_upstream_CM_approval_is_refused_after_the_VO_confirmation_is_withdrawn()
     {
+        await SeedQsApprovalAsync();
         await SeedUpstreamBoqAsync();
         var order = await AddSteelVariationAsync(100m);
         order.ClientConfirmedOn = DateOnly.FromDateTime(DateTime.UtcNow);
         await _db.SaveChangesAsync();
         var draft = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(600m), BchUserId, default);
-        var sent = await _sut.SubmitQsAsync(ProjectId, draft.Id, draft.RowVersion, BchUserId, default);
+        var sent = await _sut.SubmitQsAsync(ProjectId, draft.Id, QsSubmission(draft), BchUserId, default);
         order.ClientConfirmedOn = null;
         await _db.SaveChangesAsync();
 
@@ -1368,10 +1442,11 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     [Fact]
     public async Task Qs_upstream_keeps_contracts_with_their_own_BOQ_apart()
     {
+        await SeedQsApprovalAsync();
         await SeedUpstreamBoqAsync();
         await SeedSecondSaleContractBoqAsync();
         var billed = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(500m), BchUserId, default);
-        await _sut.SubmitQsAsync(ProjectId, billed.Id, billed.RowVersion, BchUserId, default);
+        await _sut.SubmitQsAsync(ProjectId, billed.Id, QsSubmission(billed), BchUserId, default);
         var order = await AddSteelVariationAsync(100m);
         order.ClientConfirmedOn = DateOnly.FromDateTime(DateTime.UtcNow);
         await _db.SaveChangesAsync();
@@ -1384,9 +1459,10 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     [Fact]
     public async Task Qs_upstream_still_counts_what_a_cancelled_contract_billed_when_its_BOQ_moves_on()
     {
+        await SeedQsApprovalAsync();
         await SeedUpstreamBoqAsync();
         var billed = await _sut.CreateQsAsync(ProjectId, UpstreamQsRequest(500m), BchUserId, default);
-        await _sut.SubmitQsAsync(ProjectId, billed.Id, billed.RowVersion, BchUserId, default);
+        await _sut.SubmitQsAsync(ProjectId, billed.Id, QsSubmission(billed), BchUserId, default);
         (await _db.ProjectBoqRevisions.SingleAsync()).UpstreamContractId = 503;
         await _db.SaveChangesAsync();
 
@@ -1457,19 +1533,53 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Qs_files_one_copy_only_on_CM_approval()
+    public async Task Qs_waiting_under_the_old_flow_can_be_corrected_then_sent_again()
     {
-        _db.OperationalProjects.Add(new OperationalProject { Id = ProjectId, Code = "PJ", Name = "Tower" });
+        await SeedQsApprovalAsync();
+        await SeedDownstreamContractAsync();
+        var draft = await _sut.CreateQsAsync(ProjectId, QsRequest(), BchUserId, default);
+        var row = (await _db.ConstructionQsBatches.FindAsync(draft.Id))!;
+        row.Status = ConstructionReviewStatus.PendingCmReview;
+        await _db.SaveChangesAsync();
+        var request = QsRequest();
+        request.Description = "Corrected before sending again";
+
+        var updated = await _sut.UpdateQsAsync(ProjectId, draft.Id, request, draft.RowVersion, BchUserId, default);
+        var sent = await _sut.SubmitQsAsync(ProjectId, draft.Id, QsSubmission(updated!), BchUserId, default);
+
+        Assert.Equal("Corrected before sending again", sent!.Description);
+        var blocked = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.UpdateQsAsync(ProjectId, draft.Id, request, sent.RowVersion, BchUserId, default));
+        Assert.Equal("QS_EDIT_NOT_ALLOWED", blocked.Code);
+    }
+
+    [Fact]
+    public async Task Qs_files_one_copy_only_on_PM_approval()
+    {
+        await SeedQsApprovalAsync();
         await SeedDownstreamContractAsync();
         var pdfs = new LockedPdfFixture(_db);
         var service = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db),
+            ProjectDocumentsFake.Readable(),
             lockedPdfs: pdfs.Service);
         var draft = await service.CreateQsAsync(ProjectId, QsRequest(), BchUserId, default);
-        var sent = await service.SubmitQsAsync(ProjectId, draft.Id, draft.RowVersion, BchUserId, default);
+        var sent = await service.SubmitQsAsync(ProjectId, draft.Id, QsSubmission(draft), BchUserId, default);
         Assert.Empty(pdfs.Files);
 
-        await service.DecideQsAsync(ProjectId, draft.Id,
+        var checkedBatch = await service.DecideQsAsync(ProjectId, draft.Id,
             new CmDecisionRequest { Approved = true, Reason = "Checked", RowVersion = sent!.RowVersion }, CmUserId, default);
+        Assert.Equal(ConstructionReviewStatus.PendingQsPmApproval, checkedBatch!.Status);
+        Assert.Empty(pdfs.Files);
+        Assert.False(await FinanceService.IsPaymentQsValidAsync(_db, draft.Id, draft.ContractId, default));
+
+        var approved = await ApproveQsAsPmAsync(service, checkedBatch);
+        Assert.Equal(ConstructionReviewStatus.CmApproved, approved!.Status);
+        Assert.True(await FinanceService.IsPaymentQsValidAsync(_db, draft.Id, draft.ContractId, default));
+        Assert.Collection(approved.ApprovalHistory!,
+            step => Assert.Equal(BchUserId, step.UserId),
+            step => Assert.Equal("QsSubmitted", step.State),
+            step => Assert.Equal((CmUserId, "Checked"), (step.UserId, step.Reason)),
+            step => Assert.Equal((PmUserId, "Approved"), (step.UserId, step.Reason)));
 
         pdfs.AssertCopy<ConstructionQsBatch>(draft.Id, $"PJ_BB-11_{draft.Code}_v1.pdf", ProjectDocumentCategory.QuantitySurvey);
     }
@@ -1477,6 +1587,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     [Fact]
     public async Task Qs_downstream_over_its_purchase_contract_is_still_approved_with_a_warning()
     {
+        await SeedQsApprovalAsync();
         await SeedDownstreamContractAsync();
         var atCeiling = QsRequest();
         atCeiling.CertifiedAmount = 10_000m;
@@ -1485,14 +1596,253 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
 
         var first = await _sut.CreateQsAsync(ProjectId, atCeiling, BchUserId, default);
         Assert.Null(first.ContractExcess);
-        var submitted = await _sut.SubmitQsAsync(ProjectId, first.Id, first.RowVersion, BchUserId, default);
-        await _sut.DecideQsAsync(ProjectId, first.Id, new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = submitted!.RowVersion }, CmUserId, default);
+        var submitted = await _sut.SubmitQsAsync(ProjectId, first.Id, QsSubmission(first), BchUserId, default);
+        var firstChecked = await _sut.DecideQsAsync(ProjectId, first.Id, new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = submitted!.RowVersion }, CmUserId, default);
+        await ApproveQsAsPmAsync(_sut, firstChecked!);
         var second = await _sut.CreateQsAsync(ProjectId, over, BchUserId, default);
-        submitted = await _sut.SubmitQsAsync(ProjectId, second.Id, second.RowVersion, BchUserId, default);
-        var approved = await _sut.DecideQsAsync(ProjectId, second.Id, new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = submitted!.RowVersion }, CmUserId, default);
+        submitted = await _sut.SubmitQsAsync(ProjectId, second.Id, QsSubmission(second), BchUserId, default);
+        var checkedBatch = await _sut.DecideQsAsync(ProjectId, second.Id, new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = submitted!.RowVersion }, CmUserId, default);
 
+        var approved = await ApproveQsAsPmAsync(_sut, checkedBatch!);
         Assert.Equal(ConstructionReviewStatus.CmApproved, approved!.Status);
         Assert.Equal(1000m, approved.ContractExcess!.Amount);
+    }
+
+    [Fact]
+    public async Task Qs_creator_withdraws_a_waiting_batch_and_picks_people_again()
+    {
+        var sent = await SendDownstreamQsAsync();
+        var checkedBatch = await _sut.DecideQsAsync(ProjectId, sent.Id,
+            new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = sent.RowVersion }, CmUserId, default);
+        Assert.False(checkedBatch!.CanWithdraw);
+        var refused = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.WithdrawQsAsync(ProjectId, sent.Id, QsReason(checkedBatch), CmUserId, default));
+        Assert.Equal("QS_WITHDRAW_NOT_ALLOWED", refused.Code);
+
+        var withdrawn = await _sut.WithdrawQsAsync(ProjectId, sent.Id, QsReason(checkedBatch), BchUserId, default);
+
+        Assert.Equal(ConstructionReviewStatus.Draft, withdrawn!.Status);
+        Assert.Null(withdrawn.CurrentApproverName);
+        Assert.Null(withdrawn.CmDecisionReason);
+        Assert.Equal("QsWithdrawn", withdrawn.ApprovalHistory![^1].State);
+        var again = await _sut.SubmitQsAsync(ProjectId, sent.Id, QsSubmission(withdrawn), BchUserId, default);
+        Assert.Equal(ConstructionReviewStatus.PendingCmReview, again!.Status);
+    }
+
+    [Fact]
+    public async Task Qs_manager_withdraws_only_when_a_picked_person_cannot_act()
+    {
+        var sent = await SendDownstreamQsAsync();
+        await AddQsActorAsync(14, "QS_TEST_MANAGER", "construction.qs.manage");
+        var early = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.WithdrawQsAsync(ProjectId, sent.Id, QsReason(sent), 14, default));
+        Assert.Equal("QS_WITHDRAW_NOT_ALLOWED", early.Code);
+
+        // The picked project manager is replaced while the batch still waits for the check.
+        (await _db.OperationalProjects.FindAsync(ProjectId))!.ProjectManagerUserId = 14;
+        await _db.SaveChangesAsync();
+        var withdrawn = await _sut.WithdrawQsAsync(ProjectId, sent.Id, QsReason(sent), 14, default);
+
+        Assert.Equal(ConstructionReviewStatus.Draft, withdrawn!.Status);
+    }
+
+    [Fact]
+    public async Task Qs_replaced_project_manager_cannot_give_the_final_approval()
+    {
+        var sent = await SendDownstreamQsAsync();
+        var checkedBatch = await _sut.DecideQsAsync(ProjectId, sent.Id,
+            new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = sent.RowVersion }, CmUserId, default);
+        (await _db.OperationalProjects.FindAsync(ProjectId))!.ProjectManagerUserId = null;
+        await _db.SaveChangesAsync();
+
+        var refused = await Assert.ThrowsAsync<ConstructionOperationException>(() => ApproveQsAsPmAsync(_sut, checkedBatch!));
+
+        Assert.Equal("QS_NOT_ASSIGNED", refused.Code);
+        var inbox = new PendingApprovalService(_db, new PermissionService(_db), null!, null!, null!);
+        Assert.Empty(await inbox.WaitingForAsync(PmUserId, [PendingApprovalSources.QsBatch], default));
+    }
+
+    [Fact]
+    public async Task Qs_batch_of_a_creator_who_left_is_taken_over_and_the_old_creator_stays_barred()
+    {
+        await SeedQsApprovalAsync();
+        await SeedDownstreamContractAsync();
+        var draft = await _sut.CreateQsAsync(ProjectId, QsRequest(), BchUserId, default);
+        await AddQsActorAsync(15, "QS_TEST_SUCCESSOR", "construction.qs.create");
+        var whileActive = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.TakeOverQsAsync(ProjectId, draft.Id, QsReason(draft), 15, default));
+        Assert.Equal("QS_TAKEOVER_NOT_ALLOWED", whileActive.Code);
+
+        // A batch saved before history was kept must still remember its first creator.
+        (await _db.ConstructionQsBatches.FindAsync(draft.Id))!.ApprovalHistoryJson = null;
+        (await _db.Users.FindAsync(BchUserId))!.IsActive = false;
+        await _db.SaveChangesAsync();
+        var taken = await _sut.TakeOverQsAsync(ProjectId, draft.Id, QsReason(draft), 15, default);
+
+        Assert.Equal(15, taken!.CreatedByUserId);
+        var row = (await _db.ConstructionQsBatches.FindAsync(draft.Id))!;
+        Assert.Equal([BchUserId, 15], ConstructionOperationsService.QsAuthors(row));
+
+        // Back at work with the checker's role, the first creator still cannot be picked.
+        var former = (await _db.Users.FindAsync(BchUserId))!;
+        former.IsActive = true;
+        former.RoleEntity = await _db.Roles.SingleAsync(x => x.Code == "QS_TEST_CHECKER");
+        former.RoleEntityId = former.RoleEntity.Id;
+        await _db.SaveChangesAsync();
+        var candidates = await _sut.QsApprovalCandidatesAsync(ProjectId, draft.Id, 15, default);
+        Assert.Equal([CmUserId], candidates![0].Candidates.Select(x => x.Id));
+    }
+
+    [Fact]
+    public async Task Qs_batch_leaves_the_queue_of_a_picked_person_who_lost_the_step_role()
+    {
+        await SendDownstreamQsAsync();
+        var inbox = new PendingApprovalService(_db, new PermissionService(_db), null!, null!, null!);
+        Assert.Single(await inbox.WaitingForAsync(CmUserId, [PendingApprovalSources.QsBatch], default));
+
+        // Same permissions, different role.
+        await AddQsActorAsync(16, "QS_TEST_OTHER", "construction.qs.cm-review");
+        var checker = (await _db.Users.FindAsync(CmUserId))!;
+        checker.RoleEntity = await _db.Roles.SingleAsync(x => x.Code == "QS_TEST_OTHER");
+        checker.RoleEntityId = checker.RoleEntity.Id;
+        await _db.SaveChangesAsync();
+
+        Assert.Empty(await inbox.WaitingForAsync(CmUserId, [PendingApprovalSources.QsBatch], default));
+    }
+
+    [Fact]
+    public async Task Qs_project_manager_cannot_take_over_a_batch()
+    {
+        await SeedQsApprovalAsync();
+        await SeedDownstreamContractAsync();
+        var draft = await _sut.CreateQsAsync(ProjectId, QsRequest(), BchUserId, default);
+        _db.Grant((await _db.Roles.SingleAsync(x => x.Code == "PM")), null, "construction.qs.create");
+        (await _db.Users.FindAsync(BchUserId))!.IsActive = false;
+        await _db.SaveChangesAsync();
+
+        var refused = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.TakeOverQsAsync(ProjectId, draft.Id, QsReason(draft), PmUserId, default));
+
+        Assert.Equal("QS_TAKEOVER_NOT_ALLOWED", refused.Code);
+    }
+
+    private static QsReasonRequest QsReason(ConstructionQsBatchResponse batch) =>
+        new() { RowVersion = batch.RowVersion, Reason = "Người được chọn đã nghỉ việc" };
+
+    [Fact]
+    public async Task Qs_waiting_batch_from_the_old_flow_is_taken_over_once_and_sent_again()
+    {
+        var sent = await SendDownstreamQsAsync();
+        await AddQsActorAsync(15, "QS_TEST_SUCCESSOR", "construction.qs.create");
+        await AddQsActorAsync(16, "QS_TEST_LATECOMER", "construction.qs.create");
+        (await _db.ConstructionQsBatches.FindAsync(sent.Id))!.ApprovalStepsJson = null;
+        (await _db.Users.FindAsync(BchUserId))!.IsActive = false;
+        await _db.SaveChangesAsync();
+
+        var taken = await _sut.TakeOverQsAsync(ProjectId, sent.Id, QsReason(sent), 15, default);
+
+        var late = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.TakeOverQsAsync(ProjectId, sent.Id, QsReason(sent), 16, default));
+        Assert.Equal("QS_TAKEOVER_NOT_ALLOWED", late.Code);
+        var again = await _sut.SubmitQsAsync(ProjectId, sent.Id, QsSubmission(taken!), 15, default);
+        Assert.Equal(ConstructionReviewStatus.PendingCmReview, again!.Status);
+    }
+
+    [Fact]
+    public async Task Qs_withdraw_tells_the_waiting_approver_and_the_checker_but_not_the_actor()
+    {
+        var sent = await SendDownstreamQsAsync();
+        var checkedBatch = await _sut.DecideQsAsync(ProjectId, sent.Id,
+            new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = sent.RowVersion }, CmUserId, default);
+        var notifications = new Mock<INotificationService>();
+        var service = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db),
+            ProjectDocumentsFake.Readable(),
+            notifications.Object);
+
+        await service.WithdrawQsAsync(ProjectId, sent.Id, QsReason(checkedBatch!), BchUserId, default);
+
+        var told = notifications.Invocations
+            .Where(call => (string)call.Arguments[1] == "construction.qs-batch.withdrawn")
+            .Select(call => (int)call.Arguments[0]);
+        Assert.Equal([CmUserId, PmUserId], told.Order());
+    }
+
+    private async Task<ConstructionQsBatchResponse> SendDownstreamQsAsync()
+    {
+        await SeedQsApprovalAsync();
+        await SeedDownstreamContractAsync();
+        var draft = await _sut.CreateQsAsync(ProjectId, QsRequest(), BchUserId, default);
+        return (await _sut.SubmitQsAsync(ProjectId, draft.Id, QsSubmission(draft), BchUserId, default))!;
+    }
+
+    private async Task AddQsActorAsync(int id, string code, string action)
+    {
+        var role = new NihomeBackend.Models.Rbac.Role { Code = code, Name = code };
+        _db.Roles.Add(role);
+        _db.Grant(role, null, "operations.projects.view", "operations.projects.view.all", "construction.qs.view", action);
+        _db.Users.Add(new ApplicationUser
+        {
+            Id = id,
+            PhoneNumber = $"0900000{id}",
+            Email = $"{id}@nicon.test",
+            PasswordHash = "test",
+            RoleEntity = role,
+        });
+        await _db.SaveChangesAsync();
+    }
+
+    private static SubmitConstructionQsRequest QsSubmission(ConstructionQsBatchResponse batch) =>
+        new() { RowVersion = batch.RowVersion, ApproverUserIds = [CmUserId, PmUserId] };
+
+    private static Task<ConstructionQsBatchResponse?> ApproveQsAsPmAsync(
+        ConstructionOperationsService service, ConstructionQsBatchResponse batch) =>
+        service.DecideQsAsync(ProjectId, batch.Id,
+            new CmDecisionRequest { Approved = true, Reason = "Approved", RowVersion = batch.RowVersion },
+            PmUserId, default, pm: true);
+
+    private async Task SeedQsApprovalAsync()
+    {
+        _db.OperationalProjects.Add(new OperationalProject { Id = ProjectId, Code = "PJ", Name = "Tower", ProjectManagerUserId = PmUserId });
+        AddActor(BchUserId, "SITE_QS", "construction.qs.create");
+        AddActor(CmUserId, "QS_TEST_CHECKER", "construction.qs.cm-review");
+        AddActor(PmUserId, "PM", "construction.qs.approve");
+        _db.WorkflowConfigs.Add(new WorkflowConfig
+        {
+            Module = "construction.qs",
+            Action = "approve",
+            Name = "QS check and approval",
+            IsActive = true,
+            StepsJson = """
+                [{"order":1,"name":"CM check","approverRoles":["QS_TEST_CHECKER"]},
+                 {"order":2,"name":"PM approval","approverRoles":["PM"]}]
+                """,
+        });
+        await _db.SaveChangesAsync();
+
+        void AddActor(int id, string code, string action)
+        {
+            var role = new NihomeBackend.Models.Rbac.Role { Code = code, Name = code };
+            _db.Roles.Add(role);
+            _db.Grant(role, null, "operations.projects.view", "operations.projects.view.all", "construction.qs.view", action);
+            _db.Users.Add(new ApplicationUser
+            {
+                Id = id,
+                PhoneNumber = $"0900000{id}",
+                Email = $"{id}@nicon.test",
+                PasswordHash = "test",
+                RoleEntity = role,
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData(BchUserId, false)]
+    [InlineData(CmUserId, false)]
+    [InlineData(PmUserId, true)]
+    public void Qs_approval_requires_a_person_independent_of_the_author_and_checker(int actor, bool expected)
+    {
+        Assert.Equal(expected, ApprovalDecisionRules.QsActorIsIndependent(
+            BchUserId, BchUserId, CmUserId, actor));
     }
 
     private async Task SeedDownstreamContractAsync()

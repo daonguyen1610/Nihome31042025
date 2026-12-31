@@ -94,6 +94,16 @@ public sealed class RfqBatchAwardRequest : IConcurrencyRequest
     [MaxLength(2000)] public string? FewQuotesExplanation { get; set; }
     [MaxLength(20)] public List<long>? FewQuotesDocumentIds { get; set; }
     [Required, MinLength(1), MaxLength(500)] public List<RfqBatchAwardLineRequest> Lines { get; set; } = [];
+    [Required, MaxLength(2)] public List<int> ApproverUserIds { get; set; } = [];
+    public string? RowVersion { get; set; }
+}
+
+public enum RfqSelectionDecision { Check, Approve, Return, Withdraw }
+
+public sealed class RfqSelectionDecisionRequest : IConcurrencyRequest
+{
+    [Required, EnumDataType(typeof(RfqSelectionDecision))] public RfqSelectionDecision? Decision { get; set; }
+    [MaxLength(2000)] public string? Note { get; set; }
     public string? RowVersion { get; set; }
 }
 

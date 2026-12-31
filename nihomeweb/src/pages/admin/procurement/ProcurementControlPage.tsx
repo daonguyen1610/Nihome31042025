@@ -1,3 +1,4 @@
+import { CostPlanPanel } from "./CostPlanPanel";
 import { ProcurementIfcInbox } from "./ProcurementIfcInbox";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
@@ -118,6 +119,7 @@ import WarehouseWorkspace from "./WarehouseWorkspace";
 import ConstructionResourcesWorkspace from "./ConstructionResourcesWorkspace";
 import {
   dateTimeLocalToIso,
+  todayIsoDate,
   formatDate as formatDateInZone,
   numberFormatter,
   DATE_2DIGIT,
@@ -817,7 +819,7 @@ function ProcurementWorkspace({
       requestForm.responsibleSiteUserId > 0 &&
       requestForm.assignedProcurementUserId > 0 &&
       requiredAt &&
-      Date.parse(requiredAt) > Date.now() &&
+      requestForm.requiredAt.slice(0, 10) >= todayIsoDate() &&
       requestLines.length > 0 &&
       requestLines.every((line) => line.projectBoqLineId > 0 && line.requestedQuantity > 0);
     if (!valid) {
@@ -1127,8 +1129,9 @@ function ProcurementWorkspace({
               )}
 
               {canViewBoq && (
-                <TabsContent value="boq">
-                  <h2 className="sr-only">{t("procurement.boq.title")}</h2>
+                <TabsContent value="boq" className="min-w-0 space-y-5">
+                  <CostPlanPanel projectId={projectId} />
+                  <h2 className="text-base font-semibold">{t("costPlan.history")}</h2>
                   <ListPanel
                     search={
                       <div className="relative">

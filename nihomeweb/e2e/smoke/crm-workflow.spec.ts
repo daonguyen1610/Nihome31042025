@@ -134,18 +134,23 @@ test.describe("CRM workflow navigation", () => {
 
     // CRM submenu should expand
     const crmLinks = page.locator("#admin-nav-group-crm a");
-    await expect(crmLinks).toHaveCount(11);
+    await expect(crmLinks).toHaveCount(13);
     await expect(page.locator('#admin-nav-group-crm a[href="/admin/work-packages"]')).toHaveCount(
       0,
     );
     await expect
       .poll(async () =>
         crmLinks.evaluateAll((links) =>
-          links.slice(0, 3).map((link) => new URL((link as HTMLAnchorElement).href).pathname),
+          links.slice(0, 4).map((link) => new URL((link as HTMLAnchorElement).href).pathname),
         ),
       )
-      // NICON's working order (feedback row 31): customers, projects, leads first.
-      .toEqual(["/admin/customers", "/admin/operational-projects", "/admin/leads"]);
+      // The department overview opens the group (#952), then NICON's working order (row 31).
+      .toEqual([
+        "/admin/overview/crm",
+        "/admin/customers",
+        "/admin/operational-projects",
+        "/admin/leads",
+      ]);
     // Scope to the sidebar group: the dashboard also links to these lists (sales funnel).
     const crmGroup = page.locator("#admin-nav-group-crm");
     await expect(crmGroup.getByRole("link", { name: /lead|tiềm năng/i })).toBeVisible();

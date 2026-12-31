@@ -12,6 +12,7 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
+using NihomeBackend.Services.Audit;
 
 namespace nihomebackend.tests.Services;
 
@@ -24,6 +25,9 @@ public sealed class MaterialSampleServiceTests : IDisposable
     private readonly Mock<INotificationService> _notifications = new();
     private readonly Mock<IPermissionService> _permissions = new();
     private readonly Mock<IProjectAccessService> _access = new();
+    private readonly Mock<IProjectDocumentStagingService> _documents = new();
+    private readonly Mock<IAuditLogger> _audit = new();
+    private readonly List<(string Entity, long RecordId, string FileName, ProjectDocument Row)> _filed = [];
     private readonly List<string> _deleted = [];
     private readonly MaterialSampleService _sut;
     private readonly DateOnly _today;
@@ -48,7 +52,17 @@ public sealed class MaterialSampleServiceTests : IDisposable
             .Callback((string? path, BusinessDocumentArea _) => _deleted.Add(path!)).Returns(true);
         _permissions.Setup(x => x.HasAsync(It.IsAny<int>(), MaterialSampleReminderService.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        _sut = new MaterialSampleService(_db, _storage.Object, NullLogger<MaterialSampleService>.Instance);
+        _documents.Setup(x => x.StageExistingManagedFileAsync(It.IsAny<int>(), It.IsAny<ProjectDocumentCategory>(),
+                It.IsAny<ProjectDocumentSourceModule>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<long>(), It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int _, ProjectDocumentCategory _, ProjectDocumentSourceModule _, string entity, string _, long recordId,
+                string _, string fileName, int? _, int? _, int? _, CancellationToken _) =>
+            {
+                var row = new ProjectDocument();
+                _filed.Add((entity, recordId, fileName, row));
+                return row;
+            });
+        _sut = new MaterialSampleService(_db, _storage.Object, _documents.Object, _audit.Object, NullLogger<MaterialSampleService>.Instance);
         Seed();
     }
 
@@ -112,7 +126,7 @@ public sealed class MaterialSampleServiceTests : IDisposable
         var summary = Assert.Single(await _sut.ListAsync(_projectId, default));
 
         Assert.Equal(new MaterialSampleSummaryResponse(sample.Id, "MV-01", "Granite (+1)", 2, "Brand A", "Vietnam",
-            "Passed", DateOnly.FromDateTime(needBy), null, 0, "Consultant", DateOnly.FromDateTime(resultDate)), summary);
+            "Passed", DateOnly.FromDateTime(needBy), null, 0, "Consultant", DateOnly.FromDateTime(resultDate), null), summary);
     }
 
     [Theory]
@@ -248,7 +262,180 @@ public sealed class MaterialSampleServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Failed_ProtectsPassingLines_AllowsEditsAndLeavesGaps()
+    public async Task Failed_LocksPassedLines_AndResubmitsOnlyTheRest()
+    {
+        var row = await MixedAnswerAsync();
+        Assert.Equal([false, true, true], row.Lines.Select(x => x.Passed));
+        var summary = Assert.Single(await _sut.ListAsync(_projectId, default));
+        Assert.Equal(3, summary.LineCount);
+        Assert.Equal(2, summary.PassedCount);
+        // STEEL-01 still has an unapproved line; every line of CON-01 is approved although the slip failed.
+        var warnings = await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01"), (_projectId, "CON-01")], default);
+        Assert.Equal("A", Assert.Single(Assert.Single(warnings).Value).Name);
+
+        var a = Line("A2", id: row.Lines[0].Id);
+        var b = Line("B", id: row.Lines[1].Id);
+        var c = Line("C", id: row.Lines[2].Id);
+        var edit = new MaterialSampleUpsertRequest { RowVersion = row.RowVersion };
+        var renamed = Line("B2", id: row.Lines[1].Id);
+        var relinked = Line("B", [_lineConcrete], row.Lines[1].Id);
+        var noted = Line("B", id: row.Lines[1].Id);
+        noted.Note = "Đổi ghi chú";
+        foreach (var (lines, field) in new (List<MaterialSampleLineRequest>, string)[]
+        {
+            ([a, renamed, c], "lines[1]"), ([a, relinked, c], "lines[1]"), ([a, noted, c], "lines[1]"), ([a, c], "lines"),
+        })
+        {
+            // The entity is tracked by the shared test context, so each attempt starts from the stored values.
+            _db.ChangeTracker.Clear();
+            edit.Lines = lines;
+            var error = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.UpdateAsync(_projectId, row.Id, edit, default));
+            Assert.Equal((MaterialSampleCodes.LineLocked, field), (error.Code, error.Field));
+        }
+        _db.ChangeTracker.Clear();
+        edit.Lines = [a, b, c, Line("D")];
+        var addition = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.UpdateAsync(_projectId, row.Id, edit, default));
+        Assert.Equal((MaterialSampleCodes.FieldRequired, "lines[3].id"), (addition.Code, addition.Field));
+
+        _db.ChangeTracker.Clear();
+        edit.Lines = [a, b, c];
+        var saved = (await _sut.UpdateAsync(_projectId, row.Id, edit, default))!;
+        Assert.Equal("Failed", saved.Status);
+        saved = (await _sut.SubmitAsync(_projectId, row.Id, Submit(saved, 1), Site, default))!;
+        Assert.Equal([1], saved.Rounds[1].Lines.Select(x => x.LineNumber));
+        saved = (await _sut.RecordResultAsync(_projectId, saved.Id, Result(saved, "Passed", null), Pm, default))!;
+
+        // Line C was approved with comments in round 1, so the slip is, although round 2 passed cleanly.
+        Assert.Equal(("PassedWithComments", "Passed"), (saved.Status, saved.Rounds[1].Result));
+        _audit.Verify(x => x.Log(It.IsAny<AuditEvent>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RemovingTheLastUnapprovedLine_ClosesTheSlip_AndIsAudited()
+    {
+        var row = await MixedAnswerAsync();
+        var saved = (await _sut.UpdateAsync(_projectId, row.Id,
+            new() { Lines = [Line("B", id: row.Lines[1].Id), Line("C", id: row.Lines[2].Id)], RowVersion = row.RowVersion }, default))!;
+
+        Assert.Equal("PassedWithComments", saved.Status);
+        Assert.Equal(3, saved.Rounds[0].Lines.Count);
+        _audit.Verify(x => x.Log(It.Is<AuditEvent>(e => e.Action == "material-sample.close")), Times.Once);
+    }
+
+    [Fact]
+    public async Task AFailedSlipLeftWithOnlyApprovedLines_HasNothingToSubmit_AndSavingClosesIt()
+    {
+        var row = await MixedAnswerAsync();
+        // What an earlier release allowed: the failed line removed while the slip stayed Failed.
+        _db.MaterialSampleLines.Remove(_db.MaterialSampleLines.Single(x => x.Id == row.Lines[0].Id));
+        await _db.SaveChangesAsync();
+        row = (await _sut.GetAsync(_projectId, row.Id, default))!;
+
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            _sut.SubmitAsync(_projectId, row.Id, Submit(row, 1), Site, default));
+        Assert.Equal(MaterialSampleCodes.NothingToSubmit, error.Code);
+        var saved = (await _sut.UpdateAsync(_projectId, row.Id,
+            new() { Lines = [Line("B", id: row.Lines[0].Id), Line("C", id: row.Lines[1].Id)], RowVersion = row.RowVersion }, default))!;
+        Assert.Equal("PassedWithComments", saved.Status);
+        _audit.Verify(x => x.Log(It.Is<AuditEvent>(e => e.Action == "material-sample.close")), Times.Once);
+    }
+
+    [Fact]
+    public async Task ASaveThatRestoresAnApprovedMaterial_LeavesTheSlipFailedUntilSavedAgain()
+    {
+        var row = await MixedAnswerAsync();
+        // What an earlier release allowed: an approved line renamed and the failed line removed.
+        _db.MaterialSampleLines.Remove(_db.MaterialSampleLines.Single(x => x.Id == row.Lines[0].Id));
+        _db.MaterialSampleLines.Single(x => x.Id == row.Lines[1].Id).Name = "Khác";
+        await _db.SaveChangesAsync();
+        row = (await _sut.GetAsync(_projectId, row.Id, default))!;
+        MaterialSampleUpsertRequest Restore() =>
+            new() { Lines = [Line("B", id: row.Lines[0].Id), Line("C", id: row.Lines[1].Id)], RowVersion = row.RowVersion };
+
+        row = (await _sut.UpdateAsync(_projectId, row.Id, Restore(), default))!;
+        Assert.Equal("Failed", row.Status);
+        row = (await _sut.UpdateAsync(_projectId, row.Id, Restore(), default))!;
+        Assert.Equal("PassedWithComments", row.Status);
+    }
+
+    [Fact]
+    public async Task SubmitAndResult_FileTheEvidence_UnderNamesThatSayWhatItIs()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
+        var submit = Submit(row, 2);
+        submit.Files![1] = FileOf(new string('a', 250) + ".jpg");
+        row = (await _sut.SubmitAsync(_projectId, row.Id, submit, Site, default))!;
+        await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Passed", null), Pm, default);
+
+        Assert.Equal(["MaterialSampleFile", "MaterialSampleFile", "MaterialSampleRound"], _filed.Select(x => x.Entity));
+        Assert.Equal(row.Rounds[0].Files.Select(x => (long)x.Id), _filed.Take(2).Select(x => x.RecordId));
+        Assert.Equal(row.Rounds[0].Id, _filed[2].RecordId);
+        Assert.Equal("PJ-MS_PH-06_MV-01_L1_1_mau-1.jpg", _filed[0].FileName);
+        Assert.Equal(260, _filed[1].FileName.Length);
+        Assert.StartsWith("PJ-MS_PH-06_MV-01_L1_2_aaa", _filed[1].FileName);
+        Assert.EndsWith(".jpg", _filed[1].FileName);
+        Assert.Equal("PJ-MS_PH-06_MV-01_L1_XacNhan_xac-nhan-cdt.pdf", _filed[2].FileName);
+    }
+
+    [Fact]
+    public async Task AFilingFailure_HasItsOwnCode_AndRemovesTheStoredFiles()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
+        _documents.Setup(x => x.StageExistingManagedFileAsync(It.IsAny<int>(), It.IsAny<ProjectDocumentCategory>(),
+                It.IsAny<ProjectDocumentSourceModule>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<long>(), It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("disk"));
+
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            _sut.SubmitAsync(_projectId, row.Id, Submit(row, 2), Site, default));
+
+        Assert.Equal((MaterialSampleCodes.FilingFailed, "files"), (error.Code, error.Field));
+        Assert.Equal(2, _deleted.Count);
+    }
+
+    [Fact]
+    public async Task SlipExport_PrintsTheRoundAsSent_OrTheLinesStillToSend()
+    {
+        var register = new MaterialSampleRegisterExportService(_db);
+        var row = await MixedAnswerAsync();
+
+        var round = (await register.ExportSlipAsync(_projectId, row.Id, row.Rounds[0].Id, default))!;
+        var next = (await register.ExportSlipAsync(_projectId, row.Id, null, default))!;
+
+        Assert.Equal("TC-M06_PJ-MS_MV-01_L1.docx", round.FileName);
+        Assert.Equal("TC-M06_PJ-MS_MV-01_ChuaTrinh.docx", next.FileName);
+        var printed = SlipText(round.Content);
+        Assert.Contains("PJ-MS/TC-M06/MV-01 (lần 1)", printed);
+        Assert.Contains("Chủ đầu tư PJ-MS", printed);
+        Assert.Contains("C – Theo TCVN", printed);
+        var toSend = SlipText(next.Content);
+        Assert.Contains("A – Theo TCVN", toSend);
+        Assert.DoesNotContain("B – Theo TCVN", toSend);
+        Assert.Null(await register.ExportSlipAsync(_projectId, row.Id, 9999, default));
+        Assert.Null(await register.ExportSlipAsync(_projectId + 1, row.Id, null, default));
+    }
+
+    [Fact]
+    public async Task SlipExport_WithoutARound_IsRefused_WhenNothingIsLeftToSend()
+    {
+        var row = await PassedAsync();
+
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            new MaterialSampleRegisterExportService(_db).ExportSlipAsync(_projectId, row.Id, null, default));
+
+        Assert.Equal(MaterialSampleCodes.StatusInvalid, error.Code);
+    }
+
+    private static string SlipText(byte[] content)
+    {
+        using var stream = new MemoryStream(content);
+        using var document = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(stream, false);
+        Assert.Empty(new OpenXmlValidator().Validate(document));
+        return document.MainDocumentPart!.Document!.InnerText;
+    }
+
+    /// <summary>A on STEEL-01 failed, B on STEEL-01 passed, C on CON-01 passed with comments.</summary>
+    private async Task<MaterialSampleResponse> MixedAnswerAsync()
     {
         var row = await _sut.CreateAsync(_projectId, new()
         {
@@ -258,43 +445,7 @@ public sealed class MaterialSampleServiceTests : IDisposable
         var result = Result(row, "Failed", "Fix");
         result.Results![1].Result = "Passed";
         result.Results[2].Result = "PassedWithComments";
-        row = (await _sut.RecordResultAsync(_projectId, row.Id, result, Pm, default))!;
-        Assert.Equal("Failed", row.Status);
-        var warnings = await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01")], default);
-        Assert.Equal(["Failed", "Passed"], warnings.Single().Value.Select(x => x.LatestResult));
-
-        var second = Line("B2", id: row.Lines[1].Id);
-        var third = Line("C2", id: row.Lines[2].Id);
-        var edit = new MaterialSampleUpsertRequest { RowVersion = row.RowVersion };
-        foreach (var protectedLine in new[] { second, third })
-        {
-            edit.Lines = [protectedLine];
-            var error = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.UpdateAsync(_projectId, row.Id, edit, default));
-            Assert.Equal((MaterialSampleCodes.StatusInvalid, "lines"), (error.Code, error.Field));
-        }
-        edit.Lines = [second, third, Line("D")];
-        var addition = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.UpdateAsync(_projectId, row.Id, edit, default));
-        Assert.Equal((MaterialSampleCodes.FieldRequired, "lines[2].id"), (addition.Code, addition.Field));
-        edit.Lines = [third, second];
-        var saved = (await _sut.UpdateAsync(_projectId, row.Id, edit, default))!;
-        Assert.Equal(row.Lines.Skip(1).Select(x => x.Id), saved.Lines.Select(x => x.Id));
-        Assert.Equal([2, 3], saved.Lines.Select(x => x.LineNumber));
-        Assert.Equal("B2 (+1)", saved.Summary);
-        Assert.Equal(["A", "B", "C"], saved.Rounds[0].Lines.Select(x => x.Name));
-        Assert.Equal(row.NeedByDate, saved.NeedByDate);
-        saved = (await _sut.SubmitAsync(_projectId, row.Id, Submit(saved, 1), Site, default))!;
-        Assert.Equal([2, 3], saved.Rounds[1].Lines.Select(x => x.LineNumber));
-        var pending = await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01")], default);
-        // Line 2 is now another material, so the answer given to "B" is not its answer.
-        Assert.Null(Assert.Single(pending[(_projectId, "STEEL-01")]).LatestResult);
-        var stale = Result(saved, "Passed", null);
-        stale.Results![0].RoundLineId = saved.Rounds[0].Lines[1].Id.ToString();
-        await AssertErrorAsync(stale, MaterialSampleCodes.ResultInvalid, "results[0].roundLineId", saved.Id);
-        var final = Result(saved, "PassedWithComments", "OK");
-        final.Results![1].Result = "Passed";
-        saved = (await _sut.RecordResultAsync(_projectId, saved.Id, final, Pm, default))!;
-        Assert.Equal("PassedWithComments", saved.Status);
-        Assert.Equal(saved.Status, saved.Rounds[1].Result);
+        return (await _sut.RecordResultAsync(_projectId, row.Id, result, Pm, default))!;
     }
 
     [Fact]

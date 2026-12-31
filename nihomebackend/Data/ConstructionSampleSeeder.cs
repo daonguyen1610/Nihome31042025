@@ -95,8 +95,8 @@ public static class ConstructionSampleSeeder
 
     /// <summary>
     /// Materialises the evidence library used by preparation, QA/QC and QS
-    /// samples. Rows are matched by their stable storage path so re-running the
-    /// seeder self-heals the database and the physical placeholder files.
+    /// samples. Rows are matched by file name because Drive sync clears the
+    /// local path, so re-running the seeder does not add a second copy.
     /// </summary>
     private static Dictionary<string, long> SeedEvidenceDocuments(
         AppDbContext db, int projectId, int actorId, string? webRootPath, DateTime now)
@@ -118,8 +118,11 @@ public static class ConstructionSampleSeeder
         foreach (var sample in EvidenceSamples)
         {
             var localPath = $"{EvidenceRoot}/{sample.FileName}";
-            var document = db.ProjectDocuments.FirstOrDefault(x =>
-                x.OperationalProjectId == projectId && x.LocalPath == localPath && x.DeletedAt == null);
+            var document = db.ProjectDocuments
+                .Where(x => x.OperationalProjectId == projectId && x.OriginalFileName == sample.FileName &&
+                    x.SourceModule == ProjectDocumentSourceModule.Construction &&
+                    x.SourceType == ProjectDocumentSourceType.ManualUpload && x.DeletedAt == null)
+                .OrderBy(x => x.Id).FirstOrDefault();
 
             var bytes = SampleCrmDataSeeder.BuildPlaceholderPdf(sample.Title);
             if (storageDirectory is not null)
@@ -154,7 +157,7 @@ public static class ConstructionSampleSeeder
                 };
                 db.ProjectDocuments.Add(document);
             }
-            else if (document.Size != bytes.Length || document.Sha256 != sha256)
+            else if (document.LocalPath == localPath && (document.Size != bytes.Length || document.Sha256 != sha256))
             {
                 document.Size = bytes.Length;
                 document.Sha256 = sha256;
@@ -601,11 +604,10 @@ public static class ConstructionSampleSeeder
 
         void EnsureEvidence(ConstructionQsBatch batch, params string[] keys)
         {
+            // A batch that already has proof belongs to whoever is testing with it.
+            if (batch.Evidence.Count > 0) return;
             foreach (var key in keys)
-            {
-                if (batch.Evidence.All(x => x.ProjectDocumentId != documents[key]))
-                    batch.Evidence.Add(new ConstructionQsBatchEvidence { ProjectDocumentId = documents[key] });
-            }
+                batch.Evidence.Add(new ConstructionQsBatchEvidence { ProjectDocumentId = documents[key] });
         }
 
         var qs001 = Ensure("QS-SAMPLE-001", () => new ConstructionQsBatch
@@ -1132,7 +1134,9 @@ public static class ConstructionSampleSeeder
                 SubmittedDate = today.AddDays(-submittedDaysAgo),
                 NeedByDate = today.AddDays(needByDaysFromToday),
                 Recipient = recipient,
-                Lines = slip.Lines.Select(MaterialSampleService.Snapshot).ToList(),
+                // A resubmission carries only the lines not approved yet.
+                Lines = slip.Lines.Where(x => !MaterialSampleApproval.IsPassed(x, MaterialSampleApproval.LatestAnswers(slip.Rounds)))
+                    .Select(MaterialSampleService.Snapshot).ToList(),
                 SubmittedByUserId = siteId,
             };
             for (var i = 1; i <= files; i++)

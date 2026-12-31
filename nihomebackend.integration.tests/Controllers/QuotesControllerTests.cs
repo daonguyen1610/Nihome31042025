@@ -1763,6 +1763,8 @@ public class QuotesControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return contract.Id;
         });
+        await PreparePurgeAsync<Quote>(quoteId);
+        quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/deletion-impact"));
         impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
         impact.GetProperty("items").EnumerateArray()
@@ -1785,29 +1787,33 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingQuote_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await SignInAsAdminAsync();
         (await DeleteQuoteAsync(9999999, new string('a', 64), "QT-MISSING", "AAAAAAAAAAA="))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
-    public async Task Delete_WithoutManagePermission_ReturnsForbidden()
+    public async Task Delete_WithoutPurgePermission_ReturnsForbidden()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
         (await Client.DeleteAsync("/api/quotes/9999999")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task Delete_OtherOwnersQuote_ReturnsNotFound()
+    public async Task Delete_AsSalesRole_ReturnsForbidden()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
 
-        Client.DefaultRequestHeaders.Authorization = null;
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        foreach (var role in new[] { "DEPT_HEAD:CRM", "SALE" })
+        {
+            Client.DefaultRequestHeaders.Authorization = null;
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+            (await DeleteQuoteAsync(quoteId, new string('a', 64), "QT-HIDDEN", "AAAAAAAAAAA="))
+                .StatusCode.Should().Be(HttpStatusCode.Forbidden, role);
+        }
 
-        (await DeleteQuoteAsync(quoteId, new string('a', 64), "QT-HIDDEN", "AAAAAAAAAAA="))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await WithDbAsync(db => db.Quotes.AnyAsync(item => item.Id == quoteId))).Should().BeTrue();
     }
 
     [Fact]
@@ -1815,6 +1821,7 @@ public class QuotesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
+        await PreparePurgeAsync<Quote>(quoteId);
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/deletion-impact"));
         var token = impact.GetProperty("planToken").GetString()!;
@@ -1846,10 +1853,12 @@ public class QuotesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
+        await PreparePurgeAsync<Quote>(quoteId);
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/deletion-impact"));
         await WithDbAsync(async db =>
         {
+            using var archived = db.AllowArchivedChanges();
             db.QuoteItems.Add(new QuoteItem
             {
                 QuoteId = quoteId,
@@ -1887,6 +1896,7 @@ public class QuotesControllerTests : IntegrationTestBase
                 filePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
         }
         File.Exists(fullPath).Should().BeTrue();
+        await PreparePurgeAsync<Quote>(quoteId);
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/deletion-impact"));
 
@@ -2263,6 +2273,9 @@ public class QuotesControllerTests : IntegrationTestBase
         return await Client.SendAsync(request);
     }
 
+    // The class shares one database, and a repeated phone is refused as a duplicate customer.
+    private static int _lastCustomerPhone = 100000;
+
     private async Task<int> CreateCustomerAsync()
     {
         var res = await Client.PostAsJsonAsync("/api/customers", new
@@ -2274,7 +2287,7 @@ public class QuotesControllerTests : IntegrationTestBase
             primaryContact = new
             {
                 fullName = "Contact",
-                phone = "0922" + Random.Shared.Next(100000, 999999),
+                phone = "0922" + Interlocked.Increment(ref _lastCustomerPhone),
                 isPrimary = true,
             },
         });

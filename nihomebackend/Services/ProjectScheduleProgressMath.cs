@@ -19,7 +19,7 @@ public sealed record ProjectProgress(decimal? PlanPercent, decimal? ActualPercen
 public static class ProjectScheduleProgressMath
 {
     // The master schedule has no working calendar, so every calendar day counts.
-    private static readonly CmScheduleCalendar AllDays = new([0, 1, 2, 3, 4, 5, 6], []);
+    public static readonly CmScheduleCalendar AllDays = new([0, 1, 2, 3, 4, 5, 6], []);
 
     public static ProjectProgress Calculate(IReadOnlyList<ProgressItem> items, IReadOnlyList<WorkProgress> work,
         DateOnly today, decimal threshold)

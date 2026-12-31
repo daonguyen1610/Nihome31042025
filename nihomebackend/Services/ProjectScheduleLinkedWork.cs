@@ -23,17 +23,18 @@ public static class ProjectScheduleLinkedWork
     public static bool IsOpen(ConstructionTaskStatus status) =>
         status is not (ConstructionTaskStatus.Completed or ConstructionTaskStatus.Cancelled);
 
-    public static IQueryable<DepartmentWorkTask> DepartmentTasks(AppDbContext db, int projectId) =>
+    /// <param name="linked">False reads the work that has not picked a master-schedule item (spec 001 FR-104).</param>
+    public static IQueryable<DepartmentWorkTask> DepartmentTasks(AppDbContext db, int projectId, bool linked = true) =>
         db.DepartmentWorkTasks.AsNoTracking()
-            .Where(task => task.WorkPackage.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue &&
+            .Where(task => task.WorkPackage.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue == linked &&
                 task.Status != WorkTaskStatus.Cancelled && task.Status != WorkTaskStatus.Disabled);
 
-    public static IQueryable<DesignScheduleTask> DesignTasks(AppDbContext db, int projectId) =>
+    public static IQueryable<DesignScheduleTask> DesignTasks(AppDbContext db, int projectId, bool linked = true) =>
         db.DesignScheduleTasks.AsNoTracking()
-            .Where(task => task.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue);
+            .Where(task => task.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue == linked);
 
-    public static IQueryable<ConstructionTask> ConstructionTasks(AppDbContext db, int projectId) =>
+    public static IQueryable<ConstructionTask> ConstructionTasks(AppDbContext db, int projectId, bool linked = true) =>
         db.ConstructionTasks.AsNoTracking()
-            .Where(task => task.ArchivedAt == null && task.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue &&
+            .Where(task => task.ArchivedAt == null && task.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue == linked &&
                 task.Status != ConstructionTaskStatus.Cancelled);
 }

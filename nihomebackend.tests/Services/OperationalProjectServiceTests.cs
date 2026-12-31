@@ -14,8 +14,9 @@ namespace nihomebackend.tests.Services;
 
 public class OperationalProjectServiceTests : IDisposable
 {
-    private readonly AppDbContext _db = DbContextFactory.Create();
+    private readonly AppDbContext _db = DbContextFactory.CreateVersioned();
     private readonly Mock<IProjectDocumentStagingService> _projectDocuments = new();
+    private readonly Mock<IPermissionService> _permissions = new();
     private readonly OperationalProjectService _service;
     private readonly int _managerId;
     private readonly int _otherUserId;
@@ -24,14 +25,18 @@ public class OperationalProjectServiceTests : IDisposable
     public OperationalProjectServiceTests()
     {
         var hardDelete = HardDeleteTestServices.Create(_db, _projectDocuments.Object);
+        var manager = AddUser("0900100001", "Project Manager");
+        var other = AddUser("0900100002", "Other Manager");
+        _permissions
+            .Setup(item => item.HasAsync(manager.Id, "crm.contracts.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         _service = new OperationalProjectService(
             _db,
             new LegacyProjectTeamSyncService(_db),
             NullLogger<OperationalProjectService>.Instance,
             hardDelete.Plans,
-            hardDelete.Operations);
-        var manager = AddUser("0900100001", "Project Manager");
-        var other = AddUser("0900100002", "Other Manager");
+            hardDelete.Operations,
+            permissions: _permissions.Object);
         var customer = new Customer
         {
             Name = "NICON Project Customer",
@@ -309,9 +314,26 @@ public class OperationalProjectServiceTests : IDisposable
     public async Task ActiveTeamMember_CanDiscoverAndReadButCannotUpdateProject()
     {
         var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var contract = new Contract
+        {
+            OperationalProjectId = created.Id,
+            CustomerId = _customerId,
+            ContractNumber = "HD-DESIGN",
+        };
+        var design = new DesignProject
+        {
+            OperationalProjectId = created.Id,
+            CustomerId = _customerId,
+            ProjectCode = "DP-01",
+            Name = $"Dự án hợp đồng {contract.ContractNumber}",
+            Contract = contract,
+        };
+        _db.DesignProjects.Add(design);
+        // A member without a project-wide role sees only the designs they are on.
         _db.OperationalProjectMembers.Add(new OperationalProjectMember
         {
             OperationalProjectId = created.Id,
+            DesignProject = design,
             UserId = _otherUserId,
             Position = "Observer",
             StartedAt = DateTime.UtcNow,
@@ -336,9 +358,17 @@ public class OperationalProjectServiceTests : IDisposable
         Assert.Null(update);
         // The page hides what the server would refuse.
         Assert.False(detail!.CanManage);
+        Assert.Equal(1, detail.ContractCount);
+        Assert.Empty(detail.Contracts);
+        var linkedDesign = Assert.Single(detail.DesignProjects);
+        Assert.Null(linkedDesign.ContractId);
+        Assert.Equal("DP-01", linkedDesign.Name);
         Assert.False(detail.CanAssignWork);
         var managed = await _service.GetAsync(created.Id, _managerId, false);
         Assert.True(managed!.CanManage);
+        var managedDesign = Assert.Single(managed.DesignProjects);
+        Assert.Equal(contract.Id, managedDesign.ContractId);
+        Assert.Equal($"Dự án hợp đồng {contract.ContractNumber}", managedDesign.Name);
         Assert.True(managed.CanAssignWork);
     }
 
@@ -793,6 +823,12 @@ public class OperationalProjectServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(rename);
         Assert.Equal("OPERATIONAL_PROJECT_CODE_LOCKED", error.Code);
         Assert.Equal("HD-2026-GATE3", error.Parameters!["contract"]);
+        _permissions.Setup(item => item.HasAsync(_managerId, "crm.contracts.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var restricted = await Assert.ThrowsAsync<OperationalProjectOperationException>(rename);
+        Assert.Equal("OPERATIONAL_PROJECT_CODE_LOCKED", restricted.Code);
+        Assert.DoesNotContain("HD-2026-GATE3", restricted.Message);
+        Assert.Null(restricted.Parameters);
         Assert.Equal(created.Code, (await _db.OperationalProjects.AsNoTracking().SingleAsync(item => item.Id == created.Id)).Code);
         Assert.Empty(await _db.OperationalProjectCodeChanges.ToListAsync());
     }
@@ -824,6 +860,8 @@ public class OperationalProjectServiceTests : IDisposable
     [Fact]
     public async Task GetAsync_AggregatesLinkedBusinessRecords()
     {
+        foreach (var code in new[] { "crm.opportunities.view", "crm.quotes.view" })
+            _permissions.Setup(item => item.HasAsync(_managerId, code, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
         var opportunity = new Opportunity
         {
@@ -961,6 +999,177 @@ public class OperationalProjectServiceTests : IDisposable
         unknown.BusinessSectorCode = "khong-co";
         await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
             _service.CreateAsync(unknown, _managerId, false));
+    }
+
+    [Theory]
+    [InlineData(ContractStatus.Draft, ContractDirection.Upstream)]
+    [InlineData(ContractStatus.UnderReview, ContractDirection.Downstream)]
+    [InlineData(ContractStatus.Approved, ContractDirection.Upstream)]
+    [InlineData(ContractStatus.Signed, ContractDirection.Downstream)]
+    [InlineData(ContractStatus.InProgress, ContractDirection.Upstream)]
+    [InlineData(ContractStatus.OnHold, ContractDirection.Downstream)]
+    [InlineData(ContractStatus.Settled, ContractDirection.Upstream)]
+    [InlineData(ContractStatus.Liquidated, ContractDirection.Downstream)]
+    [InlineData(MaterialRequestStatus.PendingSiteCheck, ContractDirection.Downstream)]
+    [InlineData(MaterialRequestStatus.Submitted, ContractDirection.Downstream)]
+    [InlineData(MaterialRequestStatus.Approved, ContractDirection.Downstream)]
+    [InlineData(MaterialRequestStatus.PartiallyFulfilled, ContractDirection.Downstream)]
+    [InlineData(PaymentRequestStatus.UnderValidation, ContractDirection.Downstream)]
+    [InlineData(PaymentRequestStatus.ReadyForApproval, ContractDirection.Downstream)]
+    [InlineData(PaymentRequestStatus.Approved, ContractDirection.Downstream)]
+    [InlineData(VariationOrderStatus.Submitted, ContractDirection.Upstream)]
+    [InlineData(VariationOrderStatus.Checked, ContractDirection.Upstream)]
+    public async Task UpdateAsync_Cancel_WithAnOpenRecord_IsRefusedAndChangesNothing(
+        object status, ContractDirection direction)
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var other = new Customer { Name = "Khách hàng khác", Type = CustomerType.Company, SourceCode = "referral" };
+        var document = new ProjectDocument
+        {
+            OperationalProjectId = created.Id,
+            CustomerId = _customerId,
+            OriginalFileName = "khao-sat.pdf",
+            LocalPath = "projects/khao-sat.pdf",
+        };
+        _db.AddRange(other, document);
+        AddRecord(created.Id, status, direction);
+        await _db.SaveChangesAsync();
+        var version = (await _db.OperationalProjects.AsNoTracking().SingleAsync(x => x.Id == created.Id)).RowVersion;
+        var request = CancelRequest(created);
+        request.Name = "Tên sửa kèm lúc hủy";
+        request.CustomerId = other.Id;
+
+        var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
+            _service.UpdateAsync(created.Id, request, _managerId, false));
+
+        Assert.Equal("PROJECT_CANCEL_BLOCKED", error.Code);
+        var saved = await _db.OperationalProjects.AsNoTracking().SingleAsync(x => x.Id == created.Id);
+        Assert.Equal(OperationalProjectStatus.Planning, saved.Status);
+        Assert.Equal(created.Name, saved.Name);
+        Assert.Equal(_customerId, saved.CustomerId);
+        Assert.Equal(version, saved.RowVersion);
+        Assert.Equal(_customerId, (await _db.ProjectDocuments.AsNoTracking().SingleAsync(x => x.Id == document.Id)).CustomerId);
+        Assert.False(await _db.OperationalProjectTeamHistory.AnyAsync(x => x.Action == ProjectHistoryAction.Cancelled));
+    }
+
+    [Theory]
+    [InlineData(OperationalProjectStatus.Planning)]
+    [InlineData(OperationalProjectStatus.Active)]
+    [InlineData(OperationalProjectStatus.OnHold)]
+    public async Task UpdateAsync_Cancel_WithOnlyFinishedRecords_RecordsWhoAndWhy(OperationalProjectStatus from)
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var project = await _db.OperationalProjects.SingleAsync(x => x.Id == created.Id);
+        project.Status = from;
+        foreach (var status in new object[]
+                 {
+                     ContractStatus.Cancelled,
+                     MaterialRequestStatus.Draft, MaterialRequestStatus.ReturnedForRevision,
+                     MaterialRequestStatus.Rejected, MaterialRequestStatus.Cancelled, MaterialRequestStatus.Fulfilled,
+                     PaymentRequestStatus.Draft, PaymentRequestStatus.Rejected, PaymentRequestStatus.Paid,
+                     PaymentRequestStatus.Cancelled, PaymentRequestStatus.Reversed,
+                     VariationOrderStatus.Draft, VariationOrderStatus.Approved, VariationOrderStatus.Returned,
+                 })
+            AddRecord(created.Id, status);
+        // Another project's open work does not hold this one.
+        var neighbour = await _service.CreateAsync(ValidCreate("Dự án bên cạnh"), _managerId, false);
+        AddRecord(neighbour.Id, ContractStatus.Signed);
+        AddRecord(neighbour.Id, MaterialRequestStatus.Approved);
+        await _db.SaveChangesAsync();
+        var current = (await _service.GetAsync(created.Id, _managerId, false))!;
+
+        var request = CancelRequest(current);
+        request.Reason = $"  {request.Reason}  ";
+        var updated = await _service.UpdateAsync(created.Id, request, _managerId, false);
+
+        Assert.Equal("Cancelled", updated!.Status);
+        var entry = await _db.OperationalProjectTeamHistory.SingleAsync(x => x.Action == ProjectHistoryAction.Cancelled);
+        Assert.Equal(_managerId, entry.ChangedByUserId);
+        Assert.Equal((await _db.OperationalProjects.FindAsync(created.Id))!.UpdatedAt, entry.ChangedAt);
+        Assert.Contains(from.ToString(), entry.SnapshotJson);
+        Assert.Contains("\"ToStatus\":\"Cancelled\"", entry.SnapshotJson);
+        using var snapshot = System.Text.Json.JsonDocument.Parse(entry.SnapshotJson);
+        Assert.Equal(request.Reason.Trim(), snapshot.RootElement.GetProperty("Reason").GetString());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ab  ")]
+    public async Task UpdateAsync_Cancel_WithoutAReason_IsRefused(string? reason)
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var request = CancelRequest(created);
+        request.Reason = reason;
+
+        var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
+            _service.UpdateAsync(created.Id, request, _managerId, false));
+
+        Assert.Equal("PROJECT_CANCEL_REASON_REQUIRED", error.Code);
+        Assert.False(await _db.OperationalProjectTeamHistory.AnyAsync(x => x.Action == ProjectHistoryAction.Cancelled));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithAMissingOrStaleVersion_IsRefused()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var first = ValidUpdate(created, OperationalProjectStatus.Planning);
+        first.Note = "Người thứ nhất đã lưu";
+        await _service.UpdateAsync(created.Id, first, _managerId, false);
+        var stale = CancelRequest(created);
+        var missing = CancelRequest(created);
+        missing.RowVersion = null;
+
+        await Assert.ThrowsAsync<CrmConcurrencyException>(() =>
+            _service.UpdateAsync(created.Id, stale, _managerId, false));
+        await Assert.ThrowsAsync<CrmConcurrencyTokenException>(() =>
+            _service.UpdateAsync(created.Id, missing, _managerId, false));
+
+        Assert.Equal(OperationalProjectStatus.Planning,
+            (await _db.OperationalProjects.AsNoTracking().SingleAsync(x => x.Id == created.Id)).Status);
+    }
+
+    private static UpdateOperationalProjectRequest CancelRequest(OperationalProjectResponse current)
+    {
+        var request = ValidUpdate(current, OperationalProjectStatus.Cancelled);
+        request.Reason = "Chủ đầu tư dừng dự án";
+        return request;
+    }
+
+    /// <summary>One record of the project in that status. A payment or VO sits on a cancelled contract.</summary>
+    private void AddRecord(int projectId, object status, ContractDirection direction = ContractDirection.Downstream)
+    {
+        var contract = new Contract
+        {
+            ContractNumber = $"HD-{Guid.NewGuid():N}",
+            CustomerId = _customerId,
+            OperationalProjectId = projectId,
+            Direction = direction,
+            Status = status as ContractStatus? ?? ContractStatus.Cancelled,
+        };
+        _db.Add(status switch
+        {
+            MaterialRequestStatus value => new MaterialRequest
+            {
+                OperationalProjectId = projectId,
+                Code = $"MR-{Guid.NewGuid():N}",
+                Status = value,
+            },
+            PaymentRequestStatus value => new PaymentRequest
+            {
+                Code = $"TT-{Guid.NewGuid():N}",
+                Contract = contract,
+                SupplierInvoiceNumber = $"HDVAT-{Guid.NewGuid():N}",
+                Status = value,
+            },
+            VariationOrderStatus value => new VariationOrder
+            {
+                OperationalProjectId = projectId,
+                Contract = contract,
+                Number = (int)value + 1,
+                Status = value,
+            },
+            _ => (object)contract,
+        });
     }
 
     private CreateOperationalProjectRequest ValidCreate(string name = "Central project") => new()

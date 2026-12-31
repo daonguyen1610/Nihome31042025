@@ -195,12 +195,15 @@ public class QuoteDocumentService(
     {
         var quote = await db.Quotes.AsNoTracking()
             .Where(item => item.Id == quoteId)
-            .Select(item => new { item.OwnerUserId, item.ApprovalApproverUserId })
+            .Select(item => new { item.OwnerUserId, item.ApprovalApproverUserId, item.ArchivedAt })
             .SingleOrDefaultAsync(ct);
-        return quote is not null && (canSeeAll || (forRead
+        var allowed = quote is not null && (canSeeAll || (forRead
             ? await QuoteApprovalChain.CanReadAsync(db, quoteId, quote.OwnerUserId, quote.ApprovalApproverUserId,
                 callerUserId, ct)
             : quote.OwnerUserId == callerUserId));
+        // Refused before a file is written or removed, not only when the row is saved.
+        if (allowed && !forRead) RecordArchiving.EnsureActive(quote!.ArchivedAt);
+        return allowed;
     }
 
     private static void ValidateFile(IFormFile? file, string? label)

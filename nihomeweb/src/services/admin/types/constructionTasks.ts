@@ -62,6 +62,7 @@ export interface ConstructionTaskResponse {
   progressPercent: number;
   progressReportedAt?: string | null;
   progressReportedByUserId?: number | null;
+  progressReporterUserId?: number | null;
   ownerUserId?: number | null;
   ownerName?: string | null;
   projectScheduleNodeId?: string | null;
@@ -112,6 +113,8 @@ export interface CreateConstructionTaskRequest {
 }
 
 export interface UpdateConstructionTaskRequest {
+  expectedUpdatedAt: string;
+  predecessorTaskIds?: number[];
   wbs?: string | null;
   name: string;
   description?: string | null;
@@ -132,8 +135,4 @@ export interface UpdateConstructionTaskProgressRequest {
   actualStart?: string | null;
   actualEnd?: string | null;
   status?: ConstructionTaskStatus | null;
-}
-
-export interface SetConstructionTaskPredecessorsRequest {
-  predecessorTaskIds: number[];
 }

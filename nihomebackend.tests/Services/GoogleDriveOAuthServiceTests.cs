@@ -711,7 +711,7 @@ public sealed class GoogleDriveOAuthServiceTests
             .ReturnsAsync(new GoogleDriveAdminConfigurationResponse(
                 true, options.ClientId, true, true, options.OAuthRedirectUri,
                 options.FrontendReturnUrl, options.RootFolderId, options.InstanceId,
-                options.ApplicationName, options.Folders, true, false, true, 15, 6,
+                options.ApplicationName, options.Folders, true, false, true, 15, 6, false,
                 "owner@example.com", DateTime.UtcNow, "row-version"));
         var drive = new Mock<IGoogleDriveAdapter>();
         drive.Setup(adapter => adapter.CheckConnectionAsync(It.IsAny<CancellationToken>()))
@@ -747,7 +747,7 @@ public sealed class GoogleDriveOAuthServiceTests
             .ReturnsAsync(new GoogleDriveAdminConfigurationResponse(
                 true, options.ClientId, true, true, options.OAuthRedirectUri,
                 options.FrontendReturnUrl, options.RootFolderId, options.InstanceId,
-                options.ApplicationName, options.Folders, true, false, true, 15, 6,
+                options.ApplicationName, options.Folders, true, false, true, 15, 6, false,
                 "drive-audit@example.com", DateTime.UtcNow, "row-version"));
         settings.Setup(store => store.GetRuntimeAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new GoogleDriveReconnectRequiredException(
@@ -988,7 +988,7 @@ public sealed class GoogleDriveOAuthServiceTests
     private static GoogleDriveAdminConfigurationResponse AdminMetadata(GoogleDriveOptions options, string? email) =>
         new(true, options.ClientId, true, true, options.OAuthRedirectUri,
             options.FrontendReturnUrl, options.RootFolderId, options.InstanceId,
-            options.ApplicationName, options.Folders, true, false, true, 15, 6,
+            options.ApplicationName, options.Folders, true, false, true, 15, 6, false,
             email, DateTime.UtcNow, "row-version");
 
     public static TheoryData<Exception, string, string> StatusFailures() => new()

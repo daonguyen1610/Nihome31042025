@@ -205,9 +205,12 @@ public static class DbSeeder
         QaQcTemplateSeeder.Seed(db);
         // Before the samples: they create their own receipts.
         CashReceiptBackfill.RunOnce(db);
+        ComplaintBackfill.RunOnce(db);
 
         if (includeDevelopmentSamples)
         {
+            // Sample upkeep may write to a sample record someone archived; a refusal would stop startup.
+            using var archived = db.AllowArchivedChanges();
             SeedBusinessRoleUsers(db, _sampleRoleUsers);
             SampleCrmDataSeeder.Seed(db, webRootPath);
             DepartmentWorkPackageSampleSeeder.Seed(db);

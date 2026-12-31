@@ -49,8 +49,28 @@ public sealed class MyWorkServiceTests : IDisposable
         };
         _db.DepartmentWorkPackages.Add(_package);
         _db.SaveChanges();
-        _myWork = new MyWorkService(_db);
+        _myWork = new MyWorkService(_db, _permissions.Object);
         _reports = new DailyWorkReportService(_db, _myWork, _permissions.Object);
+    }
+
+    [Fact]
+    public async Task MyWork_MarksEarlyWorkAndWorkDueToday()
+    {
+        // Ten calendar days, started today: the plan for today is 10%, weekends included.
+        var ahead = AddTask("01", _architect, 0, 9);
+        var onPlan = AddTask("02", _architect, 0, 9);
+        var dueToday = AddTask("03", _architect, -3, 0);
+        ahead.ProgressPercent = 50;
+        onPlan.ProgressPercent = 10;
+        await _db.SaveChangesAsync();
+
+        var byId = (await _myWork.GetAsync(_architect.Id, null, null)).Items.ToDictionary(item => item.Id);
+
+        Assert.True(byId[ahead.Id].IsEarly);
+        Assert.False(byId[onPlan.Id].IsEarly);
+        Assert.True(byId[dueToday.Id].IsDueToday);
+        Assert.False(byId[ahead.Id].IsDueToday);
+        Assert.False(byId[ahead.Id].IsPersonal);
     }
 
     [Fact]
@@ -167,6 +187,59 @@ public sealed class MyWorkServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task MyWork_ShowsSiteWorkOnlyToItsOwner()
+    {
+        var task = AddSiteTask();
+        var item = Assert.Single((await _myWork.GetAsync(_engineer.Id, null, null)).Items);
+
+        Assert.Equal(MyWorkSources.ConstructionTask, item.Source);
+        Assert.Equal(task.Id, item.Id);
+        Assert.Equal(MyWorkRelations.Assigned, item.Relation);
+        Assert.Equal(task.OperationalProject.Code, item.ContainerCode);
+        Assert.Equal("InProgress", item.Status);
+        Assert.Equal(40, item.ProgressPercent);
+        Assert.Equal(task.PlannedEnd, item.PlannedEnd);
+        Assert.True(item.IsOverdue);
+        Assert.True(item.IsPriority);
+        Assert.Equal($"/admin/construction/cm/schedule?tab=tasks&projectId={task.OperationalProjectId}&taskId={task.Id}", item.LinkUrl);
+        Assert.Empty((await _myWork.GetAsync(_designHead.Id, null, null)).Items);
+    }
+
+    [Fact]
+    public async Task DailyReport_KeepsTheSiteTaskSourceWithoutChangingSiteProgress()
+    {
+        var task = AddSiteTask();
+        var draft = Assert.Single((await _reports.GetTodayAsync(_engineer.Id)).Items);
+        var report = await _reports.SubmitTodayAsync(_engineer.Id, new SubmitDailyWorkReportRequest
+        {
+            Items = [new() { SourceType = draft.SourceType, SourceId = draft.SourceId, Title = draft.Title, ProgressPercent = 60 }],
+            TomorrowPlan = "Kiểm tra cốt thép",
+        });
+        var line = Assert.Single(report.Items);
+        Assert.Equal(MyWorkSources.ConstructionTask, line.SourceType);
+        Assert.Equal(task.Id, line.SourceId);
+        Assert.Equal(40, task.ProgressPercent);
+    }
+
+    [Theory]
+    [InlineData(true, ConstructionTaskStatus.InProgress, OperationalProjectStatus.Active)]
+    [InlineData(false, ConstructionTaskStatus.Cancelled, OperationalProjectStatus.Active)]
+    [InlineData(false, ConstructionTaskStatus.InProgress, OperationalProjectStatus.Completed)]
+    [InlineData(false, ConstructionTaskStatus.InProgress, OperationalProjectStatus.Cancelled)]
+    public async Task MyWork_ExcludesArchivedOrCancelledSiteWorkAndClosedProjects(
+        bool archived, ConstructionTaskStatus status, OperationalProjectStatus projectStatus)
+    {
+        var task = AddSiteTask();
+        task.ArchivedAt = archived ? DateTime.UtcNow : null;
+        task.Status = status;
+        task.OperationalProject.Status = projectStatus;
+        await _db.SaveChangesAsync();
+
+        Assert.Empty((await _myWork.GetAsync(_engineer.Id, null, null)).Items);
+        Assert.Empty((await _myWork.GetAsync(_engineer.Id, task.PlannedStart, task.PlannedEnd)).Items);
+    }
+
+    [Fact]
     public async Task DailyReport_IsPrefilledSubmittedAndReviewedByTheDepartmentHeadOnly()
     {
         var inProgress = AddTask("01", _architect, -3, 3, WorkTaskStatus.InProgress, progress: 40);
@@ -230,6 +303,26 @@ public sealed class MyWorkServiceTests : IDisposable
             _reports.ReviewAsync(_designHead.Id, own.Id, new ReviewDailyWorkReportRequest { Comment = "Tốt" }, false));
 
         Assert.Equal(DailyWorkReportService.OwnReport, error.Code);
+    }
+
+    private ConstructionTask AddSiteTask()
+    {
+        var task = new ConstructionTask
+        {
+            OperationalProject = new() { Code = "PJ-01", Name = "Nhà xưởng", Status = OperationalProjectStatus.Active },
+            TaskCode = "CT-01",
+            Name = "Lắp cốt thép",
+            OwnerUserId = _engineer.Id,
+            CreatedByUserId = _designHead.Id,
+            PlannedStart = _today.AddDays(-3),
+            PlannedEnd = _today.AddDays(-1),
+            Status = ConstructionTaskStatus.InProgress,
+            ProgressPercent = 40,
+            Priority = TaskPriority.High,
+        };
+        _db.ConstructionTasks.Add(task);
+        _db.SaveChanges();
+        return task;
     }
 
     private DepartmentWorkTask AddTask(

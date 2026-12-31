@@ -80,7 +80,11 @@ public sealed record ConstructionQsBatchResponse(int Id, string Code, Constructi
     ConstructionQsRecordState RecordState, IReadOnlyList<ConstructionQsBatchLineResponse> Lines,
     IReadOnlyList<long> EvidenceDocumentIds, string RowVersion, Guid? ProjectScheduleNodeId = null,
     bool? BoqCheckAvailable = null, QsContractExcess? ContractExcess = null,
-    DateTime? ArchivedAt = null, int? ArchivedByUserId = null, string? ArchiveReason = null, DateTime? RestoreUntil = null);
+    DateTime? ArchivedAt = null, int? ArchivedByUserId = null, string? ArchiveReason = null, DateTime? RestoreUntil = null,
+    IReadOnlyList<ResourceApprovalHistoryItem>? ApprovalHistory = null,
+    string? CurrentApproverName = null, bool CanDecide = false, bool NeedsResubmission = false,
+    bool LegacyApproval = false, string? UseBlock = null, bool OwnerDispatchRecorded = false,
+    bool CanWithdraw = false, bool CanTakeOver = false);
 
 /// <summary>A downstream QS past its purchase contract and approved appendices: a warning, never a block (#743).</summary>
 /// <summary><paramref name="Settled"/>: the settlement value is the ceiling, so no appendix can raise it.</summary>
@@ -105,3 +109,10 @@ public sealed record ConstructionQsMilestoneReferenceResponse(int Id, int Order,
 
 public sealed record ConstructionQsAppendixReferenceResponse(int Id, int VoNumber, string Title);
 public sealed record ConstructionQsBoqReferenceResponse(int Id, int RevisionNumber, string Currency);
+
+/// <summary>One template on a Project's required list (005 FR-024).</summary>
+public sealed record RequiredQaQcTemplateResponse(
+    int Id, int QaQcTemplateId, string Code, int Version, string NameVi, string Name, string NameZh, string NameJa,
+    string? SelectedByName, DateTime SelectedAt, string? ApprovedByName, DateTime? ApprovedAt,
+    string? NotApplicableReason, string? NotApplicableRequestedByName, DateTime? NotApplicableRequestedAt,
+    string? NotApplicableApprovedByName, DateTime? NotApplicableApprovedAt, bool HasApprovedDossier, string RowVersion);

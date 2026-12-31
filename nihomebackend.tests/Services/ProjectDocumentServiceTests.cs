@@ -23,6 +23,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         db = new FailingAppDbContext(new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         project = new OperationalProject { Code = "OP-001", Name = "Nhà mẫu", CustomerId = 10, ProjectManagerUserId = 7 };
+        db.Customers.Add(new Customer { Id = 10, Name = "Chủ đầu tư" });
         db.OperationalProjects.Add(project);
         db.SaveChanges();
         folders.Setup(item => item.EnsureAsync(project, It.IsAny<ProjectDocumentCategory>(), It.IsAny<int?>(),
@@ -66,6 +67,49 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         var visible = Assert.Single(listed);
         if (ordinary is not null) Assert.Equal(ordinary.Id, visible.Id);
         else Assert.Equal(expectedType, visible.SourceEntityType);
+    }
+
+    [Fact]
+    public async Task FinanceFolders_NeedThePaymentPermissionOrBeingThePm()
+    {
+        var contract = AddDocument(ProjectDocumentCategory.FinanceContracts);
+        var money = AddDocument(ProjectDocumentCategory.Finance);
+        var drawing = AddDocument(ProjectDocumentCategory.DesignBasic);
+        project.CreatedByUserId = 50;
+        await db.SaveChangesAsync();
+        var creator = await MemberServiceAsync("operations.projects.view");
+
+        // Neither creating the Project nor seeing every Project opens the two folders.
+        Assert.Equal(new[] { drawing.Id }, (await creator.ListAsync(project.Id, 50, false))!.Select(item => item.Id));
+        Assert.Equal(new[] { drawing.Id }, (await creator.ListAsync(project.Id, 50, true))!.Select(item => item.Id));
+        Assert.Null(await creator.DownloadAsync(project.Id, money.Id, 50, canSeeAll: true));
+        Assert.False(await creator.DeleteAsync(project.Id, contract.Id, 50, false));
+        var scope = await creator.ReadScopeAsync(project.Id, 50);
+        Assert.DoesNotContain(ProjectDocumentCategory.Finance, scope.Categories);
+        Assert.DoesNotContain(contract.Id, scope.DocumentIds);
+
+        Assert.Equal(3, (await service.ListAsync(project.Id, 7, false))!.Count);
+    }
+
+    [Fact]
+    public async Task FinanceFolders_RefuseClassifyAndConflictAnswers_ButAttachedFilesStayDownloadable()
+    {
+        var unsorted = AddDocument(ProjectDocumentCategory.Unclassified);
+        var money = AddDocument(ProjectDocumentCategory.Finance);
+        money.ConflictState = ProjectDocumentConflictState.PendingConfirmation;
+        project.CreatedByUserId = 50;
+        await db.SaveChangesAsync();
+        var creator = await MemberServiceAsync("operations.projects.view");
+
+        var refused = await Assert.ThrowsAsync<ProjectDocumentValidationException>(() => creator.ClassifyAsync(
+            project.Id, unsorted.Id, new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.Finance },
+            50, canSeeAll: true, (_, _, _) => Task.FromResult(true)));
+        Assert.Equal("PROJECT_DOCUMENT_FINANCE_FOLDER", refused.Code);
+        Assert.Null(await creator.ResolveConflictAsync(project.Id, money.Id,
+            new ResolveProjectDocumentConflictRequest { ConfirmKeepBoth = true }, 50, canSeeAll: true));
+
+        // The caller of DownloadLinkedAsync has already opened the record the file is attached to (FR-010).
+        Assert.NotNull(await creator.DownloadLinkedAsync(project.Id, money.Id, 50));
     }
 
     [Fact]
@@ -212,6 +256,30 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         Assert.Equal(allowed ? ProjectDocumentSyncStatus.Pending : ProjectDocumentSyncStatus.Failed, copy.SyncStatus);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RetryAsync_FineDocumentRequiresFineAccessEvenWithCanSeeAll(bool canConfirm)
+    {
+        var scoped = canConfirm
+            ? await MemberServiceAsync("construction.hse.view", "construction.hse.confirm")
+            : await MemberServiceAsync("construction.hse.view");
+        var document = AddDocument(ProjectDocumentCategory.Hse);
+        document.SyncStatus = ProjectDocumentSyncStatus.Failed;
+        db.HseViolationEvidences.Add(new HseViolationEvidence
+        {
+            HseViolationId = 1,
+            ProjectDocumentId = document.Id,
+            Kind = HseEvidenceKind.FineDocument,
+        });
+        await db.SaveChangesAsync();
+
+        var result = await scoped.RetryAsync(project.Id, document.Id, 50, canSeeAll: true);
+
+        Assert.Equal(canConfirm, result is not null);
+        Assert.Equal(canConfirm ? ProjectDocumentSyncStatus.Pending : ProjectDocumentSyncStatus.Failed, document.SyncStatus);
+    }
+
     [Fact]
     public async Task RetryAsync_FailedBeforeMaximum_QueuesSameGeneration()
     {
@@ -285,7 +353,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         await db.SaveChangesAsync();
 
         var result = await service.ClassifyAsync(project.Id, document.Id,
-            new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance }, 7, false);
+            new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance }, 7, false, (_, _, _) => Task.FromResult(true));
 
         Assert.NotNull(result);
         Assert.Equal("ConstructionAcceptance", result.Category);
@@ -293,6 +361,26 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         Assert.Equal(1, result.Generation);
         drive.Verify(item => item.MoveAsync("drive-import", "folder-ConstructionAcceptance",
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ClassifyAsync_AccessNotYetTakenBack_LeavesTheFileWhereItIs()
+    {
+        var document = AddDocument(ProjectDocumentCategory.Unclassified);
+        document.Origin = ProjectDocumentOrigin.GoogleDrive;
+        document.SourceType = ProjectDocumentSourceType.GoogleDriveImport;
+        document.LocalPath = string.Empty;
+        document.DriveFileId = "drive-import";
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ProjectDocumentValidationException>(() => service.ClassifyAsync(
+            project.Id, document.Id,
+            new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance },
+            7, false, (_, _, _) => Task.FromResult(false)));
+
+        Assert.Equal(ProjectDocumentCategory.Unclassified, document.Category);
+        drive.Verify(item => item.MoveAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
@@ -311,7 +399,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ClassifyAsync(
             project.Id, document.Id,
             new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance },
-            7, false));
+            7, false, (_, _, _) => Task.FromResult(true)));
 
         drive.Verify(item => item.MoveAsync("drive-import", "folder-ConstructionAcceptance",
             It.IsAny<CancellationToken>()), Times.Once);
@@ -652,7 +740,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         Assert.Equal(category == ProjectDocumentCategory.Finance, seen.Contains(nameof(ProjectDocumentCategory.Finance)));
     }
 
-    private async Task<ProjectDocumentService> MemberServiceAsync(string permission)
+    private async Task<ProjectDocumentService> MemberServiceAsync(params string[] codes)
     {
         db.Users.Add(new ApplicationUser { Id = 50, FullName = "Thành viên", PhoneNumber = "0900000050", PasswordHash = "x" });
         db.OperationalProjectMembers.Add(new OperationalProjectMember
@@ -664,7 +752,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         await db.SaveChangesAsync();
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(item => item.GetForUserAsync(50, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new HashSet<string> { permission });
+            .ReturnsAsync(codes.ToHashSet());
         var access = new Mock<IProjectAccessService>();
         access.Setup(item => item.GetAccessibleDesignProjectIdsAsync(50, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<int>());

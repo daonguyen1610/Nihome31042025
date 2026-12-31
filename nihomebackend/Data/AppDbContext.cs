@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
@@ -166,6 +167,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProjectDocument> ProjectDocuments => Set<ProjectDocument>();
     public DbSet<ProjectDriveFolder> ProjectDriveFolders => Set<ProjectDriveFolder>();
     public DbSet<GoogleDriveCredential> GoogleDriveCredentials => Set<GoogleDriveCredential>();
+    public DbSet<ProjectDriveAccessGrant> ProjectDriveAccessGrants => Set<ProjectDriveAccessGrant>();
 
     // Procurement
     public DbSet<Rfq> Rfqs => Set<Rfq>();
@@ -230,6 +232,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PaymentBatchItem> PaymentBatchItems => Set<PaymentBatchItem>();
     public DbSet<AccountingPeriod> AccountingPeriods => Set<AccountingPeriod>();
     public DbSet<AccountingCorrection> AccountingCorrections => Set<AccountingCorrection>();
+    public DbSet<LoanContract> LoanContracts => Set<LoanContract>();
+    public DbSet<LoanDrawdown> LoanDrawdowns => Set<LoanDrawdown>();
+    public DbSet<LoanScheduleLine> LoanScheduleLines => Set<LoanScheduleLine>();
+    public DbSet<LoanRepayment> LoanRepayments => Set<LoanRepayment>();
+    public DbSet<LoanFile> LoanFiles => Set<LoanFile>();
+    public DbSet<LoanHistory> LoanHistories => Set<LoanHistory>();
 
     public DbSet<DesignProject> DesignProjects => Set<DesignProject>();
 
@@ -274,10 +282,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PunchPin> PunchPins => Set<PunchPin>();
 
     public DbSet<HseViolation> HseViolations => Set<HseViolation>();
+    public DbSet<HseFine> HseFines => Set<HseFine>();
+    public DbSet<HseFineEvent> HseFineEvents => Set<HseFineEvent>();
     public DbSet<HseViolationEvent> HseViolationEvents => Set<HseViolationEvent>();
+    public DbSet<HseViolationEvidence> HseViolationEvidences => Set<HseViolationEvidence>();
+    public DbSet<HseIncidentDeclaration> HseIncidentDeclarations => Set<HseIncidentDeclaration>();
+    public DbSet<ConstructionPreparationChange> ConstructionPreparationChanges =>
+        Set<ConstructionPreparationChange>();
     public DbSet<ConstructionPreparation> ConstructionPreparations => Set<ConstructionPreparation>();
     public DbSet<ConstructionResourceRequest> ConstructionResourceRequests => Set<ConstructionResourceRequest>();
     public DbSet<QaQcTemplate> QaQcTemplates => Set<QaQcTemplate>();
+    public DbSet<ProjectRequiredQaQcTemplate> ProjectRequiredQaQcTemplates => Set<ProjectRequiredQaQcTemplate>();
     public DbSet<QaQcDossier> QaQcDossiers => Set<QaQcDossier>();
     public DbSet<QaQcDossierEvidence> QaQcDossierEvidence => Set<QaQcDossierEvidence>();
     public DbSet<QaQcDossierReview> QaQcDossierReviews => Set<QaQcDossierReview>();
@@ -296,7 +311,108 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Translation> Translations => Set<Translation>();
     public DbSet<EntityTranslation> EntityTranslations => Set<EntityTranslation>();
 
-    private static void ConfigureSiteArchive<T>(ModelBuilder modelBuilder) where T : class, ISiteArchivableRecord
+    /// <summary>007-finance FR-075 to FR-078. Nothing is deleted, so no relation cascades.</summary>
+    private static void ConfigureLoans(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<LoanContract>(b =>
+        {
+            b.ToTable("loan_contracts");
+            b.Property(item => item.Number).HasMaxLength(100).IsRequired();
+            b.Property(item => item.NormalizedNumber).HasMaxLength(100).IsRequired();
+            b.Property(item => item.Lender).HasMaxLength(200).IsRequired();
+            b.Property(item => item.NormalizedLender).HasMaxLength(200).IsRequired();
+            b.Property(item => item.Method).HasConversion<string>().HasMaxLength(20);
+            b.Property(item => item.Amount).HasPrecision(18, 2);
+            b.Property(item => item.Currency).HasMaxLength(3).IsRequired();
+            b.Property(item => item.Purpose).HasMaxLength(500).IsRequired();
+            b.Property(item => item.InterestTerms).HasMaxLength(1000);
+            b.Property(item => item.Collateral).HasMaxLength(1000);
+            b.Property(item => item.Note).HasMaxLength(2000);
+            b.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(item => item.CancelReason).HasMaxLength(500);
+            b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasIndex(item => new { item.NormalizedLender, item.NormalizedNumber })
+                .IsUnique()
+                .HasFilter("[Status] <> 'Cancelled'");
+            b.HasMany(item => item.Drawdowns).WithOne()
+                .HasForeignKey(item => item.LoanContractId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(item => item.Files).WithOne()
+                .HasForeignKey(item => item.LoanContractId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(item => item.History).WithOne()
+                .HasForeignKey(item => item.LoanContractId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LoanDrawdown>(b =>
+        {
+            b.ToTable("loan_drawdowns");
+            b.Property(item => item.Number).HasMaxLength(100).IsRequired();
+            b.Property(item => item.NormalizedNumber).HasMaxLength(100).IsRequired();
+            b.Property(item => item.Amount).HasPrecision(18, 2);
+            b.Property(item => item.RateText).HasMaxLength(200);
+            b.Property(item => item.OpeningPrincipalPaid).HasPrecision(18, 2);
+            b.Property(item => item.OpeningNote).HasMaxLength(500);
+            b.Property(item => item.CancelReason).HasMaxLength(500);
+            b.HasIndex(item => new { item.LoanContractId, item.NormalizedNumber })
+                .IsUnique()
+                .HasFilter("[CancelledAt] IS NULL");
+            // A replaced schedule line is removed; the loan history keeps the old lines.
+            b.HasMany(item => item.Schedule).WithOne()
+                .HasForeignKey(item => item.LoanDrawdownId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(item => item.Repayments).WithOne()
+                .HasForeignKey(item => item.LoanDrawdownId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LoanScheduleLine>(b =>
+        {
+            b.ToTable("loan_schedule_lines");
+            b.Property(item => item.Principal).HasPrecision(18, 2);
+            b.Property(item => item.Interest).HasPrecision(18, 2);
+            b.HasIndex(item => new { item.LoanDrawdownId, item.DueOn });
+        });
+        modelBuilder.Entity<LoanRepayment>(b =>
+        {
+            b.ToTable("loan_repayments");
+            b.Property(item => item.Principal).HasPrecision(18, 2);
+            b.Property(item => item.Interest).HasPrecision(18, 2);
+            b.Property(item => item.BankReference).HasMaxLength(100).IsRequired();
+            b.Property(item => item.ReversalReason).HasMaxLength(500);
+        });
+        modelBuilder.Entity<LoanFile>(b =>
+        {
+            b.ToTable("loan_files");
+            b.Property(item => item.FileName).HasMaxLength(255).IsRequired();
+            b.Property(item => item.Path).HasMaxLength(500).IsRequired();
+            b.Property(item => item.ContentType).HasMaxLength(100).IsRequired();
+            b.Property(item => item.RemoveReason).HasMaxLength(500);
+            b.HasOne<LoanDrawdown>().WithMany()
+                .HasForeignKey(item => item.LoanDrawdownId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LoanHistory>(b =>
+        {
+            b.ToTable("loan_histories");
+            b.Property(item => item.Action).HasMaxLength(40).IsRequired();
+            b.Property(item => item.Reason).HasMaxLength(500);
+            b.HasIndex(item => new { item.LoanContractId, item.At });
+        });
+        // Every person column is a user key, so deleting a user reports the loan records it would orphan.
+        foreach (var (entity, column) in new[]
+                 {
+                     (typeof(LoanContract), nameof(LoanContract.CreatedByUserId)),
+                     (typeof(LoanContract), nameof(LoanContract.UpdatedByUserId)),
+                     (typeof(LoanContract), nameof(LoanContract.FollowerUserId)),
+                     (typeof(LoanDrawdown), nameof(LoanDrawdown.CreatedByUserId)),
+                     (typeof(LoanScheduleLine), nameof(LoanScheduleLine.CreatedByUserId)),
+                     (typeof(LoanRepayment), nameof(LoanRepayment.CreatedByUserId)),
+                     (typeof(LoanRepayment), nameof(LoanRepayment.ReversedByUserId)),
+                     (typeof(LoanFile), nameof(LoanFile.CreatedByUserId)),
+                     (typeof(LoanFile), nameof(LoanFile.RemovedByUserId)),
+                     (typeof(LoanHistory), nameof(LoanHistory.ActorUserId)),
+                 })
+        {
+            modelBuilder.Entity(entity).HasOne(typeof(ApplicationUser)).WithMany()
+                .HasForeignKey(column).OnDelete(DeleteBehavior.NoAction);
+        }
+    }
+
+    private static void ConfigureArchive<T>(ModelBuilder modelBuilder) where T : class, IArchivableRecord
     {
         var entity = modelBuilder.Entity<T>();
         entity.Property(x => x.ArchivedAt).IsConcurrencyToken();
@@ -337,7 +453,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<Role>().ToTable("roles");
         modelBuilder.Entity<Role>().HasKey(r => r.Id);
         modelBuilder.Entity<Role>().HasIndex(r => r.Code).IsUnique();
-        modelBuilder.Entity<Role>().Property(r => r.Code).HasMaxLength(50).IsRequired();
+        modelBuilder.Entity<Role>().Property(r => r.Code).HasMaxLength(Role.MaxCodeLength).IsRequired();
         modelBuilder.Entity<Role>().Property(r => r.Name).HasMaxLength(100).IsRequired();
         modelBuilder.Entity<Role>().Property(r => r.LabelKey).HasMaxLength(150);
         modelBuilder.Entity<Role>().Property(r => r.DescriptionKey).HasMaxLength(150);
@@ -536,7 +652,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<AuditLog>().Property(a => a.Message).HasMaxLength(500).IsRequired();
         modelBuilder.Entity<AuditLog>().Property(a => a.ActorType).HasMaxLength(20).IsRequired();
         modelBuilder.Entity<AuditLog>().Property(a => a.ActorPhone).HasMaxLength(30);
-        modelBuilder.Entity<AuditLog>().Property(a => a.ActorRole).HasMaxLength(30);
+        modelBuilder.Entity<AuditLog>().Property(a => a.ActorRole).HasMaxLength(Role.MaxCodeLength);
         modelBuilder.Entity<AuditLog>().Property(a => a.SourceSystem).HasMaxLength(40).IsRequired();
         modelBuilder.Entity<AuditLog>().Property(a => a.TargetSystem).HasMaxLength(40);
         modelBuilder.Entity<AuditLog>().Property(a => a.Channel).HasMaxLength(20).IsRequired();
@@ -661,12 +777,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<MasterDataOption>().ToTable("master_data_options");
         modelBuilder.Entity<MasterDataOption>().HasKey(m => m.Id);
-        ConfigureSiteArchive<ConstructionTask>(modelBuilder);
-        ConfigureSiteArchive<PunchItem>(modelBuilder);
-        ConfigureSiteArchive<HseViolation>(modelBuilder);
-        ConfigureSiteArchive<ConstructionResourceRequest>(modelBuilder);
-        ConfigureSiteArchive<QaQcDossier>(modelBuilder);
-        ConfigureSiteArchive<ConstructionQsBatch>(modelBuilder);
+        ConfigureArchive<Customer>(modelBuilder);
+        ConfigureArchive<Lead>(modelBuilder);
+        ConfigureArchive<Opportunity>(modelBuilder);
+        ConfigureArchive<Quote>(modelBuilder);
+        ConfigureArchive<Survey>(modelBuilder);
+        ConfigureArchive<Tender>(modelBuilder);
+        ConfigureArchive<CapabilityDocument>(modelBuilder);
+        ConfigureArchive<ConstructionTask>(modelBuilder);
+        ConfigureArchive<PunchItem>(modelBuilder);
+        ConfigureArchive<HseViolation>(modelBuilder);
+        ConfigureArchive<ConstructionResourceRequest>(modelBuilder);
+        ConfigureArchive<QaQcDossier>(modelBuilder);
+        ConfigureArchive<ConstructionQsBatch>(modelBuilder);
 
         modelBuilder.Entity<MasterDataOption>().Property(m => m.UpdatedAt).IsConcurrencyToken();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => new { m.Category, m.Code }).IsUnique();
@@ -2246,6 +2369,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.Code).HasMaxLength(60).IsRequired();
             b.Property(item => item.SupplierInvoiceNumber).HasMaxLength(120).IsRequired();
             b.Property(item => item.InvoiceAmount).HasPrecision(18, 2);
+            b.Property(item => item.FineDeduction).HasPrecision(18, 2).HasDefaultValue(0m);
+            b.Property(item => item.FineReductionReason).HasMaxLength(2000);
             b.Property(item => item.Currency).HasMaxLength(3).IsRequired();
             b.Property(item => item.Status).HasConversion<string>().HasMaxLength(30);
             b.Property(item => item.RevisionNumber).HasDefaultValue(1);
@@ -2327,6 +2452,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.PaymentRequestId, item.ChangedAt });
         });
 
+        ConfigureLoans(modelBuilder);
+
         modelBuilder.Entity<AccountingPeriod>(b =>
         {
             b.ToTable("accounting_periods");
@@ -2393,6 +2520,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(x => new { x.OperationalProjectId, x.Version }).IsUnique();
         });
 
+        modelBuilder.Entity<ConstructionPreparationChange>(b =>
+        {
+            b.ToTable("construction_preparation_changes");
+            b.Property(x => x.Status).HasMaxLength(30);
+            b.Property(x => x.Reason).HasMaxLength(500);
+            b.Property(x => x.DecisionNote).HasMaxLength(2000);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.BasePreparation).WithMany().HasForeignKey(x => x.BasePreparationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<VariationOrder>().WithMany().HasForeignKey(x => x.VariationOrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.OperationalProjectId).IsUnique()
+                .HasFilter("[Status] = 'PendingApproval'");
+        });
+
         modelBuilder.Entity<ConstructionResourceRequest>(b =>
         {
             b.ToTable("construction_resource_requests"); b.HasKey(x => x.Id);
@@ -2430,6 +2574,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.NameVi).HasMaxLength(200).IsRequired(); b.Property(x => x.Name).HasMaxLength(200).IsRequired();
             b.Property(x => x.NameZh).HasMaxLength(200).IsRequired(); b.Property(x => x.NameJa).HasMaxLength(200).IsRequired();
             b.Property(x => x.RowVersion).IsRowVersion(); b.HasIndex(x => new { x.Code, x.Version }).IsUnique();
+        });
+        modelBuilder.Entity<ProjectRequiredQaQcTemplate>(b =>
+        {
+            b.ToTable("project_required_qa_qc_templates"); b.HasKey(x => x.Id);
+            b.Property(x => x.TemplateCode).HasMaxLength(60).IsRequired();
+            b.Property(x => x.NotApplicableReason).HasMaxLength(2000);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.QaQcTemplate).WithMany().HasForeignKey(x => x.QaQcTemplateId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<OperationalProject>().WithMany().HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.OperationalProjectId, x.TemplateCode }).IsUnique();
         });
         modelBuilder.Entity<QaQcDossier>(b =>
         {
@@ -2595,6 +2749,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => new { x.DriveRenameStatus, x.NextDriveRenameAttemptAt });
             b.HasIndex(x => new { x.OperationalProjectId, x.ChangedAt });
+        });
+
+        modelBuilder.Entity<ProjectDriveAccessGrant>(b =>
+        {
+            b.ToTable("project_drive_access_grants");
+            b.HasKey(g => g.Id);
+            b.Property(g => g.ProjectCode).HasMaxLength(40).IsRequired();
+            b.Property(g => g.ProjectName).HasMaxLength(300).IsRequired();
+            b.Property(g => g.UserName).HasMaxLength(200).IsRequired();
+            b.Property(g => g.Category).HasConversion<string>().HasMaxLength(30);
+            b.Property(g => g.DriveFolderId).HasMaxLength(200).IsRequired();
+            b.Property(g => g.Email).HasMaxLength(150).IsRequired();
+            b.Property(g => g.PermissionId).HasMaxLength(128);
+            b.Property(g => g.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(g => g.Error).HasMaxLength(64);
+            b.Property(g => g.RowVersion).IsRowVersion();
+            b.HasIndex(g => new { g.DriveFolderId, g.UserId, g.Email }).IsUnique();
+            b.HasIndex(g => g.NextAttemptAt);
+            b.HasIndex(g => g.OperationalProjectId);
+            b.HasIndex(g => g.UserId);
         });
 
         modelBuilder.Entity<GoogleDriveCredential>(b =>
@@ -2826,6 +3000,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.ContractId, item.Status });
             b.HasIndex(item => new { item.Kind, item.DepartmentRoleGroupId, item.Status });
             b.HasIndex(item => new { item.Purpose, item.Status });
+            // 007 FR-073: one package holds every company tax task.
+            b.HasIndex(item => item.Purpose, "UX_department_work_packages_tax")
+                .IsUnique()
+                .HasFilter("[Purpose] = 'Tax'");
             b.HasIndex(item => new { item.OperationalProjectId, item.Purpose })
                 .IsUnique()
                 .HasFilter("[OperationalProjectId] IS NOT NULL AND [Purpose] = 'LegalPermitting'");
@@ -3868,6 +4046,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.Status).HasMaxLength(30); b.Property(x => x.ChangeReason).HasMaxLength(2000);
             b.Property(x => x.WeightBasisNote).HasMaxLength(1000);
             b.Property(x => x.ReviewNote).HasMaxLength(2000); b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne<VariationOrder>().WithMany().HasForeignKey(x => x.VariationOrderId).OnDelete(DeleteBehavior.NoAction);
         });
         modelBuilder.Entity<CmProgressSnapshot>(b =>
         {
@@ -4035,6 +4214,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<HseViolationEvidence>(b =>
+        {
+            b.ToTable("hse_violation_evidence");
+            b.Property(e => e.Sha256).HasMaxLength(64).IsRequired();
+            b.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            b.HasIndex(e => new { e.HseViolationId, e.Kind, e.Round, e.Sha256 }).IsUnique();
+            b.HasOne(e => e.HseViolation).WithMany(v => v.Evidences).HasForeignKey(e => e.HseViolationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.ProjectDocument).WithMany().HasForeignKey(e => e.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<PunchPin>(b =>
         {
             b.ToTable("punch_pins");
@@ -4096,6 +4286,42 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(p => new { p.RootCause, p.ResponsibleDesignUserId, p.VerifiedAt });
         });
 
+        modelBuilder.Entity<HseFine>(b =>
+        {
+            b.ToTable("hse_fines");
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Currency).HasMaxLength(10);
+            b.Property(x => x.PenaltyClause).HasMaxLength(2000);
+            b.Property(x => x.DeductionClause).HasMaxLength(2000);
+            b.Property(x => x.MaximumAmount).HasPrecision(18, 2);
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.ResolvedAmount).HasPrecision(18, 2);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => new { x.ContractId, x.Status, x.ApprovedAt });
+            b.HasOne(x => x.HseViolation).WithMany().HasForeignKey(x => x.HseViolationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.Contract).WithMany().HasForeignKey(x => x.ContractId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ProposedByUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ApproverUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<HseFineEvent>(b =>
+        {
+            b.ToTable("hse_fine_events");
+            b.Property(x => x.Action).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Reason).HasMaxLength(2000);
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.PaymentAmount).HasPrecision(18, 2);
+            b.Property(x => x.Reference).HasMaxLength(100);
+            b.Property(x => x.ExchangeRateToVnd).HasPrecision(18, 6);
+            b.HasOne(x => x.HseFine).WithMany(x => x.Events).HasForeignKey(x => x.HseFineId);
+            b.HasOne(x => x.PaymentRequest).WithMany(x => x.FineAllocations)
+                .HasForeignKey(x => x.PaymentRequestId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ProjectDocument>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.PaymentRequestId, x.RevisionNumber, x.HseFineId }).IsUnique()
+                .HasFilter("[PaymentRequestId] IS NOT NULL");
+        });
+
         modelBuilder.Entity<HseViolation>(b =>
         {
             b.ToTable("hse_violations");
@@ -4105,6 +4331,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.Location).HasMaxLength(300).IsRequired();
             b.Property(item => item.Category).HasMaxLength(100).IsRequired();
             b.Property(item => item.Severity).HasConversion<string>().HasMaxLength(30);
+            b.Property(item => item.RecordType).HasConversion<string>().HasMaxLength(30).HasDefaultValue(HseRecordType.Violation);
+            b.Property(item => item.IncidentCause).HasMaxLength(4000);
             b.Property(item => item.Description).HasMaxLength(4000).IsRequired();
             b.Property(item => item.RegulatoryReference).HasMaxLength(500);
             b.Property(item => item.EvidenceDocumentsJson).HasMaxLength(12000).IsRequired();
@@ -4137,6 +4365,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.OperationalProjectId, item.Code }).IsUnique();
             b.HasIndex(item => new { item.OperationalProjectId, item.OfflineClientId }).IsUnique();
             b.HasIndex(item => new { item.ResponsibleSiteUserId, item.ConfirmedAt, item.Status });
+        });
+
+        modelBuilder.Entity<HseIncidentDeclaration>(b =>
+        {
+            b.ToTable("hse_incident_declarations");
+            b.Property(row => row.Duty).HasConversion<string>().HasMaxLength(30);
+            b.Property(row => row.DeclaredBy).HasMaxLength(200);
+            b.Property(row => row.ReceivingAgency).HasMaxLength(300);
+            b.Property(row => row.ExemptionReason).HasMaxLength(2000);
+            b.HasIndex(row => new { row.HseViolationId, row.Duty }).IsUnique();
+            b.HasOne(row => row.HseViolation).WithMany(item => item.Declarations)
+                .HasForeignKey(row => row.HseViolationId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(row => row.CreatedBy).WithMany()
+                .HasForeignKey(row => row.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<HseViolationEvent>(b =>
@@ -4317,11 +4559,39 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<EntityTranslation>().HasKey(t => t.Id);
     }
 
+    private int _archivedChangesAllowed;
+
+    /// <summary>
+    /// Lets the saves made inside write archived records: archive and restore themselves, purge and cascade
+    /// deletion, and background upkeep of their files.
+    /// </summary>
+    public IDisposable AllowArchivedChanges()
+    {
+        _archivedChangesAllowed++;
+        return new ArchivedChangesScope(this);
+    }
+
+    private sealed class ArchivedChangesScope(AppDbContext db) : IDisposable
+    {
+        public void Dispose() => db._archivedChangesAllowed--;
+    }
+
+    private Dictionary<Type, HashSet<int>>? ArchivedTargets()
+    {
+        if (_archivedChangesAllowed > 0) return null;
+        var targets = ArchivedRecordGuard.Collect(this);
+        return targets.Values.Any(ids => ids.Count > 0) ? targets : null;
+    }
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         SyncUserDepartments();
         var changesPermissions = PermissionCacheStamp.IsAffectedBy(ChangeTracker);
-        var saved = base.SaveChanges(acceptAllChangesOnSuccess);
+        var targets = ArchivedTargets();
+        var saved = targets is null
+            ? base.SaveChanges(acceptAllChangesOnSuccess)
+            // shortcut: blocks on the async path; no request has a synchronization context to deadlock on.
+            : SaveGuardedAsync(targets, acceptAllChangesOnSuccess, CancellationToken.None).GetAwaiter().GetResult();
         if (changesPermissions) PermissionCacheStamp.Invalidate();
         return saved;
     }
@@ -4330,8 +4600,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         SyncUserDepartments();
         var changesPermissions = PermissionCacheStamp.IsAffectedBy(ChangeTracker);
-        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var targets = ArchivedTargets();
+        var saved = targets is null
+            ? await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken)
+            : await SaveGuardedAsync(targets, acceptAllChangesOnSuccess, cancellationToken);
         if (changesPermissions) PermissionCacheStamp.Invalidate();
+        return saved;
+    }
+
+    private async Task<int> SaveGuardedAsync(
+        Dictionary<Type, HashSet<int>> targets, bool acceptAllChangesOnSuccess, CancellationToken ct)
+    {
+        await using var tx = Database.IsRelational() && Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+        await ArchivedRecordGuard.VerifyAsync(this, targets, ct);
+        var saved = await base.SaveChangesAsync(false, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        if (acceptAllChangesOnSuccess) ChangeTracker.AcceptAllChanges();
         return saved;
     }
 

@@ -23,6 +23,8 @@ public static class ConstructionProjectKey
     public const string OtherProjectCode = "DESIGN_PROJECT_OTHER_PROJECT";
     public const string ProjectRequiredCode = "CONSTRUCTION_PROJECT_REQUIRED";
     public const string AssigneeOutsideProjectCode = "CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT";
+    public const string AssigneeWithoutTaskViewCode = "CONSTRUCTION_ASSIGNEE_NO_TASK_VIEW";
+    public const string TasksView = "construction.tasks.view";
     public const string DossierForbiddenCode = "DESIGN_PROJECT_NOT_VIEWABLE";
     public const string RecordLockedCode = "CONSTRUCTION_RECORD_LOCKED";
     public const string DossierNotFoundCode = "DESIGN_PROJECT_NOT_FOUND";
@@ -120,4 +122,11 @@ public sealed class ConstructionCodeConflictException() : Exception(
     "Mã này vừa được người khác dùng trong cùng Dự án. Gửi lại để nhận mã tiếp theo.")
 {
     public const string ErrorCode = "CONSTRUCTION_CODE_CONFLICT";
+}
+
+/// <summary>Where the app opens one site task.</summary>
+public static class ConstructionTaskLinks
+{
+    public static string Of(int operationalProjectId, int taskId) =>
+        $"/admin/construction/cm/schedule?tab=tasks&projectId={operationalProjectId}&taskId={taskId}";
 }

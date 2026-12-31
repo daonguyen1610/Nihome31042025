@@ -16,8 +16,10 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { CircleDollarSign, Pencil, Plus, Send, Trash2 } from "lucide-react";
-import { ConstructionReviewActions } from "./ConstructionReviewActions";
+import { CircleDollarSign, Pencil, Plus, Trash2 } from "lucide-react";
+import { QsBatchApprovalActions } from "./QsBatchApprovalActions";
+import { DelegatedDecisionHistory } from "@/components/admin/DelegatedDecisions";
+import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -72,7 +74,9 @@ const emptyLine = (): ConstructionQsBatchLineRequest => ({
   unitPrice: 0,
 });
 
-export function QsBatchesPanel({ projectId, scope }: ScopeProps) {
+type QsScopeProps = ScopeProps & { delegated?: boolean };
+
+export function QsBatchesPanel({ projectId, scope, delegated }: QsScopeProps) {
   const { t } = useI18n();
   const { has, isLoading } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -81,6 +85,7 @@ export function QsBatchesPanel({ projectId, scope }: ScopeProps) {
   const [planEdits, setPlanEdits] = useState<PlanEdits>({});
   if (isLoading) return <PageLoading />;
   if (!has(ADMIN_PERMS.constructionQs)) return <PageError message={t("common.err.forbidden")} />;
+  if (delegated) return <QsBatchList projectId={projectId} scope={scope} delegated />;
 
   const requested = searchParams.get("view");
   const view =
@@ -145,15 +150,16 @@ export function QsBatchesPanel({ projectId, scope }: ScopeProps) {
   );
 }
 
-function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
+function QsBatchList({ projectId, scope = "execute", delegated }: QsScopeProps) {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const [archived, setArchived] = useState(false);
-  const { canManage, canApprove, canEditRow } = useConstructionActions(scope, {
+  const { has } = usePermissions();
+  const canCreate = !delegated && has(ADMIN_PERMS.constructionQsCreate);
+  const { canManage, currentUserId } = useConstructionActions(scope, {
     manage: ADMIN_PERMS.constructionQsCreate,
     supervisor: ADMIN_PERMS.constructionQsReview,
-    approve: ADMIN_PERMS.constructionQsReview,
   });
   const [searchParams, setSearchParams] = useSearchParams();
   const { hash } = useLocation();
@@ -185,7 +191,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
     loading: wbsLoading,
     failed: wbsFailed,
     retry: retryWbs,
-  } = usePublishedProjectWbs(projectId);
+  } = usePublishedProjectWbs(delegated ? null : projectId);
   const [form, setForm] = useState({
     direction: "Upstream" as ConstructionQsDirection,
     adjustmentKind: "Original" as ConstructionQsAdjustmentKind,
@@ -279,6 +285,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
   }, [archived, page, recordId, readTotal, contractFilter, projectId, reload, t, uiError]);
 
   useEffect(() => {
+    if (delegated) return;
     let active = true;
     setLookupsLoading(true);
     void adminApi
@@ -298,7 +305,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
     return () => {
       active = false;
     };
-  }, [projectId, t, toast, uiError]);
+  }, [delegated, projectId, t, toast, uiError]);
 
   const updateLine = (index: number, patch: Partial<ConstructionQsBatchLineRequest>) =>
     setForm((current) => ({
@@ -442,34 +449,6 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
     }
   };
 
-  const submit = async (row: ConstructionQsBatchResponse) => {
-    try {
-      await adminApi.submitConstructionQsBatch(projectId, row.id, row.rowVersion);
-      setReload((value) => value + 1);
-      toast({ title: t("construction.common.submitted") });
-    } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: uiError(cause, t("construction.common.actionError")),
-      });
-    }
-  };
-
-  const decide = async (row: ConstructionQsBatchResponse, approved: boolean, reason: string) => {
-    try {
-      await adminApi.decideConstructionQsBatch(projectId, row.id, approved, reason, row.rowVersion);
-      setReload((value) => value + 1);
-      toast({ title: t("construction.cm.decisionSaved") });
-      return true;
-    } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: uiError(cause, t("construction.common.actionError")),
-      });
-      return false;
-    }
-  };
-
   const archiveActions = (row: ConstructionQsBatchResponse) => (
     <SiteRecordArchiveActions
       record={row}
@@ -485,7 +464,12 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
     <>
       <RegisterPanel
         note={
-          contractFilter != null ? (
+          recordId != null && !delegated ? (
+            // A link from My Work opens one batch; this is the way back to the rest.
+            <Button variant="outline" size="sm" onClick={clearRecordId}>
+              {t("common.viewAll")}
+            </Button>
+          ) : contractFilter != null ? (
             <div className="flex flex-wrap items-center gap-2 text-foreground">
               <span>
                 {t("construction.qs.contract")}{" "}
@@ -512,22 +496,24 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
           ) : null
         }
         actions={
-          <>
-            <RecordArchiveViews
-              archived={archived}
-              onChange={(next) => {
-                setArchived(next);
-                setPage(1);
-                clearRecordId();
-              }}
-            />
-            {canManage && !archived && (
-              <Button onClick={openCreate} data-testid="qs-new">
-                <Plus className="mr-2 h-4 w-4" />
-                {t("construction.qs.new")}
-              </Button>
-            )}
-          </>
+          !delegated ? (
+            <>
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(next) => {
+                  setArchived(next);
+                  setPage(1);
+                  clearRecordId();
+                }}
+              />
+              {canCreate && !archived && (
+                <Button onClick={openCreate} data-testid="qs-new">
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t("construction.qs.new")}
+                </Button>
+              )}
+            </>
+          ) : undefined
         }
         footer={
           !recordId ? (
@@ -551,16 +537,18 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
           <div className="p-3">
             <PageEmpty
               message={t(
-                archived
-                  ? "recordArchive.empty"
-                  : contractFilter != null
-                    ? "common.noResults"
-                    : "construction.qs.empty",
+                delegated
+                  ? "myWork.approvals.empty"
+                  : archived
+                    ? "recordArchive.empty"
+                    : contractFilter != null
+                      ? "common.noResults"
+                      : "construction.qs.empty",
               )}
               action={
                 archived || contractFilter != null
                   ? undefined
-                  : canManage && (
+                  : canCreate && (
                       <Button variant="outline" onClick={openCreate} data-testid="qs-empty-new">
                         <Plus className="mr-2 h-4 w-4" />
                         {t("construction.qs.new")}
@@ -604,18 +592,58 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                       </span>
                     </p>
                     <span className="flex flex-wrap items-center gap-2">
-                      <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
-                        {t(`construction.status.${row.status}`)}
+                      <ConstructionStatusBadge
+                        tone={
+                          row.status === "PendingQsPmApproval"
+                            ? "indigo"
+                            : REVIEW_STATUS_TONE[row.status]
+                        }
+                      >
+                        {t(
+                          row.needsResubmission
+                            ? "construction.qs.approval.needsResubmission"
+                            : row.legacyApproval
+                              ? "construction.qs.approval.legacy"
+                              : `construction.qs.status.${row.status}`,
+                        )}
                       </ConstructionStatusBadge>
                       <ArchivedBadge record={row} />
                     </span>
-                    {row.archivedAt && (
+                    {row.archivedAt && !delegated && (
                       <div className="flex w-full flex-wrap gap-2 empty:hidden md:justify-end">
                         {archiveActions(row)}
                       </div>
                     )}
                   </div>
                 </div>
+                {(row.status === "Draft" || row.status === "CmRejected" || row.needsResubmission) &&
+                  !row.canTakeOver &&
+                  canManage &&
+                  !delegated &&
+                  !row.archivedAt && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={row.createdByUserId !== currentUserId}
+                        onClick={() => openEdit(row)}
+                      >
+                        <Pencil className="mr-2 h-4 w-4" />
+                        {t("common.edit")}
+                      </Button>
+                      {row.createdByUserId !== currentUserId && <BlockedNote reason="notCreator" />}
+                    </div>
+                  )}
+                <QsBatchApprovalActions
+                  projectId={projectId}
+                  row={row}
+                  canSubmit={canCreate && currentUserId === row.createdByUserId}
+                  delegated={delegated}
+                  onChanged={() => {
+                    if (delegated) setRows([]);
+                    else setReload((value) => value + 1);
+                  }}
+                />
                 {row.lines.some((line) => line.pendingVoQuantity > 0) && (
                   <ul
                     className="rounded-md border border-warning/30 bg-warning-soft p-2 text-sm text-warning-strong"
@@ -669,42 +697,22 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                 {row.boqCheckAvailable === false && (
                   <p className="text-xs text-muted-foreground">{t("construction.qs.noBoqCheck")}</p>
                 )}
-                {row.status === "Draft" && canManage && !row.archivedAt && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!canEditRow(row.createdByUserId)}
-                      onClick={() => void submit(row)}
-                      data-testid={`qs-submit-${row.id}`}
-                    >
-                      <Send className="mr-2 h-4 w-4" />
-                      {t("construction.common.submit")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!canEditRow(row.createdByUserId)}
-                      onClick={() => openEdit(row)}
-                    >
-                      <Pencil className="mr-2 h-4 w-4" />
-                      {t("common.edit")}
-                    </Button>
-                    {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
-                  </div>
-                )}
-                {!row.archivedAt && (
-                  <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                    {archiveActions(row)}
-                  </div>
-                )}
-                <ConstructionReviewActions
-                  allowed={canApprove && !row.archivedAt}
-                  status={row.status}
-                  createdByUserId={row.createdByUserId}
-                  lastEditedByUserId={row.lastEditedByUserId}
-                  onDecide={(approved, reason) => decide(row, approved, reason)}
+                {!row.archivedAt &&
+                  !delegated &&
+                  (row.ownerDispatchRecorded ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("construction.qs.error.RECORD_QS_BATCH_DISPATCHED")}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                      {archiveActions(row)}
+                    </div>
+                  ))}
+                <ResourceApprovalHistory
+                  entries={row.approvalHistory}
+                  statusPrefix="construction.status"
                 />
+                <DelegatedDecisionHistory source="QsBatch" recordId={row.id} version={row.status} />
               </article>
             ))}
           </div>
@@ -991,14 +999,19 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
               </div>
             </div>
             <div className="space-y-3">
-              {form.direction === "Downstream" && form.contractId && (
+              {form.contractId && (
                 <p className="text-xs text-muted-foreground">
-                  {t("construction.qs.unitPriceVat", {
-                    currency:
-                      referenceData.contracts.find(
-                        (contract) => contract.id === Number(form.contractId),
-                      )?.currency ?? "",
-                  })}
+                  {t(
+                    form.direction === "Downstream"
+                      ? "construction.qs.unitPriceVat"
+                      : "construction.qs.unitPriceBeforeVat",
+                    {
+                      currency:
+                        referenceData.contracts.find(
+                          (contract) => contract.id === Number(form.contractId),
+                        )?.currency ?? "",
+                    },
+                  )}
                 </p>
               )}
               <div className="flex items-center justify-between">

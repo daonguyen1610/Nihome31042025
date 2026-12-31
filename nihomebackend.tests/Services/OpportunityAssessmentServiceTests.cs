@@ -171,6 +171,26 @@ public class OpportunityAssessmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlyAnArchivedSurvey_LeavesADraftIncomplete_ButNotADecidedAssessment()
+    {
+        await _sut.SaveAsync(_opportunityId, Complete(), _owner, CancellationToken.None);
+        var survey = await _db.Surveys.SingleAsync();
+        survey.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var draft = await _sut.GetAsync(_opportunityId, _owner, canSeeAll: false, CancellationToken.None);
+        Assert.Equal(["SURVEY_COMPLETED"], draft!.Missing.Select(item => item.Code));
+
+        var row = await _db.OpportunityAssessments.SingleAsync();
+        row.Status = OpportunityAssessmentStatus.Approved;
+        await _db.SaveChangesAsync();
+
+        var decided = await _sut.GetAsync(_opportunityId, _owner, canSeeAll: false, CancellationToken.None);
+        Assert.Empty(decided!.Missing);
+        Assert.True(Assert.Single(decided.Surveys).Archived);
+    }
+
+    [Fact]
     public async Task Save_IsForTheOwnerOnly_AndAHighRiskNeedsANote()
     {
         Assert.Equal("OPPORTUNITY_ASSESSMENT_OWNER_ONLY", await CodeOf(() =>
@@ -204,6 +224,51 @@ public class OpportunityAssessmentServiceTests : IDisposable
         Assert.Equal(OpportunityAssessmentStatus.PendingApproval, sent!.Status);
         // The sender never approves their own assessment, even as a view.all holder.
         Assert.Null(await Approve(_outsider, sent.RowVersion));
+    }
+
+    [Fact]
+    public async Task SubmittedGateOne_PreventsReopeningOrUnlinkingItsOnlyCompletedSurvey()
+    {
+        var survey = await _db.Surveys.SingleAsync();
+        survey.SurveyorUserId = _owner;
+        await _db.SaveChangesAsync();
+        var surveys = new SurveyService(_db, NullLogger<SurveyService>.Instance, Mock.Of<IProjectDocumentStagingService>(),
+            _notifications.Object, new PermissionService(_db));
+        var sent = await SaveAndSubmitAsync();
+
+        await Assert.ThrowsAsync<SurveyOperationException>(() => surveys.SetCompletedAsync(survey.Id, false, _owner));
+        await Assert.ThrowsAsync<SurveyOperationException>(() => surveys.UpdateAsync(survey.Id, new UpdateSurveyRequest
+        {
+            Location = survey.Location,
+            SurveyDate = survey.SurveyDate,
+            OperationalProjectId = survey.OperationalProjectId,
+            SurveyorUserId = _owner,
+        }, _owner));
+        Assert.Equal(_opportunityId, survey.LinkedOpportunityId);
+        Assert.Equal(SurveyStatus.Completed, survey.Status);
+
+        var checkedAssessment = await Approve(_manager, sent!.RowVersion);
+        var approved = await Approve(_director, checkedAssessment!.RowVersion);
+        Assert.Equal(OpportunityAssessmentStatus.Approved, approved!.Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FinalApproval_RejectsEvidenceAlreadyLostByAPendingAssessment(bool archived)
+    {
+        var sent = await SaveAndSubmitAsync();
+        var checkedAssessment = await Approve(_manager, sent!.RowVersion);
+        // A pending assessment saved before the evidence guard can already be missing its survey.
+        var survey = await _db.Surveys.SingleAsync();
+        if (archived) survey.ArchivedAt = DateTime.UtcNow;
+        else survey.Status = SurveyStatus.Planned;
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(OpportunityAssessmentService.SurveyRequiredCode,
+            await CodeOf(() => Approve(_director, checkedAssessment!.RowVersion)));
+        Assert.False(await OpportunityAssessmentService.PassedAsync(_db, _opportunityId, CancellationToken.None));
+        Assert.Equal(OpportunityAssessmentStatus.PendingApproval, (await _db.OpportunityAssessments.SingleAsync()).Status);
     }
 
     [Fact]
@@ -249,6 +314,20 @@ public class OpportunityAssessmentServiceTests : IDisposable
         Assert.Equal("Bo sung khao sat hien truong", returned.ReturnReason);
         Assert.Empty(returned.Steps);
         Assert.False(await OpportunityAssessmentService.PassedAsync(_db, _opportunityId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Return_OnAnArchivedOpportunity_SaysArchivedBeforeAskingForAReason()
+    {
+        var sent = await SaveAndSubmitAsync();
+        var opportunity = await _db.Opportunities.SingleAsync(o => o.Id == _opportunityId);
+        opportunity.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.ReturnAsync(_opportunityId,
+            new OpportunityAssessmentDecisionRequest { RowVersion = sent!.RowVersion }, _manager, CancellationToken.None));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
     }
 
     [Fact]

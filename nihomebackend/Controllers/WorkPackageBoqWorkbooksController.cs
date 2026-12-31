@@ -129,7 +129,7 @@ public sealed class WorkPackageBoqWorkbooksController(
         }
         catch (DepartmentWorkPackageOperationException error)
         {
-            return BadRequest(new { message = error.Message });
+            return BadRequest(new { message = error.Message, code = error.Code });
         }
         catch (ProcurementOperationException error)
         {

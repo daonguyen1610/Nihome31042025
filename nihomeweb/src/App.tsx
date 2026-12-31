@@ -19,6 +19,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { I18nProvider } from "@/lib/i18n";
 import { ConfirmationProvider } from "@/components/ui/confirmation";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
+import { PhotoSession } from "@/components/PhotoSession";
 import RequirePermission from "@/components/auth/RequirePermission";
 import { PageLoading } from "@/components/PageState";
 import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
@@ -42,6 +43,7 @@ const ForgotPassword = lazyWithReload(() => import("./pages/ForgotPassword.tsx")
 const VendorRfqPortal = lazyWithReload(() => import("./pages/VendorRfqPortal.tsx"));
 const MyProfile = lazyWithReload(() => import("./pages/MyProfile.tsx"));
 const AdminDashboard = lazyWithReload(() => import("./pages/admin/Dashboard.tsx"));
+const DepartmentOverview = lazyWithReload(() => import("./pages/admin/DepartmentOverview"));
 const AdminNotifications = lazyWithReload(() => import("./pages/admin/Notifications.tsx"));
 const AdminUsers = lazyWithReload(() => import("./pages/admin/users/UserList.tsx"));
 const AdminRoles = lazyWithReload(() => import("./pages/admin/users/RoleList.tsx"));
@@ -71,6 +73,12 @@ const WarehouseTransactionDetailPage = lazyWithReload(
   () => import("./pages/admin/procurement/WarehouseTransactionDetailPage.tsx"),
 );
 const CashFlowPage = lazyWithReload(() => import("./pages/admin/finance/CashFlowPage.tsx"));
+const VouchersPage = lazyWithReload(() => import("./pages/admin/finance/VouchersPage.tsx"));
+const TaxPage = lazyWithReload(() => import("./pages/admin/finance/TaxPage.tsx"));
+const LoansPage = lazyWithReload(() => import("./pages/admin/finance/LoansPage.tsx"));
+const ProjectProfitPage = lazyWithReload(
+  () => import("./pages/admin/finance/ProjectProfitPage.tsx"),
+);
 const FinanceControlPage = lazyWithReload(
   () => import("./pages/admin/finance/FinanceControlPage.tsx"),
 );
@@ -117,7 +125,6 @@ const MyWork = lazyWithReload(() => import("./pages/admin/MyWork.tsx"));
 const Complaints = lazyWithReload(() => import("./pages/admin/Complaints.tsx"));
 const ApprovalDelegations = lazyWithReload(() => import("./pages/admin/ApprovalDelegations.tsx"));
 const HrRequests = lazyWithReload(() => import("./pages/admin/HrRequests.tsx"));
-const DailyReports = lazyWithReload(() => import("./pages/admin/DailyReports.tsx"));
 const KpiDashboard = lazyWithReload(() => import("./pages/admin/KpiDashboard.tsx"));
 const KpiConfiguration = lazyWithReload(() => import("./pages/admin/KpiConfiguration.tsx"));
 const ProjectReports = lazyWithReload(() => import("@/pages/admin/ProjectReports"));
@@ -236,6 +243,7 @@ const App = () => (
           <Toaster />
           <BrowserRouter>
             <ConfirmationProvider>
+              <PhotoSession />
               <PageLoadBoundary>
                 <Suspense fallback={<PageLoading />}>
                   <Routes>
@@ -260,6 +268,8 @@ const App = () => (
                     </Route>
                     <Route path="/forbidden" element={<Forbidden />} />
                     <Route element={<ProtectedRoute />}>
+                      {/* The page itself follows the menu's rules for who sees it. */}
+                      <Route path="/admin/overview/:area" element={<DepartmentOverview />} />
                       <Route element={<RequirePermission code={ADMIN_PERMS.dashboard} />}>
                         <Route path="/admin" element={<AdminDashboard />} />
                         <Route path="/admin/notifications" element={<AdminNotifications />} />
@@ -402,6 +412,22 @@ const App = () => (
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.financeCashFlow} />}>
                         <Route path="/admin/finance/cash-flow" element={<CashFlowPage />} />
+                        <Route
+                          path="/admin/finance/cash-flow/vouchers"
+                          element={<VouchersPage />}
+                        />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.financeTax} />}>
+                        <Route path="/admin/finance/tax" element={<TaxPage />} />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.financeLoans} />}>
+                        <Route path="/admin/finance/loans" element={<LoansPage />} />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.financeProfit} />}>
+                        <Route
+                          path="/admin/finance/project-profit"
+                          element={<ProjectProfitPage />}
+                        />
                       </Route>
                       <Route
                         element={
@@ -510,7 +536,12 @@ const App = () => (
                           path="/admin/approval-delegations"
                           element={<ApprovalDelegations />}
                         />
-                        <Route path="/admin/daily-reports" element={<DailyReports />} />
+                        <Route
+                          path="/admin/daily-reports"
+                          element={
+                            <Navigate to="/admin/my-work?tab=manage&section=report" replace />
+                          }
+                        />
                         <Route path="/admin/work-packages" element={<DepartmentWorkPackages />} />
                         <Route
                           path="/admin/work-packages/projects"

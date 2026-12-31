@@ -17,7 +17,8 @@ public class SurveyService(
     AppDbContext db,
     ILogger<SurveyService> logger,
     IProjectDocumentStagingService projectDocuments,
-    INotificationService notifications) : ISurveyService
+    INotificationService notifications,
+    IPermissionService permissions) : ISurveyService
 {
     private const string AssignedTemplateCode = "crm.survey.assigned";
     private const string RescheduledTemplateCode = "crm.survey.rescheduled";
@@ -42,7 +43,7 @@ public class SurveyService(
             .Include(s => s.OperationalProject)
             .AsQueryable();
 
-        q = ApplyAccessScope(q, callerUserId, canViewAll);
+        q = ApplyAccessScope(q, callerUserId, canViewAll).Where(s => (s.ArchivedAt != null) == p.Archived);
 
         if (!string.IsNullOrWhiteSpace(p.ConstructionTypeCode))
         {
@@ -99,6 +100,8 @@ public class SurveyService(
                 .Where(m => m.Category == ConstructionTypeCategory && codes.Contains(m.Code))
                 .ToDictionaryAsync(m => m.Code, m => m.Name, ct);
 
+        var grants = await permissions.GetForUserAsync(callerUserId, ct);
+        var inArchiveScope = SurveyArchivePolicy.Scope(callerUserId).Compile();
         return new SurveyListResponse
         {
             Total = total,
@@ -125,12 +128,17 @@ public class SurveyService(
                 LinkedProjectName = s.LinkedProject?.Name,
                 LinkedOpportunityId = s.LinkedOpportunityId,
                 LinkedOpportunityName = s.LinkedOpportunity?.Name,
+                LinkedOpportunityArchived = s.LinkedOpportunity?.ArchivedAt != null,
                 OperationalProjectId = s.OperationalProjectId,
                 OperationalProjectName = s.OperationalProject?.Name,
                 DriveSyncStatus = s.DriveSyncStatus.ToString(),
                 DriveSyncError = s.DriveSyncError,
                 LastSyncedAt = s.LastSyncedAt,
                 UpdatedAt = s.UpdatedAt,
+                ArchivedAt = s.ArchivedAt,
+                ArchiveReason = s.ArchiveReason,
+                RestoreUntil = s.RestoreUntil,
+                ArchiveActions = ArchiveActions(s, grants, inArchiveScope),
             }).ToList(),
         };
     }
@@ -161,7 +169,10 @@ public class SurveyService(
                 .Select(m => m.Name)
                 .FirstOrDefaultAsync(ct);
 
-        return Map(found, label);
+        var grants = await permissions.GetForUserAsync(callerUserId, ct);
+        var response = Map(found, label);
+        response.ArchiveActions = ArchiveActions(found, grants, SurveyArchivePolicy.Scope(callerUserId).Compile());
+        return response;
     }
 
     public async Task<SurveyResponse> CreateAsync(
@@ -240,6 +251,10 @@ public class SurveyService(
             UpdatedAt = DateTime.UtcNow,
             Participants = participantIds.Select(userId => new SurveyParticipant { UserId = userId }).ToList(),
         };
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+        await CustomerArchivePolicy.EnsureProjectCustomerActiveAsync(db, entity.OperationalProjectId, ct);
+        if (entity.LinkedOpportunityId is int opportunityId)
+            await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, opportunityId, ct);
         db.Surveys.Add(entity);
         await db.SaveChangesAsync(ct);
 
@@ -260,6 +275,7 @@ public class SurveyService(
         }));
         await db.SaveChangesAsync(ct);
 
+        if (tx is not null) await tx.CommitAsync(ct);
         logger.LogInformation("Survey {Id} ({Code}) created by user {UserId}",
             entity.Id, entity.Code, callerUserId);
         await NotifyAssignedAsync(entity, [.. participantIds, .. OptionalId(entity.SurveyorUserId)], callerUserId);
@@ -272,10 +288,13 @@ public class SurveyService(
         int id, UpdateSurveyRequest request, int callerUserId, bool canManageAll = false,
         CancellationToken ct = default)
     {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyAccessScope(db.Surveys, callerUserId, canManageAll)
             .Include(s => s.Participants)
             .FirstOrDefaultAsync(s => s.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
+        if (request.LinkedOpportunityId != entity.LinkedOpportunityId) await EnsureNotGateEvidenceAsync(entity, ct);
         var previousPeople = entity.Participants.Select(participant => participant.UserId)
             .Concat(OptionalId(entity.SurveyorUserId))
             .ToHashSet();
@@ -323,6 +342,10 @@ public class SurveyService(
             throw new SurveyOperationException(
                 "Bạn chỉ có thể chuyển phiếu khảo sát sang dự án do mình tạo hoặc phụ trách.");
         }
+        if (previousProjectId != newProjectId)
+            await CustomerArchivePolicy.EnsureProjectCustomerActiveAsync(db, newProjectId!.Value, ct);
+        if (request.LinkedOpportunityId is int opportunityId && request.LinkedOpportunityId != entity.LinkedOpportunityId)
+            await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, opportunityId, ct);
         if (request.SurveyorUserId != entity.SurveyorUserId)
         {
             await ValidateSurveyorAssignmentAsync(
@@ -335,10 +358,6 @@ public class SurveyService(
             : await ValidateParticipantsAsync(request.ParticipantUserIds, request.SurveyorUserId,
                 newProjectId!.Value, callerUserId, canManageAll, ct,
                 alreadyOnSurvey: entity.Participants.Select(participant => participant.UserId).ToHashSet());
-        await using var transaction = previousProjectId != newProjectId && db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(ct)
-            : null;
-
         entity.Location = location;
         entity.ConstructionTypeCode = TrimOrNull(request.ConstructionTypeCode);
         entity.SurveyDate = request.SurveyDate;
@@ -409,12 +428,32 @@ public class SurveyService(
 
     // ------------------------------ Delete ----------------------------------
 
+    private async Task EnsureNotGateEvidenceAsync(Survey entity, CancellationToken ct)
+    {
+        if (entity.Status != SurveyStatus.Completed || !await db.OpportunityAssessments.AnyAsync(item =>
+                item.OpportunityId == entity.LinkedOpportunityId &&
+                (item.Status == OpportunityAssessmentStatus.PendingApproval ||
+                 item.Status == OpportunityAssessmentStatus.Approved), ct)) return;
+        throw new SurveyOperationException(
+            $"Phiếu {entity.Code} là bằng chứng của Cổng 1 đang chờ duyệt hoặc đã duyệt.",
+            SurveyOperationException.GateEvidenceCode, new { surveyCode = entity.Code });
+    }
+
     public async Task<SurveyResponse?> SetCompletedAsync(
         int id, bool completed, int callerUserId, bool canManageAll = false, CancellationToken ct = default)
     {
+        await using var transaction = !completed ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
         var entity = await ApplyAccessScope(db.Surveys, callerUserId, canManageAll)
             .FirstOrDefaultAsync(s => s.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
+        if (!completed)
+        {
+            if (entity.LinkedOpportunityId is int opportunityId)
+                await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, opportunityId, ct);
+            await CustomerArchivePolicy.EnsureProjectCustomerActiveAsync(db, entity.OperationalProjectId, ct);
+            await EnsureNotGateEvidenceAsync(entity, ct);
+        }
         var target = completed ? SurveyStatus.Completed : SurveyStatus.Planned;
         if (entity.Status == target)
         {
@@ -436,6 +475,7 @@ public class SurveyService(
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("Survey {Id} marked {Status} by user {UserId}", id, target, callerUserId);
         return await GetAsync(id, callerUserId, canManageAll, ct);
     }
@@ -696,8 +736,22 @@ public class SurveyService(
         .OrderBy(participant => participant.FullName, StringComparer.CurrentCulture)
         .ToList();
 
+    private static SurveyArchiveActionsResponse ArchiveActions(Survey survey, IReadOnlySet<string> grants,
+        Func<Survey, bool> inScope)
+    {
+        var allowed = grants.Contains("crm.surveys.view") &&
+            (grants.Contains(SurveyArchivePolicy.ManageAllPermission) || inScope(survey));
+        return new(
+            allowed && survey.ArchivedAt is null && grants.Contains("crm.surveys.archive"),
+            allowed && survey.ArchivedAt is not null && grants.Contains("crm.surveys.restore"),
+            allowed && survey.ArchivedAt is not null && grants.Contains("crm.surveys.purge"));
+    }
+
     private static SurveyResponse Map(Survey s, string? constructionTypeLabel) => new()
     {
+        ArchivedAt = s.ArchivedAt,
+        ArchiveReason = s.ArchiveReason,
+        RestoreUntil = s.RestoreUntil,
         Id = s.Id,
         Code = s.Code,
         Location = s.Location,
@@ -715,6 +769,7 @@ public class SurveyService(
         LinkedProjectName = s.LinkedProject?.Name,
         LinkedOpportunityId = s.LinkedOpportunityId,
         LinkedOpportunityName = s.LinkedOpportunity?.Name,
+        LinkedOpportunityArchived = s.LinkedOpportunity?.ArchivedAt != null,
         OperationalProjectId = s.OperationalProjectId,
         OperationalProjectName = s.OperationalProject?.Name,
         Note = s.Note,

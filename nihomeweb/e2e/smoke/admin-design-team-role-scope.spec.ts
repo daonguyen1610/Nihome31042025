@@ -100,24 +100,15 @@ test("design team assigns roles in the current design project without a scope pi
     page.getByTestId("design-project-team-tab").locator("ul li p").filter({ hasText: "@" }).first(),
   ).not.toContainText(" · ");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.locator('aside nav > a[href="/admin/work-packages"]')).toBeVisible();
-  await expect(page.locator('aside nav > a[href="/admin/work-packages"]')).toHaveText(
-    "Work packages",
-  );
+  // Daily report and work packages are reached from My Work, not from the menu.
+  await expect(page.locator('aside nav > a[href="/admin/work-packages"]')).toHaveCount(0);
+  await expect(page.locator('aside nav > a[href="/admin/daily-reports"]')).toHaveCount(0);
   await expect(page.locator("aside nav > a").first()).toHaveAttribute("href", "/admin");
   await expect(page.locator("aside nav > a").nth(1)).toHaveAttribute(
     "href",
     "/admin/notifications",
   );
   await expect(page.locator("aside nav > a").nth(2)).toHaveAttribute("href", "/admin/my-work");
-  await expect(page.locator("aside nav > a").nth(3)).toHaveAttribute(
-    "href",
-    "/admin/daily-reports",
-  );
-  await expect(page.locator("aside nav > a").nth(4)).toHaveAttribute(
-    "href",
-    "/admin/work-packages",
-  );
   await expect(page.locator('#admin-nav-group-crm a[href="/admin/work-packages"]')).toHaveCount(0);
   await expect(
     page.getByRole("columnheader", { name: "Roles in this design dossier" }),
@@ -315,7 +306,9 @@ for (const width of [390, 768]) {
       const persisted = await api.get(`/api/design-projects/${designProjectId}`, { headers });
       expect(persisted.ok(), await persisted.text()).toBeTruthy();
       expect((await persisted.json()).designLeadUserId).toBeNull();
-      await page.getByRole("link", { name: "Overview and design stages", exact: true }).click();
+      await page
+        .getByRole("link", { name: "Overview, work plan and design stages", exact: true })
+        .click();
       await page.getByRole("tab", { name: "Overview", exact: true }).click();
       const overview = page.getByRole("tabpanel");
       await expect(

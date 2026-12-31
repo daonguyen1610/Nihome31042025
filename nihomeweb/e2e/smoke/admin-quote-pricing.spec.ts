@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
-import { passGate1 } from "../fixtures/opportunityGate";
+import { clearGate1, passGate1 } from "../fixtures/opportunityGate";
 
 test("creates a basic draft without choosing an output method", async ({
   api,
@@ -27,6 +27,7 @@ test("creates a basic draft without choosing an output method", async ({
   const leadId = (await leadResponse.json()).id as number;
   let customerId = 0;
   let quoteId = 0;
+  let opportunityId = 0;
 
   try {
     const convertedResponse = await api.post(`/api/leads/${leadId}/convert`, {
@@ -36,7 +37,7 @@ test("creates a basic draft without choosing an output method", async ({
     expect(convertedResponse.status(), await convertedResponse.text()).toBe(200);
     const converted = await convertedResponse.json();
     customerId = converted.convertedCustomerId as number;
-    const opportunityId = converted.convertedOpportunityId as number;
+    opportunityId = converted.convertedOpportunityId as number;
     passGate1(opportunityId);
 
     await loginInBrowserAs(page, TEST_USERS.sale);
@@ -78,6 +79,7 @@ test("creates a basic draft without choosing an output method", async ({
     await expect(page.getByTestId("quote-edit")).toHaveCount(0);
   } finally {
     if (quoteId) await hardDeleteBusinessRoot(api, headers, `/api/quotes/${quoteId}`);
+    if (opportunityId) clearGate1(opportunityId);
     const unconvert = await api.post(`/api/leads/${leadId}/unconvert`, {
       headers: { ...headers, "Idempotency-Key": randomUUID() },
     });

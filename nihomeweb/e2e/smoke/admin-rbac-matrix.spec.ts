@@ -43,6 +43,10 @@ const ALL_ADMIN_PATHS = [
   "/admin/finance/contracts",
   "/admin/finance/input-contracts",
   "/admin/finance/cash-flow",
+  "/admin/finance/cash-flow/vouchers",
+  "/admin/finance/tax",
+  "/admin/finance/loans",
+  "/admin/finance/project-profit",
   "/admin/vendors",
   "/admin/equipment",
   "/admin/procurement-control",
@@ -268,6 +272,8 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/material-samples",
       "/admin/construction/rfis/queue",
       "/admin/finance/cash-flow",
+      "/admin/finance/cash-flow/vouchers",
+      "/admin/finance/project-profit",
       "/admin/hr-requests",
     ],
   },
@@ -283,6 +289,7 @@ const matrix: RoleExpectation[] = [
       "/admin/design-approvals",
       "/admin/procurement-control",
       "/admin/operational-projects",
+      "/admin/work-packages",
       "/admin/reports/projects",
       "/admin/kpi",
       "/admin/construction/tasks",
@@ -313,6 +320,7 @@ const matrix: RoleExpectation[] = [
       "/admin/notifications",
       "/admin/design-approvals",
       "/admin/operational-projects",
+      "/admin/work-packages",
       "/admin/kpi",
       "/admin/construction/tasks",
       "/admin/construction/progress",
@@ -500,6 +508,7 @@ const matrix: RoleExpectation[] = [
   {
     // ACCOUNTANT: contacts.view + system.audit.view + crm.customers.view (+ view.all)
     // + scoped cross-owner access to upstream and downstream contracts.
+    // construction.hse.view lets the accountant record a subcontractor's fine payment.
     user: TEST_USERS.accountant,
     allowed: [
       "/admin",
@@ -520,6 +529,12 @@ const matrix: RoleExpectation[] = [
       "/admin/master-data",
       "/admin/workflows",
       "/admin/finance/cash-flow",
+      "/admin/finance/cash-flow/vouchers",
+      "/admin/finance/tax",
+      "/admin/finance/loans",
+      "/admin/finance/project-profit",
+      "/admin/construction/hse",
+      "/admin/construction/bch/qa-qc",
       "/admin/hr-requests",
     ],
   },
@@ -602,6 +617,56 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
         ).toBeVisible();
         await expect(page.getByText(FORBIDDEN_BODY).first()).toBeVisible();
       }
+    });
+  }
+});
+
+test.describe("Finance menu permissions", () => {
+  for (const { user, companyFinance } of [
+    { user: TEST_USERS.accountant, companyFinance: true },
+    { user: TEST_USERS.chiefAccountant, companyFinance: true },
+    { user: TEST_USERS.pm, companyFinance: false },
+  ]) {
+    test(`${user.role} (${user.phoneNumber}) sees the permitted finance links and tabs`, async ({
+      page,
+      loginInBrowserAs,
+    }) => {
+      await loginInBrowserAs(page, user);
+      await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+      await page.goto("/admin");
+      await page.getByRole("button", { name: "Finance and accounting", exact: true }).click();
+      const menu = page.locator("#admin-nav-group-finance");
+      const cash = menu.getByRole("link", { name: "Receipts and payments", exact: true });
+      await expect(cash).toHaveAttribute("href", "/admin/finance/cash-flow/vouchers");
+      for (const [label, path] of [
+        ["Contract monitoring", "/admin/finance/contracts"],
+        ["Tax work", "/admin/finance/tax"],
+        ["Bank finance", "/admin/finance/loans"],
+      ] as const) {
+        const link = menu.getByRole("link", { name: label, exact: true });
+        if (companyFinance) {
+          await expect(link).toHaveAttribute("href", path);
+          await link.click();
+          await expect(page).toHaveURL(new RegExp(`${path}$`));
+          await expect(page.getByText(FORBIDDEN_BADGE)).toHaveCount(0);
+          if (path === "/admin/finance/contracts") {
+            const tabs = page.getByRole("tablist", { name: "Contract monitoring", exact: true });
+            await expect(tabs.getByRole("tab")).toHaveText(["Receivables", "Payables"]);
+          }
+        } else {
+          await expect(link).toHaveCount(0);
+        }
+      }
+
+      await cash.click();
+      await expect(page).toHaveURL(/\/admin\/finance\/cash-flow\/vouchers$/);
+      const tabs = page.getByRole("tablist", { name: "Receipts and payments", exact: true });
+      await expect(tabs.getByRole("tab")).toHaveText([
+        "Receipts and payments",
+        "Cash flow",
+        "Profit and budget",
+        ...(companyFinance ? ["Payments and accounting periods"] : []),
+      ]);
     });
   }
 });

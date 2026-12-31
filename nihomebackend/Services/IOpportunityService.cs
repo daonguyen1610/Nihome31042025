@@ -30,6 +30,7 @@ public interface IOpportunityService
         int page = 1,
         int pageSize = 20,
         bool quoteEligibleOnly = false,
+        bool archived = false,
         CancellationToken ct = default);
 
     Task<OpportunityPipelineResponse> GetPipelineAsync(

@@ -18,6 +18,65 @@ const { archiveFailureLine, extractDownloadError, extractApiError, getUiError } 
 
 const failure = (data) => ({ response: { status: 409, data }, message: "HTTP 409" });
 
+test("construction progress refusals use the site manager guidance", () => {
+  const data = { code: "CONSTRUCTION_PROGRESS_REPORTER_ONLY", message: "Server reason" };
+  assert.equal(
+    getUiError({ response: { status: 400, data } }, (id) => id),
+    "construction.error.progressReporterOnly",
+  );
+});
+
+test("construction assignee guidance names the missing permission in every language", async () => {
+  const key = getUiError(
+    failure({
+      code: "CONSTRUCTION_ASSIGNEE_NO_TASK_VIEW",
+      field: "ownerUserId",
+      message: "Server reason",
+    }),
+    (id) => id,
+  );
+  assert.equal(key, "construction.error.assigneeNoTaskView");
+  const seed = JSON.parse(
+    await readFile(
+      new URL("../../nihomebackend/Data/Seeds/i18n/construction-operations.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const entry = seed.find((item) => item.key === key);
+  for (const lang of ["vi", "en", "zh", "ja"])
+    assert.match(entry[lang], /construction\.tasks\.view/);
+});
+
+test("project code locks use generic guidance when the contract number is hidden", () => {
+  const lock = { code: "OPERATIONAL_PROJECT_CODE_LOCKED", message: "Locked" };
+  assert.equal(
+    getUiError(failure(lock), (key) => key),
+    "operationalProjects.rename.locked",
+  );
+  assert.equal(
+    getUiError(failure({ ...lock, params: { contract: "HD-01" } }), (key) => key),
+    "operationalProjects.error.codeLocked",
+  );
+});
+
+test("material sample approval and filing errors have guidance in all four languages", async () => {
+  const seed = JSON.parse(
+    await readFile(
+      new URL("../../nihomebackend/Data/Seeds/i18n/material-samples.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  for (const code of [
+    "MATERIAL_SAMPLE_LINE_LOCKED",
+    "MATERIAL_SAMPLE_NOTHING_TO_SUBMIT",
+    "MATERIAL_SAMPLE_FILING_FAILED",
+  ]) {
+    const key = getUiError(failure({ code, message: "Server reason" }), (id) => id);
+    const entry = seed.find((item) => item.key === key);
+    for (const lang of ["vi", "en", "zh", "ja"]) assert.ok(entry?.[lang], `${key} (${lang})`);
+  }
+});
+
 test("permit exemption errors use localized guidance in every language", async () => {
   const seed = JSON.parse(
     await readFile(

@@ -1290,7 +1290,11 @@ export function useDepartmentWorkPackages() {
     }
   };
   const transitionPackage = async (status: WorkPackageStatus) => {
-    if (!detail) return;
+    if (
+      !detail ||
+      (detail.sourceTenderArchived && detail.status === "Completed" && status === "Active")
+    )
+      return;
     try {
       await adminApi.updateWorkPackage(
         detail.id,
@@ -1607,7 +1611,7 @@ export function useDepartmentWorkPackages() {
       if (eligible.length === 0) {
         toast({
           variant: "destructive",
-          title: t("approvalEmail.noApprover"),
+          title: t(offerId || boqId ? "approvalEmail.noPriceApprover" : "approvalEmail.noApprover"),
           description:
             withoutEmail.length > 0
               ? t("contracts.review.noEmailHidden", { names: withoutEmail.join(", ") })

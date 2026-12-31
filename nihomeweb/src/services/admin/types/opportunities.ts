@@ -58,7 +58,13 @@ export interface OpportunityAssessment {
   projectCode?: string | null;
   siteAddress?: string | null;
   siteAreaM2?: number | null;
-  surveys: { id: number; code: string; status: "Planned" | "Completed"; surveyDate: string }[];
+  surveys: {
+    id: number;
+    code: string;
+    status: "Planned" | "Completed";
+    surveyDate: string;
+    archived?: boolean;
+  }[];
   expectedContract?: OpportunityExpectedContract | null;
   customerRequirements?: string | null;
   legalRisk?: AssessmentRisk | null;

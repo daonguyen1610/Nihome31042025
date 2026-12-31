@@ -1,7 +1,12 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using AutoMapper;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -12,7 +17,9 @@ using NihomeBackend.Mappings;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests.Auth;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
+using NihomeBackend.Services.Audit;
 using nihomebackend.tests.Helpers;
 using Xunit;
 
@@ -23,6 +30,7 @@ public class AuthControllerTests : IDisposable
     private readonly AppDbContext _db;
     private readonly PasswordService _passwordService;
     private readonly JwtService _jwtService;
+    private readonly TwoFactorService _twoFactor;
     private readonly RefreshTokenService _refreshTokenService;
     private readonly OtpService _otpService;
     private readonly IMapper _mapper;
@@ -70,7 +78,7 @@ public class AuthControllerTests : IDisposable
         var audit = new NoOpAuditLogger();
         var permissions = new PermissionService(_db);
         var companyEmail = new CompanyEmailRule(_db, permissions, audit);
-        var twoFactor = new TwoFactorService(_db, _passwordService, permissions, companyEmail,
+        _twoFactor = new TwoFactorService(_db, _passwordService, permissions, companyEmail,
             _refreshTokenService, _throttle, new EphemeralDataProtectionProvider(), audit, Mock.Of<ILogger<TwoFactorService>>());
         _sut = new AuthController(
             _db,
@@ -84,7 +92,7 @@ public class AuthControllerTests : IDisposable
             Mock.Of<ILogger<AuthController>>(),
             _env.Object,
             _throttle,
-            twoFactor,
+            _twoFactor,
             companyEmail);
 
         _sut.ControllerContext = new ControllerContext
@@ -97,6 +105,34 @@ public class AuthControllerTests : IDisposable
     {
         _throttle.Dispose();
         _db.Dispose();
+    }
+
+    [Fact]
+    public async Task ValidateSession_AuditRecordsFullCustomRoleAssignedAfterTokenIssued()
+    {
+        var user = await SeedUser();
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(_jwtService.GenerateAccessToken(user));
+        var code = new string('R', 50);
+        user.RoleEntity = new Role { Code = code, Name = "Custom reviewer" };
+        await _db.SaveChangesAsync();
+
+        using var services = new ServiceCollection().AddSingleton(_db).AddSingleton(_twoFactor).BuildServiceProvider();
+        var http = new DefaultHttpContext
+        {
+            RequestServices = services,
+            User = new ClaimsPrincipal(new ClaimsIdentity(token.Claims, "Bearer")),
+        };
+        var scheme = new AuthenticationScheme("Bearer", null, typeof(JwtBearerHandler));
+        var context = new TokenValidatedContext(http, scheme, new JwtBearerOptions()) { Principal = http.User };
+        await TwoFactorService.ValidateSessionAsync(context);
+        Assert.Null(context.Result?.Failure);
+
+        var queue = new AuditLogQueue();
+        var audit = new AuditLogger(queue, new HttpContextAccessor { HttpContext = http }, Mock.Of<ILogger<AuditLogger>>());
+        audit.Log("test.action", "Resource", "42", "ok");
+
+        Assert.True(queue.Channel.Reader.TryRead(out var entry));
+        Assert.Equal(code, entry.ActorRole);
     }
 
     // --- Login ---

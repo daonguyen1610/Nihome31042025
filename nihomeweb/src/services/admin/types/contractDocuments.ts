@@ -1,3 +1,4 @@
+import type { RecordArchiveFields } from "../recordArchiveApi";
 import type { ContractStatus } from "./contracts";
 import type { OpportunityStage } from "./opportunities";
 import type { DesignProjectResponse } from "./designProjects";
@@ -115,7 +116,7 @@ export interface OpportunityContractLinkResponse {
   signedDate?: string | null;
 }
 
-export interface OpportunityResponse {
+export interface OpportunityResponse extends RecordArchiveFields {
   sourceContractId?: number | null;
   continuationKind?: string | null;
   continuationReason?: string | null;
@@ -124,6 +125,7 @@ export interface OpportunityResponse {
   name: string;
   customerId: number;
   customerName?: string;
+  customerArchived: boolean;
   operationalProjectId?: number | null;
   designProjectId?: number | null;
   designProjectCode?: string | null;
@@ -137,8 +139,10 @@ export interface OpportunityResponse {
   lostReasonCode?: string;
   lostNote?: string;
   closedAt?: string;
+  wonQuoteArchived?: boolean;
   wonQuoteId?: number;
   wonTenderId?: number;
+  wonTenderArchived?: boolean;
   note?: string;
   createdAt: string;
   updatedAt: string;
@@ -234,6 +238,7 @@ export interface AddOpportunityActivityRequest {
 }
 
 export interface OpportunityListParams {
+  archived?: boolean;
   stage?: OpportunityStage;
   customerId?: number;
   ownerUserId?: number;

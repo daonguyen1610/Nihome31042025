@@ -12,6 +12,24 @@ public class DbSeederTests : IDisposable
     public void Dispose() => _db.Dispose();
 
     [Fact]
+    public void Seed_Again_AfterSampleSalesRecordsAreArchived_DoesNotStopStartup()
+    {
+        DbSeeder.Seed(_db, includeDevelopmentSamples: true);
+        using (_db.AllowArchivedChanges())
+        {
+            foreach (var lead in _db.Leads) lead.ArchivedAt = DateTime.UtcNow;
+            foreach (var opportunity in _db.Opportunities) opportunity.ArchivedAt = DateTime.UtcNow;
+            foreach (var quote in _db.Quotes) quote.ArchivedAt = DateTime.UtcNow;
+            _db.SaveChanges();
+        }
+
+        DbSeeder.Seed(_db, includeDevelopmentSamples: true);
+
+        Assert.NotEmpty(_db.Leads);
+        Assert.All(_db.Leads, lead => Assert.NotNull(lead.ArchivedAt));
+    }
+
+    [Fact]
     public void Seed_ReplacesLegacyDefaultOtpBodyTemplate()
     {
         _db.SiteSettings.Add(CreateSettings(EmailTemplateFormatter.LegacyDefaultOtpBody));
@@ -241,9 +259,8 @@ public class DbSeederTests : IDisposable
         Assert.Empty(_db.Surveys);
         Assert.Empty(_db.DesignProjects);
         Assert.Empty(_db.PermitChecklistItems);
-        // The KPI catalogue is a default in every environment, but targets, periods and reviews are not.
+        // The KPI catalogue and its starting targets are defaults everywhere; periods and reviews are not.
         Assert.NotEmpty(_db.KpiDefinitions);
-        Assert.All(_db.KpiDefinitions, definition => Assert.Null(definition.TargetValue));
         Assert.Empty(_db.KpiPeriods);
         Assert.Empty(_db.KpiManagerReviews);
         Assert.Empty(_db.Rfqs);

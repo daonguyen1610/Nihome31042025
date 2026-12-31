@@ -1,5 +1,13 @@
 [
   {
+    "key": "common.validation.skippedTime",
+    "category": "common",
+    "vi": "Giờ này không có trong múi giờ công ty vì chuyển sang giờ mùa hè. Chọn giờ khác.",
+    "en": "This time does not exist in the company time zone because clocks move forward. Choose another time.",
+    "zh": "由于进入夏令时，公司时区中不存在此时间。请选择其他时间。",
+    "ja": "サマータイムへの切り替えのため、会社のタイムゾーンにこの時刻はありません。別の時刻を選んでください。"
+  },
+  {
     "key": "common.blocked.notCreator",
     "category": "common",
     "vi": "Chỉ người lập hồ sơ mới làm được.",
@@ -526,14 +534,6 @@
     "en": "Sign out and switch account",
     "zh": "退出并切换账户",
     "ja": "ログアウトしてアカウントを切り替える"
-  },
-  {
-    "key": "forbidden.switchingAccount",
-    "category": "forbidden",
-    "vi": "Đang đăng xuất…",
-    "en": "Signing out…",
-    "zh": "正在退出…",
-    "ja": "ログアウト中…"
   },
   {
     "key": "forbidden.profile",
