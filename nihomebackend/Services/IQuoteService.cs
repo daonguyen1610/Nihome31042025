@@ -28,7 +28,7 @@ public interface IQuoteService
     Task<QuoteCreationOptions> GetCreationOptionsAsync(
         int callerUserId, bool canSeeAll, bool canViewCustomers, bool canSeeAllCustomers,
         bool canManageOpportunities, int? customerId, int? projectId, int? opportunityId,
-        Func<int, int?, Task<bool>> canOpenOpportunity, CancellationToken ct);
+        Func<int, int?, Task<bool>> canOpenOpportunity, string? customerSearch, CancellationToken ct);
     Task<QuoteProjectBoqLookupResponse?> GetProjectBoqAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 
     Task<QuoteResponse> CreateAsync(

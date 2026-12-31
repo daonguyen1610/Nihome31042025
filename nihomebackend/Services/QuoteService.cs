@@ -271,10 +271,12 @@ public class QuoteService(
     internal static IQueryable<int> EligibleOpportunityIds(AppDbContext db) =>
         CreationCandidates(db, db.Opportunities).Where(row => row.Block == null).Select(row => row.Opportunity.Id);
 
+    private const int CustomerPickerSize = 50;
+
     public async Task<QuoteCreationOptions> GetCreationOptionsAsync(
         int callerUserId, bool canSeeAll, bool canViewCustomers, bool canSeeAllCustomers,
         bool canManageOpportunities, int? customerId, int? projectId, int? opportunityId,
-        Func<int, int?, Task<bool>> canOpenOpportunity, CancellationToken ct)
+        Func<int, int?, Task<bool>> canOpenOpportunity, string? customerSearch, CancellationToken ct)
     {
         var scoped = db.Opportunities.AsNoTracking()
             .Where(o => canSeeAll || o.OwnerUserId == callerUserId);
@@ -293,7 +295,8 @@ public class QuoteService(
         }
 
         IReadOnlyList<QuotePickerOption> customerOptions = !customerId.HasValue || opportunityId.HasValue
-            ? await customers.OrderBy(c => c.Name).ThenBy(c => c.Id)
+            ? await customers.Where(c => string.IsNullOrWhiteSpace(customerSearch) || c.Name.Contains(customerSearch.Trim()))
+                .OrderBy(c => c.Name).ThenBy(c => c.Id).Take(CustomerPickerSize)
                 .Select(c => new QuotePickerOption(c.Id, c.Name, null)).ToListAsync(ct)
             : [];
         if (!customerId.HasValue)
@@ -327,7 +330,7 @@ public class QuoteService(
             foreach (var row in blocked)
                 if (await canOpenOpportunity(row.Opportunity.Id, row.Opportunity.OwnerUserId))
                     links.Add(new(row.Opportunity.Id, row.Opportunity.Name));
-            return new(customerOptions, projects, [], customer, links.Count > 0 ? reason : "scope", links);
+            if (links.Count > 0) return new(customerOptions, projects, [], customer, reason, links);
         }
 
         if (rows.Count == 0 && !projectId.HasValue &&
@@ -335,7 +338,7 @@ public class QuoteService(
             return new(customerOptions, projects, [], customer, "noOpportunity",
                 CanCreateOpportunity: canManageOpportunities);
 
-        return new(customerOptions, projects, [], customer, "scope");
+        return new(customerOptions, projects, [], customer, "scope", []);
     }
 
     public async Task<QuoteResponse> CreateAsync(
@@ -359,10 +362,16 @@ public class QuoteService(
             throw new QuoteOperationException("Báo giá mới chỉ nhận thông tin cơ bản; hãy yêu cầu giá đầu vào trước khi lập giá đầu ra.");
 
         var today = await TodayAsync(ct);
+        // Read before the transaction, so the customer is locked first, in the order archiving takes.
+        var customerId = await db.Opportunities.AsNoTracking()
+            .Where(o => o.Id == request.OpportunityId && (canSeeAll || o.OwnerUserId == callerUserId))
+            .Select(o => (int?)o.CustomerId).SingleOrDefaultAsync(ct);
         using var codeGateLease = await AcquireQuoteCodeGateAsync(ct);
         await using IDbContextTransaction? transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
+        if (customerId is int lockedCustomerId)
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, lockedCustomerId, ct);
         if (transaction is not null && db.Database.IsSqlServer())
         {
             var codeLockResource = $"QuoteCode:{today.Year}";

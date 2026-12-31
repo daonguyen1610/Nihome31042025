@@ -114,6 +114,8 @@ type NavItem = {
   section?: FinanceSectionId;
   /** Further addresses that keep this entry active. */
   also?: string[];
+  /** Tabs inside the page, as [permission, name], for page search. */
+  tabs?: [string, string][];
   /** Hide this entry when the user already has a role-specific entry for the same route. */
   hideWhen?: readonly string[];
 };
@@ -284,6 +286,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               "/admin/leads",
               "/admin/opportunities",
             ],
+            tabs: [
+              [ADMIN_PERMS.leads, t("customers.tabs.leads")],
+              [ADMIN_PERMS.opportunities, t("nav.opportunities")],
+            ],
             label: t("nav.customers"),
             icon: UserRound,
             permission: [ADMIN_PERMS.customers, ADMIN_PERMS.leads, ADMIN_PERMS.opportunities],
@@ -297,6 +303,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           {
             to: "/admin/quotes",
             also: ["/admin/material-rates"],
+            tabs: [
+              [ADMIN_PERMS.materialRates, t("materialRates.tabs.rates")],
+              [ADMIN_PERMS.materialRates, t("nav.materialRates")],
+            ],
             label: t("nav.quotes"),
             icon: FileSpreadsheet,
             permission: [ADMIN_PERMS.quotes, ADMIN_PERMS.materialRates],
@@ -923,11 +933,31 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
     for (const g of groups) {
       for (const it of g.items) {
-        all.push({ to: it.to, also: it.also, label: it.label, groupLabel: g.label, icon: it.icon });
+        const keywords = it.tabs
+          ?.filter(([code]) => permissions.has(code))
+          .map(([, name]) => name)
+          .join(" ");
+        all.push({
+          to: it.to,
+          also: it.also,
+          keywords,
+          label: it.label,
+          groupLabel: g.label,
+          icon: it.icon,
+        });
       }
     }
     return all;
-  }, [dashboardItem, notificationsItem, workPackagesItem, myWorkItem, hrRequestsItem, groups, t]);
+  }, [
+    dashboardItem,
+    notificationsItem,
+    workPackagesItem,
+    myWorkItem,
+    hrRequestsItem,
+    groups,
+    permissions,
+    t,
+  ]);
 
   const breadcrumb = useMemo(() => {
     const crumbs: { label: string; to?: string }[] = [

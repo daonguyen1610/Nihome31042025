@@ -128,12 +128,13 @@ const NEXT_PIPELINE_STAGE: Partial<Record<OpportunityStage, OpportunityStage>> =
 const isTerminalStage = (stage: OpportunityStage) => stage === "Won" || stage === "Lost";
 // Mirrors QuoteService.CreateAsync: no quotes on a lost deal, and a won deal
 // takes one only while it has no winning quote yet.
-const canRaiseQuote = (opportunity: OpportunityResponse) =>
+const stageTakesQuote = (opportunity: OpportunityResponse) =>
   !opportunity.archivedAt &&
   !opportunity.customerArchived &&
-  opportunity.operationalProjectId != null &&
   opportunity.stage !== "Lost" &&
   !(opportunity.stage === "Won" && opportunity.wonQuoteId != null);
+const canRaiseQuote = (opportunity: OpportunityResponse) =>
+  stageTakesQuote(opportunity) && opportunity.operationalProjectId != null;
 
 // An available approved quotation can prefill a contract, but an agreed deal
 // can proceed directly without one.
@@ -1709,14 +1710,21 @@ const AdminOpportunities = ({
                           {t("opportunities.action.createContract")}
                         </Button>
                       )}
-                      {canRaiseQuote(detail) && offersQuote && (
+                      {stageTakesQuote(detail) && offersQuote && (
                         <Button
                           size="sm"
                           variant="outline"
                           data-testid="opportunity-create-quote"
-                          disabled={!canCreateQuote || gateBlocked || !reachesForQuote}
+                          disabled={
+                            !canRaiseQuote(detail) ||
+                            !canCreateQuote ||
+                            gateBlocked ||
+                            !reachesForQuote
+                          }
                           aria-describedby={
-                            canCreateQuote ? undefined : "opportunity-create-quote-blocked"
+                            !canCreateQuote || !canRaiseQuote(detail)
+                              ? "opportunity-create-quote-blocked"
+                              : undefined
                           }
                           onClick={() =>
                             navigate(`/admin/quotes?create=1&opportunityId=${detail.id}`)
@@ -1765,14 +1773,20 @@ const AdminOpportunities = ({
                           {t("opportunities.action.createContractBlocked")}
                         </p>
                       )}
-                      {canRaiseQuote(detail) && offersQuote && !canCreateQuote && (
-                        <p
-                          id="opportunity-create-quote-blocked"
-                          className="w-full text-xs text-muted-foreground"
-                        >
-                          {t("opportunities.action.createQuoteBlocked")}
-                        </p>
-                      )}
+                      {stageTakesQuote(detail) &&
+                        offersQuote &&
+                        (!canCreateQuote || !canRaiseQuote(detail)) && (
+                          <p
+                            id="opportunity-create-quote-blocked"
+                            className="w-full text-xs text-muted-foreground"
+                          >
+                            {t(
+                              canCreateQuote
+                                ? "quotes.opportunityPicker.linkProject"
+                                : "opportunities.action.createQuoteBlocked",
+                            )}
+                          </p>
+                        )}
                       {!reachesDetail && (canManage || canCreateContract || canCreateQuote) && (
                         <BlockedNote reason="notOwner" />
                       )}

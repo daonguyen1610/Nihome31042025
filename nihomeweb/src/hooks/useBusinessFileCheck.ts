@@ -18,7 +18,7 @@ export function useBusinessFileCheck(kind: UploadLimitKind | null) {
       const problem = businessFileProblem(file, maxMb);
       if (!problem) return null;
       if (problem.code === "tooLarge")
-        return t("designFiles.tooLarge", {
+        return t("designFiles.tooLargeAskAdmin", {
           name: file.name,
           size: formatNumber(problem.sizeMb, lang, { maximumFractionDigits: 1 }),
           max: maxMb,

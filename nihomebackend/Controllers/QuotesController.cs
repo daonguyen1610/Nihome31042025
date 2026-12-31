@@ -206,6 +206,7 @@ public class QuotesController(
     [RequirePermission("crm.quotes", "manage")]
     public async Task<ActionResult<QuoteCreationOptions>> GetCreationOptions(
         [FromQuery] int? customerId, [FromQuery] int? projectId, [FromQuery] int? opportunityId,
+        [FromQuery] string? search,
         [FromServices] OpportunityAssessmentService assessments, [FromServices] IProjectAccessService projectAccess,
         CancellationToken ct)
     {
@@ -219,7 +220,7 @@ public class QuotesController(
         return Ok(await svc.GetCreationOptionsAsync(caller, canSeeAll, canViewCustomers, canSeeAllCustomers,
             canManageOpportunities, customerId, projectId, opportunityId,
             async (id, owner) => canViewOpportunities &&
-                (owner == caller || await assessments.CanReadAcrossOwnersAsync(caller, id, projectAccess, ct)), ct));
+                (owner == caller || await assessments.CanReadAcrossOwnersAsync(caller, id, projectAccess, ct)), search, ct));
     }
 
     [HttpPost]

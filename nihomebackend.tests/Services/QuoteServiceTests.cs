@@ -127,11 +127,14 @@ public class QuoteServiceTests : IDisposable
 
         Task<QuoteCreationOptions> Lookup(bool canViewCustomers, bool canManageOpportunities, int? customerId = null) =>
             _sut.GetCreationOptionsAsync(user.Id, false, canViewCustomers, false, canManageOpportunities,
-                customerId, null, null, (_, _) => Task.FromResult(false), default);
+                customerId, null, null, (_, _) => Task.FromResult(false), null, default);
 
         Assert.Equal(eligible.CustomerId, Assert.Single((await Lookup(false, false)).Customers).Id);
         var readable = await Lookup(true, false);
         Assert.Equal(new[] { eligible.CustomerId, newCustomer.Id }.Order(), readable.Customers.Select(c => c.Id).Order());
+        var found = await _sut.GetCreationOptionsAsync(user.Id, false, true, false, false,
+            null, null, null, (_, _) => Task.FromResult(false), " New cust ", default);
+        Assert.Equal(newCustomer.Id, Assert.Single(found.Customers).Id);
         Assert.Equal("scope", (await Lookup(true, true, foreignOpportunity.CustomerId)).EmptyReason);
         Assert.Equal("scope", (await Lookup(true, true, archivedCustomer.Id)).EmptyReason);
         var empty = await Lookup(true, false, newCustomer.Id);
@@ -165,7 +168,7 @@ public class QuoteServiceTests : IDisposable
 
         async Task<QuoteCreationOptions> Lookup(int? projectId, bool canOpen) =>
             await _sut.GetCreationOptionsAsync(user.Id, false, false, false, false,
-                eligible.CustomerId, projectId, null, (_, _) => Task.FromResult(canOpen), default);
+                eligible.CustomerId, projectId, null, (_, _) => Task.FromResult(canOpen), null, default);
 
         var options = await Lookup(null, false);
         Assert.Equal(eligible.Id, Assert.Single(options.Opportunities).Id);

@@ -56,6 +56,7 @@ export const quotesApi = {
   createQuote: (body: CreateQuoteRequest, key?: string) =>
     api.post<QuoteResponse>("/quotes", body, withIdempotencyKey(key)),
   getQuoteCreationOptions: (params: {
+    search?: string;
     customerId?: number;
     projectId?: number;
     opportunityId?: number;

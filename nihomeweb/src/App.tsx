@@ -330,7 +330,19 @@ const App = () => (
                           element={<CustomersWorkspace legacyLeadRoute />}
                         />
                       </Route>
-                      <Route path="/admin/customers" element={<CustomersWorkspace />} />
+                      <Route
+                        element={
+                          <RequirePermission
+                            code={[
+                              ADMIN_PERMS.customers,
+                              ADMIN_PERMS.leads,
+                              ADMIN_PERMS.opportunities,
+                            ]}
+                          />
+                        }
+                      >
+                        <Route path="/admin/customers" element={<CustomersWorkspace />} />
+                      </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.vendors} />}>
                         <Route path="/admin/vendors" element={<VendorPage />} />
                         <Route path="/admin/vendors/:id" element={<VendorDetail />} />

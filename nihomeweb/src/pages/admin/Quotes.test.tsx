@@ -364,3 +364,12 @@ it("hides quote writes in the archive and gates restore and purge separately", a
   });
   expect(await dialog.findByText("deletionImpact.operation.processing")).toBeTruthy();
 });
+
+it("asks the server again when the person types a customer name", async () => {
+  renderPicker(() => ({}));
+  await userEvent.click(await screen.findByTestId("quote-create-customer"));
+  await userEvent.type(screen.getByPlaceholderText("customers.picker.search"), "Zed");
+  await waitFor(() =>
+    expect(adminApi.getQuoteCreationOptions).toHaveBeenCalledWith({ search: "Zed" }),
+  );
+});

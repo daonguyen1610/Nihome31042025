@@ -48,7 +48,7 @@ public static class BusinessFileRules
         {
             var megabytes = (file.Length / 1024d / 1024d).ToString("#,##0.0", CultureInfo.InvariantCulture);
             return new($"Tệp “{file.FileName}” nặng {megabytes} MB, vượt giới hạn {maxMb:#,##0} MB. " +
-                "Hãy nén hoặc tách tệp rồi tải lên lại.", "BUSINESS_FILE_TOO_LARGE",
+                "Hãy nén hoặc tách tệp, hoặc nhờ ADMIN tăng giới hạn, rồi tải lên lại.", "BUSINESS_FILE_TOO_LARGE",
                 new { name = file.FileName, size = megabytes, max = maxMb });
         }
         return null;

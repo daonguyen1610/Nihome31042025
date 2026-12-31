@@ -114,7 +114,7 @@ it.each(["create", "quick upload", "replace"])(
     };
     await submit();
     await waitFor(() => expect(getLimit).toHaveBeenCalledWith("capability"));
-    if (path !== "quick upload") await screen.findByText("designFiles.tooLarge");
+    if (path !== "quick upload") await screen.findByText("designFiles.tooLargeAskAdmin");
     else
       await waitFor(() =>
         expect(screen.getByTestId("capability-select-file")).not.toHaveProperty("disabled", true),

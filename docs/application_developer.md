@@ -1317,7 +1317,7 @@ Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duy�
 
 Mục Khách hàng mở tab được phép xem đầu tiên theo thứ tự `crm.customers.view`, `crm.leads.view`, `crm.opportunities.view`. Hai URL `/admin/leads` và `/admin/leads/:id` mở tab Lead; URL có ID mở thêm hồ sơ tương ứng. Các API `/api/leads` giữ quyền và phạm vi hiện hành.
 
-Tạo hồ sơ năng lực, tải nhanh và thay tệp đều đọc `GET /api/site-settings/upload-limits/capability` khi gửi. `POST /api/capability-documents/upload` cần `crm.capability-docs.manage` và kiểm lại giới hạn đã lưu. Nếu tệp quá lớn, API trả `400` với mã `BUSINESS_FILE_TOO_LARGE`, thông báo dự phòng và `params` gồm `name`, `size`, `max` tính theo MB cho các giá trị dung lượng. Giao diện dịch thông báo bằng khóa `designFiles.tooLarge`.
+Tạo hồ sơ năng lực, tải nhanh và thay tệp đều đọc `GET /api/site-settings/upload-limits/capability` khi gửi. `POST /api/capability-documents/upload` cần `crm.capability-docs.manage` và kiểm lại giới hạn đã lưu. Nếu tệp quá lớn, API trả `400` với mã `BUSINESS_FILE_TOO_LARGE`, thông báo dự phòng và `params` gồm `name`, `size`, `max` tính theo MB cho các giá trị dung lượng. Giao diện dịch thông báo bằng khóa `designFiles.tooLargeAskAdmin`.
 
 - Chặn lưu trữ: Khảo sát khi có tệp đang đồng bộ (`Processing`) hoặc Cổng 1 liên kết đang chờ duyệt; Gói thầu khi đang chờ duyệt cổng, email duyệt chưa gửi xong hoặc còn gói việc phòng ban mở; Hồ sơ năng lực khi một Gói thầu `Preparing` chưa lưu trữ đã chọn nó. Gói thầu đã rời `Preparing` cần thêm `crm.tenders.mark-result`.
 - Liên kết tới Cơ hội đã lưu trữ mang nhãn: danh sách và chi tiết Khảo sát trả `linkedOpportunityArchived`, chi tiết Gói thầu trả `wonOpportunityArchived`.
@@ -1355,7 +1355,7 @@ như Customer. Truy cập theo owner, `crm.quotes.view.all` cho xem chéo owner.
 ### Chọn Cơ hội và tạo báo giá
 
 Gọi `/api/quotes/creation-options` để lấy `customers` theo phạm vi lập Báo giá và
-phạm vi đọc Khách hàng. Danh sách chỉ gồm khách chưa lưu trữ. Truyền `customerId`
+phạm vi đọc Khách hàng. Danh sách chỉ gồm khách chưa lưu trữ, tối đa 50 khách xếp theo tên; truyền `search` để tìm theo tên. Truyền `customerId`
 để lấy `projects` và mọi `opportunities` đủ điều kiện của khách. Truyền thêm `projectId`
 để lọc theo dự án. `opportunityId` cho phép lấy khách và dự án từ Cơ hội đủ điều kiện
 khi mở liên kết tạo từ Cơ hội.

@@ -211,6 +211,8 @@ const AdminQuotes = () => {
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pickerFailed, setPickerFailed] = useState(false);
   const pickerRequest = useRef(0);
+  const [customerSearch, setCustomerSearch] = useState("");
+  const customerSearched = useRef(false);
   const opportunities = picker?.opportunities ?? [];
   const loadPicker = useCallback(
     async (params: Parameters<typeof adminApi.getQuoteCreationOptions>[0]) => {
@@ -250,12 +252,35 @@ const AdminQuotes = () => {
     [],
   );
 
+  // The list is capped, so typing asks the server again. Clearing restores the first page.
+  useEffect(() => {
+    if (!creating || (!customerSearch && !customerSearched.current)) return;
+    customerSearched.current = true;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const { data } = await adminApi.getQuoteCreationOptions({
+          search: customerSearch.trim() || undefined,
+        });
+        if (!cancelled) setCustomers(data.customers);
+      } catch {
+        if (!cancelled) setPickerFailed(true);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [creating, customerSearch]);
+
   const openedFromQuery = useRef(false);
   const openCreate = useCallback(
     (opportunityId?: number) => {
       createAttempt.current = { body: "", key: "" };
       setCreateForm(emptyCreate());
       setCustomers([]);
+      setCustomerSearch("");
+      customerSearched.current = false;
       setPicker(null);
       setCreateError(null);
       setCreating(true);
@@ -685,7 +710,15 @@ const AdminQuotes = () => {
                 data-testid="quote-create-customer"
                 value={createForm.customerId?.toString()}
                 onChange={(value) => changePickerScope(Number(value))}
-                options={customers.map(pickerOption)}
+                options={[
+                  ...(picker?.customer && !customers.some((c) => c.id === picker.customer?.id)
+                    ? [picker.customer]
+                    : []),
+                  ...customers,
+                ].map(pickerOption)}
+                searchValue={customerSearch}
+                onSearchValueChange={setCustomerSearch}
+                shouldFilter={false}
                 placeholder={t("customers.picker.select")}
                 searchPlaceholder={t("customers.picker.search")}
                 loading={pickerLoading && customers.length === 0}
