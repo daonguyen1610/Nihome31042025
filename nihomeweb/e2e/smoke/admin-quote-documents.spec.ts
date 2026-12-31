@@ -316,7 +316,6 @@ test.describe.serial("quote document management", () => {
     const unique = Date.now().toString();
     let customerId = 0;
     let projectId = 0;
-    let projectId = 0;
     let opportunityId = 0;
     let quoteId = 0;
 
@@ -350,25 +349,12 @@ test.describe.serial("quote document management", () => {
       expect(projectResponse.status(), await projectResponse.text()).toBe(201);
       projectId = (await projectResponse.json()).id as number;
 
-      // Fixture: a quote needs an opportunity that already has a project.
-      const projectResponse = await api.post("/api/operational-projects", {
-        headers: { ...fixtureHeaders, "Idempotency-Key": crypto.randomUUID() },
-        data: {
-          projectManagerUserId: actorId(headers),
-          name: `NIH-430 Project ${unique}`,
-          customerId,
-        },
-      });
-      expect(projectResponse.status(), await projectResponse.text()).toBe(201);
-      projectId = (await projectResponse.json()).id as number;
-
       const opportunityResponse = await api.post("/api/opportunities", {
         headers,
         data: {
           ownerUserId: actorId(headers),
           name: `NIH-430 BOQ Opportunity ${unique}`,
           customerId,
-          operationalProjectId: projectId,
           operationalProjectId: projectId,
           estimatedValue: 600_000_000,
           winProbability: 60,
@@ -468,8 +454,6 @@ test.describe.serial("quote document management", () => {
       if (quoteId) await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/quotes/${quoteId}`);
       if (opportunityId)
         await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/opportunities/${opportunityId}`);
-      if (projectId)
-        await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/operational-projects/${projectId}`);
       if (projectId)
         await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/operational-projects/${projectId}`);
       if (customerId)

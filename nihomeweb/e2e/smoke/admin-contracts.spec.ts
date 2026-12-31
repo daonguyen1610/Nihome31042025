@@ -1018,7 +1018,8 @@ test("contract documents accept and upload multiple local files", async ({
   await page.goto(`${baseURL}/admin/contracts/${contractId}`, { waitUntil: "domcontentloaded" });
   await page.getByRole("tab", { name: "Tài liệu", exact: true }).click();
 
-  const documents = page.getByRole("tabpanel", { name: "Tài liệu", exact: true });
+  // The tab name gains a file count once something is saved.
+  const documents = page.getByRole("tabpanel", { name: /^Tài liệu( \(\d+\))?$/ });
   const fileInput = documents.getByTestId("contract-attachment-files");
   await expect(fileInput).toHaveAttribute("multiple", "");
   await fileInput.setInputFiles({
