@@ -329,7 +329,10 @@ function Ring({
     };
   }, [measure, scope, department, revision, uiError]);
 
-  const title = t(`dash.wo.measure.${measure}`);
+  // The department group's first ring counts tasks, not projects and contracts.
+  const title = t(
+    `dash.wo.measure.${measure === "projects" && scope === "department" ? "departmentTasks" : measure}`,
+  );
 
   let body: ReactNode;
   if (error) {

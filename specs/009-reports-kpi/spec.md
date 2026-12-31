@@ -345,7 +345,7 @@ Ngoài phạm vi: doanh thu, lãi lỗ, tồn kho, hiệu quả nhà cung cấp,
 | Nhóm | Nguồn và cách đếm | Quyền thêm |
 |---|---|---|
 | Toàn công ty | `OperationalProject` theo trạng thái Chuẩn bị, Đang chạy, Tạm dừng, Hoàn thành. Bỏ Đã hủy | Không |
-| Theo phòng ban | Công việc của kế hoạch con trong dự án Đang chạy, chỉ đếm đầu việc không có đầu việc con, bỏ việc đã hủy, vô hiệu hoặc lưu trữ: Chưa bắt đầu, Đang làm, Quá hạn, Xong. Mỗi việc vào đúng một phần; việc chưa xong đã quá hạn vào Quá hạn. Số ở giữa vành là số việc chưa xong | Không |
+| Theo phòng ban | Công việc của kế hoạch con trong dự án Đang chạy, chỉ đếm đầu việc không có đầu việc con, bỏ việc đã hủy, vô hiệu hoặc lưu trữ: Chưa bắt đầu, Đang làm, Quá hạn, Xong. Mỗi việc vào đúng một phần; việc chưa xong đã quá hạn vào Quá hạn. Số ở giữa vành là số việc chưa xong. Vành mang tên "Công việc trong dự án" vì đếm việc | Không |
 | Của tôi | Như Toàn công ty, trong phạm vi dự án của tôi | Không |
 
   - Hợp đồng là một dòng số dưới vành, không trộn với dự án trong cùng vành. Số này là hợp đồng với chủ đầu tư (`Direction = Upstream`) có trạng thái Đang thực hiện (`InProgress`).

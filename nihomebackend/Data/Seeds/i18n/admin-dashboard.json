@@ -1208,6 +1208,14 @@
     "ja": "作業を読み込めませんでした。"
   },
   {
+    "key": "dash.wo.measure.departmentTasks",
+    "category": "dash",
+    "vi": "Công việc trong dự án",
+    "en": "Project tasks",
+    "zh": "项目任务",
+    "ja": "プロジェクトの作業"
+  },
+  {
     "key": "dash.wo.departmentsFailed",
     "category": "dash",
     "vi": "Chưa tải được danh sách phòng ban.",
