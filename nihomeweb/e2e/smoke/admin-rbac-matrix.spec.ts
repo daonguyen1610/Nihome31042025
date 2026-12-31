@@ -705,6 +705,11 @@ for (const [routeName, tabName] of [
     });
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
     await loginInBrowserAs(page, TEST_USERS.sale);
+    // Wait from here: the list stays mounted when the menu is used afterwards.
+    const loaded = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.replace("/api/v1/", "/api/") === `/api/${routeName}`,
+    );
     await page.goto(`/admin/${routeName}`);
     const menu = page.locator("#admin-nav-group-crm");
     const customers = menu.locator('a[href="/admin/customers"]');
@@ -715,10 +720,6 @@ for (const [routeName, tabName] of [
       "Customer management",
     );
 
-    const loaded = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname.replace("/api/v1/", "/api/") === `/api/${routeName}`,
-    );
     await customers.click();
     await expect(page).toHaveURL(/\/admin\/customers$/);
     const tabs = page.getByRole("tablist", { name: "Customer management" });
