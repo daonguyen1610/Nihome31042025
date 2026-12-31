@@ -1010,7 +1010,7 @@ const AdminOpportunities = ({
   return (
     <Layout>
       <div className="space-y-4" hidden={createOnly}>
-        {embedded ? (
+        {customer ? (
           <div
             className="flex min-w-0 flex-wrap items-center gap-2"
             data-testid="customer-opportunity-actions"
@@ -1030,7 +1030,7 @@ const AdminOpportunities = ({
           />
         )}
 
-        {embedded && !canSeeAll && tabCounts && (
+        {customer && !canSeeAll && tabCounts && (
           <p className="text-sm text-muted-foreground">
             {t("opportunities.myScopeCount").replace("{count}", groupNumber(total))}
           </p>

@@ -5,7 +5,7 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Plus, Search, ArrowRight, RefreshCw, Pencil, Save } from "lucide-react";
-import { ListPanel, ListTabs, statusTabs } from "@/components/admin/ListLayout";
+import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { StatusPill } from "@/components/admin/StatusPill";
@@ -142,6 +142,9 @@ const AdminLeads = () => {
   const [page, setPage] = useState(1);
   // null until the first response: a count that is not known yet must not read as zero.
   const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null);
+  const tabCount = tabCounts
+    ? Object.values(tabCounts).reduce((sum, value) => sum + value, 0)
+    : undefined;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const pageSize = 20;
 
@@ -543,36 +546,41 @@ const AdminLeads = () => {
   return (
     <>
       <div className="space-y-4">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <RecordArchiveViews
-            archived={archived}
-            onChange={(next) => {
-              listRequest.current++;
-              setLoading(true);
-              setArchived(next);
-              setPage(1);
-            }}
-          />
-          <Button variant="outline" onClick={() => void fetchList()}>
-            <RefreshCw className="mr-1.5 h-4 w-4" /> {t("common.refresh")}
-          </Button>
-          <AdminExportButton
-            onClick={() => void exportLeads()}
-            disabled={total === 0 || exporting}
-            label={exporting ? t("common.exporting") : undefined}
-          />
-          {canManage && !archived && (
-            <Button onClick={() => setCreating(true)}>
-              <Plus className="mr-1.5 h-4 w-4" /> {t("leads.new")}
-            </Button>
-          )}
-        </div>
-
-        {!canSeeAll && tabCounts && (
-          <p className="text-sm text-muted-foreground">
-            {t("leads.myScopeCount").replace("{count}", groupNumber(total))}
-          </p>
-        )}
+        <PageHeader
+          title={t("leads.title")}
+          count={tabCount}
+          description={
+            canSeeAll || !tabCounts
+              ? t("leads.subtitle")
+              : t("leads.myScopeCount").replace("{count}", groupNumber(total))
+          }
+          actions={
+            <>
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(next) => {
+                  listRequest.current++;
+                  setLoading(true);
+                  setArchived(next);
+                  setPage(1);
+                }}
+              />
+              <Button variant="outline" onClick={() => void fetchList()}>
+                <RefreshCw className="mr-1.5 h-4 w-4" /> {t("common.refresh")}
+              </Button>
+              <AdminExportButton
+                onClick={() => void exportLeads()}
+                disabled={total === 0 || exporting}
+                label={exporting ? t("common.exporting") : undefined}
+              />
+              {canManage && !archived && (
+                <Button onClick={() => setCreating(true)}>
+                  <Plus className="mr-1.5 h-4 w-4" /> {t("leads.new")}
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {lookupFailed && (
           <InlineWarning

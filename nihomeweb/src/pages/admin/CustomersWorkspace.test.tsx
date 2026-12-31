@@ -82,7 +82,7 @@ it.each(["/admin/customers", "/admin/leads/7"])(
     expect(tabs.getByRole("tab", { name: "customers.tabs.leads", selected: true })).toBeTruthy();
     const panel = within(screen.getByRole("tabpanel"));
     expect(await panel.findByText(lead.name)).toBeTruthy();
-    expect(panel.queryByRole("heading", { name: "leads.title" })).toBeNull();
+    expect(panel.getByRole("heading", { name: "leads.title" })).toBeTruthy();
     expect(customers).not.toHaveBeenCalled();
     expect(opportunities).not.toHaveBeenCalled();
   },
