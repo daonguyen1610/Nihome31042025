@@ -365,12 +365,12 @@ const AdminSurveys = () => {
           value: (r) => r.participants.map((participant) => participant.fullName),
         },
         {
-          header: t("surveys.field.operationalProject"),
-          value: (r) => r.operationalProjectName ?? "",
-        },
-        {
           header: t("surveys.field.customer"),
           value: (r) => r.customerName ?? "",
+        },
+        {
+          header: t("surveys.field.operationalProject"),
+          value: (r) => r.operationalProjectName ?? "",
         },
         {
           header: t("surveys.field.linkedOpportunity"),
@@ -408,15 +408,6 @@ const AdminSurveys = () => {
     () => projects.map((p) => ({ value: String(p.id), label: p.name })),
     [projects],
   );
-  const operationalProjectOptions = useMemo(
-    () =>
-      operationalProjects.map((project) => ({
-        value: String(project.id),
-        label: `${project.code} · ${project.name}`,
-      })),
-    [operationalProjects],
-  );
-
   const openDetail = (id: number) => navigate(`/admin/surveys/${id}`);
 
   const resetFilters = () => {
@@ -437,13 +428,46 @@ const AdminSurveys = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingDetail, setEditingDetail] = useState<SurveyResponse | null>(null);
   const [form, setForm] = useState<CreateSurveyRequest>(emptyForm());
+  const [customerChoice, setCustomerChoice] = useState<string | null>(null);
   const formProject = operationalProjects.find((item) => item.id === form.operationalProjectId);
+  const formOpportunity = opportunities.find((item) => item.id === form.linkedOpportunityId);
+  // A survey can be editable even when its project is outside the project list.
+  const unlistedProject =
+    editingDetail &&
+    !operationalProjects.some((project) => project.id === editingDetail.operationalProjectId)
+      ? editingDetail
+      : null;
+  const existingCustomer = unlistedProject?.customerName
+    ? String(unlistedProject.customerId ?? "current")
+    : null;
+  const customerValue =
+    customerChoice ??
+    String(formProject?.customerId ?? existingCustomer ?? formOpportunity?.customerId ?? "");
+  const customers = new Map(
+    operationalProjects.map((project) => [String(project.customerId), project.customerName]),
+  );
+  if (existingCustomer && unlistedProject?.customerName) {
+    customers.set(existingCustomer, unlistedProject.customerName);
+  }
+  if (formOpportunity?.customerName && !customers.has(String(formOpportunity.customerId))) {
+    customers.set(String(formOpportunity.customerId), formOpportunity.customerName);
+  }
+  const operationalProjectOptions = operationalProjects
+    .filter((project) => String(project.customerId) === customerValue)
+    .map((project) => ({ value: String(project.id), label: `${project.code} · ${project.name}` }));
+  if (unlistedProject && customerValue === existingCustomer) {
+    operationalProjectOptions.unshift({
+      value: String(unlistedProject.operationalProjectId),
+      label: unlistedProject.operationalProjectName ?? "—",
+    });
+  }
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const isEdit = !!editingDetail;
 
   const openCreate = () => {
     setEditingDetail(null);
+    setCustomerChoice(null);
     setForm(emptyForm());
     setFormError(null);
     setDialogOpen(true);
@@ -458,6 +482,7 @@ const AdminSurveys = () => {
         return;
       }
       setEditingDetail(data);
+      setCustomerChoice(null);
       setForm({
         location: data.location,
         constructionTypeCode: data.constructionTypeCode ?? null,
@@ -493,14 +518,13 @@ const AdminSurveys = () => {
       setFormError(t("surveys.form.surveyDateRequired"));
       return;
     }
-    const selectedOpportunity = opportunities.find((item) => item.id === form.linkedOpportunityId);
     if (!form.operationalProjectId) {
       setFormError(t("surveys.form.operationalProjectRequired"));
       return;
     }
     if (
-      selectedOpportunity?.operationalProjectId != null &&
-      selectedOpportunity.operationalProjectId !== form.operationalProjectId
+      formOpportunity?.operationalProjectId != null &&
+      formOpportunity.operationalProjectId !== form.operationalProjectId
     ) {
       setFormError(t("surveys.form.projectOpportunityMismatch"));
       return;
@@ -817,7 +841,7 @@ const AdminSurveys = () => {
                         </div>
                         <div className="col-span-2">
                           <dt className="text-muted-foreground">
-                            {t("surveys.field.operationalProject")} / {t("surveys.field.customer")}
+                            {t("surveys.field.customer")} / {t("surveys.field.operationalProject")}
                           </dt>
                           <dd className="break-words font-medium">
                             <SurveyProject survey={r} />
@@ -851,7 +875,7 @@ const AdminSurveys = () => {
                       <th className="px-3 py-2">{t("surveys.field.surveyDate")}</th>
                       <th className="min-w-[140px] px-3 py-2">{t("surveys.field.surveyor")}</th>
                       <th className="min-w-[180px] px-3 py-2">
-                        {t("surveys.field.operationalProject")} / {t("surveys.field.customer")}
+                        {t("surveys.field.customer")} / {t("surveys.field.operationalProject")}
                       </th>
                       <th className="px-3 py-2">
                         <span className="inline-flex items-center gap-1">
@@ -941,6 +965,42 @@ const AdminSurveys = () => {
           </DialogHeader>
 
           <div className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
+              <FieldScope className="space-y-1">
+                <Label>{t("surveys.field.customer")} *</Label>
+                <SearchableSelect
+                  value={customerValue}
+                  required
+                  onChange={(value) => {
+                    if (value === customerValue) return;
+                    setCustomerChoice(value);
+                    setForm((current) => ({
+                      ...current,
+                      operationalProjectId: null,
+                      linkedOpportunityId: null,
+                    }));
+                    setFormError(null);
+                  }}
+                  options={Array.from(customers, ([value, label]) => ({ value, label }))}
+                  searchPlaceholder={t("common.search")}
+                  placeholder={t("operationalProjects.selectCustomer")}
+                />
+              </FieldScope>
+              <FieldScope className="space-y-1">
+                <Label>{t("surveys.field.operationalProject")} *</Label>
+                <SearchableSelect
+                  value={form.operationalProjectId != null ? String(form.operationalProjectId) : ""}
+                  required
+                  disabled={!customerValue}
+                  onChange={(value) => {
+                    setForm((current) => ({ ...current, operationalProjectId: Number(value) }));
+                    setFormError(null);
+                  }}
+                  options={operationalProjectOptions}
+                  placeholder={t("surveys.form.operationalProjectPlaceholder")}
+                />
+              </FieldScope>
+            </div>
             <FieldScope className="space-y-1">
               <Label>{t("surveys.field.location")} *</Label>
               <Input
@@ -1050,23 +1110,6 @@ const AdminSurveys = () => {
 
             <div className="grid gap-3 md:grid-cols-2">
               <FieldScope className="space-y-1">
-                <Label>{t("surveys.field.operationalProject")} *</Label>
-                <SearchableSelect
-                  value={form.operationalProjectId != null ? String(form.operationalProjectId) : ""}
-                  onChange={(v) => setForm({ ...form, operationalProjectId: v ? Number(v) : null })}
-                  options={[
-                    { value: "", label: t("surveys.form.operationalProjectPlaceholder") },
-                    ...operationalProjectOptions,
-                  ]}
-                  placeholder={t("surveys.form.operationalProjectPlaceholder")}
-                />
-                {formProject && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("operationalProjects.field.customer")}: {formProject.customerName}
-                  </p>
-                )}
-              </FieldScope>
-              <FieldScope className="space-y-1">
                 <Label>{t("surveys.field.linkedOpportunity")}</Label>
                 <SearchableSelect
                   value={form.linkedOpportunityId != null ? String(form.linkedOpportunityId) : ""}
@@ -1088,6 +1131,7 @@ const AdminSurveys = () => {
                         (o) =>
                           o.id === form.linkedOpportunityId ||
                           (o.stage !== "Lost" &&
+                            (!customerValue || String(o.customerId) === customerValue) &&
                             (form.operationalProjectId == null ||
                               o.operationalProjectId === form.operationalProjectId)),
                       )
