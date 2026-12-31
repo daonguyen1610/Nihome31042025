@@ -297,8 +297,11 @@ const AdminTenders = () => {
 
   const openEditRef = useRef<(id: number) => Promise<void>>();
   const editId = Number(searchParams.get("edit"));
+  // The tender page that sent the user here; closing the form goes back to it.
+  const returnToRef = useRef<number | null>(null);
   useEffect(() => {
     if (!(editId > 0)) return;
+    returnToRef.current = editId;
     void openEditRef.current?.(editId);
     setSearchParams(
       (params) => {
@@ -341,6 +344,14 @@ const AdminTenders = () => {
     }
   };
   openEditRef.current = openEdit;
+
+  const closeForm = () => {
+    setDialogOpen(false);
+    setEditingDetail(null);
+    const returnTo = returnToRef.current;
+    returnToRef.current = null;
+    if (returnTo) navigate(`/admin/tenders/${returnTo}`, { replace: true });
+  };
 
   const validateForm = useCallback((): TenderFieldErrors => {
     const errors: TenderFieldErrors = {};
@@ -411,9 +422,8 @@ const AdminTenders = () => {
         await adminApi.createTender({ customerId: form.customerId, ...details });
         toast({ title: t("tenders.created") });
       }
-      setDialogOpen(false);
-      setEditingDetail(null);
       setStatisticsRevision((value) => value + 1);
+      closeForm();
       await fetchList();
     } catch (err) {
       setFormError(uiError(err));
@@ -892,10 +902,7 @@ const AdminTenders = () => {
       </div>
 
       {/* Create / edit dialog */}
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={(v) => (setDialogOpen(v), !v && setEditingDetail(null))}
-      >
+      <Dialog open={dialogOpen} onOpenChange={(v) => (v ? setDialogOpen(true) : closeForm())}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-2xl overflow-x-hidden overflow-y-auto sm:w-full">
           <DialogHeader>
             <DialogTitle>{isEdit ? editingDetail!.name : t("tenders.new")}</DialogTitle>
@@ -1026,7 +1033,7 @@ const AdminTenders = () => {
           <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
             <Button
               variant="ghost"
-              onClick={() => setDialogOpen(false)}
+              onClick={closeForm}
               disabled={saving}
               className="w-full sm:w-auto"
             >

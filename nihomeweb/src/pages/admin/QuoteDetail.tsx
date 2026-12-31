@@ -1727,50 +1727,52 @@ const AdminQuoteDetail = () => {
                     </FormField>
                   </div>
                 </section>
-                <div className="p-5">
-                  <FormField label={t("quotes.field.inputPriceOffer")}>
-                    {editing ? (
-                      <Select
-                        value={form.inputPriceOfferId ? String(form.inputPriceOfferId) : "none"}
-                        onValueChange={(value) =>
-                          setForm({
-                            ...form,
-                            inputPriceOfferId: value === "none" ? null : Number(value),
-                            // The offer may cover only part of the work, so the cost stays editable.
-                            expectedCost:
-                              value === "none"
-                                ? form.expectedCost
-                                : (approvedInputOffers.find((offer) => offer.id === Number(value))
-                                    ?.subtotal ?? form.expectedCost),
-                          })
-                        }
-                      >
-                        <SelectTrigger {...fieldErrorProps("inputPriceOfferId")}>
-                          <SelectValue placeholder={t("quotes.inputPrice.none")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">{t("quotes.inputPrice.none")}</SelectItem>
-                          {approvedInputOffers.map((offer) => (
-                            <SelectItem key={offer.id} value={String(offer.id)}>
-                              {offer.vendorName} · {offer.supplierReference} ·{" "}
-                              {formatMoney(offer.grandTotal, offer.currency)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <p className="text-sm font-medium">
-                        {quote.inputPriceOfferId
-                          ? `${quote.inputPriceVendorName ?? "—"} · ${quote.inputPriceSupplierReference ?? "—"}`
-                          : t("quotes.inputPrice.none")}
-                      </p>
-                    )}
-                    {fieldError("inputPriceOfferId")}
-                  </FormField>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {t("quotes.inputPrice.hint")}
-                  </p>
-                </div>
+                {(!fileQuote || form.inputPriceOfferId || approvedInputOffers.length > 0) && (
+                  <div className="p-5">
+                    <FormField label={t("quotes.field.inputPriceOffer")}>
+                      {editing ? (
+                        <Select
+                          value={form.inputPriceOfferId ? String(form.inputPriceOfferId) : "none"}
+                          onValueChange={(value) =>
+                            setForm({
+                              ...form,
+                              inputPriceOfferId: value === "none" ? null : Number(value),
+                              // The offer may cover only part of the work, so the cost stays editable.
+                              expectedCost:
+                                value === "none"
+                                  ? form.expectedCost
+                                  : (approvedInputOffers.find((offer) => offer.id === Number(value))
+                                      ?.subtotal ?? form.expectedCost),
+                            })
+                          }
+                        >
+                          <SelectTrigger {...fieldErrorProps("inputPriceOfferId")}>
+                            <SelectValue placeholder={t("quotes.inputPrice.none")} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">{t("quotes.inputPrice.none")}</SelectItem>
+                            {approvedInputOffers.map((offer) => (
+                              <SelectItem key={offer.id} value={String(offer.id)}>
+                                {offer.vendorName} · {offer.supplierReference} ·{" "}
+                                {formatMoney(offer.grandTotal, offer.currency)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <p className="text-sm font-medium">
+                          {quote.inputPriceOfferId
+                            ? `${quote.inputPriceVendorName ?? "—"} · ${quote.inputPriceSupplierReference ?? "—"}`
+                            : t("quotes.inputPrice.none")}
+                        </p>
+                      )}
+                      {fieldError("inputPriceOfferId")}
+                    </FormField>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {t("quotes.inputPrice.hint")}
+                    </p>
+                  </div>
+                )}
                 {editing && awaitingInputPrice && (
                   <div className="p-5">
                     <FormField label={t("quotes.field.method")} required>
@@ -1925,10 +1927,12 @@ const AdminQuoteDetail = () => {
                   {formatMoney(preview?.subtotal ?? quote.subtotal, previewCurrency)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span>{t("quotes.field.discountPercent")}</span>
-                <span>{form.discountPercent}%</span>
-              </div>
+              {!fileQuote && (
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>{t("quotes.field.discountPercent")}</span>
+                  <span>{form.discountPercent}%</span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>{t("quotes.field.vatPercent")}</span>
                 <span>{form.vatPercent}%</span>
