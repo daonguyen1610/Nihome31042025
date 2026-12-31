@@ -775,7 +775,7 @@ const ChecklistTab = ({
     <div className="mt-1 space-y-1 text-xs text-muted-foreground">
       <div>{t(`tenders.detail.checklist.documentKind.${item.documentKind}`)}</div>
       {/* Side by side when the table has room, so a row stays short. */}
-      <div className="grid gap-1 xl:min-w-[20rem] xl:grid-cols-2">
+      <div className="grid gap-1 xl:grid-cols-2">
         {canEdit(item) && activeSections.length > 0 && (
           <Select
             value={item.sectionCode}
