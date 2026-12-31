@@ -45,12 +45,8 @@ public sealed class IdempotencyAttribute(
         {
             if (RequestGuardType is not null)
             {
-                var guard = context.HttpContext.RequestServices.GetRequiredService(RequestGuardType)
-                    as IIdempotencyRequestGuard
-                    ?? throw new InvalidOperationException(
-                        $"{RequestGuardType.Name} must implement {nameof(IIdempotencyRequestGuard)}.");
-                var rejection = await guard.ValidateAsync(
-                    context.HttpContext, context.HttpContext.RequestAborted);
+                var rejection = await ReplayScope.GuardAsync(
+                    RequestGuardType, context.HttpContext, context.HttpContext.RequestAborted);
                 if (rejection is not null)
                 {
                     context.Result = rejection;
@@ -70,6 +66,12 @@ public sealed class IdempotencyAttribute(
             {
                 var hit = await service.TryGetCachedAsync(
                     Scope, key, fingerprint, userId, context.HttpContext.RequestAborted);
+                if (RequestGuardType is null && await ReplayScope.ProjectAsync(
+                        context, context.HttpContext.RequestAborted) is { } outOfScope)
+                {
+                    context.Result = outOfScope;
+                    return;
+                }
                 context.HttpContext.Response.Headers["Idempotency-Replayed"] = "true";
                 foreach (var header in hit!.Value.Headers)
                 {
@@ -100,6 +102,9 @@ public sealed class IdempotencyAttribute(
                 return;
             }
 
+            // From here the request is complete and may be saved: a client that hangs up must not
+            // cancel the action's read-back, or the key is dropped and a retry writes a second copy.
+            context.HttpContext.RequestAborted = CancellationToken.None;
             if (atomic) context.HttpContext.Items[typeof(AtomicReservation)] = new AtomicReservation(key!, fingerprint, userId);
             try
             {
@@ -107,8 +112,6 @@ public sealed class IdempotencyAttribute(
                 if (!atomic && (executed.Exception is null || executed.ExceptionHandled) &&
                     TryGetCacheableResult(executed.Result, out var statusCode, out var value))
                 {
-                    // The record is already saved: a client that hung up must still get this
-                    // answer on retry instead of writing a second copy.
                     await service.SaveAsync(
                         Scope, key, fingerprint, userId, statusCode, value,
                         CaptureReplayHeaders(context.HttpContext.Response),

@@ -78,7 +78,55 @@ public sealed class MaterialSampleServiceTests : IDisposable
 
         Assert.Equal(["MV-01", "MV-02", "MV-01"], new[] { first.Code, second.Code, other.Code });
         Assert.Equal("Draft", first.Status);
-        Assert.Equal(["MV-02", "MV-01"], (await _sut.ListAsync(_projectId, default)).Select(x => x.Code));
+        var summaries = await _sut.ListAsync(_projectId, default);
+        Assert.Equal(["MV-02", "MV-01"], summaries.Select(x => x.Code));
+        Assert.All(summaries, summary =>
+        {
+            Assert.Null(summary.Recipient);
+            Assert.Null(summary.ResultDate);
+        });
+    }
+
+    [Fact]
+    public async Task List_UsesLowestLineNumberAndHighestRoundForTheSummary()
+    {
+        var needBy = new DateTime(2026, 12, 16);
+        var resultDate = new DateTime(2026, 12, 15);
+        var sample = new MaterialSample
+        {
+            OperationalProjectId = _projectId,
+            Number = 1,
+            CreatedByUserId = Site,
+            Status = MaterialSampleStatus.Passed,
+            NeedByDate = needBy,
+            Lines =
+            [
+                new MaterialSampleLine { LineNumber = 2, Name = "Tile", Brand = "Brand B", Origin = "Japan" },
+                new MaterialSampleLine { LineNumber = 1, Name = "Granite", Brand = "Brand A", Origin = "Vietnam" },
+            ],
+            Rounds =
+            [
+                new MaterialSampleRound
+                {
+                    Round = 2, Recipient = MaterialSampleRecipient.Consultant, ResultDate = resultDate,
+                    SubmittedDate = needBy.AddDays(-2), NeedByDate = needBy, SubmittedByUserId = Site,
+                    Result = MaterialSampleResult.Passed,
+                },
+                new MaterialSampleRound
+                {
+                    Round = 1, Recipient = MaterialSampleRecipient.Owner, ResultDate = needBy.AddDays(-4),
+                    SubmittedDate = needBy.AddDays(-6), NeedByDate = needBy.AddDays(-3), SubmittedByUserId = Site,
+                    Result = MaterialSampleResult.Failed,
+                },
+            ],
+        };
+        _db.MaterialSamples.Add(sample);
+        await _db.SaveChangesAsync();
+
+        var summary = Assert.Single(await _sut.ListAsync(_projectId, default));
+
+        Assert.Equal(new MaterialSampleSummaryResponse(sample.Id, "MV-01", "Granite (+1)", 2, "Brand A", "Vietnam",
+            "Passed", DateOnly.FromDateTime(needBy), null, 0, "Consultant", DateOnly.FromDateTime(resultDate), null), summary);
     }
 
     [Theory]
@@ -218,6 +266,9 @@ public sealed class MaterialSampleServiceTests : IDisposable
     {
         var row = await MixedAnswerAsync();
         Assert.Equal([false, true, true], row.Lines.Select(x => x.Passed));
+        var summary = Assert.Single(await _sut.ListAsync(_projectId, default));
+        Assert.Equal(3, summary.LineCount);
+        Assert.Equal(2, summary.PassedCount);
         // STEEL-01 still has an unapproved line; every line of CON-01 is approved although the slip failed.
         var warnings = await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01"), (_projectId, "CON-01")], default);
         Assert.Equal("A", Assert.Single(Assert.Single(warnings).Value).Name);

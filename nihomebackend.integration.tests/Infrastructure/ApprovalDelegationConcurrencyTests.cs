@@ -120,7 +120,11 @@ public sealed class ApprovalDelegationConcurrencyTests
                 await using var db = fixture.Context();
                 await db.Database.EnsureCreatedAsync();
                 var role = new Role { Code = "PM", Name = "Project Manager", IsActive = true };
-                db.Roles.Add(role);
+                db.RolePermissions.Add(new RolePermission
+                {
+                    Role = role,
+                    Permission = new Permission { Module = "construction.schedule-extensions", Action = "approve" },
+                });
                 await db.SaveChangesAsync();
                 ApplicationUser Pm(string phone, string name) => new()
                 {

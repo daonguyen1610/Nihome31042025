@@ -42,7 +42,7 @@ public static class MaterialSampleCodes
 /// </summary>
 public interface IMaterialSampleService
 {
-    Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct,
+    Task<IReadOnlyList<MaterialSampleSummaryResponse>> ListAsync(int projectId, CancellationToken ct,
         ConstructionProjectPage? page = null, string? status = null, IDictionary<string, int>? statusCounts = null);
     Task<MaterialSampleResponse?> GetAsync(int projectId, int id, CancellationToken ct);
     Task<IReadOnlyList<MaterialSampleBoqLineOption>> GetBoqLinesAsync(int projectId, CancellationToken ct);
@@ -74,12 +74,11 @@ public sealed class MaterialSampleService(
     internal const string LateView = "Late";
     private const string DateFormat = "yyyy-MM-dd";
 
-    public async Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct,
+    public async Task<IReadOnlyList<MaterialSampleSummaryResponse>> ListAsync(int projectId, CancellationToken ct,
         ConstructionProjectPage? page = null, string? status = null, IDictionary<string, int>? statusCounts = null)
     {
-        var query = Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId);
-        if (page?.Id is int id) query = query.Where(x => x.Id == id);
-        query = Search(query, page?.Search);
+        var projectSamples = db.MaterialSamples.AsNoTracking().Where(x => x.OperationalProjectId == projectId);
+        var query = Search(projectSamples, page?.Search);
         var today = await TodayAsync(ct);
         var counts = statusCounts is null ? null : await ReadStatusCountsAsync(query, today, ct);
         if (counts is not null)
@@ -88,10 +87,46 @@ public sealed class MaterialSampleService(
         }
 
         query = FilterStatus(query, status, today);
-        var ordered = OrderByPriority(query, today).ThenByDescending(x => x.Number);
+        var projected = OrderByPriority(query, today).ThenByDescending(x => x.Number)
+            .Select(x => new
+            {
+                x.Id,
+                x.Number,
+                x.Status,
+                x.NeedByDate,
+                FirstLine = x.Lines.OrderBy(l => l.LineNumber)
+                    .Select(l => new { l.Name, l.Brand, l.Origin }).First(),
+                LineCount = x.Lines.Count,
+                Recipient = x.Rounds.OrderByDescending(r => r.Round)
+                    .Select(r => (MaterialSampleRecipient?)r.Recipient).FirstOrDefault(),
+                ResultDate = x.Rounds.OrderByDescending(r => r.Round)
+                    .Select(r => r.ResultDate).FirstOrDefault(),
+            });
         var total = counts is null ? (int?)null : TotalForStatus(counts, status);
-        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct, total);
-        return items.Select(x => Map(x, today)).ToList();
+        var items = page is null ? await projected.ToListAsync(ct) : await page.ReadAsync(projected, ct, total);
+        var failedIds = items.Where(x => x.Status == MaterialSampleStatus.Failed).Select(x => x.Id).ToArray();
+        var passedCounts = await ReadPassedCountsAsync(projectSamples, failedIds, ct);
+        return items.Select(x => new MaterialSampleSummaryResponse(
+            x.Id, Code(x.Number), Summary(x.FirstLine.Name, x.LineCount), x.LineCount, x.FirstLine.Brand, x.FirstLine.Origin,
+            x.Status.ToString(), ToDateOnly(x.NeedByDate), DaysUntilReply(x.Status, x.NeedByDate, today),
+            LateDays(x.Status, x.NeedByDate, today), x.Recipient?.ToString(), ToDateOnly(x.ResultDate),
+            passedCounts.TryGetValue(x.Id, out var passedCount) ? passedCount : null)).ToList();
+    }
+
+    internal static async Task<Dictionary<int, int>> ReadPassedCountsAsync(
+        IQueryable<MaterialSample> samples, int[] failedIds, CancellationToken ct)
+    {
+        if (failedIds.Length == 0) return [];
+
+        var failed = await samples.Where(x => x.Status == MaterialSampleStatus.Failed && failedIds.Contains(x.Id))
+            .Include(x => x.Lines)
+            .Include(x => x.Rounds).ThenInclude(x => x.Lines.Where(l => l.Result != null))
+            .AsSplitQuery().ToListAsync(ct);
+        return failed.ToDictionary(x => x.Id, x =>
+        {
+            var latest = MaterialSampleApproval.LatestAnswers(x.Rounds);
+            return x.Lines.Count(line => MaterialSampleApproval.IsPassed(line, latest));
+        });
     }
 
     internal static IQueryable<MaterialSample> Search(IQueryable<MaterialSample> query, string? search)

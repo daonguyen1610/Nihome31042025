@@ -19,17 +19,16 @@ public sealed class MaterialSamplesController(
 
     [HttpGet, RequirePermission(Module, "view")]
     public Task<IActionResult> List(int projectId, CancellationToken ct, [FromQuery] int? page = null,
-        [FromQuery] int? recordId = null, [FromQuery] string? search = null, [FromQuery] string? status = null) =>
+        [FromQuery] string? search = null, [FromQuery] string? status = null) =>
         Run(projectId, async _ =>
         {
-            var pagination = page.HasValue || recordId.HasValue || search is not null || status is not null
-                ? new ConstructionProjectPage { Number = page ?? 1, Id = recordId, Search = search } : null;
-            var counts = recordId.HasValue ? null : new Dictionary<string, int>();
+            var pagination = page.HasValue || search is not null || status is not null
+                ? new ConstructionProjectPage { Number = page ?? 1, Search = search } : null;
+            var counts = new Dictionary<string, int>();
             var items = await service.ListAsync(projectId, ct, pagination, status, counts);
             if (pagination is not null)
                 Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            if (counts is not null)
-                Response.Headers["X-Status-Counts"] = JsonSerializer.Serialize(counts);
+            Response.Headers["X-Status-Counts"] = JsonSerializer.Serialize(counts);
             return items;
         });
 

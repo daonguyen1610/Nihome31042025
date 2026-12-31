@@ -1,5 +1,9 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
+public sealed record MaterialSampleSummaryResponse(
+    int Id, string Code, string Summary, int LineCount, string Brand, string Origin, string Status,
+    DateOnly? NeedByDate, int? DaysUntilReply, int LateDays, string? Recipient, DateOnly? ResultDate, int? PassedCount);
+
 public sealed record MaterialSampleResponse(
     int Id, int OperationalProjectId, int Number, string Code, string Summary,
     int LineCount, DateOnly? NeedByDate, string Status, int LateDays, int? DaysUntilReply,

@@ -164,6 +164,19 @@ public class UploadSessionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AUsedSession_IsForgottenSoonAfter_SoALaterResendIsStoredAgain()
+    {
+        var session = await StartAsync(4);
+        await SendAsync(session.Id, 0, Bytes(4, 1));
+        await CompleteAsync(session.Id);
+
+        // An hour later the record may have changed: the old answer must not stand in for a new write.
+        await _sut.DeleteExpiredAsync(DateTime.UtcNow + TimeSpan.FromHours(1));
+
+        Assert.Null(await _sut.FindAsync(session.Id, Owner));
+    }
+
+    [Fact]
     public async Task RefusedUploadRequest_DropsTheSession()
     {
         var session = await StartAsync(4);
