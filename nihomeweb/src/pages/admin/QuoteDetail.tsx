@@ -1103,6 +1103,14 @@ const AdminQuoteDetail = () => {
               </span>
             </p>
           )}
+          {(quote.projectName ?? quote.projectNameText) && (
+            <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              {t("quotes.field.projectNameText")}:{" "}
+              <span className="font-medium text-foreground/90">
+                {quote.projectName ?? quote.projectNameText}
+              </span>
+            </p>
+          )}
           {currentApproval && (
             <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm [overflow-wrap:anywhere]">
               <span>{t("approvalEmail.awaiting", { name: currentApproval.name })}</span>
@@ -1612,7 +1620,7 @@ const AdminQuoteDetail = () => {
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <FormField label={t("quotes.field.type")}>
                       <Select
-                        value={form.type ?? undefined}
+                        value={form.type ?? ""}
                         disabled={!editing}
                         onValueChange={(value) =>
                           setForm({ ...form, type: value === "none" ? null : (value as QuoteType) })

@@ -75,7 +75,9 @@ export function QuoteProgressPanel({
           : t(
               progress.ready
                 ? `quotes.progress.next.${progress.step}Ready`
-                : `quotes.progress.next.${progress.step}`,
+                : fileQuote && progress.step === "output"
+                  ? "quotes.progress.next.fileOutput"
+                  : `quotes.progress.next.${progress.step}`,
             )
       : progress.kind === "done"
         ? contractNumber
