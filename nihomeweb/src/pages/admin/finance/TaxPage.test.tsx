@@ -46,7 +46,12 @@ vi.mock("@/components/ui/searchable-select", () => ({
     onChange: (value: string) => void;
     options: { value: string; label: string }[];
   }) => (
-    <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
+    <select
+      id={id}
+      aria-label={id}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
       <option value="" />
       {options.map((option) => (
         <option key={option.value} value={option.value}>
