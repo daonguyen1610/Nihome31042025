@@ -10,18 +10,18 @@ import type { UploadLimitKind } from "@/services/adminApi";
  * module's size limit from Settings. `problemFor` returns the reason to show,
  * naming the file, or null when the file may be sent.
  */
-export function useBusinessFileCheck(kind: UploadLimitKind) {
+export function useBusinessFileCheck(kind: UploadLimitKind | null) {
   const { t, lang } = useI18n();
   const limitMb = useUploadLimit(kind);
   const problemFor = useCallback(
-    (file: File): string | null => {
-      const problem = businessFileProblem(file, limitMb);
+    (file: File, maxMb = limitMb): string | null => {
+      const problem = businessFileProblem(file, maxMb);
       if (!problem) return null;
       if (problem.code === "tooLarge")
         return t("designFiles.tooLarge", {
           name: file.name,
           size: formatNumber(problem.sizeMb, lang, { maximumFractionDigits: 1 }),
-          max: limitMb,
+          max: maxMb,
         });
       if (problem.code === "empty") return t("designFiles.empty", { name: file.name });
       return t("designFiles.unsupported", { name: file.name });

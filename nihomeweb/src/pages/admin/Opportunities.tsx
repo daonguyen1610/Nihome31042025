@@ -1010,7 +1010,7 @@ const AdminOpportunities = ({
   return (
     <Layout>
       <div className="space-y-4" hidden={createOnly}>
-        {customer ? (
+        {embedded ? (
           <div
             className="flex min-w-0 flex-wrap items-center gap-2"
             data-testid="customer-opportunity-actions"

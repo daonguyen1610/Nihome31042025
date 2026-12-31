@@ -23,6 +23,7 @@ export const LATE_REASON_REQUIRED = "RESOURCE_REQUEST_LATE_REASON_REQUIRED";
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  BUSINESS_FILE_TOO_LARGE: "designFiles.tooLarge",
   TWO_FACTOR_CODE_INVALID: "auth.twoFactor.err.invalid",
   TWO_FACTOR_THROTTLED: "auth.twoFactor.err.throttled",
   TWO_FACTOR_LOCKED: "auth.twoFactor.err.locked",

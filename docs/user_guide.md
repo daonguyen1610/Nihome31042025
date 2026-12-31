@@ -82,7 +82,7 @@ Mọi phân hệ dùng chung một cấu trúc: **một Khách hàng (công ty h
 
 Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu. Hệ thống không ép mã gõ tay theo dạng `PJ-yyyy-nnnn`, vì quy ước mã có thể đổi: mã chỉ cần dài 2 đến 40 ký tự gồm chữ A-Z không dấu, số, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
 
-Menu CRM có Quản lý Khách hàng, Quản lý Lead, Khảo sát, Báo giá, Đấu thầu, Dự án, Hợp đồng, Phiếu khiếu nại, Báo cáo dự án và Hồ sơ năng lực. Mục Quản lý Khách hàng mở tab đầu tiên bạn có quyền xem theo thứ tự Khách hàng, Cơ hội. Mục Báo giá mở tab đầu tiên theo thứ tự Báo giá, Đơn giá.
+Menu CRM có Quản lý Khách hàng, Khảo sát, Báo giá, Đấu thầu, Dự án, Hợp đồng, Phiếu khiếu nại, Báo cáo dự án và Hồ sơ năng lực. Mục Quản lý Khách hàng mở tab đầu tiên bạn có quyền xem theo thứ tự Khách hàng, Lead, Cơ hội. Mục Báo giá mở tab đầu tiên theo thứ tự Báo giá, Đơn giá.
 
 | Phân hệ | Phạm vi |
 |---|---|
@@ -865,6 +865,8 @@ Không xóa được khách hàng còn Cơ hội (tính cả cơ hội đã lưu
 
 #### 3.1.2 Lead
 
+Mở **CRM → Quản lý Khách hàng → Lead** để xem Lead trong phạm vi của bạn, gồm cả Lead chưa gắn khách hàng. Liên kết Lead từ danh bạ hoặc thông báo vẫn mở hồ sơ trong tab này.
+
 Ghi nhận lead theo nguồn (marketing, giới thiệu…), chọn nhân viên kinh doanh phụ trách trong danh sách (không chọn sẵn ai, kể cả khi tạo Lead từ liên hệ), lưu lịch sử tư vấn. Danh sách lọc theo nguồn, trạng thái, người phụ trách, phân khúc.
 
 Mỗi Lead có một phân khúc lấy từ dữ liệu chuẩn `lead_segment`: mặc định Chưa phân loại, Nhà ở, Thương mại, Khách sạn – nghỉ dưỡng. Quản trị viên chỉnh danh mục này tập trung.
@@ -1004,6 +1006,7 @@ Báo giá không xóa thẳng được: xem [Lưu trữ hồ sơ Kinh doanh](#31
 - Mặc định có 7 dòng chuẩn; bản vẽ dự thầu là tùy chọn. Có thể thêm dòng riêng cho gói thầu, đặt dòng nào bắt buộc theo thư mời, hoặc đánh dấu dòng tùy chọn **Không áp dụng** kèm lý do. Chỉ xóa được dòng riêng còn trống; dòng chuẩn giữ lại để đối chiếu.
 - Người có quyền quản lý đấu thầu giao từng dòng cho một người dùng đang hoạt động có quyền đấu thầu, đặt hạn nội bộ từ hôm nay đến ngày nộp. Người được giao nhận thông báo (lưu lại cùng người không gửi thông báo trùng).
 - Dòng **Hồ sơ năng lực** phải chọn tài liệu có sẵn trong thư viện **Hồ sơ năng lực** dùng chung. Dòng riêng của dự án (BOQ, biện pháp thi công, bản vẽ dự thầu) thì tải tệp trực tiếp.
+- Khi tạo hồ sơ năng lực, tải nhanh hoặc thay tệp, hệ thống kiểm tra giới hạn hiện hành cho từng tệp. Quản trị viên đặt mức từ 1 đến 100 MB trong **Cài đặt**. Nếu tệp quá lớn, hãy nén hoặc tách tệp rồi thử lại sau khi giảm dung lượng, hoặc nhờ quản trị viên tăng giới hạn.
 - Chỉ đánh dấu **Xong** hoặc **Đã nộp** khi đã có bằng chứng. Người đánh dấu Đã nộp phải khác người làm dòng đó. Tệp xem trước ngay trong trang; mọi lần thay tệp đều giữ trong lịch sử.
 - Khung **Mức độ sẵn sàng** liệt kê từng điều kiện còn chặn và cách xử lý.
 

@@ -9,6 +9,8 @@ namespace NihomeBackend.Services;
 /// </summary>
 public static class BusinessFileRules
 {
+    public sealed record FileProblem(string Message, string? Code = null, object? Params = null);
+
     /// <summary>Highest limit an administrator may set, as for other project documents.</summary>
     public const int MaxAllowedMb = (int)(ProjectDocumentStorageService.MaxFileSize / (1024 * 1024));
 
@@ -18,31 +20,36 @@ public static class BusinessFileRules
 
 
     /// <summary>Why the file cannot be attached, in Vietnamese; null when it can.</summary>
-    public static string? Problem(IFormFile file, int maxMb)
+    public static string? Problem(IFormFile file, int maxMb) => Validate(file, maxMb)?.Message;
+
+    public static FileProblem? Validate(IFormFile file, int maxMb)
     {
         var extension = Path.GetExtension(file.FileName);
         if (string.IsNullOrWhiteSpace(extension) || !AllowedExtensions.Contains(extension))
         {
             var shown = string.IsNullOrWhiteSpace(extension) ? "không có đuôi" : extension.ToLowerInvariant();
-            return $"Tệp “{file.FileName}” ({shown}) chưa được nhận. " +
-                "Chỉ nhận PDF, Word (.doc, .docx), Excel (.xls, .xlsx) và ảnh PNG, JPG.";
+            return new($"Tệp “{file.FileName}” ({shown}) chưa được nhận. " +
+                "Chỉ nhận PDF, Word (.doc, .docx), Excel (.xls, .xlsx) và ảnh PNG, JPG.");
         }
-        return SizeProblem(file, maxMb);
+        return ValidateSize(file, maxMb);
     }
 
     /// <summary>
     /// Why the file is empty or larger than the Settings limit, in Vietnamese; null when
     /// its size is fine. For modules with their own type rule (e.g. RFQ evidence).
     /// </summary>
-    public static string? SizeProblem(IFormFile file, int maxMb)
+    public static string? SizeProblem(IFormFile file, int maxMb) => ValidateSize(file, maxMb)?.Message;
+
+    private static FileProblem? ValidateSize(IFormFile file, int maxMb)
     {
         if (file.Length == 0)
-            return $"Tệp “{file.FileName}” trống. Hãy kiểm tra lại tệp rồi tải lên.";
+            return new($"Tệp “{file.FileName}” trống. Hãy kiểm tra lại tệp rồi tải lên.");
         if (file.Length > (long)maxMb * 1024 * 1024)
         {
             var megabytes = (file.Length / 1024d / 1024d).ToString("#,##0.0", CultureInfo.InvariantCulture);
-            return $"Tệp “{file.FileName}” nặng {megabytes} MB, vượt giới hạn {maxMb:#,##0} MB. " +
-                "Hãy nén hoặc tách tệp rồi tải lên lại.";
+            return new($"Tệp “{file.FileName}” nặng {megabytes} MB, vượt giới hạn {maxMb:#,##0} MB. " +
+                "Hãy nén hoặc tách tệp rồi tải lên lại.", "BUSINESS_FILE_TOO_LARGE",
+                new { name = file.FileName, size = megabytes, max = maxMb });
         }
         return null;
     }

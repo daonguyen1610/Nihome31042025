@@ -141,9 +141,9 @@ public class CapabilityDocumentsController(
         {
             return BadRequest(new { message = "Chưa chọn file." });
         }
-        if (BusinessFileRules.Problem(file, await settings.GetUploadLimitMbAsync(UploadLimitKind.Capability, ct)) is { } problem)
+        if (BusinessFileRules.Validate(file, await settings.GetUploadLimitMbAsync(UploadLimitKind.Capability, ct)) is { } problem)
         {
-            return BadRequest(new { message = problem });
+            return BadRequest(problem);
         }
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
 

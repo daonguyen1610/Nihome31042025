@@ -129,8 +129,12 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase, IClassFix
             using var tooLarge = TwoMegabytePdf();
             var refused = await Client.PostAsync("/api/capability-documents/upload", tooLarge);
             refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await refused.Content.ReadAsStringAsync()).Should()
-                .Contain("chung-chi-iso-9001.pdf").And.Contain("vượt giới hạn 1 MB");
+            var problem = await ReadJsonAsync(refused);
+            problem.GetProperty("code").GetString().Should().Be("BUSINESS_FILE_TOO_LARGE");
+            problem.GetProperty("message").GetString().Should().Contain("vượt giới hạn 1 MB");
+            var context = problem.GetProperty("params");
+            context.GetProperty("name").GetString().Should().Be("chung-chi-iso-9001.pdf");
+            context.GetProperty("max").GetInt32().Should().Be(1);
 
             (await Client.PutAsJsonAsync(settingsPath, new { maxFileSizeMb = 3 })).EnsureSuccessStatusCode();
             using var allowed = TwoMegabytePdf();

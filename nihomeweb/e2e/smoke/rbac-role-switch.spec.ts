@@ -207,7 +207,7 @@ test("Step 3: After re-login with new role, user can access CRM pages", async ({
   ).toHaveCount(0);
   // Verify page content renders
   await expect(
-    page.getByRole("heading", { name: /lead|tiềm năng|潜在客户|リード/i }).first(),
+    page.getByRole("tab", { name: /^(Lead|Leads|销售线索|リード)$/, selected: true }),
   ).toBeVisible();
 
   // User should now be ALLOWED on customers page

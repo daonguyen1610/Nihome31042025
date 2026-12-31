@@ -1,4 +1,5 @@
 [
+  { "key": "customers.tabs.leads", "category": "customers", "vi": "Lead", "en": "Leads", "zh": "销售线索", "ja": "リード" },
   { "key": "nav.customers", "category": "nav", "vi": "Quản lý Khách hàng", "en": "Customer management", "zh": "客户管理", "ja": "顧客管理" },
 
   { "key": "customers.title", "category": "customers", "vi": "Quản lý Khách hàng", "en": "Customer Management", "zh": "客户管理", "ja": "顧客管理" },

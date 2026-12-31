@@ -46,9 +46,11 @@ for (const width of [1440, 768, 390]) {
       ).toBeVisible();
       if (path === "/admin/customers") {
         const tabs = page.getByRole("tablist", { name: "Customer management" });
+        await expect(tabs.getByRole("tab", { name: "Leads", exact: true })).toBeVisible();
         await expect(tabs.getByRole("tab", { name: "Opportunities" })).toBeVisible();
+        await expect(sidebar.locator('a[href="/admin/customers"]')).toBeAttached();
         await expect(sidebar.locator('a[href="/admin/opportunities"]')).toHaveCount(0);
-        await expect(sidebar.locator('a[href="/admin/leads"]')).toHaveCount(1);
+        await expect(sidebar.locator('a[href="/admin/leads"]')).toHaveCount(0);
       }
       if (path !== "/admin/roles") {
         await expect(page.getByTestId("rbac-role-editor")).toHaveCount(0);

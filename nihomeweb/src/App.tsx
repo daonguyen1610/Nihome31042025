@@ -53,7 +53,6 @@ const AdminActivities = lazyWithReload(() => import("./pages/admin/Activities.ts
 const AdminNews = lazyWithReload(() => import("./pages/admin/News.tsx"));
 const AdminProjects = lazyWithReload(() => import("./pages/admin/Projects.tsx"));
 const AdminContacts = lazyWithReload(() => import("./pages/admin/Contacts.tsx"));
-const AdminLeads = lazyWithReload(() => import("./pages/admin/Leads.tsx"));
 const VendorPage = lazyWithReload(() => import("./pages/admin/procurement/VendorPage.tsx"));
 const EquipmentPage = lazyWithReload(() => import("./pages/admin/equipment/EquipmentPage.tsx"));
 const VendorDetail = lazyWithReload(() => import("./pages/admin/procurement/VendorDetail.tsx"));
@@ -320,10 +319,16 @@ const App = () => (
                         <Route path="/admin/contacts" element={<AdminContacts />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.leads} />}>
-                        <Route path="/admin/leads" element={<AdminLeads />} />
+                        <Route
+                          path="/admin/leads"
+                          element={<CustomersWorkspace legacyLeadRoute />}
+                        />
                         {/* Lead notifications link to /admin/leads/{id} (LeadService.cs:490).
                     The list page reads the id and opens that record itself. */}
-                        <Route path="/admin/leads/:id" element={<AdminLeads />} />
+                        <Route
+                          path="/admin/leads/:id"
+                          element={<CustomersWorkspace legacyLeadRoute />}
+                        />
                       </Route>
                       <Route path="/admin/customers" element={<CustomersWorkspace />} />
                       <Route element={<RequirePermission code={ADMIN_PERMS.vendors} />}>

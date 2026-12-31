@@ -1315,6 +1315,10 @@ Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duy�
 
 **Lưu trữ Khảo sát, Gói thầu, Hồ sơ năng lực.** `/api/surveys`, `/api/tenders` và `/api/capability-documents` dùng cùng bốn request ở bảng trên với quyền `crm.surveys.*`, `crm.tenders.*`, `crm.capability-docs.*` (`archive`, `restore`, `purge`). Vai trò đang có `manage` được cấp một lần `archive` và `restore`; `purge` mặc định chỉ SUPER_ADMIN và ADMIN, `DEPT_HEAD:CRM` bị từ chối trong `rbac-defaults.json`. Khảo sát giữ phạm vi của thao tác xóa; Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
 
+Mục Khách hàng mở tab được phép xem đầu tiên theo thứ tự `crm.customers.view`, `crm.leads.view`, `crm.opportunities.view`. Hai URL `/admin/leads` và `/admin/leads/:id` mở tab Lead; URL có ID mở thêm hồ sơ tương ứng. Các API `/api/leads` giữ quyền và phạm vi hiện hành.
+
+Tạo hồ sơ năng lực, tải nhanh và thay tệp đều đọc `GET /api/site-settings/upload-limits/capability` khi gửi. `POST /api/capability-documents/upload` cần `crm.capability-docs.manage` và kiểm lại giới hạn đã lưu. Nếu tệp quá lớn, API trả `400` với mã `BUSINESS_FILE_TOO_LARGE`, thông báo dự phòng và `params` gồm `name`, `size`, `max` tính theo MB cho các giá trị dung lượng. Giao diện dịch thông báo bằng khóa `designFiles.tooLarge`.
+
 - Chặn lưu trữ: Khảo sát khi có tệp đang đồng bộ (`Processing`) hoặc Cổng 1 liên kết đang chờ duyệt; Gói thầu khi đang chờ duyệt cổng, email duyệt chưa gửi xong hoặc còn gói việc phòng ban mở; Hồ sơ năng lực khi một Gói thầu `Preparing` chưa lưu trữ đã chọn nó. Gói thầu đã rời `Preparing` cần thêm `crm.tenders.mark-result`.
 - Liên kết tới Cơ hội đã lưu trữ mang nhãn: danh sách và chi tiết Khảo sát trả `linkedOpportunityArchived`, chi tiết Gói thầu trả `wonOpportunityArchived`.
 - Danh sách và chi tiết Khảo sát trả `archiveActions` với `canArchive`, `canRestore` và `canPurge` theo trạng thái lưu trữ, quyền và phạm vi. Endpoint thao tác vẫn kiểm tra lại. Worker xóa vĩnh viễn CRM kiểm tra lại quyền `view`, quyền `purge` và phạm vi trước khi xử lý.
