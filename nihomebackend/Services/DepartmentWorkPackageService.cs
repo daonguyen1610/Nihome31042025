@@ -1180,6 +1180,9 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Việc thuế không chia việc con và không chờ đầu việc khác.");
         if (isTax && !request.ApproverUserId.HasValue)
             throw Error("Hãy chọn người duyệt việc thuế.", "TAX_APPROVER_REQUIRED");
+        if (isTax)
+            await TaxTaskService.EnsurePeopleAsync(db, permissions, request.AssigneeUserId,
+                request.ApproverUserId, request.CcUserIds, ct);
         if (package.Kind == WorkPackageKind.Internal && !isTax)
         {
             var participant = await db.DepartmentWorkPackageParticipantGroups.AsNoTracking().AnyAsync(item =>

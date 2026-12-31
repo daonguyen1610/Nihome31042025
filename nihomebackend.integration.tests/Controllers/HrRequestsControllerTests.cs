@@ -825,7 +825,8 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
     public async Task Resignation_NeverShowsOrMovesATaxTaskOutsideTheTaxPermission()
     {
         var leaver = await NewColleagueAsync("ARCHITECT");
-        var receiver = await IdOfAsync("MEP_ENGINEER");
+        // Only a department head can receive the handover.
+        var receiver = await IdOfAsync("DEPT_HEAD:DESIGN");
         var approver = await IdOfAsync("DEPT_HEAD:DESIGN");
         var today = await TodayAsync();
 

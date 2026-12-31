@@ -110,15 +110,34 @@ public sealed class LoansControllerTests(NihomeWebApplicationFactory factory) : 
         (await Client.GetAsync(Url)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task OnlySomeoneWhoSeesLoansCanFollowOne_AndHistoryNamesThem()
+    {
+        await LoginAsync("WAREHOUSE");
+        var outsider = UserIdOf(Client);
+        await LoginAsync("ACCOUNTANT");
+        var follower = UserIdOf(Client);
+
+        var refused = await PostAsync(Url, LoanBody("VAY-TD-01", "PerDrawdown", 1000, outsider));
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync());
+
+        var loan = await OkAsync(await PostAsync(Url, LoanBody("VAY-TD-01", "PerDrawdown", 1000, follower)));
+        var id = loan.GetProperty("loan").GetProperty("id").GetInt32();
+        var history = await ReadJsonAsync(await Client.GetAsync($"{Url}/{id}/history"));
+        var after = JsonDocument.Parse(history[0].GetProperty("afterJson").GetString()!).RootElement;
+        after.GetProperty("FollowerUserId").ValueKind.Should().Be(JsonValueKind.String);
+    }
+
     private Task LoginAsync(string role)
     {
         Client.DefaultRequestHeaders.Authorization = null;
         return AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
     }
 
-    private static object LoanBody(string number, string method, decimal amount) => new
+    private static object LoanBody(string number, string method, decimal amount, int? followerUserId = null) => new
     {
         number,
+        followerUserId,
         lender = "Ngân hàng Kiểm thử",
         signedOn = Day(-100),
         method,

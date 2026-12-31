@@ -106,7 +106,6 @@ function HistoryChanges({ entry }: { entry: LoanHistoryRow }) {
   const show = (key: string, value: unknown): string => {
     if (value === null || value === undefined || value === "") return "—";
     if (key === "method") return t(`loans.method.${String(value)}`);
-    if (key === "followerUserId") return `#${String(value)}`;
     if (Array.isArray(value))
       return value
         .map(
@@ -120,17 +119,19 @@ function HistoryChanges({ entry }: { entry: LoanHistoryRow }) {
   };
   const before = parse(entry.beforeJson);
   const after = parse(entry.afterJson);
-  const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
-    (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+  const differs = (key: string) => JSON.stringify(before[key]) !== JSON.stringify(after[key]);
+  // The drawdown or contract number stays, so an entry says what it is about.
+  const listed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+    (key) => key === "drawdown" || key === "number" || differs(key),
   );
   return (
     <ul className="text-muted-foreground">
-      {changed.map((key) => (
+      {listed.map((key) => (
         <li key={key} className="break-words">
           {t(`loans.field.${key}`)}:{" "}
-          {entry.beforeJson && entry.afterJson
+          {entry.beforeJson && entry.afterJson && differs(key)
             ? `${show(key, before[key])} → ${show(key, after[key])}`
-            : show(key, entry.afterJson ? after[key] : before[key])}
+            : show(key, key in after ? after[key] : before[key])}
         </li>
       ))}
     </ul>
@@ -428,7 +429,13 @@ export function LoanDetailDialog({
         <h3 className="break-words font-medium">{item.number}</h3>
         {item.cancelled && <Badge variant="outline">{t("loans.status.Cancelled")}</Badge>}
         {!item.cancelled && item.outstanding === 0 && (
-          <Badge variant="outline">{t("loans.principalRepaid")}</Badge>
+          <Badge variant="outline">
+            {t(
+              item.scheduledInterest > item.interestPaid
+                ? "loans.principalRepaidInterestOwed"
+                : "loans.principalRepaid",
+            )}
+          </Badge>
         )}
         {item.overduePrincipal + item.overdueInterest > 0 && (
           <Badge variant="destructive">
@@ -507,11 +514,10 @@ export function LoanDetailDialog({
       {fileList(current, item.id)}
       {canManage && !item.cancelled && (
         <div className="flex flex-wrap gap-2">
-          {item.outstanding > 0 || item.scheduledInterest > item.interestPaid ? (
-            <Button size="sm" onClick={() => openForm({ kind: "repay", drawdownId: item.id })}>
-              {t("loans.repay")}
-            </Button>
-          ) : null}
+          {/* Interest above the schedule is allowed (FR-078), so a repaid drawdown still takes it. */}
+          <Button size="sm" onClick={() => openForm({ kind: "repay", drawdownId: item.id })}>
+            {t("loans.repay")}
+          </Button>
           <Button
             variant="outline"
             size="sm"

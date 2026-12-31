@@ -397,6 +397,7 @@ const CODED_ERRORS: Record<string, string> = {
   CASH_REVERSAL_DATE_INVALID: "cashFlow.error.CASH_REVERSAL_DATE_INVALID",
   CASH_YEAR_INVALID: "cashFlow.error.CASH_YEAR_INVALID",
   TAX_ASSIGNEE_NO_ACCESS: "taxTasks.error.assigneeNoAccess",
+  TAX_CC_NO_ACCESS: "taxTasks.error.ccNoAccess",
   TAX_APPROVER_NO_ACCESS: "taxTasks.error.approverNoAccess",
   TAX_ASSIGNEE_NO_DEPARTMENT: "taxTasks.error.assigneeNoDepartment",
   TAX_APPROVER_REQUIRED: "taxTasks.error.approverRequired",

@@ -285,9 +285,11 @@ flowchart TD
     G --> H{Còn dư nợ gốc?}
     H -->|Có| G
     H -->|Không| I[Khế ước đã trả hết gốc]
-    I --> J{Mọi khế ước đã trả hết gốc?}
+    I --> J{Mọi khế ước đã trả hết gốc và đủ lãi trên lịch?}
     J -->|Không| B
     J -->|Có| K[Người quản lý tất toán hợp đồng]
+    K --> M[Đã tất toán]
+    M -->|Đảo một khoản trả| B
     B -->|Chưa có khế ước còn hiệu lực| L[Hủy kèm lý do]
 ```
 
@@ -772,7 +774,7 @@ Góp ý của nhóm này: `docs/Nicon/MoMs/2026-12-30/Phan_hoi_web_Nicon_30-12-2
   - Kết luận: **giữ**. Dùng bản ghi đang có, không thêm bảng phiếu.
 
 - **FR-071** (Implemented, #961): Tab Phiếu thu chi MUST có hai nút, mỗi nút bắt đầu bằng việc chọn một hợp đồng đã ký.
-  - "Tạo phiếu thu" chọn hợp đồng với khách hàng rồi mở biểu mẫu ghi thu đang có. Các điều kiện của FR-043 giữ nguyên.
+  - "Tạo phiếu thu" chọn hợp đồng với khách hàng rồi mở lịch thu của hợp đồng đó; người ghi chọn đợt và mở biểu mẫu ghi thu đang có. Hệ thống không chọn sẵn đợt. Các điều kiện của FR-043 giữ nguyên.
   - "Tạo đề nghị chi" chọn hợp đồng với thầu phụ hoặc nhà cung cấp rồi mở biểu mẫu đề nghị thanh toán đang có. Phiếu chi chỉ xuất hiện khi đề nghị đã qua đợt chi tuần và được ghi Đã chi (FR-026 đến FR-034).
   - Hệ thống MUST NOT cho lập phiếu chi bỏ qua đợt chi tuần.
   - Nút chỉ hiện khi người dùng có `finance.payments.manage`. Biểu mẫu không chọn sẵn hợp đồng.
@@ -798,7 +800,7 @@ Góp ý của nhóm này: `docs/Nicon/MoMs/2026-12-30/Phan_hoi_web_Nicon_30-12-2
 - **FR-073** (Implemented, #961): Trang Quản lý thuế MUST cho tạo, giao và theo dõi việc thuế bằng công việc nội bộ đang có.
   - Hệ thống giữ một nhóm công việc nội bộ có mục đích Thuế, tự tạo khi có việc thuế đầu tiên. Nhóm này không đóng và không xóa được trên màn hình.
   - Người có `finance.tax.manage` tạo việc, chọn người làm, người duyệt, hạn, mức ưu tiên, mô tả và tệp. Không chọn sẵn ai.
-  - Người có `finance.tax.view` xem mọi việc thuế; `finance.tax.manage` mới được tạo, sửa, giao lại và lưu trữ. Người làm, người duyệt và người nhận bản sao xem và cập nhật việc của mình ở Việc của tôi, không thấy việc thuế khác. Người cùng phòng ban, người tạo nhóm và người phụ trách nhóm không có thêm quyền nào, kể cả khi mở thẳng nhóm công việc hay lịch sử của nó. Công việc nội bộ là loại công việc của `001-projects` và Việc của tôi (`010-platform`). Công việc nội bộ lưu phòng ban, lấy theo người làm; người chưa thuộc phòng ban nào thì máy chủ chặn và ghi rõ để ADMIN gán. Người duyệt là bắt buộc.
+  - Người có `finance.tax.view` xem mọi việc thuế; `finance.tax.manage` mới được tạo, sửa, giao lại và lưu trữ. Người làm, người duyệt và người nhận bản sao xem và cập nhật việc của mình ở Việc của tôi, không thấy việc thuế khác. Người cùng phòng ban, người tạo nhóm và người phụ trách nhóm không có thêm quyền nào, kể cả khi mở thẳng nhóm công việc hay lịch sử của nó. Công việc nội bộ là loại công việc của `001-projects` và Việc của tôi (`010-platform`). Công việc nội bộ lưu phòng ban, lấy theo người làm; người chưa thuộc phòng ban nào thì máy chủ chặn và ghi rõ để ADMIN gán. Người duyệt là bắt buộc. Người làm, người duyệt và người nhận bản sao phải đang có quyền xem công việc; người làm và người duyệt có thêm quyền cập nhật, xác nhận; máy chủ kiểm ở cả trang Quản lý thuế lẫn nhóm công việc.
   - Việc thuế dùng trạng thái, tiến độ, bước duyệt, lịch sử và nhắc quá hạn của công việc nội bộ.
   - Bàn giao khi nghỉ việc (`001-projects`) không tự chuyển việc thuế; người có `finance.tax.manage` giao lại ở trang Quản lý thuế. Tên việc thuế trong danh sách bàn giao chỉ hiện cho người làm và người có `finance.tax.view`.
   - Góp ý: ô C31, "Tạo công việc, Theo dõi công việc".
@@ -809,7 +811,7 @@ Góp ý của nhóm này: `docs/Nicon/MoMs/2026-12-30/Phan_hoi_web_Nicon_30-12-2
   - Người tạo nhập hạn. Hệ thống MUST NOT tự tính hạn hay số thuế, và không ghi cứng hạn theo luật trong mã nguồn.
   - Biểu mẫu nhắc đính kèm thông báo tiếp nhận hồ sơ và chứng từ nộp tiền. Thiếu tệp không chặn hoàn thành.
   - Ô "Việc thuế quá hạn" hiện ở Tổng quan nhóm với người có `finance.tax.view`.
-  - Nhắc quá hạn lần đầu gửi người làm. Lần hai gửi người giao việc và những người có cả `work.packages.receive-overdue` và `finance.tax.view`, trừ người làm; không ai đủ hai quyền thì chỉ người giao việc nhận. Lý do: tên việc thuế không được tới người không mở được việc. Tham chiếu: [Procore, Add a Task](https://support.procore.com/products/online/user-guide/project-level/tasks/tutorials/add-a-task) (thư quá hạn chỉ gửi người được giao; việc riêng tư chỉ người liên quan xem). Việc khác giữ như `001-projects` FR-015.
+  - Nhắc quá hạn lần đầu gửi người làm. Lần hai gửi người giao việc (khi còn quyền `finance.tax.view`) và những người có cả `work.packages.receive-overdue` và `finance.tax.view`, trừ người làm; không ai đủ hai quyền thì chỉ người giao việc nhận, nếu còn quyền xem thuế. Lý do: tên việc thuế không được tới người không mở được việc. Tham chiếu: [Procore, Add a Task](https://support.procore.com/products/online/user-guide/project-level/tasks/tutorials/add-a-task) (thư quá hạn chỉ gửi người được giao; việc riêng tư chỉ người liên quan xem). Việc khác giữ như `001-projects` FR-015.
   - `docs/user_guide.md` ghi bảng tham khảo dưới đây, kèm câu nhắc kiểm tra loại khai và gia hạn đang áp dụng.
 
 | Loại khai | Hạn nộp hồ sơ | Căn cứ |

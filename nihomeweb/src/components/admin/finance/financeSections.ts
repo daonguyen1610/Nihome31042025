@@ -38,13 +38,13 @@ export const financeSections = {
     labelKey: "financeNav.cash",
     tabs: [
       {
-        to: "/admin/finance/cash-flow",
-        labelKey: "financeNav.tab.cashFlow",
+        to: "/admin/finance/cash-flow/vouchers",
+        labelKey: "financeNav.tab.vouchers",
         allowed: (has: Has) => has(ADMIN_PERMS.financeCashFlow),
       },
       {
-        to: "/admin/finance/cash-flow/vouchers",
-        labelKey: "financeNav.tab.vouchers",
+        to: "/admin/finance/cash-flow",
+        labelKey: "financeNav.tab.cashFlow",
         allowed: (has: Has) => has(ADMIN_PERMS.financeCashFlow),
       },
       {

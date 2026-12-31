@@ -50,6 +50,24 @@ public sealed class TaxTasksControllerTests(NihomeWebApplicationFactory factory)
             new PermissionService(db).ActiveHoldersAsync(db, DepartmentWorkPackageService.TaxViewPermission));
         escalated.Should().NotBeEmpty().And.OnlyContain(id => mayRead.Contains(id));
 
+        // Every write path refuses a copied person who could not open the task.
+        var outsider = await SignInAs("USER");
+        await LoginAsync("ACCOUNTANT");
+        using var copied = new HttpRequestMessage(HttpMethod.Post, Url)
+        {
+            Content = JsonContent.Create(new
+            {
+                title = "Quyết toán thuế",
+                assigneeUserId = assignee,
+                approverUserId = approver,
+                ccUserIds = new[] { outsider },
+                dueDate = due,
+            }),
+        };
+        copied.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var refused = await Client.SendAsync(copied);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("TAX_CC_NO_ACCESS");
+
         // The package is never deleted by hand, and the generic form cannot make another one.
         (await Client.GetAsync($"/api/work-packages/{packageId}/deletion-impact")).StatusCode
             .Should().Be(HttpStatusCode.NotFound);

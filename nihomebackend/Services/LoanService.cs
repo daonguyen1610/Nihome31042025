@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -33,6 +34,7 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
     IPermissionService permissions) : ILoanService
 {
     public const string InterestAboveSchedule = "LOAN_INTEREST_ABOVE_SCHEDULE";
+    private const string ViewPermission = "finance.loans.view";
 
     private static readonly string[] Currencies = ["VND", "USD"];
 
@@ -51,7 +53,7 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
 
     public async Task<List<TaxTaskPerson>> PeopleAsync(CancellationToken ct)
     {
-        var holders = await permissions.ActiveHoldersAsync(db, "finance.loans.view", ct);
+        var holders = await permissions.ActiveHoldersAsync(db, ViewPermission, ct);
         return (await NamesAsync(holders.Select(id => (int?)id), ct))
             .Select(item => new TaxTaskPerson(item.Key, item.Value)).OrderBy(item => item.Name).ToList();
     }
@@ -67,8 +69,10 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
         if (!await db.LoanContracts.AnyAsync(item => item.Id == id, ct)) return null;
         var entries = await db.LoanHistories.AsNoTracking().Where(item => item.LoanContractId == id)
             .OrderByDescending(item => item.At).ToListAsync(ct);
-        var names = await NamesAsync(entries.Select(item => (int?)item.ActorUserId), ct);
-        return entries.Select(item => new LoanHistoryRow(item.Id, item.Action, item.BeforeJson, item.AfterJson,
+        var names = await NamesAsync(entries.SelectMany(item => new[]
+            { item.ActorUserId, FollowerId(item.BeforeJson), FollowerId(item.AfterJson) }), ct);
+        return entries.Select(item => new LoanHistoryRow(item.Id, item.Action,
+            WithFollowerName(item.BeforeJson, names), WithFollowerName(item.AfterJson, names),
             item.Reason, names.GetValueOrDefault(item.ActorUserId, ""), item.At)).ToList();
     }
 
@@ -409,7 +413,7 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
         loan.Collateral = Optional(request.Collateral, "collateral", 1000);
         loan.Note = Optional(request.Note, "note", 2000);
         if (request.FollowerUserId is { } follower && follower != loan.FollowerUserId &&
-            !await db.Users.AnyAsync(user => user.Id == follower && user.IsActive, ct))
+            !(await permissions.ActiveHoldersAsync(db, ViewPermission, ct)).Contains(follower))
             throw Invalid("followerUserId");
         loan.FollowerUserId = request.FollowerUserId;
         if (await db.LoanContracts.AnyAsync(item => item.Id != loan.Id && item.Status != LoanStatus.Cancelled &&
@@ -483,6 +487,19 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
             item.Repayments.OrderBy(row => row.PaidOn).ThenBy(row => row.Id)
                 .Select(row => new LoanRepaymentResponse(row.Id, row.PaidOn, row.Principal, row.Interest,
                     row.BankReference, row.ReversedOn, row.ReversalReason)).ToList());
+    }
+
+    private static int? FollowerId(string? json) =>
+        json is not null && JsonNode.Parse(json)?[nameof(LoanContract.FollowerUserId)] is JsonValue value &&
+        value.TryGetValue(out int id) ? id : null;
+
+    /// <summary>History shows people by name, never by their internal number.</summary>
+    private static string? WithFollowerName(string? json, Dictionary<int, string> names)
+    {
+        if (FollowerId(json) is not { } id) return json;
+        var node = JsonNode.Parse(json!)!;
+        node[nameof(LoanContract.FollowerUserId)] = names.GetValueOrDefault(id);
+        return node.ToJsonString();
     }
 
     private static string Snapshot(LoanContract loan) => JsonSerializer.Serialize(new

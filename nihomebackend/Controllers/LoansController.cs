@@ -87,7 +87,7 @@ public sealed class LoansController(ILoanService service) : ControllerBase
 
     [HttpPost("{id:int}/drawdowns/{drawdownId:int}/repayments")]
     [RequirePermission("finance.loans", "manage")]
-    [Idempotency("finance.loans.repayment", requireKey: true)]
+    [Idempotency("finance.loans.repayment", requireKey: true, atomic: true)]
     public Task<IActionResult> Repay(int id, int drawdownId, [FromBody] LoanRepaymentRequest request,
         CancellationToken ct) =>
         ExecuteAsync(async userId => Found(await service.RepayAsync(
@@ -96,12 +96,12 @@ public sealed class LoansController(ILoanService service) : ControllerBase
     [HttpPost("repayments/{repaymentId:int}/reverse")]
     [RequirePermission("finance.loans", "view")]
     [RequirePermission("finance.corrections", "reverse")]
-    [Idempotency("finance.loans.reverse", requireKey: true)]
+    [Idempotency("finance.loans.reverse", requireKey: true, atomic: true)]
     public Task<IActionResult> Reverse(int repaymentId, [FromBody] CashReversalRequest request, CancellationToken ct) =>
         ExecuteAsync(async userId => Found(await service.ReverseAsync(
             repaymentId, request with { RowVersion = Token(request.RowVersion) }, userId, ct)));
 
-    [HttpPost("{id:int}/files")]
+    [HttpPost("{id:int}/files"), Consumes("multipart/form-data")]
     [RequirePermission("finance.loans", "manage")]
     [RequestSizeLimit(BusinessDocumentStorageService.MaxFileSize + 1024 * 1024)]
     public Task<IActionResult> AddFile(int id, IFormFile? file, [FromForm] int? drawdownId,

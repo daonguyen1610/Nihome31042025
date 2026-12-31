@@ -70,7 +70,11 @@ public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificatio
             ? await permissions.ActiveHoldersAsync(db, EscalationPermission, ct)
             : [];
         // A tax task title must not reach someone who cannot open the task (007-finance FR-074).
-        IReadOnlyCollection<int> taxEscalationHolders = due.Any(item => Escalates(item.Sequence) && item.Task.Purpose == WorkPackagePurpose.Tax)
+        var escalatesTax = due.Any(item => Escalates(item.Sequence) && item.Task.Purpose == WorkPackagePurpose.Tax);
+        IReadOnlyCollection<int> taxViewers = escalatesTax
+            ? await permissions.ActiveHoldersAsync(db, DepartmentWorkPackageService.TaxViewPermission, ct)
+            : [];
+        IReadOnlyCollection<int> taxEscalationHolders = escalatesTax
             ? await permissions.FilterByRolePermissionAsync(
                 escalationHolders, DepartmentWorkPackageService.TaxViewPermission, ct)
             : [];
@@ -108,7 +112,8 @@ public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificatio
             };
             var link = $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}";
             var others = Escalates(item.Sequence)
-                ? new[] { task.CreatedByUserId }.Where(active.Contains)
+                ? new[] { task.CreatedByUserId }.Where(id => active.Contains(id) &&
+                        (task.Purpose != WorkPackagePurpose.Tax || taxViewers.Contains(id)))
                     .Concat(task.Purpose == WorkPackagePurpose.Tax ? taxEscalationHolders : escalationHolders)
                     .Where(id => id != task.AssigneeUserId).Distinct().ToList()
                 : [];

@@ -137,18 +137,32 @@ public sealed class TaxTaskService(AppDbContext db, IDepartmentWorkPackageServic
     private IQueryable<DepartmentWorkTask> TaxTasks() =>
         db.DepartmentWorkTasks.AsNoTracking().Where(task => task.WorkPackage.Purpose == WorkPackagePurpose.Tax);
 
-    /// <summary>Refuses people who could not act on the task; returns the department the task is stored under.</summary>
-    private async Task<int> CheckPeopleAsync(UpsertTaxTaskRequest request, CancellationToken ct)
+    /// <summary>Refuses people who could not open or act on a tax task, on every write path (007-finance FR-073).</summary>
+    internal static async Task EnsurePeopleAsync(AppDbContext db, IPermissionService permissions,
+        int assigneeUserId, int? approverUserId, IEnumerable<int> ccUserIds, CancellationToken ct)
     {
-        var people = await PeopleAsync(ct);
-        if (people.Assignees.All(person => person.Id != request.AssigneeUserId))
+        var viewers = await permissions.ActiveHoldersAsync(db, ViewPermission, ct);
+        if (!viewers.Contains(assigneeUserId) ||
+            !(await permissions.ActiveHoldersAsync(db, ProgressPermission, ct)).Contains(assigneeUserId))
             throw new DepartmentWorkPackageOperationException(
                 "Người làm chưa có quyền xem và cập nhật công việc. Hãy chọn người khác hoặc nhờ quản trị viên cấp quyền.",
                 "TAX_ASSIGNEE_NO_ACCESS", "assigneeUserId");
-        if (people.Approvers.All(person => person.Id != request.ApproverUserId))
+        if (approverUserId is not { } approver || !viewers.Contains(approver) ||
+            !(await permissions.ActiveHoldersAsync(db, VerifyPermission, ct)).Contains(approver))
             throw new DepartmentWorkPackageOperationException(
                 "Người duyệt chưa có quyền xác nhận công việc. Hãy chọn người khác hoặc nhờ quản trị viên cấp quyền.",
                 "TAX_APPROVER_NO_ACCESS", "approverUserId");
+        if (ccUserIds.Any(id => !viewers.Contains(id)))
+            throw new DepartmentWorkPackageOperationException(
+                "Người nhận bản sao chưa có quyền xem công việc. Hãy chọn người khác hoặc nhờ quản trị viên cấp quyền.",
+                "TAX_CC_NO_ACCESS", "ccUserIds");
+    }
+
+    /// <summary>Refuses people who could not act on the task; returns the department the task is stored under.</summary>
+    private async Task<int> CheckPeopleAsync(UpsertTaxTaskRequest request, CancellationToken ct)
+    {
+        // Checked here too, so a refused request does not leave an empty tax package behind.
+        await EnsurePeopleAsync(db, permissions, request.AssigneeUserId, request.ApproverUserId, request.CcUserIds, ct);
         return await packages.RoleGroupIdAsync(request.AssigneeUserId, ct)
             ?? throw new DepartmentWorkPackageOperationException(
                 "Người làm chưa thuộc phòng ban nào. Hãy nhờ quản trị viên gán phòng ban cho người này.",
