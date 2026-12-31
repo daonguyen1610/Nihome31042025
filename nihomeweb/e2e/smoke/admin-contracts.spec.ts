@@ -1016,16 +1016,17 @@ test("contract documents accept and upload multiple local files", async ({
   });
 
   await page.goto(`${baseURL}/admin/contracts/${contractId}`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("tab", { name: /Tài liệu|Documents|文档|資料/i }).click();
+  await page.getByRole("tab", { name: "Tài liệu", exact: true }).click();
 
-  const fileInput = page.getByTestId("contract-attachment-files");
+  const documents = page.getByRole("tabpanel", { name: "Tài liệu", exact: true });
+  const fileInput = documents.getByTestId("contract-attachment-files");
   await expect(fileInput).toHaveAttribute("multiple", "");
   await fileInput.setInputFiles({
     name: "invalid-contract.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("unsupported"),
   });
-  await expect(page.getByText(/invalid-contract\.txt/)).toBeVisible();
+  await expect(documents.getByRole("alert")).toContainText("invalid-contract.txt");
   expect(attempts).toHaveLength(0);
   await fileInput.setInputFiles([
     {
@@ -1040,28 +1041,38 @@ test("contract documents accept and upload multiple local files", async ({
     },
   ]);
 
-  await page
+  await documents
     .getByRole("button", {
       name: /^(Upload file|Tải lên tài liệu|上传文件|ファイルをアップロード)$/i,
     })
     .click();
 
-  const failed = page.getByRole("listitem").filter({ hasText: "contract-batch-two.pdf" });
-  await expect(failed.getByText("Upload failed once")).toBeVisible();
-  await page.getByRole("combobox", { name: "Loại tài liệu" }).click();
-  await page.getByRole("option", { name: "Bản scan hợp đồng đã ký" }).click();
-  await failed.getByRole("button", { name: /Thử lại|Retry|重试|再試行/i }).click();
+  const results = documents.getByTestId("contract-attachment-upload-results");
+  const secondResult = results.getByRole("listitem").filter({
+    has: page.getByText("contract-batch-two.pdf", { exact: true }),
+  });
+  const saved = documents.getByTestId("contract-attachment-saved-files");
+  const firstSaved = saved.getByText("contract-batch-one.pdf", { exact: true });
+  const secondSaved = saved.getByText("contract-batch-two.pdf", { exact: true });
+  await expect(secondResult.getByText("Upload failed once", { exact: true })).toBeVisible();
+  await expect(firstSaved).toBeVisible();
+  await expect(secondSaved).toHaveCount(0);
+  await documents.getByRole("combobox", { name: "Loại tài liệu", exact: true }).click();
+  await page.getByRole("option", { name: "Bản scan hợp đồng đã ký", exact: true }).click();
+  const retry = secondResult.getByRole("button", { name: "Thử lại", exact: true });
+  await retry.click();
   await expect.poll(() => uploadedFiles.length).toBe(2);
   expect(attempts).toEqual([
     { fileName: "contract-batch-one.pdf", kind: "Supporting" },
     { fileName: "contract-batch-two.pdf", kind: "Supporting" },
     { fileName: "contract-batch-two.pdf", kind: "Supporting" },
   ]);
-  await expect(
-    page.getByRole("listitem").filter({ hasText: "contract-batch-two.pdf" }),
-  ).toBeVisible();
+  await expect(secondSaved).toBeVisible();
+  await expect(secondResult.getByText("Đã tải lên", { exact: true })).toBeVisible();
+  await expect(retry).toHaveCount(0);
 
-  const appendix = page.getByRole("listitem").filter({ hasText: "Second appendix" });
+  const appendixLink = page.getByRole("link", { name: "#2 · Second appendix", exact: true });
+  const appendix = documents.getByRole("listitem").filter({ has: appendixLink });
   await expect(appendix).toContainText(/Đã duyệt|Approved|已批准|承認済み/i);
   await appendix.getByRole("link").click();
   await expect(page).toHaveURL(/tab=appendices.*appendix=42/);

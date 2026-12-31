@@ -53,7 +53,7 @@ test.describe("CRM workflow navigation", () => {
     expect(jsErrors).toHaveLength(0);
   });
 
-  test("Opportunities page shows kanban or list view", async ({ page }) => {
+  test("Opportunities page shows the list view", async ({ page }) => {
     const jsErrors: string[] = [];
     page.on("pageerror", (err) => jsErrors.push(err.message));
 
@@ -61,27 +61,9 @@ test.describe("CRM workflow navigation", () => {
 
     await expect(page.getByRole("heading", { name: /cơ hội|opportunit/i }).first()).toBeVisible();
 
-    // Either kanban board columns or table should be visible
-    const hasKanban = await page
-      .locator("[data-kanban], [class*='kanban'], [class*='board']")
-      .first()
-      .isVisible()
-      .catch(() => false);
-    const hasTable = await page
-      .locator("table")
-      .first()
-      .isVisible()
-      .catch(() => false);
-    const hasList = await page
-      .locator("[role='list'], [class*='list']")
-      .first()
-      .isVisible()
-      .catch(() => false);
-
-    expect(
-      hasKanban || hasTable || hasList,
-      "Opportunities should show kanban, table, or list view",
-    ).toBe(true);
+    await expect(
+      page.locator("main").getByRole("table", { name: /^(Cơ hội|Opportunities|商机|商談)$/i }),
+    ).toBeVisible();
 
     expect(jsErrors).toHaveLength(0);
   });
@@ -129,19 +111,22 @@ test.describe("CRM workflow navigation", () => {
     await page.goto("/admin", { waitUntil: "networkidle" });
 
     // Find and click CRM menu button in sidebar
-    const crmMenuButton = page.getByRole("button", { name: /crm/i });
-    await crmMenuButton.click();
+    const crmMenuButton = page.locator('button[aria-controls="admin-nav-group-crm"]');
+    await expect(crmMenuButton).toBeVisible();
+    if ((await crmMenuButton.getAttribute("aria-expanded")) === "false") {
+      await crmMenuButton.click();
+    }
 
     // CRM submenu should expand
     const crmLinks = page.locator("#admin-nav-group-crm a");
-    await expect(crmLinks).toHaveCount(12);
+    await expect(crmLinks).toHaveCount(11);
     await expect(page.locator('#admin-nav-group-crm a[href="/admin/work-packages"]')).toHaveCount(
       0,
     );
     await expect
       .poll(async () =>
         crmLinks.evaluateAll((links) =>
-          links.slice(0, 9).map((link) => new URL((link as HTMLAnchorElement).href).pathname),
+          links.slice(0, 8).map((link) => new URL((link as HTMLAnchorElement).href).pathname),
         ),
       )
       // The department overview opens the group (#952), then NICON's working order (row 31).
@@ -149,7 +134,6 @@ test.describe("CRM workflow navigation", () => {
         "/admin/overview/crm",
         "/admin/customers",
         "/admin/leads",
-        "/admin/opportunities",
         "/admin/surveys",
         "/admin/quotes",
         "/admin/tenders",

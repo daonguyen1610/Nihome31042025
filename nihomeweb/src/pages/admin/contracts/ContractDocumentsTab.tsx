@@ -42,6 +42,8 @@ export interface DocumentsTabProps {
   appendixUrl: (id: number) => string;
   canManage: boolean;
   error: string | null;
+  uploadKind: ContractAttachmentKind;
+  onUploadKindChange: (kind: ContractAttachmentKind) => void;
   refresh: () => Promise<void>;
 }
 
@@ -59,6 +61,8 @@ export const DocumentsTab = ({
   appendixUrl,
   canManage,
   error,
+  uploadKind,
+  onUploadKindChange,
   refresh,
 }: DocumentsTabProps) => {
   const uiError = useUiError();
@@ -67,7 +71,6 @@ export const DocumentsTab = ({
   // The per-file limit from Settings, so the picker refuses what the server would.
   const uploadLimitMb = useUploadLimit("contracts");
   const { toast } = useToast();
-  const [uploadKind, setUploadKind] = useState<ContractAttachmentKind>("Supporting");
   const [label, setLabel] = useState("");
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -138,7 +141,7 @@ export const DocumentsTab = ({
               <Label>{t("contracts.documents.typeLabel")}</Label>
               <Select
                 value={uploadKind}
-                onValueChange={(v) => setUploadKind(v as ContractAttachmentKind)}
+                onValueChange={(v) => onUploadKindChange(v as ContractAttachmentKind)}
                 disabled={uploading}
               >
                 <SelectTrigger>
@@ -203,7 +206,11 @@ export const DocumentsTab = ({
             </div>
           </div>
           {uploadResults.length > 0 && (
-            <ul className="mt-3 space-y-2 text-sm" aria-live="polite">
+            <ul
+              className="mt-3 space-y-2 text-sm"
+              aria-live="polite"
+              data-testid="contract-attachment-upload-results"
+            >
               {uploadResults.map((result) => (
                 <li key={result.id} className="flex flex-wrap items-center gap-x-2">
                   <span className="break-all font-medium">{result.file.name}</span>
@@ -290,7 +297,7 @@ export const DocumentsTab = ({
               onBulkDelete={bulk.handleBulkDelete}
             />
           ) : null}
-          <div className="space-y-2.5">
+          <div className="space-y-2.5" data-testid="contract-attachment-saved-files">
             {rows.map((att) => (
               <div
                 key={att.id}

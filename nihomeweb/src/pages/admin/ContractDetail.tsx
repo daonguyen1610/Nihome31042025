@@ -203,11 +203,17 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const requestedTab = searchParams.get("tab");
-  const [tab, setTab] = useState<TabId>(isContractTab(requestedTab) ? requestedTab : "info");
+  const [tab, setActiveTab] = useState<TabId>(isContractTab(requestedTab) ? requestedTab : "info");
+  const [documentUploadKind, setDocumentUploadKind] =
+    useState<ContractAttachmentKind>("Supporting");
+  const setTab = useCallback((next: TabId, uploadKind: ContractAttachmentKind = "Supporting") => {
+    setActiveTab(next);
+    setDocumentUploadKind(uploadKind);
+  }, []);
   const appendixId = searchParams.get("appendix");
   useEffect(() => {
     setTab(isContractTab(requestedTab) ? requestedTab : "info");
-  }, [requestedTab, appendixId]);
+  }, [requestedTab, appendixId, idNum, setTab]);
   const [transitionBusy, setTransitionBusy] = useState<ContractStatus | null>(null);
   const [legalWizardOpen, setLegalWizardOpen] = useState(false);
   const [busyMilestoneId, setBusyMilestoneId] = useState<number | null>(null);
@@ -340,7 +346,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           variant: "destructive",
           title: t("contracts.detail.transition.needScan"),
         });
-        setTab("documents");
+        setTab("documents", next === "Signed" ? "SignedScan" : "Supporting");
         return;
       }
       // Quyết toán / Thanh lý record a date, a value and the minutes, so they get a dialog.
@@ -374,7 +380,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         setTransitionBusy(null);
       }
     },
-    [confirmAction, contract, refreshContract, t, toast, uiError],
+    [confirmAction, contract, refreshContract, setTab, t, toast, uiError],
   );
 
   const handleMilestoneStatus = useCallback(
@@ -483,7 +489,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
       }
     }
     setEditing(true);
-  }, [contract, customers.length, projects.length, t, toast]);
+  }, [contract, customers.length, projects.length, setTab, t, toast]);
 
   useEffect(() => {
     if (searchParams.get("edit") !== "true" || !contract || !canManageMaster || editing) return;
@@ -505,7 +511,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
     setScheduleError(null);
     setEditingSchedule(true);
     setTab("schedule");
-  }, [contract]);
+  }, [contract, setTab]);
 
   const cancelScheduleEdit = useCallback(() => {
     if (contract) setScheduleDraft(toEditForm(contract).milestones);
@@ -649,7 +655,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
     } finally {
       setSaving(false);
     }
-  }, [contract, form, refreshContract, scopedDirection, t, toast]);
+  }, [contract, form, refreshContract, scopedDirection, setTab, t, toast]);
 
   if (!Number.isFinite(idNum)) {
     return (
@@ -964,6 +970,8 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                   }}
                   canManage={canManageMaster}
                   error={attachmentsError}
+                  uploadKind={documentUploadKind}
+                  onUploadKindChange={setDocumentUploadKind}
                   refresh={refreshContract}
                 />
               </TabsContent>

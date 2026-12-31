@@ -603,12 +603,19 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
       const crmGroup = page.locator("#admin-nav-group-crm");
       const contractLink = crmGroup.locator('a[href="/admin/contracts"]');
       const crmToggle = page.locator('button[aria-controls="admin-nav-group-crm"]');
+      const canSeeContracts = allowed.includes("/admin/contracts");
+      if (canSeeContracts) {
+        await expect(crmToggle).toBeVisible();
+      } else {
+        await expect(page.locator('aside nav a[href="/admin"]')).toBeVisible();
+      }
       if (
-        (await crmToggle.isVisible()) &&
+        (await crmToggle.count()) &&
         (await crmToggle.getAttribute("aria-expanded")) === "false"
-      )
+      ) {
         await crmToggle.click();
-      if (allowed.includes("/admin/contracts")) {
+      }
+      if (canSeeContracts) {
         await expect(contractLink).toHaveAccessibleName(/^(Hợp đồng|Contracts|合同|契約)$/i);
       } else {
         await expect(contractLink).toHaveCount(0);
