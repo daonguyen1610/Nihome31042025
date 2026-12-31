@@ -15,7 +15,6 @@ import {
   Send,
   ThumbsUp,
 } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { RegisterTable } from "@/components/admin/RegisterTable";
@@ -374,7 +373,7 @@ const AdminQuotes = () => {
   );
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-4">
         <PageHeader
           title={t("quotes.title")}
@@ -727,7 +726,7 @@ const AdminQuotes = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 };
 

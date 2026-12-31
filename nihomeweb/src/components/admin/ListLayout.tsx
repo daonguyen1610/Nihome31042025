@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Columns3, Info, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import {
   DropdownMenu,
@@ -150,11 +150,13 @@ export function PageTabs<T extends string>({
   tabs,
   value,
   onChange,
+  panel,
 }: {
   label: string;
   tabs: { value: T; label: string; testId?: string }[];
   value: T;
   onChange: (next: T) => void;
+  panel?: ReactNode;
 }) {
   const { t } = useI18n();
   return (
@@ -170,14 +172,18 @@ export function PageTabs<T extends string>({
             key={tab.value}
             value={tab.value}
             data-testid={tab.testId}
-            // The page renders the panel itself, so there is no tab panel to point at.
-            aria-controls={undefined}
+            {...(panel === undefined ? { "aria-controls": undefined } : {})}
             className="min-h-9 pointer-coarse:min-h-11 shrink-0 rounded-none rounded-t-md border-b-2 border-transparent px-3 py-2 text-[13px] text-muted-foreground ring-offset-0 transition-[color,background-color,border-color] duration-150 hover:bg-muted/45 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
           >
             {tab.label}
           </TabsTrigger>
         ))}
       </ScrollableTabsList>
+      {panel !== undefined && (
+        <TabsContent value={value} className="mt-4">
+          {panel}
+        </TabsContent>
+      )}
     </Tabs>
   );
 }

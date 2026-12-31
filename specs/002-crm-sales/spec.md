@@ -38,7 +38,8 @@
 | Gợi ý mẫu checklist theo loại và quy mô công trình | Implemented | Xem `004-permits` FR-012, FR-016 và FR-017 (#746). Pháp lý quyết định nội dung theo FR-013. |
 | Lưu trữ, khôi phục, xóa vĩnh viễn Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu, Hồ sơ năng lực (#739 đợt 5) | Implemented | User Story 8, FR-046 đến FR-052; `010-platform` FR-022 |
 | Lưu trữ, khôi phục và xóa vĩnh viễn Khách hàng ([#739](https://github.com/daonguyen1610/Nihome31042025/issues/739), PR đầu của đợt 6) | Partial | User Story 9, FR-053 đến FR-057. Còn kiểm tra trên hệ thống chạy. |
-| Thứ tự Dự án và nhãn Hợp đồng trong menu CRM (#954) | Implemented | Phần menu độc lập của FR-060. Các tab Khách hàng và Báo giá thuộc các đợt sau. |
+| Thứ tự Dự án và nhãn Hợp đồng trong menu CRM (#954) | Implemented | Phần menu độc lập của FR-060. |
+| Tab Đơn giá và mẫu BOQ trong Báo giá (#954) | Implemented | FR-065 và phần Báo giá của FR-060. |
 | Menu CRM, lập Báo giá từ Khách hàng, nhóm khách hàng, Khảo sát, Hợp đồng và hồ sơ năng lực (#954) | Target | FR-058 đến FR-066, User Story 10. |
 | Giai đoạn, bộ lọc và tài liệu hợp đồng (#954) | Implemented | FR-063 và FR-064, User Story 10. |
 
@@ -294,15 +295,29 @@ flowchart TD
   P -->|Không, nhập mã xác nhận| D[Xóa vĩnh viễn]
 ```
 
-### Mở tab CRM theo quyền (Target, #954, FR-058, FR-060, FR-065)
+### Mở tab Báo giá theo quyền (Implemented, #954, phần Báo giá của FR-060 và FR-065)
 
 ```mermaid
 flowchart TD
-  Menu["Mở menu CRM"] --> Page{"Chọn trang"}
-  Page --> Customers["Khách hàng: xét quyền Khách hàng, Lead, Cơ hội"]
-  Page --> Quotes["Báo giá: xét quyền Báo giá, Đơn giá"]
+  Menu["Mở menu CRM"] --> Quotes{"Có quyền xem Báo giá?"}
+  Quotes -->|Có| QuoteTab["Hiện mục Báo giá và mở tab Báo giá"]
+  Quotes -->|Không| Rates{"Có quyền xem Đơn giá?"}
+  Rates -->|Có| RateTab["Hiện mục Báo giá và mở tab Đơn giá"]
+  Rates -->|Không| Hide["Ẩn mục Báo giá"]
+  QuoteTab --> Both{"Có quyền xem Đơn giá?"}
+  Both -->|Có, chọn tab Đơn giá| RateTab
+  Link["Mở URL Đơn giá cũ"] --> Legacy{"Có quyền xem Đơn giá?"}
+  Legacy -->|Có| RateTab
+  Legacy -->|Không| Deny["Từ chối truy cập"]
+  RateTab --> Sections["Mở Suất đầu tư hoặc thư viện mẫu BOQ"]
+```
+
+### Mở tab Khách hàng theo quyền (Target, #954, FR-058, FR-060)
+
+```mermaid
+flowchart TD
+  Menu["Mở menu CRM"] --> Customers["Khách hàng: xét quyền Khách hàng, Lead, Cơ hội"]
   Customers --> Perm{"Có quyền xem ít nhất một tab?"}
-  Quotes --> Perm
   Perm -->|Có| Tab["Hiện mục menu và mở tab đầu tiên được xem"]
   Perm -->|Không| Hide["Ẩn mục menu"]
   Link["Mở đường dẫn cũ hoặc đường dẫn duyệt"] --> Scope["Kiểm tra quyền và phạm vi của hồ sơ đích"]
@@ -379,13 +394,20 @@ flowchart TD
   Store --> Evidence["Bước ký, quyết toán và thanh lý kiểm đúng loại bằng chứng"]
 ```
 
-### Tải mẫu BOQ và hồ sơ năng lực (Target, #954, FR-065, FR-066)
+### Tải mẫu BOQ (Implemented, #954, FR-065)
 
 ```mermaid
 flowchart TD
   Boq["Chọn mẫu trong hộp tải BOQ"] --> Other{"Mẫu BOQ khác?"}
-  Other -->|Có| Disable["Tắt nút tải mẫu và hiện lý do"]
-  Other -->|Không| Download["Tải mẫu đang chọn"]
+  Other -->|Có| Disable["Tắt nút tải mẫu và hiện lý do dưới ô chọn"]
+  Other -->|Không, trong Dự án| Project["Tải mẫu đang chọn từ API Dự án"]
+  Other -->|Không, trong gói giá đầu vào| Library["Tải mẫu đang chọn từ API thư viện"]
+```
+
+### Tải hồ sơ năng lực (Target, #954, FR-066)
+
+```mermaid
+flowchart TD
   Limit["ADMIN lưu giới hạn mỗi tệp từ 1 đến 100 MB"] --> Check{"Tệp hồ sơ năng lực vượt giới hạn hiện hành?"}
   Check -->|Có| Reject["Nêu giới hạn và cách xử lý"]
   Check -->|Không| Upload["Tải lên hoặc thay tệp theo quyền"]
@@ -446,7 +468,7 @@ Kinh doanh lập báo giá từ giá đầu vào đã duyệt, duyệt nội b�
 
 1. **Given** Cơ hội thuộc Dự án, **When** tạo báo giá, **Then** có bản nháp chưa có giá.
 2. **Given** giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án và cùng nhóm công việc Cung ứng, **When** chọn làm nguồn, **Then** tổng tiền được chụp lại. Sửa giá đầu vào sau đó không đổi giá đã báo.
-3. **Given** phương thức Suất đầu tư, **When** chưa có bảng đơn giá áp dụng, **Then** form hiện ba bước thiết lập và liên kết tới Mẫu báo giá, Suất đầu tư. Target #954, liên kết mở phần Suất đầu tư trong tab Đơn giá theo FR-065.
+3. **Given** phương thức Suất đầu tư, **When** chưa có bảng đơn giá áp dụng, **Then** form hiện ba bước thiết lập và liên kết tới Suất đầu tư trong tab Đơn giá theo FR-065.
 4. **Given** phương thức BOQ và dự án có BOQ đã duyệt mới hơn bản đang dùng, **When** Gửi duyệt, **Then** server chặn.
 5. **Given** chưa có rà soát thương mại Đã duyệt đúng phiên bản, **When** Gửi khách, **Then** server từ chối.
 6. **Given** báo giá chưa gắn Dự án, **Then** hệ thống yêu cầu gắn Dự án trước.
@@ -785,7 +807,7 @@ Các quyết định chốt ngày 31/12/2026. Số ô và số dòng dưới đ�
 - **FR-064** (Implemented, #954): Tab Tài liệu MUST cho người có `crm.contracts.manage` trong phạm vi hiện hành tải nhiều tệp một lần ở mọi trạng thái. Loại mặc định là tài liệu hỗ trợ. Người dùng MUST chọn đúng loại khi tải bản scan đã ký, HD-04 hoặc HD-05. Máy chủ MUST kiểm định dạng PDF, DOC, DOCX, XLS, XLSX, PNG, JPG (gồm `.jpg` và `.jpeg`) và giới hạn dung lượng do ADMIN cấu hình. Tệp được nhận theo định dạng và dung lượng, nội dung không cần theo mẫu chung.
   - Tab MUST liệt kê phụ lục đã lập kèm trạng thái và đường dẫn tới bản gốc theo quyền hiện hành. Phụ lục giữ vòng đời riêng và không sinh bản sao dưới dạng tệp đính kèm. Khi chuyển sang Đã ký, Đã quyết toán hoặc Đã thanh lý, máy chủ MUST kiểm đúng loại bằng chứng theo FR-017 và FR-018. Tài liệu hỗ trợ không đáp ứng điều kiện đó. Máy chủ MUST chặn xóa biên bản cuối cùng đang bắt buộc của hợp đồng đã đóng.
   - Góp ý B11 dòng 34, tải mọi hồ sơ hợp đồng tại đây, không theo mẫu chung. Kết luận **giữ**. Phân loại giúp máy chủ nhận đúng bằng chứng và đường dẫn giữ một bản phụ lục theo `007-finance` FR-040. [Procore, Edit Prime Contracts](https://v2.support.procore.com/product-manuals/prime-contracts-project/tutorials/edit-prime-contracts).
-- **FR-065** (Target, #954): Mục Mẫu báo giá MUST rời menu. Tab Đơn giá trong trang Báo giá MUST mở danh mục đơn giá và thư viện mẫu BOQ theo quyền `crm.material-rates.*` hiện hành. Các đường dẫn `/admin/material-rates/*` MUST vẫn dùng được. Hộp tải BOQ của Dự án và gói giá đầu vào MUST giữ nút tải mẫu đang chọn. Khi chọn Mẫu BOQ khác, nút MUST tắt và lời giải thích MUST hiện ngay dưới ô chọn.
+- **FR-065** (Implemented, #954): Mục Mẫu báo giá MUST rời menu. Tab Đơn giá trong trang Báo giá MUST mở danh mục đơn giá và thư viện mẫu BOQ theo quyền `crm.material-rates.*` hiện hành. Các đường dẫn `/admin/material-rates/*` MUST vẫn dùng được. Hộp tải BOQ của Dự án và gói giá đầu vào MUST giữ nút tải mẫu đang chọn. Khi chọn Mẫu BOQ khác, nút MUST tắt và lời giải thích MUST hiện ngay dưới ô chọn.
   - Góp ý B5 dòng 31, bỏ Mẫu báo giá khỏi menu. Kết luận **giữ**. Tải mẫu tại bước nhập giúp dùng đúng mẫu đã chọn. [Procore, Import a Budget](https://support.procore.com/products/online/user-guide/project-level/budget/tutorials/import-a-budget).
 - **FR-066** (Target, #954): Giới hạn mỗi tệp hồ sơ năng lực MUST lấy từ cài đặt ADMIN, từ 1 đến 100 MB, có hiệu lực ngay sau khi lưu. Màn hình cài đặt MUST hiện trần 100 MB và từ chối giá trị ngoài khoảng kèm khoảng hợp lệ. Khi tệp vượt giới hạn đang áp dụng, thông báo MUST nêu giới hạn và cách xử lý, giảm dung lượng hoặc nhờ ADMIN tăng giới hạn. Khi ADMIN đặt từ 31 MB, tệp 30,3 MB MUST tải lên, thay và tải về được trên môi trường triển khai.
   - Góp ý B12 dòng 35, bỏ giới hạn vì tệp 30,3 MB bị chặn ở 20 MB. Kết luận **điều chỉnh**. Giữ trần kỹ thuật 100 MB và để ADMIN đặt giới hạn trong khoảng đó, đủ cho tệp NICON đã báo. [Procore, How can I upload large files](https://v2.support.procore.com/faq-how-can-i-upload-large-files-to-the-procore-web-app).

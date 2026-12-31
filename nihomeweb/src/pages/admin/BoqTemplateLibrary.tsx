@@ -8,7 +8,6 @@ import {
   FolderOpen,
   Loader2,
 } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
 import { MaterialRatesNav } from "@/components/admin/MaterialRatesNav";
 import { PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
@@ -96,7 +95,7 @@ const BoqTemplateLibrary = () => {
   const selected = templates?.find((template) => template.code === selection?.code);
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-4" data-testid="boq-library">
         <PageHeader title={t("boqLibrary.title")} description={t("boqLibrary.subtitle")} />
         <MaterialRatesNav active="boq" />
@@ -306,7 +305,7 @@ const BoqTemplateLibrary = () => {
           </div>
         )}
       </div>
-    </AdminLayout>
+    </>
   );
 };
 

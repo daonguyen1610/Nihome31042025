@@ -28,10 +28,16 @@ export const quoteReturnTarget = (pathname: string, search: string): string => {
   return `${pathname}?${params.toString()}`;
 };
 
-/** Link from a quote form to the catalog screen, opening the create dialog. */
-export const buildCatalogSetupLink = (catalogType: QuoteCatalogType, returnTo: string): string => {
-  const params = new URLSearchParams({ create: "1" });
+/** Link from a quote form to the catalog screen, optionally opening the create dialog. */
+export const buildCatalogSetupLink = (
+  catalogType: QuoteCatalogType,
+  returnTo: string,
+  { create = true }: { create?: boolean } = {},
+): string => {
+  const params = new URLSearchParams();
+  if (create) params.set("create", "1");
   const safeReturnTo = readQuoteReturnTo(returnTo);
   if (safeReturnTo) params.set("returnTo", safeReturnTo);
-  return `${CATALOG_PATHS[catalogType]}?${params.toString()}`;
+  const search = params.toString();
+  return search ? `${CATALOG_PATHS[catalogType]}?${search}` : CATALOG_PATHS[catalogType];
 };

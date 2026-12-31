@@ -1,12 +1,15 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
-import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { Suspense, type ReactNode } from "react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import QuoteRateFields from "@/components/admin/QuoteRateFields";
+import { ConfirmationProvider } from "@/components/ui/confirmation";
 import api from "@/lib/api";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { adminApi, type QuoteListItemResponse } from "@/services/adminApi";
 import AdminQuotes from "./Quotes";
+import QuotesWorkspace from "./QuotesWorkspace";
 
 vi.mock("@/components/layout/AdminLayout", () => ({
   default: ({ children }: { children: ReactNode }) => children,
@@ -29,10 +32,89 @@ vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ has: (code: string) => permissions.has(code) }),
 }));
 
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+
 afterEach(() => {
   cleanup();
   permissions.clear();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it.each([
+  { quoteAccess: false, active: "materialRates.tabs.rates", tabs: ["materialRates.tabs.rates"] },
+  { quoteAccess: true, active: "nav.quotes", tabs: ["nav.quotes", "materialRates.tabs.rates"] },
+])(
+  "opens the first permitted tab with quote access set to $quoteAccess",
+  async ({ quoteAccess, active, tabs }) => {
+    if (quoteAccess) permissions.add(ADMIN_PERMS.quotes);
+    permissions.add(ADMIN_PERMS.materialRates);
+    const listQuotes = vi.spyOn(adminApi, "listQuotes").mockRejectedValue(new Error("Offline"));
+    const listRates = vi
+      .spyOn(adminApi, "listMaterialRateCatalogs")
+      .mockRejectedValue(new Error("Offline"));
+
+    render(
+      <MemoryRouter initialEntries={["/admin/quotes"]}>
+        <ConfirmationProvider>
+          <Suspense>
+            <Routes>
+              <Route path="/admin/quotes" element={<QuotesWorkspace />} />
+              <Route
+                path="/admin/material-rates/investment"
+                element={<QuotesWorkspace section="investment" />}
+              />
+            </Routes>
+          </Suspense>
+        </ConfirmationProvider>
+      </MemoryRouter>,
+    );
+
+    const tabList = await screen.findByRole("tablist", { name: "nav.quotes" });
+    expect(
+      within(tabList)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(tabs);
+    expect(within(tabList).getByRole("tab", { selected: true, name: active })).toBeTruthy();
+    if (quoteAccess) {
+      await waitFor(() => expect(listQuotes).toHaveBeenCalled());
+      expect(listRates).not.toHaveBeenCalled();
+      const quoteTab = within(tabList).getByRole("tab", { name: "nav.quotes" });
+      const ratesTab = within(tabList).getByRole("tab", { name: "materialRates.tabs.rates" });
+      quoteTab.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      await screen.findByTestId("material-rates-page");
+      expect(ratesTab.getAttribute("aria-selected")).toBe("true");
+      expect(document.activeElement).toBe(ratesTab);
+    } else {
+      await screen.findByText("Request failed");
+      expect(listRates).toHaveBeenCalled();
+      expect(listQuotes).not.toHaveBeenCalled();
+    }
+  },
+);
+
+it("opens the investment catalog with a link back to the quote being edited", () => {
+  permissions.add(ADMIN_PERMS.materialRates);
+  vi.spyOn(adminApi, "listMaterialRateCatalogs").mockImplementation(() => new Promise(() => {}));
+  render(
+    <MemoryRouter initialEntries={["/admin/quotes/7?source=pricing"]}>
+      <QuoteRateFields canOverride={false} onChange={vi.fn()} />
+    </MemoryRouter>,
+  );
+  const link = screen.getByRole("link", { name: "quotes.rate.manageCatalogs" });
+  expect(link.getAttribute("href")).toBe(
+    "/admin/material-rates/investment?returnTo=%2Fadmin%2Fquotes%2F7%3Fsource%3Dpricing",
+  );
 });
 
 it("hides quote writes in the archive and gates restore and purge separately", async () => {

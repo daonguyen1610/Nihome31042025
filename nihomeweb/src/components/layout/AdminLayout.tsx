@@ -300,9 +300,10 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           },
           {
             to: "/admin/quotes",
+            also: ["/admin/material-rates"],
             label: t("nav.quotes"),
             icon: FileSpreadsheet,
-            permission: ADMIN_PERMS.quotes,
+            permission: [ADMIN_PERMS.quotes, ADMIN_PERMS.materialRates],
           },
           {
             to: "/admin/tenders",
@@ -333,12 +334,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("nav.projectReports"),
             icon: ChartNoAxesCombined,
             permission: ADMIN_PERMS.projectReports,
-          },
-          {
-            to: "/admin/material-rates",
-            label: t("nav.materialRates"),
-            icon: Database,
-            permission: ADMIN_PERMS.materialRates,
           },
           {
             to: "/admin/capability-documents",

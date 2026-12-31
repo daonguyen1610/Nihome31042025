@@ -637,6 +637,37 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
   }
 });
 
+test("the Quotes menu opens Rates for an account with only the rates permission", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.route(/\/api\/(?:v1\/)?users\/me\/permissions$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        permissions: ["dashboard.view", "crm.material-rates.view"],
+      },
+    });
+  });
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await loginInBrowserAs(page, TEST_USERS.procurement);
+  await page.goto("/admin/material-rates/boq");
+  const quotes = page
+    .locator("#admin-nav-group-crm")
+    .getByRole("link", { name: "Quotes", exact: true });
+  await expect(quotes).toHaveAttribute("aria-current", "page");
+  await quotes.click();
+  await expect(page).toHaveURL(/\/admin\/quotes$/);
+  await expect(page.getByTestId("material-rates-page")).toBeVisible();
+  const tabs = page.getByRole("tablist", { name: "Quotes", exact: true });
+  await expect(tabs.getByRole("tab")).toHaveText(["Rates"]);
+
+  await page.goto("/admin/quotes/1");
+  await expect(page.getByText(FORBIDDEN_BADGE)).toBeVisible();
+});
+
 test.describe("Finance menu permissions", () => {
   for (const { user, companyFinance } of [
     { user: TEST_USERS.accountant, companyFinance: true },

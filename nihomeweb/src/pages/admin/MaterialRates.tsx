@@ -22,7 +22,6 @@ import {
   UploadCloud,
   XCircle,
 } from "lucide-react";
-import AdminLayout from "@/components/layout/AdminLayout";
 import { PageHeader } from "@/components/admin/ListLayout";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
@@ -751,7 +750,7 @@ const AdminMaterialRates = () => {
   };
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-4" data-testid="material-rates-page">
         <PageHeader
           title={t("materialRates.title")}
@@ -775,6 +774,8 @@ const AdminMaterialRates = () => {
             </>
           }
         />
+
+        <MaterialRatesNav active="investment" />
 
         {quoteReturnTo && (
           <div
@@ -800,8 +801,6 @@ const AdminMaterialRates = () => {
             </Button>
           </div>
         )}
-
-        <MaterialRatesNav active={"investment"} />
 
         <section
           className="erp-surface rounded-xl border border-t-[3px] border-t-warning/50 bg-card px-4 py-3.5"
@@ -1954,7 +1953,7 @@ const AdminMaterialRates = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminLayout>
+    </>
   );
 };
 

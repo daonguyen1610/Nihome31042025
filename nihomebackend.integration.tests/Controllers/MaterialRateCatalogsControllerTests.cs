@@ -709,6 +709,18 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    [Theory]
+    [InlineData("csv-template?catalogType=InvestmentRate")]
+    [InlineData("excel-template?language=en")]
+    [InlineData("template-package?language=en")]
+    public async Task TemplateDownloads_WithoutViewPermission_ReturnForbidden(string template)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
+
+        (await Client.GetAsync($"/api/material-rate-catalogs/{template}"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     [Fact]
     public async Task ExcelTemplate_WithUnsupportedLanguage_ReturnsBadRequest()
     {

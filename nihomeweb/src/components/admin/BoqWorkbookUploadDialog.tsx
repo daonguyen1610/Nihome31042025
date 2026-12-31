@@ -232,6 +232,7 @@ export function BoqWorkbookUploadDialog({
             <div className="flex flex-col gap-2 sm:flex-row">
               <select
                 id="boq-workbook-template"
+                aria-describedby={other ? "boq-workbook-other-hint" : undefined}
                 className={selectClass}
                 value={templateCode}
                 disabled={busy}
@@ -266,8 +267,12 @@ export function BoqWorkbookUploadDialog({
                 {t("boqWorkbook.download")}
               </Button>
             </div>
+            {other && (
+              <p id="boq-workbook-other-hint" className="text-xs text-muted-foreground">
+                {t("boqWorkbook.otherHint")}
+              </p>
+            )}
           </div>
-          {other && <p className="text-xs text-muted-foreground">{t("boqWorkbook.otherHint")}</p>}
           {template?.descriptionKey && (
             <p className="text-xs text-muted-foreground">{t(template.descriptionKey)}</p>
           )}

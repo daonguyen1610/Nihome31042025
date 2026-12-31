@@ -82,7 +82,7 @@ Mọi phân hệ dùng chung một cấu trúc: **một Khách hàng (công ty h
 
 Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu. Hệ thống không ép mã gõ tay theo dạng `PJ-yyyy-nnnn`, vì quy ước mã có thể đổi: mã chỉ cần dài 2 đến 40 ký tự gồm chữ A-Z không dấu, số, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
 
-Menu CRM có Quản lý Khách hàng, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Dự án, Hợp đồng, Phiếu khiếu nại, Báo cáo dự án, Mẫu báo giá và Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền.
+Menu CRM có Quản lý Khách hàng, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Dự án, Hợp đồng, Phiếu khiếu nại, Báo cáo dự án và Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền. Mục Báo giá mở tab Báo giá nếu có quyền xem báo giá. Người chỉ có quyền xem đơn giá vào thẳng tab Đơn giá.
 
 | Phân hệ | Phạm vi |
 |---|---|
@@ -219,7 +219,7 @@ Theo quyết định họp 31/10/2026, mỗi Dự án có một BOQ gốc; khi h
 | 31/10/2026 | Nhóm công việc xếp tab theo việc đã gắn hợp đồng hay chưa. Công việc cha tự tổng hợp từ công việc con, nhiều cấp. Một BOQ gốc mỗi dự án. Menu Thiết kế gọi là **Hồ Sơ Thiết Kế** | Người dùng; biên bản họp |
 | 08/11/2026 | Gửi IFC cho Cung ứng chỉ gồm nhận, xem, xác nhận; không phải duyệt thiết kế, không tự tạo mua sắm. Báo giá BOQ lấy dòng từ BOQ dự án đã duyệt | Chủ sản phẩm |
 | 09/11/2026 | NICON ủy quyền người đại diện chủ sản phẩm chốt quy tắc S-Curve (2.5.4) | NICON ủy quyền |
-| 13/11/2026 | Cung ứng upload BOQ trong nhóm công việc yêu cầu giá đầu vào; trang Mẫu báo giá → BOQ thành thư viện mẫu chỉ đọc | Triển khai |
+| 13/11/2026 | Cung ứng tải BOQ trong gói giá đầu vào. Thư viện BOQ chuyển sang chế độ chỉ đọc. | Triển khai |
 | 14/11/2026 | Chuyển BOQ dự thầu thành BOQ hợp đồng; hai nguồn giá đầu vào chung khung **Báo giá đầu vào**; thêm 4 mẫu BOQ | Triển khai |
 | 19/11/2026 | Cả phòng Cung ứng (trưởng phòng và nhân viên) xem được mọi báo giá của NICON; chỉ người được chọn duyệt mới duyệt được và nhận thông báo kèm link tới báo giá | Người dùng |
 | 05/12/2026 | Báo giá đầu ra đi qua hai bước: một thành viên phòng Kinh doanh kiểm tra (24 giờ), rồi một thành viên Ban Giám đốc phê duyệt (48 giờ); người gửi chọn từng người. Người lập, người gửi và người phụ trách báo giá không tự duyệt. Trả lại báo giá phải có lý do và người gửi nhận thông báo. Quyền Duyệt báo giá cũng cho gia hạn hiệu lực mọi báo giá. Báo giá đang chờ giữ chuỗi cũ. Thay quyết định 29–31/10/2026 về Trưởng phòng Cung ứng | Chủ sản phẩm |
@@ -558,7 +558,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 
 *Phần trên: BOQ dự án (file Excel)* cho cả công trình.
 
-1. Tải mẫu từ **Thư viện mẫu BOQ** (**Mẫu báo giá → BOQ**), điền khối lượng và đơn giá trong Excel. Giữ tên sheet và tiêu đề cột. Dòng không có khối lượng sẽ không thành dòng BOQ.
+1. Chọn và tải mẫu ngay trong hộp tải BOQ của Dự án hoặc gói giá đầu vào. Người có quyền xem đơn giá cũng có thể tải từ **CRM → Báo giá → Đơn giá → BOQ**. Điền khối lượng và đơn giá trong Excel, giữ tên sheet và tiêu đề cột. Dòng thiếu khối lượng không thành dòng BOQ. Khi chọn **Mẫu BOQ khác**, đọc hướng dẫn dưới ô chọn và dùng tệp của bạn. Lựa chọn này không có mẫu để tải.
    - Được xoá sheet, dòng tổng, các dòng phía trên tiêu đề, và cột không bắt buộc: đơn vị, quy cách, xuất xứ, kích thước, đo bóc, STT ở mẫu không đánh số hạng mục.
    - Không được xoá hay đổi tên cột tên hạng mục, khối lượng, đơn giá, thành tiền, và STT ở mẫu đánh số hạng mục. Sheet thiếu một trong các cột này không được đọc.
    - Được thêm dòng hạng mục vào giữa các dòng của mẫu (họp 12/12/2026). Dòng thêm cần STT là số nguyên như các dòng khác, hoặc dạng 1.1 kèm đơn vị tính, và công thức tổng của sheet phải cộng cả dòng đó; nếu tổng lệch với các dòng, file bị chặn như thường.
@@ -944,9 +944,9 @@ Admin đặt biên tối thiểu ở **Cài đặt → Ngưỡng biên lợi nhu
 2. Hệ thống tự tính tổng đơn giá trên m². Chỉ bảng loại Suất đầu tư dùng được cho phương thức này.
 3. Muốn ghi đè giá phải có quyền và nhập lý do bằng tiếng Việt; lý do hiện trong các phiên bản và file Excel.
 
-Nếu chưa có bảng đơn giá nào đang áp dụng, form hiển thị ba bước thiết lập và liên kết tới trang **Mẫu báo giá → Suất đầu tư**; trang đó có nút quay lại đúng báo giá cho đến khi phiên bản được duyệt. Người không có quyền sẽ được hướng dẫn liên hệ QS hoặc trưởng phòng kinh doanh.
+Nếu chưa có bảng đơn giá nào đang áp dụng, form hiển thị ba bước thiết lập và liên kết tới **Báo giá → Đơn giá → Suất đầu tư**. Nút quay lại mở đúng báo giá đang làm. Người thiếu quyền được hướng dẫn liên hệ QS hoặc trưởng phòng kinh doanh.
 
-**Lập bảng Suất đầu tư** (**Mẫu báo giá → Suất đầu tư**):
+**Lập bảng Suất đầu tư** từ **Báo giá → Đơn giá → Suất đầu tư**.
 
 1. Tạo phiên bản Nháp.
 2. **Tải biểu mẫu Excel**, điền sheet **Entry**, giữ tên và thứ tự cột: mã/tên vật tư, đơn vị, định mức/m², đơn giá, % hao hụt. File có sẵn định dạng số, công thức thành tiền và sheet hướng dẫn; không cần xóa ví dụ hay đổi sang CSV.
@@ -969,7 +969,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 - Dự án chưa có BOQ đã duyệt: khung hiện liên kết tới trang dự án.
 - Báo giá cũ lập từ bảng đơn giá hoặc dòng gõ tay vẫn xem được, nhưng phải áp dụng BOQ dự án trước khi lưu hoặc gửi duyệt lại.
 
-**Mẫu báo giá → BOQ** là thư viện chỉ đọc các mẫu BOQ theo định dạng của khách. Mỗi mẫu là một thư mục, mỗi sheet là một mục con; chọn sheet để xem nhóm, hạng mục, dòng tổng. **Tải mẫu Excel** trả về đúng file mẫu. Trang không có phiên bản hay nhập liệu. Cung ứng và Trưởng phòng Cung ứng mở được trang này. Các màn hình bảng đơn giá BOQ cũ không còn trên menu; dữ liệu cũ vẫn giữ.
+**Báo giá → Đơn giá → BOQ** là thư viện chỉ đọc các mẫu BOQ theo định dạng của khách. Người có quyền xem đơn giá có thể mở từng mẫu và chọn sheet để xem nhóm, hạng mục và dòng tổng. **Tải mẫu Excel** tải tệp của mẫu đang chọn.
 
 **Gửi khách.** Chọn **Gửi khách**, kiểm tra hoặc nhập email khách, xem tiêu đề và nội dung, rồi gửi. Email có dòng giá, tổng tiền và đính kèm file Excel báo giá. Sửa tiêu đề/nội dung cần quyền quản lý báo giá; gửi cần quyền gửi báo giá. Báo giá còn hiệu lực đến hết ngày ghi ở **Hạn hiệu lực** (24:00 theo múi giờ cài đặt); từ ngày hôm sau, báo giá chưa được khách duyệt không gửi khách và không gắn vào hợp đồng được.
 

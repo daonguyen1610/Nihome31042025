@@ -2880,13 +2880,27 @@ Mẫu 18 cột (`BMA-18-COT`, #643 giai đoạn B, FR-039 đến FR-046): mẫu 
 
 ### 10.3 Thư viện mẫu
 
-`/admin/material-rates/boq` hiển thị `BoqTemplateLibrary`, cây chỉ đọc mẫu → sheet.
+`/admin/quotes` mở tab Báo giá với `crm.quotes.view` hoặc tab Đơn giá khi chỉ có
+`crm.material-rates.view`. Trang chỉ gắn nội dung của tab đang mở. Chi tiết
+`/admin/quotes/:id` vẫn cần `crm.quotes.view`. Các URL `/admin/material-rates` và
+`/admin/material-rates/investment` mở Suất đầu tư trong tab Đơn giá và giữ tham số
+`returnTo` cho đường quay lại báo giá. `/admin/material-rates/boq` mở thư viện mẫu
+chỉ đọc trong cùng tab. Cả ba URL Đơn giá cần `crm.material-rates.view`.
+
+`GET /api/material-rate-catalogs` và các lối tải `csv-template`, `excel-template`
+và `template-package` giữ tham số hiện có và quyền `crm.material-rates.view`.
 `BoqTemplatesController` (`/api/boq-templates`, `crm.material-rates.view`, không theo
 dự án) trả danh sách mẫu kèm sheet và số hạng mục, file, và outline một sheet
 (`ProjectBoqWorkbookParser.Outline`, cùng quy tắc với `Parse`, bỏ header lặp; cache
 trong `ProjectBoqTemplateCatalog.Outline`). Migration
 `20261113100000_GrantProcurementBoqTemplateLibrary` cấp `crm.material-rates.view` cho
 role Cung ứng và Trưởng phòng Cung ứng còn thiếu.
+
+Hộp tải BOQ của Dự án tải mẫu từ
+`GET /api/operational-projects/{projectId}/procurement/boq-templates/{code}/file`
+với `proc.boq.view` và quyền xem dự án. Hộp tải trong gói giá đầu vào tải mẫu từ
+`GET /api/boq-templates/{code}/file` với `crm.material-rates.view`. Lựa chọn
+`KHAC` tắt nút tải mẫu trong cả hai hộp.
 
 ### 10.4 BOQ trong gói giá đầu vào
 
