@@ -18,7 +18,8 @@ namespace NihomeBackend.Infrastructure;
 /// module validates and stores it exactly like a direct upload. A failure worth retrying
 /// (see <see cref="KeepsSessions"/>) keeps the sessions, so it can be sent again without
 /// re-uploading; a final refusal drops them; a success drops the bytes but keeps the
-/// response, so a resend after a lost reply gets it again instead of a second copy.
+/// response for <see cref="UploadSessionService.ReplayWindow"/>, so a resend after a lost
+/// reply gets it again instead of a second copy.
 /// </summary>
 public sealed class UploadSessionFormFilter(UploadSessionService sessions) : IAsyncResourceFilter
 {
@@ -69,6 +70,15 @@ public sealed class UploadSessionFormFilter(UploadSessionService sessions) : IAs
         if (held.Replay is { } replay)
         {
             // Already stored by this same request; its reply was lost on the way back.
+            var guardType = context.Filters.OfType<IdempotencyAttribute>().FirstOrDefault()?.RequestGuardType;
+            var outOfScope = guardType is null
+                ? await ReplayScope.ProjectAsync(context, ct)
+                : await ReplayScope.GuardAsync(guardType, http, ct);
+            if (outOfScope is not null)
+            {
+                context.Result = outOfScope;
+                return;
+            }
             context.Result = new ContentResult
             {
                 StatusCode = replay.Status,
@@ -79,6 +89,9 @@ public sealed class UploadSessionFormFilter(UploadSessionService sessions) : IAs
         }
 
         var form = await http.Request.ReadFormAsync(ct);
+        // Every byte is here: finish the write even if the client hangs up, so the session is
+        // marked used and a resend cannot store the file twice.
+        http.RequestAborted = CancellationToken.None;
         var files = new FormFileCollection();
         files.AddRange(form.Files);
         var streams = new List<FileStream>();
@@ -113,29 +126,36 @@ public sealed class UploadSessionFormFilter(UploadSessionService sessions) : IAs
             var responseBody = http.Response.Body;
             using var captured = new MemoryStream();
             http.Response.Body = captured;
-            ResourceExecutedContext executed;
             try
             {
-                executed = await next();
+                ResourceExecutedContext executed;
+                try
+                {
+                    executed = await next();
+                }
+                finally
+                {
+                    http.Response.Body = responseBody;
+                }
+                var status = http.Response.StatusCode;
+                var completed = executed.Exception is null || executed.ExceptionHandled;
+                foreach (var stream in streams) await stream.DisposeAsync();
+                streams.Clear();
+                if (!completed || KeepsSessions(status)) return;
+                if (status is >= 200 and < 300)
+                    await held.SucceededAsync(new UploadReplay(status, http.Response.ContentType,
+                        System.Text.Encoding.UTF8.GetString(captured.ToArray())));
+                else
+                    // Refused for good (wrong type, over the module's limit): the staged copy is
+                    // of no further use and should not hold disk space for a day.
+                    await held.RefusedAsync();
             }
             finally
             {
-                http.Response.Body = responseBody;
+                // Sent only after the session is marked: a failed write cannot undo the save.
                 captured.Position = 0;
                 await captured.CopyToAsync(responseBody, CancellationToken.None);
             }
-            var status = http.Response.StatusCode;
-            var completed = executed.Exception is null || executed.ExceptionHandled;
-            foreach (var stream in streams) await stream.DisposeAsync();
-            streams.Clear();
-            if (!completed || KeepsSessions(status)) return;
-            if (status is >= 200 and < 300)
-                await held.SucceededAsync(new UploadReplay(status, http.Response.ContentType,
-                    System.Text.Encoding.UTF8.GetString(captured.ToArray())));
-            else
-                // Refused for good (wrong type, over the module's limit): the staged copy is
-                // of no further use and should not hold disk space for a day.
-                await held.RefusedAsync();
         }
         finally
         {

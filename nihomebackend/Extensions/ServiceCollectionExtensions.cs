@@ -335,6 +335,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<RfqService>();
         services.AddScoped<RfqIdempotencyGuard>();
+        services.AddScoped<DesignReviewCommentIdempotencyGuard>();
         services.AddHostedService<RfqOverdueWorker>();
         services.AddScoped<IProjectMeetingService, ProjectMeetingService>();
         services.AddScoped<IWeeklySummaryService, WeeklySummaryService>();

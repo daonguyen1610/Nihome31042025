@@ -408,7 +408,7 @@ Ghi người chạy, thời điểm và lý do ngoài nhật ký hệ thống. S
   hạn ~28,6 MB mặc định của IIS), thử lại khi mất mạng và nhớ phiên trong
   `localStorage` để chọn lại đúng file sau khi tải lại trang thì gửi tiếp. Khoá nhớ phiên
   gồm đích, file, các field chữ và mọi file trong form (trừ `rowVersion`), nên form đã sửa
-  mở phiên mới và được ghi như một lần gửi mới; phiên cũ bị xoá sau 24 giờ. Màn hình và
+  mở phiên mới và được ghi như một lần gửi mới; phiên cũ chưa dùng bị xoá sau 24 giờ. Màn hình và
   endpoint của từng phân hệ không phải sửa gì:
   1. `POST /api/upload-sessions` `{targetPath, fileName, fileSize}`: `targetPath` là
      đường dẫn API của request upload (ví dụ `/api/quotes/5/documents`). Từ chối
@@ -424,8 +424,13 @@ Ghi người chạy, thời điểm và lý do ngoài nhật ký hệ thống. S
      model binding, nên controller kiểm tra quyền, loại file và giới hạn như upload
      thường. Phiên sai người, sai `targetPath` hoặc chưa đủ byte → `400 UPLOAD_NOT_READY`.
      Request thành công: xoá byte tạm nhưng giữ phản hồi (`UsedAt`, `ResultStatus`,
-     `ResultBody` ≤ 64 KB) tới khi phiên hết hạn. Gửi lại đúng request đó (mất phản hồi,
-     bấm hai lần) nhận lại phản hồi cũ thay vì lưu file lần hai hay tải lại file. Bị từ
+     `ResultBody` ≤ 64 KB) trong 10 phút (`UploadSessionService.ReplayWindow`). Gửi lại đúng
+     request đó trong khoảng này (mất phản hồi, bấm hai lần) nhận lại phản hồi cũ. Điều kiện trả
+     lại phản hồi, dùng cho cả khóa `Idempotency-Key`, nằm ở
+     `specs/010-platform/spec.md` FR-011a. Trình duyệt mở phiên mới khi tệp, các ô,
+     `rowVersion` hoặc đường dẫn đích đổi, khi đã nhận phản hồi thành công hoặc khi phiên hết
+     hạn. Khi đã nhận đủ yêu cầu có khóa chống trùng hoặc phiên tải tệp, máy chủ hoàn tất ghi
+     và đọc lại bản ghi dù trình duyệt ngắt kết nối (Implemented, #842). Bị từ
      chối hẳn (4xx như sai loại file, quá giới hạn) thì xoá phiên. Lỗi đáng thử lại (401,
      408, 409, 429, 5xx, mất mạng) giữ phiên để gửi lại mà không tải lại file. Phiên đã
      dùng không tính vào giới hạn 50 phiên mở.
@@ -723,8 +728,9 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
 - **Idempotency.** Thao tác tạo và chuyển trạng thái nhận header
   `Idempotency-Key` (1–120 ký tự; thiếu, rỗng hoặc dài hơn trả `400`). Gửi lại
   cùng key và cùng payload trả response đã lưu; cùng key khác payload trả `409`.
-  Khi replay, server kiểm lại scope hiện tại, nên người đã mất quyền không lấy
-  lại được response cũ. Client giữ key khi thử lại cùng payload sau lỗi không
+  Khi replay, server kiểm lại quyền khai báo trên thao tác và quyền xem dự án
+  nêu trong đường dẫn. Ngoại lệ và các thao tác có kiểm tra riêng:
+  `specs/010-platform/spec.md` FR-011a. Client giữ key khi thử lại cùng payload sau lỗi không
   chắc chắn, đổi key khi payload đổi.
 - **Concurrency.** Cập nhật và chuyển trạng thái gửi `rowVersion` trong body
   hoặc header `If-Match`; response chi tiết trả ETag. Thiếu hoặc sai định dạng
@@ -3994,7 +4000,8 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 
 | Method/path | Permission | Mục đích |
 |---|---|---|
-| `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`. `GET /` nhận `page`, `recordId`, `search` (số phiếu, mã hoặc tên vật tư) và `status` (một trạng thái, hoặc `Late`), xếp phiếu trễ, chờ trả lời, không đạt, nháp lên trước; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
+| `GET /` | `construction.material-samples.view` | Danh sách tóm tắt kèm `LateDays`, lấy hãng và xuất xứ của dòng có số thứ tự nhỏ nhất, nơi nhận và ngày có kết quả của lần trình có số lớn nhất. Nhận `page`, `search` (số phiếu, mã hoặc tên vật tư) và `status` (một trạng thái, hoặc `Late`), xếp phiếu trễ, chờ trả lời, không đạt, nháp lên trước |
+| `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Chi tiết phiếu kèm `LateDays`. `/boq-lines` trả các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
 | `GET /{id}/rounds/{roundId}/files/{fileId}`, `/confirmation` | `…view` | Tải tệp. Dòng phải thuộc dự án, lượt thuộc dòng và tệp thuộc lượt, không thì 404 |
 | `GET /export` | `…view` | `IMaterialSampleRegisterExportService` tải sổ TC-M05 (`?format=xlsx` mặc định hoặc `docx`, giá trị khác trả `400`; 8 cột biểu mẫu rồi lần trình và trạng thái). Mỗi lần trình dùng hai ngày đã chụp, phiếu `Draft` dùng ngày trên phiếu, phiếu `Cancelled` không vào sổ. Số/No là `{mã PJ}/TC-M05`. Bản in A4 ngang có hướng dẫn dưới bảng, tiêu đề bảng lặp lại, chân trang có mã PJ, số trang, mã và tên biểu mẫu. Dự án đã đóng vẫn xuất được. Hệ thống không lưu bản xuất vào tài liệu dự án |
 | `GET /{id}/slip` | `…view` | Phiếu TC-M06 bản Word. `?roundId=` in bản chụp của lượt đó; không có `roundId` in các dòng sẽ gửi (chỉ `Draft` hoặc `Failed`, không thì `STATUS_INVALID` hoặc `NOTHING_TO_SUBMIT`). Lượt hoặc phiếu không thuộc dự án trả `404`. Không lưu bản xuất |
@@ -4004,11 +4011,15 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 | `POST /{id}/result` (multipart) | `…manage` | `results[i].roundLineId`, `.result`, `.comment` cho đúng mọi dòng của lần trình đang chờ; `.materialCode` tùy chọn, chỉ cho dòng đạt chưa có mã. Kết quả lượt tính trên các dòng của lượt; trạng thái phiếu tính trên mọi dòng còn trên phiếu (`MaterialSampleApproval`): còn dòng chưa đạt thì `Failed`, rồi `PassedWithComments`, còn lại `Passed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và một tệp xác nhận; ý kiến bắt buộc trừ dòng `Passed` |
 | `POST /{id}/cancel` | `…manage` | Chỉ từ `Draft`, cần lý do |
 
-Danh sách theo dự án nhận `page`, `recordId`, `search` (số MV, mã hoặc tên vật tư) và `status` (tên trạng thái).
-Phản hồi giữ dạng mảng. `X-Total-Count` đếm sau khi lọc trạng thái. `X-Status-Counts` là đối tượng JSON đếm theo
-trạng thái sau khi tìm và trước khi lọc trạng thái hoặc chia trang. Lượt mở phiếu bằng `recordId` chỉ cần tổng.
+Danh sách theo dự án nhận `page`, `search` (số MV, mã hoặc tên vật tư) và `status` (tên trạng thái).
+Phản hồi là mảng `MaterialSampleSummaryResponse` (Implemented, #842). Máy chủ dùng
+`MaterialSampleApproval` để tính `passedCount` chỉ cho các phiếu Không đạt trong kết quả.
+Các trạng thái khác trả `passedCount: null`. Lấy dòng vật tư và lịch sử qua `GET /{id}`.
+`X-Total-Count` đếm sau khi lọc trạng thái. `X-Status-Counts` đếm theo trạng thái sau khi tìm
+và trước khi lọc trạng thái hoặc chia trang.
 Danh sách liên dự án dùng `GET /api/construction/registers/materialSamples` với phạm vi dự án của người xem.
 Phản hồi trả `statusCounts` và thông tin gọn về hãng, xuất xứ (của dòng đầu), số dòng, nơi nhận và hạn trả lời.
+Trường `materialSample.passedCount` là số dòng đạt của phiếu Không đạt. Các trạng thái khác trả `null`.
 `daysUntilReply` tính theo múi giờ hệ thống. Số âm là trễ, 0 là đến hạn hôm nay và `null` là không chờ trả lời.
 
 `POST /` và `PATCH /{id}` nhận `lines[]`: `id` (chỉ khi sửa), `materialCode`, `name`, `specification`, `brand`, `origin`,
@@ -5098,8 +5109,11 @@ Ranh giới import:
 |---|---|---|
 | Unit (`nihomebackend.tests`) | Logic, validate, công thức, ngưỡng, mapping | HTTP, quyền, persistence |
 | Integration (`nihomebackend.integration.tests/Controllers`) | Status code, model binding, phân quyền, middleware, persistence, trạng thái không đổi khi từ chối | Ràng buộc SQL, khoá, rollback (EF InMemory) |
-| SQL cô lập (`NICON_SQL_TEST_CONNECTION`) | Unique index, race, rollback thật; mỗi test tạo/xoá database riêng (`Nicon*Test_<GUID>`) | — |
+| SQL Server (`NICON_SQL_TEST_CONNECTION`) | Chỉ mục duy nhất, ghi đồng thời, rollback và chuyển dữ liệu. Mỗi bài chạy trên cơ sở dữ liệu riêng (`Nicon*Test_<GUID>`). | |
 | Browser E2E (`nihomeweb/e2e/smoke`) | Render, luồng người dùng, wiring trên stack Compose | Request API thuần trong Playwright không phải bằng chứng thao tác UI |
+
+Job integration của CI kiểm tra báo cáo TRX để xác nhận các bài `MaterialSampleLinesMigrationTests`
+đã chạy và đạt trên SQL Server (Implemented, #842).
 
 Drive, email và quyền sở hữu ngoài chỉ chứng minh được trên dịch vụ đã cấu hình; mock
 không chứng minh truyền tải. Ghi kết quả chạy và blocker ở task/PR hoặc artifact, không

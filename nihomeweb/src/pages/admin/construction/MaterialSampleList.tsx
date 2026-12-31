@@ -41,7 +41,7 @@ interface SampleRow {
   code: string;
   name: string;
   lineCount?: number;
-  passedCount?: number;
+  passedCount?: number | null;
   brand?: string;
   origin?: string;
   status: MaterialSampleStatus;
@@ -151,15 +151,15 @@ export function MaterialSampleList({
           code: item.code,
           name: item.summary,
           lineCount: item.lineCount,
-          passedCount: item.lines.filter((line) => line.passed).length,
-          brand: item.lines[0]?.brand,
-          origin: item.lines[0]?.origin,
+          passedCount: item.passedCount,
+          brand: item.brand,
+          origin: item.origin,
           status: item.status,
           needByDate: item.needByDate,
           daysUntilReply: item.daysUntilReply,
           lateDays: item.lateDays,
-          recipient: item.rounds.at(-1)?.recipient,
-          resultDate: item.rounds.at(-1)?.resultDate,
+          recipient: item.recipient,
+          resultDate: item.resultDate,
         })),
       };
     };

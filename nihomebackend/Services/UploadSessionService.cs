@@ -39,6 +39,13 @@ public sealed class UploadSessionService(AppDbContext db, IWebHostEnvironment en
     /// <summary>An idle session is removed after this; each stored chunk extends it.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
 
+    /// <summary>
+    /// How long a used session answers with its first response: long enough to send again after
+    /// a lost reply, short enough that a later resend of the same file is stored, not answered
+    /// with a result whose record may have changed since.
+    /// </summary>
+    public static readonly TimeSpan ReplayWindow = TimeSpan.FromMinutes(10);
+
     // One writer per session at a time, so concurrent retries cannot interleave bytes.
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> Locks = new();
 
@@ -202,8 +209,8 @@ public sealed class UploadSessionService(AppDbContext db, IWebHostEnvironment en
         public UploadReplay? Replay { get; internal set; }
 
         /// <summary>
-        /// The request succeeded: drop the staged bytes, and keep its response until the
-        /// sessions expire so a resend after a lost reply gets it again.
+        /// The request succeeded: drop the staged bytes, and keep its response for
+        /// <see cref="ReplayWindow"/> so a resend after a lost reply gets it again.
         /// </summary>
         public Task SucceededAsync(UploadReplay response) => owner.MarkUsedAsync(Files, response);
 
@@ -249,7 +256,7 @@ public sealed class UploadSessionService(AppDbContext db, IWebHostEnvironment en
             session.ResultStatus = response.Status;
             session.ResultContentType = response.ContentType;
             session.ResultBody = response.Body;
-            session.ExpiresAt = now + Lifetime;
+            session.ExpiresAt = now + ReplayWindow;
         }
         await db.SaveChangesAsync(CancellationToken.None);
         // The module has its own copy; the lock stays until the row expires.

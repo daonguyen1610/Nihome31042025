@@ -20,7 +20,7 @@ public sealed record ConstructionRegisterItem(int Id, int ProjectId, string Proj
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MaterialSampleRegisterDetails? MaterialSample = null);
 
 public sealed record MaterialSampleRegisterDetails(string Brand, string Origin, DateOnly? NeedByDate,
-    string? Recipient, int? DaysUntilReply, DateOnly? ResultDate, int LineCount);
+    string? Recipient, int? DaysUntilReply, DateOnly? ResultDate, int LineCount, int? PassedCount);
 
 public sealed record ConstructionContractTotal(ContractDirection Direction, string Currency, int Count, decimal Amount);
 
@@ -109,8 +109,9 @@ public sealed class ConstructionRegisterService(
         IQueryable<OperationalProject> projects, ConstructionRegisterQuery parameters, CancellationToken ct)
     {
         var visibleProjects = projects.AsNoTracking();
-        var samples = MaterialSampleService.Search(db.MaterialSamples.AsNoTracking()
-            .Where(sample => visibleProjects.Any(project => project.Id == sample.OperationalProjectId)), parameters.Search);
+        var scopedSamples = db.MaterialSamples.AsNoTracking()
+            .Where(sample => visibleProjects.Any(project => project.Id == sample.OperationalProjectId));
+        var samples = MaterialSampleService.Search(scopedSamples, parameters.Search);
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         var counts = await MaterialSampleService.ReadStatusCountsAsync(samples, today, ct);
         var total = MaterialSampleService.TotalForStatus(counts, parameters.Status);
@@ -138,13 +139,16 @@ public sealed class ConstructionRegisterService(
                 ResultDate = sample.Rounds.OrderByDescending(round => round.Round)
                     .Select(round => round.ResultDate).FirstOrDefault(),
             }).ToListAsync(ct);
+        var failedIds = rows.Where(row => row.Status == MaterialSampleStatus.Failed).Select(row => row.Id).ToArray();
+        var passedCounts = await MaterialSampleService.ReadPassedCountsAsync(scopedSamples, failedIds, ct);
         var items = rows.Select(row => new ConstructionRegisterItem(row.Id, row.ProjectId, row.ProjectCode, row.ProjectName,
             MaterialSampleService.Code(row.Number),
             MaterialSampleService.Summary(row.First.Name, row.LineCount), row.Status.ToString(), row.UpdatedAt, null,
             new MaterialSampleRegisterDetails(row.First.Brand, row.First.Origin,
                 row.NeedByDate is { } due ? DateOnly.FromDateTime(due) : null,
                 row.Recipient?.ToString(), MaterialSampleService.DaysUntilReply(row.Status, row.NeedByDate, today),
-                row.ResultDate is { } resultDate ? DateOnly.FromDateTime(resultDate) : null, row.LineCount))).ToList();
+                row.ResultDate is { } resultDate ? DateOnly.FromDateTime(resultDate) : null, row.LineCount,
+                passedCounts.TryGetValue(row.Id, out var passedCount) ? passedCount : null))).ToList();
         return new ConstructionRegisterPage(items, total, page, pageSize,
             StatusOptions: Enum.GetNames<MaterialSampleStatus>(), StatusCounts: counts);
     }
