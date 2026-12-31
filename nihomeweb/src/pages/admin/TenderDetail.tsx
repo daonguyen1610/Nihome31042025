@@ -1143,7 +1143,7 @@ const ChecklistTab = ({
       </div>
 
       {/* Mobile cards */}
-      <div className="grid min-w-0 gap-2 xl:hidden">
+      <div className="grid min-w-0 grid-cols-1 gap-2 xl:hidden">
         {groups.map(({ code, items }) => (
           <Fragment key={code}>
             <h3 className="px-1 pt-2 text-sm font-semibold">{sectionName(code)}</h3>
