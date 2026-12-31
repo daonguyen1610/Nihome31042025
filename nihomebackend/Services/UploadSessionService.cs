@@ -20,7 +20,22 @@ public sealed record UploadChunkResult(UploadChunkStatus Status, long ReceivedBy
 public sealed record CompletedUpload(Guid Id, string StagingPath, string FileName, long FileSize);
 
 /// <summary>The response an upload request got the first time, replayed when it is sent again.</summary>
-public sealed record UploadReplay(int Status, string? ContentType, string Body);
+public sealed record UploadReplay(int Status, string? ContentType, string Body, string? Fingerprint = null)
+{
+    private const string FingerprintPrefix = "request:";
+
+    public string StoredBody => Fingerprint is null ? Body : $"{FingerprintPrefix}{Fingerprint}\n{Body}";
+
+    public static UploadReplay FromSession(UploadSession session)
+    {
+        var body = session.ResultBody ?? string.Empty;
+        var status = session.ResultStatus ?? StatusCodes.Status200OK;
+        var separator = body.IndexOf('\n');
+        return body.StartsWith(FingerprintPrefix, StringComparison.Ordinal) && separator >= FingerprintPrefix.Length
+            ? new UploadReplay(status, session.ResultContentType, body[(separator + 1)..], body[FingerprintPrefix.Length..separator])
+            : new UploadReplay(status, session.ResultContentType, body);
+    }
+}
 
 /// <summary>
 /// Resumable chunked uploads for every module. A session belongs to the user who opened
@@ -174,8 +189,9 @@ public sealed class UploadSessionService(AppDbContext db, IWebHostEnvironment en
                 if (session.UsedAt is not null)
                 {
                     // The same request already succeeded; its reply never reached the client.
-                    held.Replay ??= new UploadReplay(session.ResultStatus ?? StatusCodes.Status200OK,
-                        session.ResultContentType, session.ResultBody ?? string.Empty);
+                    var replay = UploadReplay.FromSession(session);
+                    if (held.Replay is not null && held.Replay != replay) return await held.AbandonAsync();
+                    held.Replay = replay;
                     held.UsedIds.Add(id);
                     continue;
                 }
@@ -242,7 +258,8 @@ public sealed class UploadSessionService(AppDbContext db, IWebHostEnvironment en
 
     private async Task MarkUsedAsync(IReadOnlyCollection<CompletedUpload> files, UploadReplay response)
     {
-        if (response.Body.Length > UploadSession.ResultBodyMaxLength)
+        var storedBody = response.StoredBody;
+        if (storedBody.Length > UploadSession.ResultBodyMaxLength)
         {
             // Too large to keep: close as before; a resend then starts over.
             foreach (var file in files) await ReleaseAsync(file.Id, CancellationToken.None);
@@ -255,7 +272,7 @@ public sealed class UploadSessionService(AppDbContext db, IWebHostEnvironment en
             session.UsedAt = now;
             session.ResultStatus = response.Status;
             session.ResultContentType = response.ContentType;
-            session.ResultBody = response.Body;
+            session.ResultBody = storedBody;
             session.ExpiresAt = now + ReplayWindow;
         }
         await db.SaveChangesAsync(CancellationToken.None);

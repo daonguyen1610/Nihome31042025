@@ -256,6 +256,7 @@ public partial class ContractsController(
     [HttpPost]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.create", typeof(ContinuationCreateIdempotencyGuard))]
+    [ReplayGuard(typeof(ContractReplayGuard), Operation = "Create")]
     public async Task<ActionResult<ContractResponse>> Create(
         [FromBody] UpsertContractRequest req, CancellationToken ct)
     {
@@ -297,6 +298,7 @@ public partial class ContractsController(
     [HttpPut("{id:int}")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.update")]
+    [ReplayGuard(typeof(ContractReplayGuard), Operation = "Update")]
     public async Task<ActionResult<ContractResponse>> Update(
         int id, [FromBody] UpsertContractRequest req, CancellationToken ct)
     {
@@ -389,6 +391,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/link-quote")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.link-quote")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public async Task<ActionResult<ContractResponse>> LinkQuote(
         int id, [FromBody] LinkContractQuoteRequest req, CancellationToken ct)
     {
@@ -421,6 +424,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/transition")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.transition")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public async Task<ActionResult<ContractResponse>> Transition(
         int id, [FromBody] ContractStatusTransitionRequest req, CancellationToken ct)
     {
@@ -484,6 +488,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/settlement")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.settlement")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public Task<ActionResult<ContractResponse>> Settle(
         int id, [FromBody] ContractSettlementRequest req, CancellationToken ct) =>
         CloseAsync(id, req, "contract.settle",
@@ -494,6 +499,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/liquidation")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.liquidation")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public Task<ActionResult<ContractResponse>> Liquidate(
         int id, [FromBody] ContractLiquidationRequest req, CancellationToken ct) =>
         CloseAsync(id, req, "contract.liquidate",
@@ -545,6 +551,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/review/submit")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.review-submit")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public Task<ActionResult<ContractResponse>> SubmitReview(int id, [FromBody] SubmitContractReviewRequest req,
         CancellationToken ct) =>
         ReviewActionAsync(id, req, "submit", async userId => await review.SubmitAsync(id, req, userId,
@@ -636,6 +643,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/activate-with-legal")]
     [RequirePermission("crm.contracts", "view")]
     [Idempotency("crm.contracts.activate-with-legal")]
+    [ReplayGuard(typeof(ContractReplayGuard), Operation = "Read")]
     public async Task<ActionResult<LegalActivationResultResponse>> ActivateWithLegal(
         int id, [FromBody] ActivateContractWithLegalRequest request, CancellationToken ct)
     {
@@ -726,18 +734,15 @@ public partial class ContractsController(
     [HttpPatch("{id:int}/milestones/{milestoneId:int}/status")]
     [RequirePermission("crm.contracts", "view")]
     [Idempotency("crm.contracts.milestone-status")]
+    [ReplayGuard(typeof(ContractReplayGuard), Operation = "Milestones")]
     public async Task<ActionResult<ContractResponse>> UpdateMilestoneStatus(
         int id, int milestoneId, [FromBody] UpdateMilestoneStatusRequest req, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
-        var canManageMaster = await permissions.HasAsync(userId.Value, "crm.contracts.manage", ct);
-        var canManageFinance = await permissions.HasAsync(userId.Value, "finance.payments.manage", ct);
-        if (!canManageMaster && !canManageFinance) return Forbid();
-        var hasProjectScope = await CanReadContractAcrossOwnersAsync(userId.Value, id, ct);
-        if (!canManageMaster && !hasProjectScope) return NotFound();
-        var canSeeAll = hasProjectScope;
+        var (canSeeAll, denial) = await ContractAccess.MilestoneScopeAsync(permissions, projectAccess, id, userId.Value, ct);
+        if (denial is not null) return denial;
         req.RowVersion = CrmConcurrency.ResolveRequestToken(Request, req.RowVersion);
         ContractResponse? updated;
         try
@@ -774,18 +779,15 @@ public partial class ContractsController(
     [HttpPut("{id:int}/milestones")]
     [RequirePermission("crm.contracts", "view")]
     [Idempotency("crm.contracts.payment-schedule")]
+    [ReplayGuard(typeof(ContractReplayGuard), Operation = "Milestones")]
     public async Task<ActionResult<ContractResponse>> UpdatePaymentSchedule(
         int id, [FromBody] UpdateContractPaymentScheduleRequest req, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
-        var canManageMaster = await permissions.HasAsync(userId.Value, "crm.contracts.manage", ct);
-        var canManageFinance = await permissions.HasAsync(userId.Value, "finance.payments.manage", ct);
-        if (!canManageMaster && !canManageFinance) return Forbid();
-        var hasProjectScope = await CanReadContractAcrossOwnersAsync(userId.Value, id, ct);
-        if (!canManageMaster && !hasProjectScope) return NotFound();
-        var canSeeAll = hasProjectScope;
+        var (canSeeAll, denial) = await ContractAccess.MilestoneScopeAsync(permissions, projectAccess, id, userId.Value, ct);
+        if (denial is not null) return denial;
         req.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, req.RowVersion);
         try
         {
@@ -824,6 +826,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/appendices")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.appendices.create")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public async Task<ActionResult<ContractAppendixResponse>> CreateAppendix(
         int id, [FromBody] UpsertContractAppendixRequest req, CancellationToken ct)
     {
@@ -855,6 +858,7 @@ public partial class ContractsController(
     [HttpPut("{id:int}/appendices/{voId:int}")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.appendices.update")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public async Task<ActionResult<ContractAppendixResponse>> UpdateAppendix(
         int id, int voId, [FromBody] UpsertContractAppendixRequest req, CancellationToken ct)
     {
@@ -885,6 +889,7 @@ public partial class ContractsController(
     [HttpPost("{id:int}/appendices/{voId:int}/submit")]
     [RequirePermission("crm.contracts", "manage")]
     [Idempotency("crm.contracts.appendices.submit")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public async Task<ActionResult<ContractAppendixResponse>> SubmitAppendix(int id, int voId, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -1025,6 +1030,7 @@ public partial class ContractsController(
     [RequestSizeLimit(ProjectDocumentStorageService.ContractMultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.ContractMaxFileSize)]
     [RequirePermission("crm.contracts", "manage")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public async Task<IActionResult> UploadAppendixFile(int id, [FromForm] IFormFile? file, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -1093,6 +1099,7 @@ public partial class ContractsController(
     [RequestSizeLimit(ProjectDocumentStorageService.ContractMultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.ContractMaxFileSize)]
     [RequirePermission("crm.contracts", "manage")]
+    [ReplayGuard(typeof(ContractReplayGuard))]
     public async Task<ActionResult<ContractAttachmentResponse>> UploadAttachment(
         int id,
         [FromForm] IFormFile? file,
@@ -1425,13 +1432,8 @@ public partial class ContractsController(
         bool includeReviewers = true) =>
         projectAccess.CanReadContractAcrossOwnersAsync(userId, contractId, ct, includeReviewers);
 
-    private async Task<bool> ContractExistsForCallerAsync(int contractId, int callerUserId, bool canSeeAll, CancellationToken ct)
-    {
-        var contract = await db.Contracts.AsNoTracking().FirstOrDefaultAsync(c => c.Id == contractId, ct);
-        if (contract == null) return false;
-        if (!canSeeAll && contract.OwnerUserId != callerUserId) return false;
-        return true;
-    }
+    private Task<bool> ContractExistsForCallerAsync(int contractId, int callerUserId, bool canSeeAll, CancellationToken ct) =>
+        ContractAccess.ExistsAsync(db, contractId, callerUserId, canSeeAll, ct);
 
     private void DeleteUploadedFile(string filePath)
     {

@@ -45,6 +45,7 @@ public sealed class PaymentBatchesController(
     // No permission attribute: the service checks the approve right of the decider, who is the delegator when a delegate acts.
     [HttpPost("{id:int}/items/{itemId:int}/decision"), Idempotency("finance.payment-batches.decide", requireKey: true)]
     [DelegableDecision(PendingApprovalSources.PaymentBatch)]
+    [ReplayGuard(typeof(PaymentBatchReplayGuard))]
     public Task<IActionResult> Decide(int id, int itemId, PaymentBatchDecisionRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);

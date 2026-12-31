@@ -124,6 +124,7 @@ public class LeadsController(
     [HttpPut("{id:int}")]
     [RequirePermission("crm.leads", "manage")]
     [Idempotency("crm.leads.update")]
+    [ReplayGuard(typeof(LeadReplayGuard))]
     public async Task<ActionResult<LeadResponse>> Update(
         int id,
         [FromBody] UpdateLeadRequest request,

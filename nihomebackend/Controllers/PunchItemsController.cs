@@ -260,6 +260,7 @@ public class PunchItemsController(
     [RequirePermission("construction.punch", "manage")]
     [RequestSizeLimit(ProjectDocumentStorageService.MaxFileSize + 1024 * 1024)]
     [Consumes("multipart/form-data")]
+    [ReplayGuard(typeof(PunchItemReplayGuard))]
     public async Task<IActionResult> AddEvidence(
         int id, IFormFile? file, [FromForm] int? reopenCycle, CancellationToken ct)
     {

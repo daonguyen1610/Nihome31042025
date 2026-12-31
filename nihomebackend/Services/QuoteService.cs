@@ -160,6 +160,9 @@ public class QuoteService(
         };
     }
 
+    internal static bool OwnsOpportunity(Opportunity opportunity, int userId, bool canSeeAll) =>
+        canSeeAll || opportunity.OwnerUserId == userId;
+
     public async Task<QuoteResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         var quote = await db.Quotes
@@ -255,7 +258,7 @@ public class QuoteService(
         var opportunity = await db.Opportunities
             .FirstOrDefaultAsync(o => o.Id == request.OpportunityId, ct)
             ?? throw new QuoteOperationException($"Không tìm thấy cơ hội #{request.OpportunityId}.");
-        if (!canSeeAll && opportunity.OwnerUserId != callerUserId)
+        if (!OwnsOpportunity(opportunity, callerUserId, canSeeAll))
         {
             throw new QuoteOperationException("Không tìm thấy Cơ hội trong phạm vi được phân công.");
         }

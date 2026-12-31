@@ -188,6 +188,9 @@ public class QuoteDocumentService(
         }
     }
 
+    public Task<bool> CanWriteAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct) =>
+        QuoteExistsForCallerAsync(id, callerUserId, canSeeAll, ct);
+
     // Reading a quote's documents follows reading the quote (its approvers need them to
     // decide); adding or deleting them stays with the owner.
     private async Task<bool> QuoteExistsForCallerAsync(

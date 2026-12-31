@@ -6,6 +6,7 @@ namespace NihomeBackend.Services;
 
 public interface IContractService
 {
+    Task<bool> CanUseReferencesAsync(UpsertContractRequest request, int? id, int userId, bool canSeeAll, CancellationToken ct);
     Task<ContractListResponse> ListAsync(
         int callerUserId,
         bool canSeeAll,

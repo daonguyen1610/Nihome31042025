@@ -25,6 +25,7 @@ public interface IPermitDesignTaskService
 
     Task<IReadOnlyList<RfiResponderOption>> DesignTeamAsync(int permitId, CancellationToken ct);
     Task<IReadOnlyList<PermitDesignQueueItem>> ListQueueAsync(int userId, CancellationToken ct, ConstructionProjectPage? page = null);
+    Task<bool> CanAssignAsync(int id, int userId, CancellationToken ct);
     Task AssignAsync(int taskId, int designerUserId, string? rowVersion, int userId, CancellationToken ct);
 }
 
@@ -160,11 +161,18 @@ public sealed class PermitDesignTaskService(
             DateTime.SpecifyKind(x.PlannedEnd, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion))).ToList();
     }
 
+    public async Task<bool> CanAssignAsync(int id, int userId, CancellationToken ct) =>
+        await db.DepartmentWorkTasks.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) is { } task &&
+        CanAssign(task, userId);
+
+    private static bool CanAssign(DepartmentWorkTask task, int userId) =>
+        task.AssigneeUserId == userId && task.AwaitingAssignment && task.SourcePermitId is not null;
+
     public async Task AssignAsync(int taskId, int designerUserId, string? rowVersion, int userId, CancellationToken ct)
     {
         var task = await db.DepartmentWorkTasks.Include(x => x.WorkPackage).SingleOrDefaultAsync(x => x.Id == taskId, ct)
             ?? throw Error("Không tìm thấy việc cần phân người.");
-        if (task.AssigneeUserId != userId || !task.AwaitingAssignment || task.SourcePermitId is null)
+        if (!CanAssign(task, userId))
             throw Error("Việc này không nằm trong hàng chờ phân người của bạn.");
         CrmConcurrency.Apply(db, task, rowVersion);
         var projectId = task.WorkPackage.OperationalProjectId!.Value;

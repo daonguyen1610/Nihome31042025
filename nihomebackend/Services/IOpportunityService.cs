@@ -16,6 +16,7 @@ namespace NihomeBackend.Services;
 /// </summary>
 public interface IOpportunityService
 {
+    Task<bool> CanUseReferencesAsync(int customerId, int? projectId, int userId, bool canSeeAllCustomers, CancellationToken ct);
     Task<OpportunityListResponse> ListAsync(
         int callerUserId,
         bool canSeeAll,

@@ -33,6 +33,7 @@ public sealed class RfiQueueController(IRfiService service) : ControllerBase
     public async Task<IActionResult> Designers(CancellationToken ct) => Ok(await service.GetDesignersAsync(ct));
 
     [HttpPost("{id:int}/assign"), RequirePermission(Module, "view"), Idempotency("construction.rfis.assign", requireKey: true)]
+    [ReplayGuard(typeof(RfiAssignmentReplayGuard))]
     public async Task<IActionResult> Assign(int id, RfiAssignRequest request, CancellationToken ct)
     {
         if (UserId is not int userId) return Unauthorized();

@@ -132,18 +132,35 @@ jobs:
              --logger "junit;LogFileName=integration-results.xml"
              --results-directory TestResults
 
-      - name: Verify SQL Server migration tests ran
+      - name: Verify SQL Server migration and concurrency tests ran
         run: |
           python3 - <<'PY'
+          import re
+          from pathlib import Path
           from xml.etree import ElementTree
 
           results = ElementTree.parse("TestResults/integration-results.trx")
-          migration_tests = [
-              result for result in results.findall(".//{*}UnitTestResult")
-              if ".MaterialSampleLinesMigrationTests." in result.get("testName", "")
+          outcomes = {}
+          for result in results.findall(".//{*}UnitTestResult"):
+              name = result.get("testName", "").partition("(")[0]
+              outcomes.setdefault(name, []).append(result.get("outcome"))
+
+          source = Path("nihomebackend.integration.tests/Infrastructure")
+          files = [source / "MaterialSampleLinesMigrationTests.cs", *source.glob("*ConcurrencyTests.cs")]
+          expected = {
+              f"{file.stem}.{method}"
+              for file in files
+              for method in re.findall(
+                  r"\[SqlEvidence(?:Fact|Theory)\](?:\s*\[[^\n]+\])*\s+public\s+async\s+Task\s+(\w+)\(",
+                  file.read_text(encoding="utf-8-sig"),
+              )
+          }
+          missing_or_failed = [
+              test for test in sorted(expected)
+              if {outcome for name, values in outcomes.items() if name.endswith("." + test) for outcome in values} != {"Passed"}
           ]
-          if not migration_tests or any(test.get("outcome") != "Passed" for test in migration_tests):
-              raise SystemExit("Material sample migration tests must run and pass on SQL Server.")
+          if not expected or missing_or_failed:
+              raise SystemExit("SQL Server tests must run and pass: " + ", ".join(missing_or_failed))
           PY
 
       - name: Publish test results to PR check

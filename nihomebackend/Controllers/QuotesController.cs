@@ -148,6 +148,7 @@ public class QuotesController(
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MaxFileSize)]
     [RequirePermission("crm.quotes", "manage")]
+    [ReplayGuard(typeof(QuoteReplayGuard))]
     public async Task<ActionResult<QuoteDocumentResponse>> UploadDocument(
         int id,
         [FromForm] IFormFile? file,
@@ -205,6 +206,7 @@ public class QuotesController(
     [HttpPost]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.create")]
+    [ReplayGuard(typeof(QuoteReplayGuard), Operation = "Create")]
     public async Task<ActionResult<QuoteResponse>> Create([FromBody] CreateQuoteRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -235,6 +237,7 @@ public class QuotesController(
     [HttpPut("{id:int}")]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.update")]
+    [ReplayGuard(typeof(QuoteReplayGuard))]
     public async Task<ActionResult<QuoteResponse>> Update(int id, [FromBody] UpdateQuoteRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -267,6 +270,7 @@ public class QuotesController(
     [HttpPost("{id:int}/submit")]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.submit")]
+    [ReplayGuard(typeof(QuoteReplayGuard))]
     public Task<ActionResult<QuoteResponse>> Submit(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "submit",
             async (uid, sa) => await svc.SubmitAsync(id, body, uid,
@@ -331,6 +335,7 @@ public class QuotesController(
     [HttpPost("{id:int}/withdraw-approval")]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.withdraw-approval")]
+    [ReplayGuard(typeof(QuoteReplayGuard))]
     public Task<ActionResult<QuoteResponse>> WithdrawApproval(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "withdraw-approval",
             async (uid, sa) => await svc.WithdrawApprovalAsync(id, body, uid,
@@ -350,6 +355,7 @@ public class QuotesController(
     [HttpPost("{id:int}/send")]
     [RequirePermission("crm.quotes", "send")]
     [Idempotency("crm.quotes.send")]
+    [ReplayGuard(typeof(QuoteReplayGuard))]
     public Task<ActionResult<QuoteResponse>> Send(int id, [FromBody] SendQuoteEmailRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "send",
             async (uid, sa) => await svc.SendToCustomerAsync(id, body, uid,
@@ -371,6 +377,7 @@ public class QuotesController(
     [HttpPost("{id:int}/customer-approve")]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.customer-approve")]
+    [ReplayGuard(typeof(QuoteReplayGuard))]
     public Task<ActionResult<QuoteResponse>> CustomerApprove(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "customer-approve",
             async (uid, sa) => await svc.MarkCustomerApprovedAsync(id, body, uid,
@@ -379,6 +386,7 @@ public class QuotesController(
     [HttpPost("{id:int}/customer-reject")]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.customer-reject")]
+    [ReplayGuard(typeof(QuoteReplayGuard))]
     public Task<ActionResult<QuoteResponse>> CustomerReject(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "customer-reject",
             async (uid, sa) => await svc.MarkCustomerRejectedAsync(id, body, uid,
@@ -387,6 +395,7 @@ public class QuotesController(
     [HttpPost("{id:int}/cancel")]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.cancel")]
+    [ReplayGuard(typeof(QuoteReplayGuard))]
     public Task<ActionResult<QuoteResponse>> Cancel(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "cancel",
             async (uid, sa) => await svc.CancelAsync(id, body, uid,

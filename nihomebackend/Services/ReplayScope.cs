@@ -10,6 +10,27 @@ namespace NihomeBackend.Services;
 /// </summary>
 public static class ReplayScope
 {
+    internal static bool IsDecision(HttpContext http) =>
+        http.GetEndpoint()?.Metadata.GetMetadata<DelegableDecisionAttribute>() is not null;
+
+    public static async Task<IActionResult?> ValidateAsync(
+        ResourceExecutingContext context, Type? requestGuardType, CancellationToken ct,
+        bool requestGuardAlreadyChecked = false)
+    {
+        var http = context.HttpContext;
+        // A pending assignment can be the caller's only project access. The saved decision
+        // is already bound to that caller, and MVC has run the authorization filters.
+        var ownDecision = IsDecision(http) &&
+            (requestGuardType is null || requestGuardType == typeof(RfqIdempotencyGuard));
+        if (!requestGuardAlreadyChecked && !ownDecision && requestGuardType is not null &&
+            await GuardAsync(requestGuardType, http, ct) is { } refused)
+            return refused;
+
+        if (http.GetEndpoint()?.Metadata.GetMetadata<ReplayGuardAttribute>() is { } replayGuard)
+            return await GuardAsync(replayGuard.GuardType, http, ct);
+        return requestGuardType is null && !ownDecision ? await ProjectAsync(context, ct) : null;
+    }
+
     public static Task<IActionResult?> GuardAsync(Type guardType, HttpContext http, CancellationToken ct)
     {
         var guard = http.RequestServices.GetRequiredService(guardType) as IIdempotencyRequestGuard
@@ -40,4 +61,12 @@ public static class ReplayScope
 
         bool Names(string part) => template.Contains(part, StringComparison.OrdinalIgnoreCase);
     }
+}
+
+// Also tags upload actions that don't take an Idempotency-Key.
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class ReplayGuardAttribute(Type guardType) : Attribute
+{
+    public Type GuardType { get; } = guardType;
+    public string? Operation { get; set; }
 }

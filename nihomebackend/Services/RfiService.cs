@@ -21,6 +21,7 @@ public interface IRfiService
     Task<IReadOnlyList<RfiQueueItem>> ListQueueAsync(int userId, CancellationToken ct, ConstructionProjectPage? page = null);
     /// <summary>Active members of the design department the head can assign.</summary>
     Task<IReadOnlyList<RfiResponderOption>> GetDesignersAsync(CancellationToken ct);
+    Task<bool> CanAssignAsync(int id, int userId, CancellationToken ct);
     Task<RfiResponse?> AssignAsync(int id, RfiAssignRequest request, int userId, CancellationToken ct);
     Task<RfiResponse> CreateAsync(int projectId, RfiCreateRequest request, int userId, CancellationToken ct);
     Task<RfiResponse?> AnswerAsync(int projectId, int id, RfiMessageRequest request, int userId, CancellationToken ct);
@@ -200,12 +201,18 @@ public sealed class RfiService(
     /// The queue owner assigns a queued RFI to someone who may answer it. A person outside the project
     /// team is added to it first, so they can open and answer the RFI.
     /// </summary>
+    public async Task<bool> CanAssignAsync(int id, int userId, CancellationToken ct) =>
+        await db.Rfis.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) is { } entity && CanAssign(entity, userId);
+
+    private static bool CanAssign(Rfi entity, int userId) =>
+        entity.AssignedToUserId == userId && entity.AwaitingAssignment && entity.Status == RfiStatus.Open;
+
     public async Task<RfiResponse?> AssignAsync(int id, RfiAssignRequest request, int userId, CancellationToken ct)
     {
         var entity = await db.Rfis.Include(x => x.Entries).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return null;
         await EnsureOpenProjectAsync(entity.OperationalProjectId, ct);
-        if (entity.AssignedToUserId != userId || !entity.AwaitingAssignment || entity.Status != RfiStatus.Open)
+        if (!CanAssign(entity, userId))
             throw Error("RFI không nằm trong hàng chờ phân người của bạn.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var designer = await db.Users.AsNoTracking()

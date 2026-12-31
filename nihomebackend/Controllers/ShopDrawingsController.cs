@@ -251,6 +251,7 @@ public class ShopDrawingsController(
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MaxFileSize)]
     [RequirePermission("design.shop", "view")]
+    [ReplayGuard(typeof(ShopDrawingReplayGuard))]
     public async Task<ActionResult<ShopDrawingResponse>> UploadFile(
         int id, [FromForm] IFormFile file, CancellationToken ct)
     {

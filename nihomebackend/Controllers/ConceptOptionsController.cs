@@ -37,6 +37,7 @@ public class ConceptOptionsController(
     [HttpPost("{id:int}/revisions")]
     [RequirePermission("design.concepts", "view")]
     [Idempotency("design.concept.revision", requireKey: true)]
+    [ReplayGuard(typeof(ConceptOptionReplayGuard), Operation = "Create")]
     public Task<ActionResult<ConceptRevisionResponse>> CreateRevision(
         int id, [FromBody] CreateConceptRevisionRequest request, CancellationToken ct) =>
         ChangeDossier(id, DesignProjectAction.Create, (userId) => dossier.CreateRevisionAsync(id, request, userId, ct), ct);
@@ -44,6 +45,7 @@ public class ConceptOptionsController(
     [HttpPost("{id:int}/revisions/{revisionId:int}/artifacts")]
     [RequirePermission("design.concepts", "view")]
     [Idempotency("design.concept.artifact", requireKey: true)]
+    [ReplayGuard(typeof(ConceptOptionReplayGuard), Operation = "Create")]
     public Task<ActionResult<ConceptRevisionResponse>> AddArtifact(
         int id, int revisionId, [FromBody] AddConceptArtifactRequest request, CancellationToken ct) =>
         ChangeDossier(id, DesignProjectAction.Create, (userId) => dossier.AddArtifactAsync(id, revisionId, request, userId, ct), ct);
@@ -57,6 +59,7 @@ public class ConceptOptionsController(
     [HttpPost("{id:int}/revisions/{revisionId:int}/waivers")]
     [RequirePermission("design.concepts", "view")]
     [Idempotency("design.concept.waiver", requireKey: true)]
+    [ReplayGuard(typeof(ConceptOptionReplayGuard))]
     public Task<ActionResult<ConceptRevisionResponse>> Waive(
         int id, int revisionId, [FromBody] WaiveConceptChecklistRequest request, CancellationToken ct) =>
         ChangeDossier(id, DesignProjectAction.Update, (userId) => dossier.WaiveAsync(id, revisionId, request, userId, ct), ct);
@@ -74,6 +77,7 @@ public class ConceptOptionsController(
     [HttpPost("{id:int}/revisions/{revisionId:int}/feedback")]
     [RequirePermission("design.concepts", "view")]
     [Idempotency("design.concept.feedback", requireKey: true)]
+    [ReplayGuard(typeof(ConceptOptionReplayGuard))]
     public Task<ActionResult<ConceptRevisionResponse>> Feedback(
         int id, int revisionId, [FromBody] AddConceptFeedbackRequest request, CancellationToken ct) =>
         ChangeDossier(id, DesignProjectAction.Update, (userId) => dossier.AddFeedbackAsync(id, revisionId, request, userId, ct), ct);
@@ -81,6 +85,7 @@ public class ConceptOptionsController(
     [HttpPost("{id:int}/revisions/{revisionId:int}/feedback/{feedbackId:int}/response")]
     [RequirePermission("design.concepts", "view")]
     [Idempotency("design.concept.feedback-response", requireKey: true)]
+    [ReplayGuard(typeof(ConceptOptionReplayGuard))]
     public Task<ActionResult<ConceptRevisionResponse>> Respond(
         int id, int revisionId, int feedbackId, [FromBody] RespondConceptFeedbackRequest request, CancellationToken ct) =>
         ChangeDossier(id, DesignProjectAction.Update, (userId) => dossier.RespondAsync(id, revisionId, feedbackId, request, userId, ct), ct);
@@ -285,14 +290,6 @@ public class ConceptOptionsController(
         return int.TryParse(raw, out var id) ? id : null;
     }
 
-    private async Task<bool> CanAccessAsync(
-        int userId, int id, DesignProjectAction action, CancellationToken ct)
-    {
-        var projectId = await projectAccess.ResolveDesignProjectIdAsync(
-            DesignProjectResourceType.ConceptOption, id, ct);
-        if (!projectId.HasValue) return false;
-        return action == DesignProjectAction.View
-            ? await projectAccess.CanViewDesignProjectAsync(userId, projectId.Value, ct)
-            : await projectAccess.HasDesignProjectPermissionAsync(userId, projectId.Value, action, ct);
-    }
+    private Task<bool> CanAccessAsync(int userId, int id, DesignProjectAction action, CancellationToken ct) =>
+        ConceptOptionReplayGuard.CanAccessAsync(projectAccess, userId, id, action, ct);
 }

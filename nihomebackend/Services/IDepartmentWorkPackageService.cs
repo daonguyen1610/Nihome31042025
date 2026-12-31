@@ -57,6 +57,9 @@ public interface IDepartmentWorkPackageService
     Task<FinanceReviewResponse> SaveFinanceReviewAsync(int packageId, UpsertFinanceReviewRequest request, int callerUserId, CancellationToken ct = default);
     Task<FinanceReviewResponse?> SubmitFinanceReviewAsync(int packageId, SubmitBusinessRecordRequest request, int callerUserId, CancellationToken ct = default);
     Task<FinanceReviewResponse?> DecideFinanceReviewAsync(int packageId, DecideBusinessRecordRequest request, int callerUserId, CancellationToken ct = default, int? actedByUserId = null);
+    Task<bool> CanCreateAsync(CreateDepartmentWorkPackageRequest request, int userId, CancellationToken ct);
+    Task<bool> CanWritePackageAsync(int id, int userId, string? operation, CancellationToken ct);
+    Task<bool> CanWriteTaskAsync(int packageId, int taskId, int userId, string? operation, CancellationToken ct);
     Task<int> RequireBoqUploadProjectAsync(int packageId, int callerUserId, CancellationToken ct = default);
     Task<WorkPackageBoqWorkbookResponse> RecordBoqUploadAsync(int packageId, int revisionId, int callerUserId, CancellationToken ct = default);
     Task<int?> FindVisibleBoqProjectAsync(int packageId, int revisionId, int callerUserId, bool canViewAll, CancellationToken ct = default);

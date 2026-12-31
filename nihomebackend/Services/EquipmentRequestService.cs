@@ -8,6 +8,7 @@ namespace NihomeBackend.Services;
 
 public interface IEquipmentRequestService
 {
+    Task<bool> CanActAsync(int id, int userId, string? operation, CancellationToken ct);
     Task<EquipmentDetailResponse?> CreateAsync(int equipmentId, EquipmentRequestCreateRequest request, int userId, CancellationToken ct);
     Task<EquipmentDetailResponse?> AcceptAsync(int requestId, EquipmentVersionRequest request, int userId, CancellationToken ct);
     Task<EquipmentDetailResponse?> CompleteAsync(int requestId, EquipmentRequestCompleteRequest request, int userId, CancellationToken ct);
@@ -58,7 +59,7 @@ public sealed class EquipmentRequestService(AppDbContext db, IPermissionService 
         if (row is null) return null;
         if (row.Status != EquipmentRequestStatus.Open)
             throw EquipmentRules.Error("EQUIPMENT_STATE_INVALID", "Phiếu này đã có người nhận xử lý, đã xong hoặc đã hủy.");
-        if (row.RequestedByUserId == userId)
+        if (IsRequester(row, userId))
             throw EquipmentRules.Error("EQUIPMENT_HANDLER_IS_REQUESTER", "Người lập phiếu không tự nhận xử lý phiếu của mình.");
         if (row.Equipment.Status != EquipmentStatus.Active
             || await db.EquipmentTransfers.AnyAsync(x => x.EquipmentId == row.EquipmentId && x.Status == EquipmentTransferStatus.Pending, ct))
@@ -75,6 +76,23 @@ public sealed class EquipmentRequestService(AppDbContext db, IPermissionService 
         return await equipment.GetAsync(row.EquipmentId, userId, ct);
     }
 
+    public async Task<bool> CanActAsync(int id, int userId, string? operation, CancellationToken ct)
+    {
+        var row = await db.EquipmentServiceRequests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (row is null) return false;
+        return operation switch
+        {
+            "Accept" => !IsRequester(row, userId),
+            "Complete" => IsRequester(row, userId),
+            _ => await CanCancelAsync(row, userId, ct),
+        };
+    }
+
+    private static bool IsRequester(EquipmentServiceRequest row, int userId) => row.RequestedByUserId == userId;
+
+    private async Task<bool> CanCancelAsync(EquipmentServiceRequest row, int userId, CancellationToken ct) =>
+        IsRequester(row, userId) || await permissions.HasAsync(userId, EquipmentRules.ManagePermission, ct);
+
     public async Task<EquipmentDetailResponse?> CompleteAsync(int requestId, EquipmentRequestCompleteRequest request, int userId, CancellationToken ct)
     {
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
@@ -82,7 +100,7 @@ public sealed class EquipmentRequestService(AppDbContext db, IPermissionService 
         if (row is null) return null;
         if (row.Status != EquipmentRequestStatus.InProgress)
             throw EquipmentRules.Error("EQUIPMENT_STATE_INVALID", "Chỉ xác nhận xong được phiếu đang xử lý.");
-        if (row.RequestedByUserId != userId)
+        if (!IsRequester(row, userId))
             throw EquipmentRules.Error("EQUIPMENT_NOT_REQUESTER", "Chỉ người lập phiếu mới xác nhận xong được phiếu này.");
         CrmConcurrency.Apply(db, row, request.RowVersion);
 
@@ -119,7 +137,7 @@ public sealed class EquipmentRequestService(AppDbContext db, IPermissionService 
         if (row is null) return null;
         if (row.Status is not (EquipmentRequestStatus.Open or EquipmentRequestStatus.InProgress))
             throw EquipmentRules.Error("EQUIPMENT_STATE_INVALID", "Phiếu này đã xong hoặc đã hủy.");
-        if (row.RequestedByUserId != userId && !await permissions.HasAsync(userId, EquipmentRules.ManagePermission, ct))
+        if (!await CanCancelAsync(row, userId, ct))
             throw EquipmentRules.Error("EQUIPMENT_NOT_OWNER", "Chỉ người lập phiếu hoặc người quản lý máy mới hủy được phiếu này.");
         CrmConcurrency.Apply(db, row, request.RowVersion);
         if (row.Status == EquipmentRequestStatus.InProgress)

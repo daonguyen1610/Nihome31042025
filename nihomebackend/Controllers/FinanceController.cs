@@ -56,6 +56,7 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
     [HttpPost("payment-requests")]
     [RequirePermission("finance.payments", "manage")]
     [Idempotency("finance.payments.create", requireKey: true)]
+    [ReplayGuard(typeof(PaymentRequestReplayGuard), Operation = "Contract")]
     public Task<ActionResult<PaymentRequestResponse>> CreatePayment(
         [FromBody] PaymentRequestUpsertRequest request, CancellationToken ct) =>
         Execute(EntityTypes.PaymentRequest, "finance.payment.create", userId =>
@@ -64,6 +65,7 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
     [HttpPut("payment-requests/{id:int}")]
     [RequirePermission("finance.payments", "manage")]
     [Idempotency("finance.payments.update", requireKey: true)]
+    [ReplayGuard(typeof(PaymentRequestReplayGuard), Operation = "Contract")]
     public Task<ActionResult<PaymentRequestResponse>> UpdatePayment(
         int id, [FromBody] PaymentRequestUpsertRequest request, CancellationToken ct)
     {
@@ -75,24 +77,28 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
     [HttpPost("payment-requests/{id:int}/submit")]
     [RequirePermission("finance.payments", "manage")]
     [Idempotency("finance.payments.submit", requireKey: true)]
+    [ReplayGuard(typeof(PaymentRequestReplayGuard))]
     public Task<ActionResult<PaymentRequestResponse>> SubmitPayment(int id, [FromBody] FinanceTransitionRequest request, CancellationToken ct) =>
         PaymentTransition(id, request, "submit", userId => service.SubmitPaymentRequestAsync(id, request, userId, ct));
 
     [HttpPost("payment-requests/{id:int}/revise")]
     [RequirePermission("finance.payments", "manage")]
     [Idempotency("finance.payments.revise", requireKey: true)]
+    [ReplayGuard(typeof(PaymentRequestReplayGuard))]
     public Task<ActionResult<PaymentRequestResponse>> RevisePayment(int id, [FromBody] FinanceTransitionRequest request, CancellationToken ct) =>
         PaymentTransition(id, request, "revise", userId => service.RevisePaymentRequestAsync(id, request, userId, ct));
 
     [HttpPost("payment-requests/{id:int}/validate")]
     [RequirePermission("finance.payments", "manage")]
     [Idempotency("finance.payments.validate", requireKey: true)]
+    [ReplayGuard(typeof(PaymentRequestReplayGuard))]
     public Task<ActionResult<PaymentRequestResponse>> ValidatePayment(int id, [FromBody] FinanceTransitionRequest request, CancellationToken ct) =>
         PaymentTransition(id, request, "validate", userId => service.ValidatePaymentRequestAsync(id, request, userId, ct));
 
     [HttpPost("payment-requests/{id:int}/decision")]
     [RequirePermission("finance.payments", "approve")]
     [Idempotency("finance.payments.decision", requireKey: true)]
+    [ReplayGuard(typeof(PaymentRequestReplayGuard))]
     public Task<ActionResult<PaymentRequestResponse>> DecidePayment(
         int id, [FromBody] FinanceDecisionRequest request, CancellationToken ct)
     {
@@ -104,12 +110,14 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
     [HttpPost("payment-requests/{id:int}/pay")]
     [RequirePermission("finance.payments", "pay")]
     [Idempotency("finance.payments.pay", requireKey: true)]
+    [ReplayGuard(typeof(PaymentRequestReplayGuard))]
     public Task<ActionResult<PaymentRequestResponse>> PayPayment(int id, [FromBody] FinanceTransitionRequest request, CancellationToken ct) =>
         PaymentTransition(id, request, "pay", userId => service.PayPaymentRequestAsync(id, request, userId, ct));
 
     [HttpPost("payment-requests/{id:int}/reverse")]
     [RequirePermission("finance.corrections", "reverse")]
     [Idempotency("finance.payments.reverse", requireKey: true)]
+    [ReplayGuard(typeof(PaymentRequestReplayGuard))]
     public Task<ActionResult<PaymentRequestResponse>> ReversePayment(int id, CashReversalRequest request, CancellationToken ct)
     {
         var token = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
@@ -120,6 +128,7 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
     [HttpPost("payment-requests/{id:int}/cancel")]
     [RequirePermission("finance.payments", "approve")]
     [Idempotency("finance.payments.cancel", requireKey: true)]
+    [ReplayGuard(typeof(PaymentRequestReplayGuard))]
     public Task<ActionResult<PaymentRequestResponse>> CancelPayment(int id, [FromBody] FinanceTransitionRequest request, CancellationToken ct) =>
         PaymentTransition(id, request, "cancel", userId => service.CancelPaymentRequestAsync(id, request, userId, ct));
 

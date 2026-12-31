@@ -59,7 +59,8 @@ public sealed class FingerprintService
         };
         foreach (var field in form.OrderBy(item => item.Key, StringComparer.Ordinal))
         {
-            foreach (var value in field.Value.OrderBy(item => item, StringComparer.Ordinal))
+            // Model binding uses the first value of a repeated scalar field.
+            foreach (var value in field.Value)
             {
                 components.Add($"field:{field.Key.Length}:{field.Key}:{value?.Length ?? 0}:{value}");
             }

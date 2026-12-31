@@ -2192,7 +2192,7 @@ Tìm theo số phiếu, mã hoặc tên vật tư. Chọn **Tất cả**, **Ch�
 Mở phiếu để xem ngay nơi đang chờ, kết quả và việc cần làm tiếp. Nếu đã có kết quả, bấm tệp xác nhận ở lần trình tương ứng để tải xuống. Phiếu **Không đạt** hiện ý kiến cạnh nút **Trình lại**. Các lần trình xếp từ mới đến cũ, mỗi lần có ngày, trạng thái và tệp riêng. Khung **Thông tin phiếu** nhóm vật tư, nguồn cung, kế hoạch và BOQ.
 
 Danh sách xếp phiếu trễ lên đầu, rồi đến phiếu chờ trả lời, không đạt và nháp. Tab **Trễ** chỉ hiện khi có phiếu quá ngày cần có ý kiến. Ô tìm nhận số phiếu, mã hoặc tên vật tư.
-Trong danh sách của dự án, phiếu **Không đạt** hiện **Đạt n/m dòng**. Bấm vào phiếu để xem từng dòng và lịch sử trình (Implemented, #842).
+Danh sách của dự án và sổ mẫu vật tư liên dự án đều hiện **Đạt n/m dòng** cho phiếu **Không đạt**. Bấm vào phiếu để xem từng dòng và lịch sử trình (Implemented, #842).
 
 Ở danh sách, bấm **Xuất sổ** rồi chọn **Xuất sổ TC-M05** để tải danh mục tiến độ trình duyệt vật liệu của dự án (Excel), hoặc **Xuất sổ TC-M05 (Word)** để in ký. Ai xem được phiếu thì xuất được, kể cả khi dự án đã đóng. Trong mỗi lần trình, mỗi dòng vật tư có một hàng sổ với hai ngày kế hoạch đã lưu lúc trình. Phiếu Nháp có một hàng cho mỗi dòng vật tư, lấy hai ngày trên phiếu. Phiếu Đã hủy không vào sổ. Ngày chưa nhập để trống. Có thể bổ sung hai ngày trên phiếu Nháp hoặc Không đạt.
 

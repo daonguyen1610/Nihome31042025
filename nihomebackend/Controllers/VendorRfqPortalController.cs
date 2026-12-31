@@ -24,6 +24,7 @@ public sealed class VendorRfqPortalController(RfqService service, IAuditLogger a
 
     [HttpPost("bids")]
     [Idempotency("proc.rfqs.portal-bid", requireKey: true)]
+    [ReplayGuard(typeof(VendorRfqReplayGuard))]
     public async Task<IActionResult> Submit(VendorPortalBidRequest request, CancellationToken ct)
     {
         var token = Request.Headers["X-RFQ-Portal-Token"].FirstOrDefault();

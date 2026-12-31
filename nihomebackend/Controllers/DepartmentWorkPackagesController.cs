@@ -82,6 +82,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost]
     [RequirePermission("work.packages", "manage")]
     [Idempotency("work.packages.create", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "Create")]
     public async Task<ActionResult<DepartmentWorkPackageResponse>> Create(
         [FromBody] CreateDepartmentWorkPackageRequest request,
         CancellationToken ct)
@@ -101,6 +102,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPut("{id:int}")]
     [RequirePermission("work.packages", "manage")]
     [Idempotency("work.packages.update", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard))]
     public async Task<ActionResult<DepartmentWorkPackageResponse>> Update(
         int id,
         [FromBody] UpdateDepartmentWorkPackageRequest request,
@@ -132,6 +134,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpDelete("{id:int}")]
     [RequirePermission("work.packages", "manage")]
     [Idempotency("work.packages.delete", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard))]
     public async Task<IActionResult> Delete(int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -170,6 +173,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpDelete("{id:int}/tasks/{taskId:int}")]
     [RequirePermission("work.packages", "archive")]
     [Idempotency("work.packages.tasks.disable", requireKey: true)]
+    [ReplayGuard(typeof(WorkTaskReplayGuard), Operation = "Remove")]
     public async Task<IActionResult> DisableTask(
         int id, int taskId, [FromBody] RestoreDepartmentWorkTaskRequest request, CancellationToken ct)
     {
@@ -196,6 +200,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost("{id:int}/tasks/{taskId:int}/restore")]
     [RequirePermission("work.packages", "restore")]
     [Idempotency("work.packages.tasks.restore", requireKey: true)]
+    [ReplayGuard(typeof(WorkTaskReplayGuard), Operation = "Remove")]
     public async Task<IActionResult> RestoreTask(
         int id, int taskId, [FromBody] RestoreDepartmentWorkTaskRequest request, CancellationToken ct)
     {
@@ -214,6 +219,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpDelete("{id:int}/tasks/{taskId:int}/permanent")]
     [RequirePermission("work.packages", "purge")]
     [Idempotency("work.packages.tasks.permanent-delete", requireKey: true)]
+    [ReplayGuard(typeof(WorkTaskReplayGuard), Operation = "Remove")]
     public async Task<IActionResult> PermanentlyDeleteTask(
         int id, int taskId, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
     {
@@ -240,6 +246,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost("{id:int}/tasks")]
     [RequirePermission("work.packages", "assign")]
     [Idempotency("work.packages.tasks.create", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "Assign")]
     public async Task<ActionResult<DepartmentWorkTaskResponse>> AddTask(
         int id,
         [FromBody] UpsertDepartmentWorkTaskRequest request,
@@ -257,6 +264,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPut("{id:int}/tasks/{taskId:int}")]
     [RequirePermission("work.packages", "assign")]
     [Idempotency("work.packages.tasks.update", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "Assign")]
     public async Task<ActionResult<DepartmentWorkTaskResponse>> UpdateTask(
         int id,
         int taskId,
@@ -298,6 +306,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPut("{id:int}/tasks/{taskId:int}/priority")]
     [RequirePermission("work.packages", "view")]
     [Idempotency("work.packages.tasks.priority", requireKey: true)]
+    [ReplayGuard(typeof(WorkTaskReplayGuard), Operation = "Priority")]
     public async Task<ActionResult<DepartmentWorkTaskResponse>> SetTaskPriority(
         int id,
         int taskId,
@@ -403,6 +412,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPut("{id:int}/tasks/{taskId:int}/progress")]
     [RequirePermission("work.packages", "progress")]
     [Idempotency("work.packages.tasks.progress", requireKey: true)]
+    [ReplayGuard(typeof(WorkTaskReplayGuard))]
     public async Task<ActionResult<DepartmentWorkTaskResponse>> Progress(
         int id,
         int taskId,
@@ -443,6 +453,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost("{id:int}/input-price-offers")]
     [RequirePermission("work.packages", "progress")]
     [Idempotency("work.packages.input-prices.create", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "InputPrices")]
     public async Task<ActionResult<InputPriceOfferResponse>> AddInputPriceOffer(
         int id, [FromBody] UpsertInputPriceOfferRequest request, CancellationToken ct)
     {
@@ -459,6 +470,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPut("{id:int}/input-price-offers/{offerId:int}")]
     [RequirePermission("work.packages", "progress")]
     [Idempotency("work.packages.input-prices.update", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "InputPrices")]
     public async Task<ActionResult<InputPriceOfferResponse>> UpdateInputPriceOffer(
         int id, int offerId, [FromBody] UpsertInputPriceOfferRequest request, CancellationToken ct)
     {
@@ -521,6 +533,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost("{id:int}/input-price-offers/{offerId:int}/submit")]
     [RequirePermission("work.packages", "progress")]
     [Idempotency("work.packages.input-prices.submit", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "InputPrices")]
     public async Task<ActionResult<InputPriceOfferResponse>> SubmitInputPriceOffer(
         int id, int offerId, [FromBody] SubmitBusinessRecordRequest request, CancellationToken ct)
     {
@@ -559,6 +572,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPut("{id:int}/finance-review")]
     [RequirePermission("work.packages", "progress")]
     [Idempotency("work.packages.finance-review.save", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "Finance")]
     public async Task<ActionResult<FinanceReviewResponse>> SaveFinanceReview(
         int id, [FromBody] UpsertFinanceReviewRequest request, CancellationToken ct)
     {
@@ -577,6 +591,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost("{id:int}/finance-review/submit")]
     [RequirePermission("work.packages", "progress")]
     [Idempotency("work.packages.finance-review.submit", requireKey: true)]
+    [ReplayGuard(typeof(WorkPackageReplayGuard), Operation = "Finance")]
     public async Task<ActionResult<FinanceReviewResponse>> SubmitFinanceReview(
         int id, [FromBody] SubmitBusinessRecordRequest request, CancellationToken ct)
     {

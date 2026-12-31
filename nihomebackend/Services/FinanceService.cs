@@ -100,10 +100,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         int id, PaymentRequestUpsertRequest request, int userId, CancellationToken ct = default)
     {
         await using var transaction = await BeginPaymentWriteAsync(id, request.ContractId, userId, ct);
-        var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        var entity = await db.PaymentRequests.Include(item => item.Attachments).SingleOrDefaultAsync(item =>
-            item.Id == id && item.Contract.OperationalProjectId.HasValue &&
-            accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value), ct);
+        var entity = await (await ScopedPaymentRequestsAsync(userId, ct)).Include(item => item.Attachments)
+            .SingleOrDefaultAsync(item => item.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status != PaymentRequestStatus.Draft)
             throw new FinanceOperationException("Chỉ được sửa đề nghị thanh toán ở trạng thái Nháp.");
@@ -126,10 +124,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         int id, FinanceTransitionRequest request, int userId, CancellationToken ct = default)
     {
         await using var transaction = await BeginPaymentWriteAsync(id, null, userId, ct);
-        var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        var entity = await db.PaymentRequests.Include(item => item.Attachments).SingleOrDefaultAsync(item =>
-            item.Id == id && item.Contract.OperationalProjectId.HasValue &&
-            accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value), ct);
+        var entity = await (await ScopedPaymentRequestsAsync(userId, ct)).Include(item => item.Attachments)
+            .SingleOrDefaultAsync(item => item.Id == id, ct);
         if (entity is null) return null;
         CrmConcurrency.EnsureMatches(entity.RowVersion, request.RowVersion);
         if (entity.ConstructionQsBatchId is int linkedBatchId &&
@@ -575,9 +571,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     private async Task ValidatePaymentAsync(
         PaymentRequestUpsertRequest request, int? excludeId, int userId, CancellationToken ct)
     {
-        var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        var contract = await PaymentContracts(accessibleProjectIds)
-            .SingleOrDefaultAsync(item => item.Id == request.ContractId, ct);
+        var contract = await FindPaymentContractAsync(request.ContractId, userId, ct);
         if (contract is null || contract.VendorId != request.VendorId)
             throw new FinanceOperationException("Đề nghị thanh toán phải liên kết với hợp đồng đầu vào đang hiệu lực và đúng nhà cung cấp.");
         if (request.ContractPaymentMilestoneId.HasValue && !await db.ContractPaymentMilestones.AsNoTracking().AnyAsync(item =>
@@ -811,12 +805,26 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         foreach (var payment in open) payment.PendingQsCodes = pending[payment.ContractId].ToList();
     }
 
-    private async Task<PaymentRequest?> ScopedPaymentRequestAsync(int id, int userId, CancellationToken ct)
+    public async Task<bool> CanAccessPaymentRequestAsync(int id, int userId, CancellationToken ct) =>
+        await (await ScopedPaymentRequestsAsync(userId, ct)).AsNoTracking().AnyAsync(item => item.Id == id, ct);
+
+    public async Task<bool> CanUsePaymentContractAsync(int id, int vendorId, int userId, CancellationToken ct) =>
+        await FindPaymentContractAsync(id, userId, ct) is { } contract && contract.VendorId == vendorId;
+
+    private async Task<Contract?> FindPaymentContractAsync(int id, int userId, CancellationToken ct)
     {
         var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        return await db.PaymentRequests.SingleOrDefaultAsync(item => item.Id == id &&
-            item.Contract.OperationalProjectId.HasValue &&
-            accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value), ct);
+        return await PaymentContracts(accessibleProjectIds).SingleOrDefaultAsync(item => item.Id == id, ct);
+    }
+
+    private async Task<PaymentRequest?> ScopedPaymentRequestAsync(int id, int userId, CancellationToken ct) =>
+        await (await ScopedPaymentRequestsAsync(userId, ct)).SingleOrDefaultAsync(item => item.Id == id, ct);
+
+    private async Task<IQueryable<PaymentRequest>> ScopedPaymentRequestsAsync(int userId, CancellationToken ct)
+    {
+        var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
+        return db.PaymentRequests.Where(item => item.Contract.OperationalProjectId.HasValue &&
+            accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value));
     }
 
     private async Task<AccountingCorrectionResponse?> GetCorrectionAsync(int id, CancellationToken ct)

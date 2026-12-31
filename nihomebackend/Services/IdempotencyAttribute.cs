@@ -43,7 +43,9 @@ public sealed class IdempotencyAttribute(
         }
         if (IdempotencyService.IsValidKey(key))
         {
-            if (RequestGuardType is not null)
+            var deferProjectGuard = RequestGuardType == typeof(RfqIdempotencyGuard) &&
+                ReplayScope.IsDecision(context.HttpContext);
+            if (RequestGuardType is not null && !deferProjectGuard)
             {
                 var rejection = await ReplayScope.GuardAsync(
                     RequestGuardType, context.HttpContext, context.HttpContext.RequestAborted);
@@ -66,8 +68,8 @@ public sealed class IdempotencyAttribute(
             {
                 var hit = await service.TryGetCachedAsync(
                     Scope, key, fingerprint, userId, context.HttpContext.RequestAborted);
-                if (RequestGuardType is null && await ReplayScope.ProjectAsync(
-                        context, context.HttpContext.RequestAborted) is { } outOfScope)
+                if (await ReplayScope.ValidateAsync(context, RequestGuardType, context.HttpContext.RequestAborted,
+                        requestGuardAlreadyChecked: RequestGuardType is not null && !deferProjectGuard) is { } outOfScope)
                 {
                     context.Result = outOfScope;
                     return;
@@ -108,6 +110,13 @@ public sealed class IdempotencyAttribute(
             if (atomic) context.HttpContext.Items[typeof(AtomicReservation)] = new AtomicReservation(key!, fingerprint, userId);
             try
             {
+                if (deferProjectGuard && await ReplayScope.GuardAsync(
+                        RequestGuardType!, context.HttpContext, CancellationToken.None) is { } refusal)
+                {
+                    await service.AbandonAsync(Scope, key, fingerprint, userId, CancellationToken.None);
+                    context.Result = refusal;
+                    return;
+                }
                 var executed = await next();
                 if (!atomic && (executed.Exception is null || executed.ExceptionHandled) &&
                     TryGetCacheableResult(executed.Result, out var statusCode, out var value))

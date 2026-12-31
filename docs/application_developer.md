@@ -4018,6 +4018,7 @@ Các trạng thái khác trả `passedCount: null`. Lấy dòng vật tư và l�
 và trước khi lọc trạng thái hoặc chia trang.
 Danh sách liên dự án dùng `GET /api/construction/registers/materialSamples` với phạm vi dự án của người xem.
 Phản hồi trả `statusCounts` và thông tin gọn về hãng, xuất xứ (của dòng đầu), số dòng, nơi nhận và hạn trả lời.
+Trường `materialSample.passedCount` là số dòng đạt của phiếu Không đạt. Các trạng thái khác trả `null`.
 `daysUntilReply` tính theo múi giờ hệ thống. Số âm là trễ, 0 là đến hạn hôm nay và `null` là không chờ trả lời.
 
 `POST /` và `PATCH /{id}` nhận `lines[]`: `id` (chỉ khi sửa), `materialCode`, `name`, `specification`, `brand`, `origin`,
