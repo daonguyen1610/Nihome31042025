@@ -2002,6 +2002,13 @@ public class QuotesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
+        // A quote with a project also copies its file there, and that copy blocks the purge until
+        // Drive has handled it. This case is the older quote whose only file is the local one.
+        await WithDbAsync(async db =>
+        {
+            (await db.Quotes.SingleAsync(item => item.Id == quoteId)).OperationalProjectId = null;
+            await db.SaveChangesAsync();
+        });
         var upload = await UploadDocumentAsync(quoteId, "purge.pdf", "Purge test");
         upload.EnsureSuccessStatusCode();
         var filePath = (await ReadJsonAsync(upload)).GetProperty("filePath").GetString()!;
