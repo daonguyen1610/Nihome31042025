@@ -1521,6 +1521,15 @@ public sealed partial class DepartmentWorkPackageService(
         };
         if (!transitionAllowed)
             throw Error($"Không thể chuyển nhóm công việc từ {package.Status} sang {status}.");
+        // A personal package has no one else to hand its open tasks to (009-reports-kpi FR-032).
+        if (status is WorkPackageStatus.Completed or WorkPackageStatus.Cancelled &&
+            PersonalTaskService.IsPersonal(package.Code))
+        {
+            var open = package.Tasks.Count(task => task.Status is WorkTaskStatus.Planned or WorkTaskStatus.InProgress);
+            if (open > 0)
+                throw Error($"Nhóm việc cá nhân còn {open} việc chưa xong. Hãy làm xong hoặc hủy các việc đó trước.",
+                    NotCompletableCode);
+        }
         if (status == WorkPackageStatus.Completed)
         {
             var activeTasks = package.Tasks.Where(task => task.Status != WorkTaskStatus.Disabled && !removed.Contains(task.Id)).ToList();
@@ -1685,6 +1694,12 @@ public sealed partial class DepartmentWorkPackageService(
         await AddHistoryAsync(packageId, "Task", taskId, "Created",
             await LoadTaskAsync(taskId, callerUserId, admin, ct), callerUserId, ct);
     }
+
+    public async Task RecordTaskUpdateAsync(int packageId, int taskId, int callerUserId, CancellationToken ct) =>
+        await AddHistoryAsync(packageId, "Task", taskId, "Updated",
+            await LoadTaskAsync(taskId, callerUserId, await IsAdministratorAsync(callerUserId, ct), ct), callerUserId, ct);
+
+    public Task<int?> RoleGroupIdAsync(int userId, CancellationToken ct) => UserRoleGroupIdAsync(userId, ct);
 
     private async Task<DepartmentWorkPackageResponse> LoadAndMapAsync(int id, int callerUserId, bool admin, CancellationToken ct)
     {

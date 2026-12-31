@@ -122,7 +122,6 @@ const MyWork = lazyWithReload(() => import("./pages/admin/MyWork.tsx"));
 const Complaints = lazyWithReload(() => import("./pages/admin/Complaints.tsx"));
 const ApprovalDelegations = lazyWithReload(() => import("./pages/admin/ApprovalDelegations.tsx"));
 const HrRequests = lazyWithReload(() => import("./pages/admin/HrRequests.tsx"));
-const DailyReports = lazyWithReload(() => import("./pages/admin/DailyReports.tsx"));
 const KpiDashboard = lazyWithReload(() => import("./pages/admin/KpiDashboard.tsx"));
 const KpiConfiguration = lazyWithReload(() => import("./pages/admin/KpiConfiguration.tsx"));
 const ProjectReports = lazyWithReload(() => import("@/pages/admin/ProjectReports"));
@@ -524,7 +523,12 @@ const App = () => (
                           path="/admin/approval-delegations"
                           element={<ApprovalDelegations />}
                         />
-                        <Route path="/admin/daily-reports" element={<DailyReports />} />
+                        <Route
+                          path="/admin/daily-reports"
+                          element={
+                            <Navigate to="/admin/my-work?tab=manage&section=report" replace />
+                          }
+                        />
                         <Route path="/admin/work-packages" element={<DepartmentWorkPackages />} />
                         <Route
                           path="/admin/work-packages/projects"

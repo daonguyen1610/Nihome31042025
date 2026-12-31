@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, type To } from "react-router-dom";
 import {
   CheckCircle2,
   Circle,
@@ -111,6 +111,7 @@ export default function MyWorkBoard({
   loading,
   locked: frozen,
   onChanged,
+  linkFor = (item) => item.linkUrl,
 }: {
   items: MyWorkItem[];
   /** The period is reloading. */
@@ -119,6 +120,8 @@ export default function MyWorkBoard({
   locked: boolean;
   /** Called after a move, and after a refused one so the cards show the current state. */
   onChanged: () => void;
+  /** Where a card opens; a self-added task opens its dialog instead of its work package. */
+  linkFor?: (item: MyWorkItem) => To;
 }) {
   const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
@@ -269,7 +272,7 @@ export default function MyWorkBoard({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <Link
-                          to={item.linkUrl}
+                          to={linkFor(item)}
                           className="min-w-0 font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {item.title}

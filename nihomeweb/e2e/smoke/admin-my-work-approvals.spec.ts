@@ -41,9 +41,7 @@ test("waiting records are grouped by source with a count and open the record", a
   await loginInBrowserAs(page, TEST_USERS.pm);
   await page.goto("/admin/my-work");
 
-  const tab = page.getByRole("tab", { name: /Chờ tôi duyệt \(2\)/ });
-  await expect(tab).toBeVisible();
-  await tab.click();
+  await expect(page.getByRole("heading", { name: /Chờ tôi duyệt \(2\)/ })).toBeVisible();
 
   await expect(page.getByRole("heading", { name: /Báo giá \(1\)/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Chờ tôi xác nhận \(1\)/ })).toBeVisible();
@@ -59,8 +57,6 @@ test("an empty list says nothing is waiting", async ({ page, loginInBrowserAs })
   await loginInBrowserAs(page, TEST_USERS.pm);
   await page.goto("/admin/my-work");
 
-  await page.getByRole("tab", { name: /Chờ tôi duyệt/ }).click();
-
   await expect(page.getByText("Hiện không có hồ sơ nào chờ bạn duyệt.")).toBeVisible();
 });
 
@@ -75,7 +71,6 @@ test("a failed load shows the error and retries", async ({ page, loginInBrowserA
   await loginInBrowserAs(page, TEST_USERS.pm);
   await page.goto("/admin/my-work");
 
-  await page.getByRole("tab", { name: /Chờ tôi duyệt/ }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   retried = true;
   await page.getByRole("button", { name: "Thử lại" }).click();
@@ -83,8 +78,8 @@ test("a failed load shows the error and retries", async ({ page, loginInBrowserA
   await expect(page.getByText("Hiện không có hồ sơ nào chờ bạn duyệt.")).toBeVisible();
 });
 
-// No mock here: the tab reads the live endpoint and the seeded translations.
-test("the tab loads from the live server", async ({ page, loginInBrowserAs }) => {
+// No mock here: the section reads the live endpoint and the seeded translations.
+test("the approvals load from the live server", async ({ page, loginInBrowserAs }) => {
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
   await loginInBrowserAs(page, TEST_USERS.pm);
   const loaded = page.waitForResponse(
@@ -93,7 +88,7 @@ test("the tab loads from the live server", async ({ page, loginInBrowserAs }) =>
   await page.goto("/admin/my-work");
   await loaded;
 
-  await page.getByRole("tab", { name: /Chờ tôi duyệt \(\d+\)/ }).click();
+  await expect(page.getByRole("heading", { name: /Chờ tôi duyệt \(\d+\)/ })).toBeVisible();
 
   await expect(
     page.getByText("Chỉ hiện hồ sơ mà bạn được quyền duyệt ngay lúc này."),

@@ -134,7 +134,7 @@ test.describe("CRM workflow navigation", () => {
 
     // CRM submenu should expand
     const crmLinks = page.locator("#admin-nav-group-crm a");
-    await expect(crmLinks).toHaveCount(12);
+    await expect(crmLinks).toHaveCount(13);
     await expect(page.locator('#admin-nav-group-crm a[href="/admin/work-packages"]')).toHaveCount(
       0,
     );
