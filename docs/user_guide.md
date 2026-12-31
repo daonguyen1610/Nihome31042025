@@ -2226,6 +2226,7 @@ Tìm theo số phiếu, mã hoặc tên vật tư. Chọn **Tất cả**, **Ch�
 Mở phiếu để xem ngay nơi đang chờ, kết quả và việc cần làm tiếp. Nếu đã có kết quả, bấm tệp xác nhận ở lần trình tương ứng để tải xuống. Phiếu **Không đạt** hiện ý kiến cạnh nút **Trình lại**. Các lần trình xếp từ mới đến cũ, mỗi lần có ngày, trạng thái và tệp riêng. Khung **Thông tin phiếu** nhóm vật tư, nguồn cung, kế hoạch và BOQ.
 
 Danh sách xếp phiếu trễ lên đầu, rồi đến phiếu chờ trả lời, không đạt và nháp. Tab **Trễ** chỉ hiện khi có phiếu quá ngày cần có ý kiến. Ô tìm nhận số phiếu, mã hoặc tên vật tư.
+Danh sách của dự án và sổ mẫu vật tư liên dự án đều hiện **Đạt n/m dòng** cho phiếu **Không đạt**. Bấm vào phiếu để xem từng dòng và lịch sử trình (Implemented, #842).
 
 Ở danh sách, bấm **Xuất sổ** rồi chọn **Xuất sổ TC-M05** để tải danh mục tiến độ trình duyệt vật liệu của dự án (Excel), hoặc **Xuất sổ TC-M05 (Word)** để in ký. Ai xem được phiếu thì xuất được, kể cả khi dự án đã đóng. Trong mỗi lần trình, mỗi dòng vật tư có một hàng sổ với hai ngày kế hoạch đã lưu lúc trình. Phiếu Nháp có một hàng cho mỗi dòng vật tư, lấy hai ngày trên phiếu. Phiếu Đã hủy không vào sổ. Ngày chưa nhập để trống. Có thể bổ sung hai ngày trên phiếu Nháp hoặc Không đạt.
 
@@ -3864,7 +3865,10 @@ flowchart TD
   C --> G
   D --> H["Tải lại trang hoặc lỗi:<br/>chọn lại đúng tệp đó, giữ<br/>nguyên các ô khác, gửi tiếp<br/>phần còn thiếu trong 24 giờ"]
   D --> I["Bấm X trên khay: hủy, phần<br/>đã gửi bị xóa khỏi máy chủ"]
-  G --> J["Màn hình báo mất kết nối<br/>dù tệp đã lưu: chọn lại<br/>tệp, giữ nguyên các ô khác,<br/>hệ thống trả đúng tài liệu<br/>đã lưu, không tạo bản trùng"]
+  G --> J{"Gửi lại trong 10 phút,<br/>cùng tệp, các ô và phiên bản?"}
+  J -->|"Có, còn được nhận"| K["Trả kết quả đã lưu"]
+  J -->|"Có, mất quyền chức năng<br/>hoặc không còn xem dự án"| L["Từ chối"]
+  J -->|"Không"| M["Xử lý lần tải mới"]
 ```
 
 | Loại | Giới hạn |
@@ -3883,8 +3887,8 @@ Tệp lớn hơn 8 MB ở mọi màn hình được gửi từng phần, tiến 
 
 - Mất mạng giữa chừng thì hệ thống tự gửi lại phần đang dở, không tải lại từ đầu.
 - Nếu tải lại trang hoặc lần tải trước báo lỗi, hãy chọn lại **đúng tệp đó**, giữ nguyên các ô khác rồi bấm tải lên: hệ thống gửi tiếp phần còn thiếu (trong vòng 24 giờ).
-- Nếu tệp thực ra đã lưu xong nhưng màn hình báo mất kết nối, chọn lại tệp đó, giữ nguyên các ô khác và bấm tải lên: hệ thống trả về đúng tài liệu đã lưu, không tạo bản trùng.
-- Nếu bạn đã sửa một ô hoặc đổi một tệp đính kèm, hệ thống tải lại tệp từ đầu và lưu thành lần gửi mới. Hãy xem danh sách và xóa bản cũ nếu thừa.
+- Nếu máy chủ đã nhận đủ yêu cầu, việc lưu vẫn tiếp tục khi mất mạng. Trong 10 phút, gửi lại đúng tệp và các ô trên cùng phiên bản bản ghi để nhận kết quả đã lưu. Bạn không nhận được nếu đã mất quyền của chức năng, hoặc với tệp dự án là không còn xem được dự án (Implemented, #842).
+- Nếu bạn mở lại hồ sơ đã đổi, sửa một ô, đổi tệp hoặc gửi lại sau 10 phút, hệ thống xử lý như một lần tải mới. Nếu hồ sơ đã bị xóa, hãy mở hồ sơ mới trước khi tải tệp lên.
 - Bấm ✕ trên khay để huỷ; phần đã gửi được xoá khỏi máy chủ.
 - Trên màn hình hẹp hơn 1024px, khay nằm sát đáy; hộp thoại, trang và menu tự chừa chỗ phía trên khay nên nút bấm không bị che. Trên màn hình thấp hơn 640px (ví dụ điện thoại xoay ngang hoặc điện thoại nhỏ cầm dọc), hộp thoại và menu giữ nguyên chiều cao; thu gọn khay để bấm các nút ở cuối.
 

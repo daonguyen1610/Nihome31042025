@@ -108,6 +108,21 @@ export interface MaterialSample {
   lines: MaterialSampleLine[];
   rounds: MaterialSampleRound[];
 }
+export interface MaterialSampleSummary {
+  id: number;
+  code: string;
+  summary: string;
+  lineCount: number;
+  passedCount: number | null;
+  brand: string;
+  origin: string;
+  status: MaterialSampleStatus;
+  needByDate: string | null;
+  daysUntilReply: number | null;
+  lateDays: number;
+  recipient: MaterialSampleRecipient | null;
+  resultDate: string | null;
+}
 export interface MaterialSampleWarning {
   sampleId: number;
   code: string;
@@ -137,6 +152,7 @@ interface MaterialSampleRegisterRow {
   projectName: string;
   materialSample?: {
     lineCount: number;
+    passedCount: number | null;
     brand: string;
     origin: string;
     needByDate: string | null;
@@ -177,8 +193,12 @@ const at = (projectId: number, id: number) => `${base(projectId)}/${id}`;
  * dropped connection never records the answer twice.
  */
 export const materialSamplesApi = {
-  list: (projectId: number, params?: ConstructionProjectPageParams, signal?: AbortSignal) =>
-    api.get<MaterialSample[]>(base(projectId), { params, signal }),
+  list: (
+    projectId: number,
+    params?: Pick<ConstructionProjectPageParams, "page" | "search" | "status">,
+    signal?: AbortSignal,
+  ) => api.get<MaterialSampleSummary[]>(base(projectId), { params, signal }),
+  get: (projectId: number, id: number) => api.get<MaterialSample>(at(projectId, id)),
   register: (
     params: ConstructionProjectPageParams & { projectId: number | null },
     signal: AbortSignal,

@@ -102,7 +102,7 @@ public sealed class DesignReviewsController(
             "design-review.submit-internal");
 
     [HttpPost("{reviewId:int}/comments")]
-    [Idempotency("design.reviews.comment", requireKey: true)]
+    [Idempotency("design.reviews.comment", typeof(DesignReviewCommentIdempotencyGuard), requireKey: true)]
     public async Task<ActionResult<DesignReviewResponse>> Comment(
         int projectId, int reviewId, [FromBody] AddDesignReviewCommentRequest request, CancellationToken ct)
     {

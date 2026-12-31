@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { saveBlob } from "@/lib/boqWorkbook";
 import type { MaterialSample } from "@/services/materialSamplesApi";
+import { MaterialSampleList } from "./MaterialSampleList";
 import { MaterialSamplesPage } from "./MaterialSamplesPage";
 
 HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -12,9 +13,14 @@ vi.mock("@/lib/boqWorkbook", () => ({ saveBlob: vi.fn() }));
 
 vi.mock("@/lib/i18n", () => ({
   useI18n: () => ({
-    t: (key: string, values?: { codes?: string; number?: string; lines?: string }) => {
+    t: (
+      key: string,
+      values?: { codes?: string; number?: string; lines?: string; passed?: number; total?: number },
+    ) => {
       if (key === "materialSamples.lineNumber") return `Line ${values?.number}`;
       if (key === "materialSamples.summary.droppedLines") return `${key}: ${values?.lines}`;
+      if (key === "materialSamples.passedCount")
+        return `Passed ${values?.passed}/${values?.total} lines`;
       return values?.codes ?? key;
     },
     lang: "en",
@@ -114,16 +120,61 @@ const submitted: MaterialSample = {
 };
 const evidence = () => new File(["specimen"], "sample.pdf", { type: "application/pdf" });
 
-function openSample(item: MaterialSample) {
-  vi.spyOn(api, "get").mockImplementation(async (url) => ({
-    data: url.endsWith("/boq-lines") ? [] : [item],
-  }));
+function openSample(item: MaterialSample | null) {
+  const get = vi.spyOn(api, "get").mockImplementation(async (url) => {
+    if (url.endsWith("/boq-lines")) return { data: [] };
+    expect(url).toBe("/operational-projects/1/construction/material-samples/1");
+    if (!item) {
+      throw Object.assign(new Error("Not found"), {
+        isAxiosError: true,
+        response: { status: 404 },
+      });
+    }
+    return { data: item };
+  });
   render(
     <MemoryRouter initialEntries={["/?id=1"]}>
       <MaterialSamplesPage />
     </MemoryRouter>,
   );
+  return get;
 }
+
+it("shows the missing record state when the detail endpoint returns 404", async () => {
+  const get = openSample(null);
+
+  expect(await screen.findByText("materialSamples.recordMissing")).toBeTruthy();
+  expect(get).toHaveBeenCalledWith("/operational-projects/1/construction/material-samples/1");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("shows the passed line count from the material sample register", async () => {
+  const get = vi.spyOn(api, "get").mockResolvedValue({
+    data: {
+      items: [
+        {
+          id: 1,
+          code: "MV-01",
+          title: "Granite (+1)",
+          status: "Failed",
+          projectId: 1,
+          projectCode: "PJ-01",
+          projectName: "Project 1",
+          materialSample: { lineCount: 2, passedCount: 1 },
+        },
+      ],
+      total: 1,
+    },
+  });
+  render(
+    <MemoryRouter>
+      <MaterialSampleList projectId={null} browse />
+    </MemoryRouter>,
+  );
+
+  expect((await screen.findAllByText("Passed 1/2 lines")).length).toBeGreaterThan(0);
+  expect(get).toHaveBeenCalledWith("/construction/registers/materialSamples", expect.anything());
+});
 
 const failed: MaterialSample = {
   ...submitted,

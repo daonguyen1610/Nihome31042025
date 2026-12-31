@@ -298,7 +298,7 @@ test("an edited form does not reuse the sessions of its earlier send", async () 
   assert.notEqual(await send("Failed"), first);
 });
 
-test("a swapped attachment opens new sessions, a fresh row version does not", async () => {
+test("a new record version or a swapped attachment opens new sessions", async () => {
   const server = fakeServer({ chunkSize: CHUNKED_UPLOAD_THRESHOLD_BYTES });
   const big = new File([new Uint8Array(CHUNKED_UPLOAD_THRESHOLD_BYTES + 1)], "anh.jpg");
   const store = memoryStore();
@@ -318,8 +318,10 @@ test("a swapped attachment opens new sessions, a fresh row version does not", as
   };
 
   const first = await send("a.pdf", "v1");
-  assert.equal(await send("a.pdf", "v2"), first);
-  assert.notEqual(await send("b.pdf", "v2"), first);
+  assert.equal(await send("a.pdf", "v1"), first);
+  const updated = await send("a.pdf", "v2");
+  assert.notEqual(updated, first);
+  assert.notEqual(await send("b.pdf", "v2"), updated);
 });
 
 test("a queued photo resumes only for the same account and operation", async () => {

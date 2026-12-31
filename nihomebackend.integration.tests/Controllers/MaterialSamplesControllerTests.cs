@@ -46,6 +46,12 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
             Answers(submitted, (1, "Failed", "Replace"), (0, "Passed", "")), [], Pdf("xac-nhan-r1.pdf")));
         failed.GetProperty("status").GetString().Should().Be("Failed");
 
+        var summary = (await ReadJsonAsync(await Client.GetAsync(path)))[0];
+        summary.GetProperty("lineCount").GetInt32().Should().Be(2);
+        summary.GetProperty("passedCount").GetInt32().Should().Be(1);
+        summary.TryGetProperty("lines", out _).Should().BeFalse();
+        summary.TryGetProperty("rounds", out _).Should().BeFalse();
+
         var edited = await ReadJsonAsync(await PatchJsonAsync($"{path}/{id}", new
         {
             rowVersion = Version(failed),
@@ -262,6 +268,7 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         var after = await ReadJsonAsync(await Client.GetAsync($"{path}/{id}"));
         after.GetProperty("status").GetString().Should().Be("Draft");
         after.GetProperty("rounds").GetArrayLength().Should().Be(0);
+        (await Client.GetAsync($"{path}/0")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.GetAsync($"{Path(fixture.ProjectId + 999)}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
@@ -468,11 +475,14 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         var page = await ReadJsonAsync(response);
         page.GetArrayLength().Should().Be(1);
         page[0].GetProperty("status").GetString().Should().Be("Draft");
-        page[0].GetProperty("number").GetInt32().Should().Be(2);
+        page[0].GetProperty("code").GetString().Should().Be("MV-02");
 
         var byCode = await ReadJsonAsync(await Client.GetAsync($"{path}?status=Submitted&search={waitingCode.ToLowerInvariant()}"));
         byCode.GetArrayLength().Should().Be(1);
         byCode[0].GetProperty("id").GetInt32().Should().Be(waitingId);
+        byCode[0].GetProperty("recipient").GetString().Should().Be("Consultant");
+        byCode[0].TryGetProperty("lines", out _).Should().BeFalse();
+        byCode[0].TryGetProperty("rounds", out _).Should().BeFalse();
         byCode[0].GetProperty("daysUntilReply").GetInt32().Should().Be(-byCode[0].GetProperty("lateDays").GetInt32());
         byCode[0].GetProperty("lateDays").GetInt32().Should().BeGreaterThan(0);
 
@@ -512,15 +522,32 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
 
         // A failed sample waits for a resubmission, so it comes before the drafts.
         await LoginAsync("SITE_COMMANDER");
-        var failing = await ReadJsonAsync(await PostJsonAsync(path, Slip($"{search} sơn"), HttpStatusCode.Created));
-        var sent = await ReadJsonAsync(await PostFormAsync($"{path}/{failing.GetProperty("id").GetInt32()}/submit",
+        var failing = await ReadJsonAsync(await PostJsonAsync(path, new
+        {
+            lines = new[] { Line($"{search} sơn", "P01"), Line("Gạch lát", "G01") },
+        }, HttpStatusCode.Created));
+        var failingId = failing.GetProperty("id").GetInt32();
+        var sent = await ReadJsonAsync(await PostFormAsync($"{path}/{failingId}/submit",
             Version(failing), [("submittedDate", Day(-1)), ("recipient", "Owner"), ("needByDate", Day(7))], Files(1)));
         await LoginAsync("SITE_QAQC");
-        using var refused = await PostFormAsync($"{path}/{failing.GetProperty("id").GetInt32()}/result", Version(sent),
-            Answers(sent, (0, "Failed", "Sai màu")), [], Pdf("khong-dat.pdf"));
+        using var refused = await PostFormAsync($"{path}/{failingId}/result", Version(sent),
+            Answers(sent, (0, "Failed", "Sai màu"), (1, "Passed", "")), [], Pdf("khong-dat.pdf"));
         var ordered = await ReadJsonAsync(await Client.GetAsync($"{path}?page=1&search={search}"));
         ordered.EnumerateArray().Take(4).Select(x => x.GetProperty("status").GetString())
             .Should().Equal("Submitted", "Submitted", "Failed", "Draft");
+
+        foreach (var url in new[] { registerUrl, $"{registerUrl}&projectId={fixture.ProjectId}" })
+        {
+            var updatedRegister = await ReadJsonAsync(await Client.GetAsync(url));
+            var items = updatedRegister.GetProperty("items").EnumerateArray().ToList();
+            var failedDetails = items.Single(item => item.GetProperty("id").GetInt32() == failingId)
+                .GetProperty("materialSample");
+            failedDetails.GetProperty("lineCount").GetInt32().Should().Be(2);
+            failedDetails.GetProperty("passedCount").GetInt32().Should().Be(1);
+            var submittedDetails = items.Single(item => item.GetProperty("id").GetInt32() == waitingId)
+                .GetProperty("materialSample");
+            submittedDetails.GetProperty("passedCount").ValueKind.Should().Be(JsonValueKind.Null);
+        }
     }
 
     [Fact]

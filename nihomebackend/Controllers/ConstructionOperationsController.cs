@@ -288,7 +288,7 @@ public sealed class ConstructionOperationsController(
             CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion), uid, ct));
 
     [HttpPost("quantity-plan/{id:int}/decision"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "plan.approve")]
-    [DelegableDecision(PendingApprovalSources.QuantityPlan), Idempotency("construction.qs.plan.decision", typeof(RfqIdempotencyGuard), requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.QuantityPlan), Idempotency("construction.qs.plan.decision", requireKey: true)]
     public Task<IActionResult> DecideQuantityPlan(int projectId, int id, QuantityPlanDecisionRequest request, CancellationToken ct) =>
         PlanWrite(projectId, "decision", caller =>
         {
