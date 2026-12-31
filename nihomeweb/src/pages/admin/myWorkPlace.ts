@@ -2,7 +2,11 @@ import type { MyWorkItem } from "@/services/admin/myWorkApi";
 import { taskStatusKey } from "./work-packages/workPackageFormatting";
 
 export function myWorkStatusKey(item: MyWorkItem) {
-  if (item.source === "WorkTask") return taskStatusKey(item.status);
+  // Self-assigned work ends at Completed: nobody is waiting to verify it.
+  if (item.source === "WorkTask")
+    return item.status === "Completed" && !item.requiresVerification
+      ? "workPackages.status.Completed"
+      : taskStatusKey(item.status);
   const prefix = item.source === "DesignTask" ? "designProjects.schedule" : "constructionTasks";
   return `${prefix}.status.${item.status}`;
 }

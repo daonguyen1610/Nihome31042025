@@ -35,6 +35,10 @@ public interface IDepartmentWorkPackageService
     /// <see cref="CreateAsync"/> and <see cref="AddTaskAsync"/> do. Runs in the caller's transaction.
     /// </summary>
     Task RecordCreationAsync(int packageId, bool newPackage, int taskId, int callerUserId, CancellationToken ct);
+    /// <summary>Writes the history of a task another service edited. Runs in the caller's transaction.</summary>
+    Task RecordTaskUpdateAsync(int packageId, int taskId, int callerUserId, CancellationToken ct);
+    /// <summary>The role group a user's work packages belong to: the department, else the group of the role.</summary>
+    Task<int?> RoleGroupIdAsync(int userId, CancellationToken ct);
     Task<DepartmentWorkPackageOptionsResponse> OptionsAsync(int callerUserId, CancellationToken ct = default);
     Task<IReadOnlyList<DepartmentWorkPackageHistoryResponse>?> HistoryAsync(int id, int callerUserId, bool canViewAll, CancellationToken ct = default);
     Task<DepartmentWorkPackageResponse> CreateAsync(CreateDepartmentWorkPackageRequest request, int callerUserId, CancellationToken ct = default);

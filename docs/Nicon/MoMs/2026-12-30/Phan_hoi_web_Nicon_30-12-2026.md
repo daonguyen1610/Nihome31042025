@@ -24,7 +24,7 @@ Tài liệu này là góp ý, chưa phải quy tắc (hiến chương, nguyên t
 - Ba nhóm, mỗi nhóm bốn biểu đồ tròn: Dự án và hợp đồng đang chạy; Tiến độ thực tế so với hợp đồng (xanh là đã làm, đỏ là chưa làm); Khối lượng đã làm so với kế hoạch; Chi phí đã làm so với kế hoạch.
 - Nhóm 1: toàn công ty. Nhóm 2: việc của phòng ban. Nhóm 3: việc của tôi.
 - Việc của tôi có hai mục: Tổng quan (việc liên quan đến tôi, việc nào sớm, việc nào trễ) và Tạo và quản lý công việc (lập kế hoạch cho mình, giao việc cho người khác, báo cáo ngày).
-- Bỏ các mục menu Báo cáo ngày, Nhóm công việc, Phiếu khiếu nại, và các nút Ủy quyền duyệt, Viết báo cáo ngày trên trang Việc của tôi.
+- Bỏ các mục menu Báo cáo ngày, Nhóm công việc, Phiếu khiếu nại, và các nút Ủy quyền duyệt, Viết báo cáo ngày trên trang Việc của tôi. Ảnh chụp còn gạch bốn tab Cần chú ý, Chờ tôi duyệt, Kế hoạch và Bảng.
 
 ## CRM
 

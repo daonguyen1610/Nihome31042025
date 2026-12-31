@@ -248,6 +248,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMaterialSampleRegisterExportService, MaterialSampleRegisterExportService>();
         services.AddScoped<IRfiRegisterExportService, RfiRegisterExportService>();
         services.AddScoped<MyWorkService>();
+        services.AddScoped<IPersonalTaskService, PersonalTaskService>();
         services.AddScoped<PendingApprovalService>();
         services.AddScoped<IApprovalDelegationService, ApprovalDelegationService>();
         services.AddScoped<DailyWorkReportService>();
@@ -352,6 +353,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IContractReceiptService, ContractReceiptService>();
         services.AddScoped<ICashFlowService, CashFlowService>();
         services.AddScoped<IProjectProfitService, ProjectProfitService>();
+        services.AddScoped<IWorkOverviewService, WorkOverviewService>();
         services.AddScoped<ICostPlanService, CostPlanService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IPaymentBatchService, PaymentBatchService>();

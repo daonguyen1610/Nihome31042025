@@ -17,6 +17,7 @@ public sealed class MyWorkController(
     MyWorkService myWork,
     PendingApprovalService pendingApprovals,
     DailyWorkReportService reports,
+    IPersonalTaskService personalTasks,
     IPermissionService permissions) : ControllerBase
 {
     [HttpGet]
@@ -26,6 +27,17 @@ public sealed class MyWorkController(
         try { return Ok(await myWork.GetAsync(UserId(), from, to, ct)); }
         catch (ArgumentException exception) { return BadRequest(new { message = exception.Message }); }
     }
+
+    [HttpPost("tasks")]
+    [RequirePermission("work.packages", "progress")]
+    [Idempotency("my-work.tasks.create", requireKey: true)]
+    public Task<ActionResult<PersonalTaskResponse>> AddTask(PersonalTaskRequest request, CancellationToken ct)
+        => PersonalAsync(async () => await personalTasks.CreateAsync(request, UserId(), ct));
+
+    [HttpPut("tasks/{id:int}")]
+    [RequirePermission("work.packages", "progress")]
+    public Task<ActionResult<PersonalTaskResponse>> UpdateTask(int id, UpdatePersonalTaskRequest request, CancellationToken ct)
+        => PersonalAsync(() => personalTasks.UpdateAsync(id, request, UserId(), ct));
 
     /// <summary>Records waiting for the caller's decision. Each source applies its own decide rule.</summary>
     [HttpGet("approvals")]
@@ -57,6 +69,15 @@ public sealed class MyWorkController(
     [RequirePermission("work.packages", "view")]
     public async Task<ActionResult<DailyWorkReportResponse>> Review(int id, ReviewDailyWorkReportRequest request, CancellationToken ct)
         => await Execute(async () => await reports.ReviewAsync(UserId(), id, request, await CanViewAllAsync(ct), ct));
+
+    private async Task<ActionResult<PersonalTaskResponse>> PersonalAsync(Func<Task<PersonalTaskResponse?>> operation)
+    {
+        try { return await operation() is { } task ? Ok(task) : NotFound(); }
+        catch (DepartmentWorkPackageOperationException exception)
+        {
+            return BadRequest(new { code = exception.Code, message = exception.Message });
+        }
+    }
 
     private async Task<ActionResult<T>> Execute<T>(Func<Task<T>> operation)
     {

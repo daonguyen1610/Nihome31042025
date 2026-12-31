@@ -54,6 +54,26 @@ public sealed class MyWorkServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task MyWork_MarksEarlyWorkAndWorkDueToday()
+    {
+        // Ten calendar days, started today: the plan for today is 10%, weekends included.
+        var ahead = AddTask("01", _architect, 0, 9);
+        var onPlan = AddTask("02", _architect, 0, 9);
+        var dueToday = AddTask("03", _architect, -3, 0);
+        ahead.ProgressPercent = 50;
+        onPlan.ProgressPercent = 10;
+        await _db.SaveChangesAsync();
+
+        var byId = (await _myWork.GetAsync(_architect.Id, null, null)).Items.ToDictionary(item => item.Id);
+
+        Assert.True(byId[ahead.Id].IsEarly);
+        Assert.False(byId[onPlan.Id].IsEarly);
+        Assert.True(byId[dueToday.Id].IsDueToday);
+        Assert.False(byId[ahead.Id].IsDueToday);
+        Assert.False(byId[ahead.Id].IsPersonal);
+    }
+
+    [Fact]
     public async Task MyWork_GroupsOnlyTheCallersOpenTasks()
     {
         var overdue = AddTask("01", _architect, -5, -2);

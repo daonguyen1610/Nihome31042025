@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -18,11 +19,15 @@ public static class CashRules
     {
         var projects = db.OperationalProjects.AsNoTracking();
         if (await permissions.HasAsync(userId, viewAllCode, ct)) return projects;
-        return projects.Where(project => project.ProjectManagerUserId == userId ||
+        return projects.Where(ManagedBy(userId));
+    }
+
+    /// <summary>The projects the user is project manager of (007-finance FR-061).</summary>
+    public static Expression<Func<OperationalProject, bool>> ManagedBy(int userId) =>
+        project => project.ProjectManagerUserId == userId ||
             project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null &&
                 member.DesignProjectId == null && member.Roles.Any(role =>
-                    role.EndedAt == null && role.RoleCode == ProjectTeamRoleCode.ProjectManager)));
-    }
+                    role.EndedAt == null && role.RoleCode == ProjectTeamRoleCode.ProjectManager));
 
     public static void EnsureYear(int year, int currentYear)
     {

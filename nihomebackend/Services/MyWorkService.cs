@@ -91,6 +91,7 @@ public sealed class MyWorkService(AppDbContext db)
             task.Priority,
             task.AssigneeUserId,
             task.CreatedByUserId,
+            task.Description,
             AssigneeName = task.AssigneeUser.FullName ?? task.AssigneeUser.Email,
             PackageCode = task.WorkPackage.Code,
             PackageName = task.WorkPackage.Name,
@@ -103,7 +104,7 @@ public sealed class MyWorkService(AppDbContext db)
             task.WorkPackage.LeadUserId,
         }).ToListAsync(ct))
         {
-            items.Add(Item(today, dueSoonDays, MyWorkSources.WorkTask, task.Id, task.WbsCode, task.Title,
+            var item = Item(today, dueSoonDays, MyWorkSources.WorkTask, task.Id, task.WbsCode, task.Title,
                 task.PackageCode, task.PackageName, task.IsInternal,
                 task.AssigneeUserId == userId ? MyWorkRelations.Assigned
                     : task.CreatedByUserId == userId ? MyWorkRelations.Created : MyWorkRelations.Related,
@@ -114,7 +115,11 @@ public sealed class MyWorkService(AppDbContext db)
                 task.WorkPackageId, Convert.ToBase64String(task.RowVersion),
                 DepartmentWorkPackageService.RequiresConfirmation(task.Kind, task.Purpose, task.SourceTenderId,
                     task.LeadUserId, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId),
-                ApprovalDecisionRules.IsNamedApprover(task.ApproverUserId, task.LeadUserId, userId)));
+                ApprovalDecisionRules.IsNamedApprover(task.ApproverUserId, task.LeadUserId, userId));
+            item.IsPersonal = task.AssigneeUserId == userId && task.CreatedByUserId == userId &&
+                PersonalTaskService.IsPersonalOf(task.PackageCode, userId);
+            if (item.IsPersonal) item.Note = task.Description;
+            items.Add(item);
         }
         foreach (var task in await designTasks.Select(task => new
         {
@@ -201,6 +206,10 @@ public sealed class MyWorkService(AppDbContext db)
             PlannedStart = start,
             PlannedEnd = end,
             IsToday = isOpen && start <= today && end >= today,
+            IsDueToday = isOpen && daysLate == 0,
+            // Ahead of the plan for today (009-reports-kpi FR-030); a milestone day or a late task is never early.
+            IsEarly = isOpen && daysLate <= 0 && end >= start && progress >
+                WorkOverviewMath.Round(CmScheduleMath.Planned(start, end, today, ProjectScheduleProgressMath.AllDays)),
             IsDueSoon = isOpen && daysLate < 0 && -daysLate <= dueSoonDays,
             IsOverdue = isOpen && daysLate > 0,
             OverdueDays = isOpen && daysLate > 0 ? daysLate : null,

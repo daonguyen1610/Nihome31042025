@@ -48,7 +48,7 @@ export function ApprovalsPanel({
         !!rows?.length &&
         !error && (
           <Button asChild variant="ghost" size="sm">
-            <Link to="/admin/my-work?tab=approvals">{t("dash.viewAll")}</Link>
+            <Link to="/admin/my-work?tab=overview">{t("dash.viewAll")}</Link>
           </Button>
         )
       }

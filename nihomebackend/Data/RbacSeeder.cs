@@ -358,16 +358,20 @@ public static class RbacSeeder
     }
 
     /// <summary>
-    /// HCNS approves HR requests, so it opens My work and approval delegation. Granted once, so a later
-    /// revocation stays.
+    /// HCNS approves HR requests, so it opens My work and approval delegation, and it plans its own work
+    /// (009-reports-kpi FR-032). Granted once, so a later revocation stays.
     /// </summary>
     private static void GrantMyWorkToHr(AppDbContext db)
     {
-        var permission = db.Permissions.SingleOrDefault(item => item.Module == "work.packages" && item.Action == "view");
         var role = db.Roles.SingleOrDefault(item => item.Code == RbacRoleCodes.HumanResources);
-        if (permission is null || role is null ||
-            db.RolePermissions.Any(item => item.RoleId == role.Id && item.PermissionId == permission.Id)) return;
-        db.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = permission.Id, CreatedAt = DateTime.UtcNow });
+        if (role is null) return;
+        var missing = db.Permissions
+            .Where(item => item.Module == "work.packages" && (item.Action == "view" || item.Action == "progress") &&
+                !db.RolePermissions.Any(grant => grant.RoleId == role.Id && grant.PermissionId == item.Id))
+            .Select(item => item.Id)
+            .ToList();
+        db.RolePermissions.AddRange(missing.Select(id =>
+            new RolePermission { RoleId = role.Id, PermissionId = id, CreatedAt = DateTime.UtcNow }));
         db.SaveChanges();
     }
 

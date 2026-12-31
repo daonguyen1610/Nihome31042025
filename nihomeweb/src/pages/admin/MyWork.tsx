@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { Link, Navigate, useSearchParams, type To } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { InlineWarning, PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ApprovalRow, ROW_LINK } from "@/components/admin/approvals/PendingApprovals";
@@ -38,16 +38,31 @@ import {
   type PendingApprovalItem,
 } from "@/services/admin/myWorkApi";
 import MyWorkBoard from "./MyWorkBoard";
+import { DailyReportsBody } from "./DailyReports";
+import { PersonalTaskDialog } from "@/components/admin/mywork/PersonalTaskDialog";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { myWorkStatusKey, workPlace } from "./myWorkPlace";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
 
 type Period = "day" | "week" | "month" | "year";
 type Relation = "all" | "Assigned" | "Created" | "Related";
-type PageTab = "attention" | "approvals" | "plan" | "board";
-type AttentionView = "all" | "overdue" | "today" | "dueSoon" | "priority";
+type PageTab = "overview" | "manage";
+type Section = "plan" | "assign" | "report";
+type Layout = "list" | "board";
+type AttentionView = "all" | "overdue" | "today" | "dueSoon" | "early" | "priority";
 
-const PAGE_TABS: readonly PageTab[] = ["attention", "approvals", "plan", "board"];
+const PAGE_TABS: readonly PageTab[] = ["overview", "manage"];
+const SECTIONS: readonly Section[] = ["plan", "assign", "report"];
+const LAYOUTS: readonly Layout[] = ["list", "board"];
+/** Addresses of the tabs this page had before, kept working for links already sent. */
+const OLD_TABS: Record<string, Record<string, string>> = {
+  attention: { tab: "overview" },
+  approvals: { tab: "overview" },
+  plan: { tab: "manage", section: "plan" },
+  board: { tab: "manage", section: "plan", layout: "board" },
+};
 const RELATIONS: readonly Relation[] = ["all", "Assigned", "Created", "Related"];
 const PERIODS: readonly Period[] = ["day", "week", "month", "year"];
 const ATTENTION_VIEW_KEYS: readonly AttentionView[] = [
@@ -55,6 +70,7 @@ const ATTENTION_VIEW_KEYS: readonly AttentionView[] = [
   "overdue",
   "today",
   "dueSoon",
+  "early",
   "priority",
 ];
 
@@ -192,12 +208,12 @@ function PendingApprovalsPanel({
               aria-labelledby={`my-work-approvals-${group.source}`}
               className="pt-4"
             >
-              <h2 id={`my-work-approvals-${group.source}`} className="px-4 text-base font-semibold">
+              <h3 id={`my-work-approvals-${group.source}`} className="px-4 text-base font-semibold">
                 {t(`myWork.approvals.source.${group.source}`)}{" "}
                 <span className="font-normal tabular-nums text-muted-foreground">
                   ({groupNumber(group.items.length)})
                 </span>
-              </h2>
+              </h3>
               <ul className="mt-1 divide-y">
                 {group.items.map((item) => (
                   <ApprovalRow
@@ -225,18 +241,18 @@ function containerText(item: MyWorkItem, t: (key: string) => string) {
   return `${source}: ${workPlace(item, t)}`;
 }
 
-function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }) {
+function WorkRow({ item, showReason, to }: { item: MyWorkItem; showReason: boolean; to: To }) {
   const { t, lang } = useI18n();
   return (
     <li>
-      <Link to={item.linkUrl} className={ROW_LINK}>
+      <Link to={to} className={ROW_LINK}>
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-medium [overflow-wrap:anywhere]">{item.title}</span>
-            {showReason && !item.isOverdue && item.isToday && (
+            {showReason && !item.isOverdue && item.isDueToday && (
               <span className={statusToneClass("info")}>{t("myWork.group.today")}</span>
             )}
-            {showReason && !item.isOverdue && !item.isToday && item.isDueSoon && (
+            {showReason && !item.isOverdue && !item.isDueToday && item.isDueSoon && (
               <span className={statusToneClass("info")}>{t("myWork.group.dueSoon")}</span>
             )}
             <TaskPriorityBadge priority={item.priority} />
@@ -293,7 +309,7 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
 /** Late work, today's, due soon, then priority work; the higher level first within each. */
 function urgency(item: MyWorkItem) {
   if (item.isOverdue) return 0;
-  if (item.isToday) return 1;
+  if (item.isDueToday) return 1;
   if (item.isDueSoon) return 2;
   if (item.isPriority) return 3;
   return 4;
@@ -311,8 +327,9 @@ function byUrgency(a: MyWorkItem, b: MyWorkItem) {
 const ATTENTION_VIEWS: Record<AttentionView, (item: MyWorkItem) => boolean> = {
   all: () => true,
   overdue: (item) => item.isOverdue,
-  today: (item) => item.isToday,
+  today: (item) => item.isDueToday,
   dueSoon: (item) => item.isDueSoon,
+  early: (item) => item.isEarly,
   priority: (item) => item.isPriority,
 };
 
@@ -321,6 +338,7 @@ const ATTENTION_LABELS: Record<AttentionView, string> = {
   overdue: "myWork.group.overdue",
   today: "myWork.group.today",
   dueSoon: "myWork.group.dueSoon",
+  early: "myWork.group.early",
   priority: "myWork.group.priority",
 };
 
@@ -336,6 +354,7 @@ function AttentionList({
   emptyText,
   view,
   onView,
+  linkFor,
 }: {
   items: MyWorkItem[];
   dueSoonDays: number;
@@ -343,6 +362,7 @@ function AttentionList({
   emptyText: string;
   view: AttentionView;
   onView: (view: AttentionView) => void;
+  linkFor: (item: MyWorkItem) => To;
 }) {
   const { t } = useI18n();
   const views = (Object.keys(ATTENTION_VIEWS) as AttentionView[]).map((value) => ({
@@ -360,8 +380,9 @@ function AttentionList({
   const help: Record<AttentionView, string> = {
     all: t("myWork.group.openHelp"),
     overdue: t("myWork.group.overdueHelp"),
-    today: t("myWork.group.todayHelp"),
+    today: t("myWork.group.dueTodayHelp"),
     dueSoon: t("myWork.group.dueSoonHelp", { days: dueSoonDays }),
+    early: t("myWork.group.earlyHelp"),
     priority: t("myWork.group.priorityLevelHelp"),
   };
 
@@ -392,7 +413,12 @@ function AttentionList({
       ) : (
         <ul className="divide-y">
           {shown.map((item) => (
-            <WorkRow key={`${item.source}-${item.id}`} item={item} showReason={active === "all"} />
+            <WorkRow
+              key={`${item.source}-${item.id}`}
+              item={item}
+              showReason={active === "all"}
+              to={linkFor(item)}
+            />
           ))}
         </ul>
       )}
@@ -533,10 +559,21 @@ function tabLabel(label: string, count?: number) {
 }
 
 export default function MyWork() {
+  const [searchParams] = useSearchParams();
+  const moved = OLD_TABS[searchParams.get("tab") ?? ""];
+  if (!moved) return <MyWorkPage />;
+  const next = new URLSearchParams(searchParams);
+  Object.entries(moved).forEach(([key, value]) => next.set(key, value));
+  return <Navigate to={{ search: next.toString() }} replace />;
+}
+
+function MyWorkPage() {
   const { t } = useI18n();
-  // Tab, filter, quick view and periods live in the address, so Back from a task
+  const { has } = usePermissions();
+  // Tab, section, filter, quick view and periods live in the address, so Back from a task
   // returns to the same view.
   const [searchParams, setSearchParams] = useSearchParams();
+  const [adding, setAdding] = useState(false);
   const today = todayIsoDate();
   const param = <T extends string>(key: string, allowed: readonly T[], fallback: T): T =>
     allowed.find((value) => value === searchParams.get(key)) ?? fallback;
@@ -556,8 +593,12 @@ export default function MyWork() {
       ),
     [setSearchParams],
   );
-  const tab = param<PageTab>("tab", PAGE_TABS, "attention");
-  const setTab = (next: PageTab) => setParam("tab", next, "attention");
+  const tab = param<PageTab>("tab", PAGE_TABS, "overview");
+  const setTab = (next: PageTab) => setParam("tab", next, "overview");
+  const section = param<Section>("section", SECTIONS, "plan");
+  const setSection = (next: Section) => setParam("section", next, "plan");
+  const layout = param<Layout>("layout", LAYOUTS, "list");
+  const setLayout = (next: Layout) => setParam("layout", next, "list");
   const relation = param<Relation>("show", RELATIONS, "all");
   const setRelation = (next: Relation) => setParam("show", next, "all");
   const priority = param<TaskPriorityFilterValue>("priority", TASK_PRIORITY_FILTERS, "all");
@@ -576,6 +617,12 @@ export default function MyWork() {
   const plan = useMyWork(periodRange(period, day));
   const board = useMyWork(periodRange(boardPeriod, boardDay));
   const approvals = usePendingApprovals();
+  const reloadAll = () => {
+    attention.reload();
+    plan.reload();
+    board.reload();
+    approvals.reload();
+  };
   const pick = (items: MyWorkItem[] = []) =>
     items.filter(
       (item) =>
@@ -593,160 +640,236 @@ export default function MyWork() {
   const planItems = pick(plan.data?.items).sort((a, b) =>
     (a.plannedEnd ?? "9999").localeCompare(b.plannedEnd ?? "9999"),
   );
+  const delegated = (attention.data?.items ?? [])
+    .filter((item) => item.relation === "Created" && item.isOpen)
+    .sort(byUrgency);
+
+  // A task the person added opens in a dialog here; every other row goes to its own page.
+  const canReport = has(ADMIN_PERMS.workPackagesProgress);
+  const isEditable = (item: MyWorkItem) => canReport && item.isPersonal && item.isOpen;
+  const linkFor = (item: MyWorkItem): To => {
+    if (!isEditable(item)) return item.linkUrl;
+    const next = new URLSearchParams(searchParams);
+    next.set("task", String(item.id));
+    return { search: next.toString() };
+  };
+  const editing = [...(attention.data?.items ?? []), ...(plan.data?.items ?? [])].find(
+    (item) => isEditable(item) && String(item.id) === searchParams.get("task"),
+  );
+  const closeDialog = () => {
+    setAdding(false);
+    setParam("task", "", "");
+  };
+  const canAssign = has(ADMIN_PERMS.workPackagesManage) || has(ADMIN_PERMS.workPackagesAssign);
 
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <PageHeader
-          title={t("myWork.title")}
-          description={t("myWork.intro")}
-          actions={
-            <>
-              <Button asChild variant="outline">
-                <Link to="/admin/approval-delegations">{t("delegation.open")}</Link>
-              </Button>
-              <Button asChild>
-                <Link to="/admin/daily-reports">{t("myWork.openDailyReport")}</Link>
-              </Button>
-            </>
-          }
-        />
+        <PageHeader title={t("myWork.title")} description={t("myWork.intro")} />
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as PageTab)}>
           <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
-            <TabsTrigger value="attention">
-              {tabLabel(t("myWork.tab.attention"), attention.data ? open.length : undefined)}
+            <TabsTrigger value="overview">
+              {tabLabel(t("myWork.tab.overview"), attention.data ? open.length : undefined)}
             </TabsTrigger>
-            <TabsTrigger value="approvals">
-              {tabLabel(t("myWork.tab.approvals"), approvals.data ? waiting : undefined)}
-            </TabsTrigger>
-            <TabsTrigger value="plan">{t("myWork.tab.plan")}</TabsTrigger>
-            <TabsTrigger value="board">{t("myWork.tab.board")}</TabsTrigger>
+            <TabsTrigger value="manage">{t("myWork.tab.manage")}</TabsTrigger>
           </ScrollableTabsList>
 
-          <TabsContent value="attention" className="mt-4 space-y-4">
-            {waiting > 0 && (
-              <div className="flex flex-col gap-3 rounded-lg bg-warning-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="flex items-start gap-2 text-sm font-medium text-warning-strong">
-                  <Inbox className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  {t("myWork.attention.approvalsWaiting", { count: waiting })}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="self-start sm:self-auto"
-                  onClick={() => setTab("approvals")}
-                >
-                  {t("myWork.attention.openApprovals")}
-                </Button>
-              </div>
-            )}
-            {!attention.data || attention.error ? (
-              <LoadState {...attention} />
-            ) : (
-              <AttentionList
-                items={open}
-                dueSoonDays={attention.data.dueSoonDays}
-                toolbar={filters}
-                emptyText={t(
-                  relation === "all" && priority === "all"
-                    ? "myWork.attention.empty"
-                    : "myWork.sectionEmpty",
-                )}
-                view={view}
-                onView={setView}
-              />
-            )}
-          </TabsContent>
-
-          <TabsContent value="approvals" className="mt-4">
-            {!approvals.data ? (
-              <LoadState {...approvals} />
-            ) : (
-              <PendingApprovalsPanel items={approvals.data} onDecided={approvals.reload} />
-            )}
-          </TabsContent>
-
-          <TabsContent value="plan" className="mt-4">
-            <Panel>
-              <Toolbar>
-                {filters}
-                <PeriodControls
-                  idPrefix="my-work"
-                  period={period}
-                  day={day}
-                  onPeriod={setPeriod}
-                  onDay={setDay}
-                />
-              </Toolbar>
-              {!plan.data || plan.loading || plan.error ? (
-                <div className="px-4">
-                  <LoadState {...plan} />
-                </div>
+          <TabsContent value="overview" className="mt-4 space-y-6">
+            <section aria-labelledby="my-work-approvals-title" className="space-y-3">
+              <h2 id="my-work-approvals-title" className="text-lg font-semibold">
+                {tabLabel(t("myWork.tab.approvals"), approvals.data ? waiting : undefined)}
+              </h2>
+              {!approvals.data ? (
+                <LoadState {...approvals} />
               ) : (
-                <>
-                  <div className="px-4 pt-3">
-                    <h2 className="text-base font-semibold flex items-center gap-2">
-                      {t("myWork.plan.title")}{" "}
-                      <span className="font-normal tabular-nums text-muted-foreground">
-                        ({groupNumber(planItems.length)})
-                      </span>
-                      <InfoTip>{t("myWork.plan.help")}</InfoTip>
-                    </h2>
-                  </div>
-                  {planItems.length === 0 ? (
-                    <div className="p-4">
-                      <PageEmpty message={t("myWork.sectionEmpty")} />
-                    </div>
-                  ) : (
-                    <ul className="mt-2 divide-y">
-                      {planItems.map((item) => (
-                        <WorkRow key={`${item.source}-${item.id}`} item={item} showReason={false} />
-                      ))}
-                    </ul>
-                  )}
-                </>
+                <PendingApprovalsPanel items={approvals.data} onDecided={approvals.reload} />
               )}
-            </Panel>
+              <Link
+                to="/admin/approval-delegations"
+                className="inline-block text-sm font-medium underline underline-offset-4 pointer-coarse:py-2"
+              >
+                {t("myWork.delegateHint")}
+              </Link>
+            </section>
+            <section aria-labelledby="my-work-list-title" className="space-y-3">
+              <h2 id="my-work-list-title" className="text-lg font-semibold">
+                {t("myWork.list.title")}
+              </h2>
+              {!attention.data || attention.error ? (
+                <LoadState {...attention} />
+              ) : (
+                <AttentionList
+                  items={open}
+                  dueSoonDays={attention.data.dueSoonDays}
+                  toolbar={filters}
+                  emptyText={t(
+                    relation === "all" && priority === "all"
+                      ? "myWork.attention.empty"
+                      : "myWork.sectionEmpty",
+                  )}
+                  view={view}
+                  onView={setView}
+                  linkFor={linkFor}
+                />
+              )}
+            </section>
           </TabsContent>
 
-          <TabsContent value="board" className="mt-4">
-            <Panel>
-              <Toolbar>
-                {filters}
-                <PeriodControls
-                  idPrefix="my-work-board"
-                  period={boardPeriod}
-                  day={boardDay}
-                  onPeriod={setBoardPeriod}
-                  onDay={setBoardDay}
-                />
-              </Toolbar>
-              <div className="space-y-3 p-3">
-                {!board.data ? (
-                  <LoadState {...board} />
+          <TabsContent value="manage" className="mt-4 space-y-4">
+            <ListTabs<Section>
+              label={t("myWork.section.label")}
+              tabs={SECTIONS.map((value) => ({ value, label: t(`myWork.section.${value}`) }))}
+              value={section}
+              onChange={setSection}
+            />
+
+            {section === "plan" && (
+              <Panel>
+                <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-2">
+                  <ListTabs<Layout>
+                    label={t("myWork.layout.label")}
+                    tabs={[
+                      { value: "list", label: t("myWork.layout.list") },
+                      { value: "board", label: t("myWork.tab.board") },
+                    ]}
+                    value={layout}
+                    onChange={setLayout}
+                  />
+                  {canReport && (
+                    <Button type="button" onClick={() => setAdding(true)}>
+                      <Plus aria-hidden="true" /> {t("myWork.personal.add")}
+                    </Button>
+                  )}
+                </div>
+                <Toolbar>
+                  {filters}
+                  {layout === "list" ? (
+                    <PeriodControls
+                      idPrefix="my-work"
+                      period={period}
+                      day={day}
+                      onPeriod={setPeriod}
+                      onDay={setDay}
+                    />
+                  ) : (
+                    <PeriodControls
+                      idPrefix="my-work-board"
+                      period={boardPeriod}
+                      day={boardDay}
+                      onPeriod={setBoardPeriod}
+                      onDay={setBoardDay}
+                    />
+                  )}
+                </Toolbar>
+                {layout === "board" ? (
+                  <div className="space-y-3 p-3">
+                    {!board.data ? (
+                      <LoadState {...board} />
+                    ) : (
+                      <>
+                        {board.error && (
+                          <InlineWarning message={board.error} onRetry={board.reload} />
+                        )}
+                        <MyWorkBoard
+                          items={pick(board.data.items)}
+                          loading={board.loading}
+                          locked={board.loading || !!board.error}
+                          onChanged={reloadAll}
+                          linkFor={linkFor}
+                        />
+                      </>
+                    )}
+                  </div>
+                ) : !plan.data || plan.loading || plan.error ? (
+                  <div className="px-4">
+                    <LoadState {...plan} />
+                  </div>
                 ) : (
                   <>
-                    {board.error && <InlineWarning message={board.error} onRetry={board.reload} />}
-                    <MyWorkBoard
-                      items={pick(board.data.items)}
-                      loading={board.loading}
-                      locked={board.loading || !!board.error}
-                      onChanged={() => {
-                        board.reload();
-                        attention.reload();
-                        plan.reload();
-                        approvals.reload();
-                      }}
-                    />
+                    <div className="px-4 pt-3">
+                      <h2 className="text-base font-semibold flex items-center gap-2">
+                        {t("myWork.plan.title")}{" "}
+                        <span className="font-normal tabular-nums text-muted-foreground">
+                          ({groupNumber(planItems.length)})
+                        </span>
+                        <InfoTip>{t("myWork.plan.help")}</InfoTip>
+                      </h2>
+                    </div>
+                    {planItems.length === 0 ? (
+                      <div className="p-4">
+                        <PageEmpty message={t("myWork.sectionEmpty")} />
+                      </div>
+                    ) : (
+                      <ul className="mt-2 divide-y">
+                        {planItems.map((item) => (
+                          <WorkRow
+                            key={`${item.source}-${item.id}`}
+                            item={item}
+                            showReason={false}
+                            to={linkFor(item)}
+                          />
+                        ))}
+                      </ul>
+                    )}
                   </>
                 )}
-              </div>
-            </Panel>
+              </Panel>
+            )}
+
+            {section === "assign" && (
+              <Panel>
+                <Toolbar>
+                  <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">
+                    {t(canAssign ? "myWork.assign.help" : "myWork.assign.noPermission")}
+                  </p>
+                  <Link
+                    to="/admin/work-packages"
+                    className="text-sm font-medium underline underline-offset-4 pointer-coarse:py-2"
+                  >
+                    {t("myWork.assign.openPackages")}
+                  </Link>
+                  {canAssign && (
+                    <Button asChild>
+                      <Link to="/admin/work-packages">{t("myWork.assign.button")}</Link>
+                    </Button>
+                  )}
+                </Toolbar>
+                {!attention.data || attention.error ? (
+                  <div className="px-4">
+                    <LoadState {...attention} />
+                  </div>
+                ) : delegated.length === 0 ? (
+                  <div className="p-4">
+                    <PageEmpty message={t("myWork.assign.empty")} />
+                  </div>
+                ) : (
+                  <ul className="divide-y">
+                    {delegated.map((item) => (
+                      <WorkRow
+                        key={`${item.source}-${item.id}`}
+                        item={item}
+                        showReason
+                        to={item.linkUrl}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            )}
+
+            {section === "report" && <DailyReportsBody />}
           </TabsContent>
         </Tabs>
       </div>
+      {(adding || editing) && (
+        <PersonalTaskDialog
+          key={editing?.id ?? "new"}
+          task={editing}
+          onClose={closeDialog}
+          onChanged={reloadAll}
+        />
+      )}
     </AdminLayout>
   );
 }
