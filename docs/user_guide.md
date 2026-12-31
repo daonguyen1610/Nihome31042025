@@ -901,7 +901,7 @@ Trang chi tiết liệt kê các hợp đồng liên kết (với người có q
 - Người duyệt ở bước hiện tại thấy phiếu trong **Việc của tôi → Chờ tôi duyệt**, mở được cơ hội để xem và chọn **Duyệt**, **Trả lại** hoặc, ở bước cuối, **Dừng**. **Trả lại** cần lý do; phiếu về Nháp để người phụ trách sửa và gửi lại. **Dừng** cần lý do thua và ghi chú; cơ hội chuyển sang Thua.
 - Bước cuối được duyệt thì phiếu thành **Đã qua Cổng 1** và nút **Tạo Báo giá**, **Tạo hợp đồng** dùng được. Phiếu đang chờ duyệt hoặc đã duyệt chỉ để xem.
 
-Mở **Quản lý Khách hàng → Cơ hội** để tìm và thao tác trên các Cơ hội bạn có quyền xem. Tab **Cơ hội** trong chi tiết khách hàng chỉ hiện hồ sơ của khách đó. Bạn vẫn có thể mở Cơ hội hoặc phiếu Cổng 1 từ liên kết đã nhận.
+Mở **Quản lý Khách hàng → Cơ hội** để tìm và thao tác trên các Cơ hội bạn có quyền xem. Trong chi tiết khách hàng, tab **Cơ hội** chỉ hiện Cơ hội của khách đó. Tab **Dự án / Báo giá / Hợp đồng** hiện ba loại hồ sơ theo quyền xem của bạn. Bạn vẫn có thể mở Cơ hội hoặc phiếu Cổng 1 từ liên kết đã nhận.
 
 **Báo giá từ Cơ hội.** Nút **Tạo Báo giá** điền khách hàng, dự án và Cơ hội đủ điều kiện. Tab **Báo giá** của Cơ hội liệt kê trạng thái, phiên bản, tổng tiền và báo giá thắng.
 

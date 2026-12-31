@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConfirmationProvider } from "@/components/ui/confirmation";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import * as exportCsv from "@/lib/exportCsv";
 import { adminApi, type CustomerResponse } from "@/services/adminApi";
 import Customers from "./Customers";
@@ -21,28 +22,35 @@ vi.mock("@/hooks/useUiError", () => {
   return { useUiError: () => message };
 });
 vi.mock("@/hooks/useUploadLimit", () => ({ useUploadLimit: () => null }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ has: () => false }) }));
+const permissions = new Set<string>();
+vi.mock("@/hooks/usePermissions", () => ({
+  usePermissions: () => ({ has: (code: string) => permissions.has(code) }),
+}));
 vi.mock("@/hooks/useResponsibleOptions", () => ({ useResponsibleOptions: () => [] }));
+vi.mock("@/store", () => ({ useAppSelector: () => 7 }));
 
 afterEach(() => {
   cleanup();
+  permissions.clear();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
+const customer: CustomerResponse = {
+  id: 1,
+  name: "North company",
+  type: "Company",
+  sourceCode: "marketing",
+  relationshipStatus: "Suspended",
+  group: "Signed",
+  createdAt: "2026-12-01T00:00:00Z",
+  updatedAt: "2026-12-01T00:00:00Z",
+  rowVersion: "test",
+  contacts: [],
+  activities: [],
+};
+
 it("shows server groups and exports all pages under the selected group", async () => {
-  const customer: CustomerResponse = {
-    id: 1,
-    name: "North company",
-    type: "Company",
-    sourceCode: "marketing",
-    relationshipStatus: "Suspended",
-    group: "Signed",
-    createdAt: "2026-12-01T00:00:00Z",
-    updatedAt: "2026-12-01T00:00:00Z",
-    rowVersion: "test",
-    contacts: [],
-    activities: [],
-  };
   const second = { ...customer, id: 2, name: "South company" };
   const list = vi.spyOn(adminApi, "listCustomers").mockImplementation(async (params) => ({
     data: {
@@ -107,4 +115,54 @@ it("shows server groups and exports all pages under the selected group", async (
   expect(csv).toContain("South company");
   expect(csv.match(/customers\.group\.signed/g)).toHaveLength(2);
   expect(csv.split("\r\n")).toHaveLength(3);
+});
+
+it("loads opportunities only in their customer detail tab and shows its actions without a page heading", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  permissions.add(ADMIN_PERMS.customers);
+  permissions.add(ADMIN_PERMS.opportunities);
+  permissions.add(ADMIN_PERMS.opportunitiesManage);
+  vi.spyOn(adminApi, "listCustomers").mockResolvedValue({
+    data: { items: [customer], total: 1, page: 1, pageSize: 20 },
+  } as Awaited<ReturnType<typeof adminApi.listCustomers>>);
+  vi.spyOn(adminApi, "getCustomer").mockResolvedValue({
+    data: customer,
+  } as Awaited<ReturnType<typeof adminApi.getCustomer>>);
+  vi.spyOn(adminApi, "listCustomerDocuments").mockResolvedValue({
+    data: [],
+  } as Awaited<ReturnType<typeof adminApi.listCustomerDocuments>>);
+  vi.spyOn(adminApi, "getMasterDataOptions").mockResolvedValue({
+    data: [],
+  } as Awaited<ReturnType<typeof adminApi.getMasterDataOptions>>);
+  const listOpportunities = vi.spyOn(adminApi, "listOpportunities").mockResolvedValue({
+    data: { items: [], total: 0, page: 1, pageSize: 20 },
+  } as Awaited<ReturnType<typeof adminApi.listOpportunities>>);
+
+  render(
+    <MemoryRouter initialEntries={["/admin/customers?open=1"]}>
+      <ConfirmationProvider>
+        <Customers />
+      </ConfirmationProvider>
+    </MemoryRouter>,
+  );
+
+  const dialog = within(await screen.findByTestId("customer-detail-dialog"));
+  await userEvent.click(
+    await dialog.findByRole("tab", { name: "customers.tab.projectsQuotesContracts" }),
+  );
+  expect(dialog.getByText("customers.tab.related.noProjectQuoteContractAccess")).toBeTruthy();
+  expect(listOpportunities).not.toHaveBeenCalled();
+  await userEvent.click(dialog.getByRole("tab", { name: "nav.opportunities" }));
+  const panel = within(dialog.getByRole("tabpanel"));
+  const actions = within(await panel.findByTestId("customer-opportunity-actions"));
+  expect(actions.getByTestId("record-archived-view")).toBeTruthy();
+  expect(actions.getByRole("button", { name: "opportunities.new" })).toBeTruthy();
+  expect(panel.queryByRole("heading", { level: 1 })).toBeNull();
+  expect(listOpportunities).toHaveBeenCalledWith(expect.objectContaining({ customerId: 1 }));
 });

@@ -136,19 +136,11 @@ test("customer related records, documents, and contract owner inheritance work i
     await expect(customerDialog).toBeVisible();
     await customerDialog
       .getByRole("tab", {
-        name: /Cơ hội.*Báo giá.*Hợp đồng|Opportunities.*Quotes.*Contracts|商机.*报价.*合同|案件.*見積.*契約/i,
+        name: /Dự án.*Báo giá.*Hợp đồng|Projects.*Quotes.*Contracts|项目.*报价.*合同|プロジェクト.*見積.*契約/i,
       })
       .click();
-    const opportunityLink = customerDialog.getByRole("link", { name: new RegExp(opportunityName) });
-    await expect(opportunityLink).toBeVisible();
-    await expect(opportunityLink).toHaveAttribute(
-      "href",
-      `/admin/opportunities?open=${opportunityId}`,
-    );
+    await expect(customerDialog.getByText(opportunityName, { exact: true })).toHaveCount(0);
     await expect(customerDialog.getByRole("link", { name: new RegExp(quoteCode) })).toBeVisible();
-    await expect(
-      customerDialog.locator(`a[href="/admin/opportunities?customerId=${customerId}"]`),
-    ).toBeVisible();
     await expect(
       customerDialog.locator(`a[href="/admin/quotes?customerId=${customerId}"]`),
     ).toBeVisible();
@@ -171,6 +163,24 @@ test("customer related records, documents, and contract owner inheritance work i
     await customerDialog.getByRole("tab", { name: /^(Cơ hội|Opportunities|商机|商談)$/i }).click();
     expect((await scopedList).ok()).toBeTruthy();
     await expect(customerDialog.getByText(opportunityName, { exact: true })).toBeVisible();
+    const opportunitiesPanel = customerDialog.getByRole("tabpanel");
+    await expect(opportunitiesPanel.getByRole("heading", { level: 1 })).toHaveCount(0);
+    const actions = opportunitiesPanel.getByTestId("customer-opportunity-actions");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const create = actions.getByRole("button", {
+        name: /^(Tạo Cơ hội mới|New opportunity|新建商机|新規商談)$/i,
+      });
+      await create.scrollIntoViewIfNeeded();
+      const panelBox = (await opportunitiesPanel.boundingBox())!;
+      for (const control of [actions.getByTestId("record-archived-view"), create]) {
+        await expect(control).toBeVisible();
+        const box = (await control.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(panelBox.x - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await customerDialog.getByRole("tab", { name: /Tài liệu|Documents|文档|資料/i }).click();
     await expect(
       customerDialog.getByText(/Chưa có tài liệu|No documents|尚未关联|まだありません/i),
@@ -292,15 +302,15 @@ test("customer related records, documents, and contract owner inheritance work i
     const relatedDialog = page.getByRole("dialog").filter({ hasText: customerName });
     await relatedDialog
       .getByRole("tab", {
-        name: /Cơ hội.*Báo giá.*Hợp đồng|Opportunities.*Quotes.*Contracts|商机.*报价.*合同|案件.*見積.*契約/i,
+        name: /Dự án.*Báo giá.*Hợp đồng|Projects.*Quotes.*Contracts|项目.*报价.*合同|プロジェクト.*見積.*契約/i,
       })
       .click();
     await expect(
       relatedDialog.getByRole("link", { name: new RegExp(contract.contractNumber as string) }),
     ).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
-    await relatedDialog.getByRole("link", { name: new RegExp(opportunityName) }).click();
-    await expect(page).toHaveURL(new RegExp(`/admin/opportunities\\?open=${opportunityId}$`));
+    await relatedDialog.getByRole("tab", { name: /^(Cơ hội|Opportunities|商机|商談)$/i }).click();
+    await relatedDialog.getByText(opportunityName, { exact: true }).click();
     const opportunityDialog = page.getByTestId("opportunity-detail-dialog");
     await expect(opportunityDialog).toBeVisible();
     const opportunityDialogHeight = await opportunityDialog.evaluate(

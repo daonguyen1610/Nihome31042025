@@ -9,7 +9,6 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { isAxiosError } from "axios";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  BriefcaseBusiness,
   Building2,
   ExternalLink,
   FileSignature,
@@ -89,7 +88,6 @@ import {
   type CustomerType,
   type ContractResponse,
   type MasterDataOption,
-  type OpportunityResponse,
   type OperationalProjectListItemResponse,
   type QuoteListItemResponse,
   type UpdateCustomerRequest,
@@ -277,7 +275,6 @@ const AdminCustomers = () => {
   const [uploadingDocument, setUploadingDocument] = useState(false);
   const [deletingDocumentId, setDeletingDocumentId] = useState<number | null>(null);
 
-  const [opportunities, setOpportunities] = useState<OpportunityResponse[]>([]);
   const [quotes, setQuotes] = useState<QuoteListItemResponse[]>([]);
   const [contracts, setContracts] = useState<ContractResponse[]>([]);
   const [operationalProjects, setOperationalProjects] = useState<
@@ -285,13 +282,12 @@ const AdminCustomers = () => {
   >([]);
   const [relatedTotals, setRelatedTotals] = useState({
     projects: 0,
-    opportunities: 0,
     quotes: 0,
     contracts: 0,
   });
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [relatedErrors, setRelatedErrors] = useState<
-    Partial<Record<"projects" | "opportunities" | "quotes" | "contracts", string>>
+    Partial<Record<"projects" | "quotes" | "contracts", string>>
   >({});
 
   useEffect(() => {
@@ -397,20 +393,6 @@ const AdminCustomers = () => {
               setRelatedErrors((current) => ({ ...current, projects: uiError(error) })),
             )
         : Promise.resolve(),
-      canViewOpportunities
-        ? adminApi
-            .listOpportunities({ customerId, pageSize: 100 })
-            .then(({ data }) => {
-              setOpportunities(data.items);
-              setRelatedTotals((current) => ({ ...current, opportunities: data.total }));
-            })
-            .catch((error) =>
-              setRelatedErrors((current) => ({
-                ...current,
-                opportunities: uiError(error),
-              })),
-            )
-        : Promise.resolve(),
       canViewQuotes
         ? adminApi
             .listQuotes({ customerId, pageSize: 100 })
@@ -450,11 +432,10 @@ const AdminCustomers = () => {
     setEditing(false);
     setEditForm(null);
     setDocuments([]);
-    setOpportunities([]);
     setQuotes([]);
     setContracts([]);
     setOperationalProjects([]);
-    setRelatedTotals({ projects: 0, opportunities: 0, quotes: 0, contracts: 0 });
+    setRelatedTotals({ projects: 0, quotes: 0, contracts: 0 });
     setRelatedErrors({});
     setDocumentFiles([]);
     setDocumentLabel("");
@@ -517,11 +498,10 @@ const AdminCustomers = () => {
     setActivityDate("");
     setDocuments([]);
     setDocumentsError(null);
-    setOpportunities([]);
     setQuotes([]);
     setContracts([]);
     setOperationalProjects([]);
-    setRelatedTotals({ projects: 0, opportunities: 0, quotes: 0, contracts: 0 });
+    setRelatedTotals({ projects: 0, quotes: 0, contracts: 0 });
     setRelatedErrors({});
     setDocumentFiles([]);
     setDocumentLabel("");
@@ -1559,7 +1539,7 @@ const AdminCustomers = () => {
                     {t("customers.tab.contacts")} ({groupNumber(detail.contacts.length)})
                   </TabsTrigger>
                   <TabsTrigger className="h-12 shrink-0" value="related">
-                    {t("customers.tab.related")}
+                    {t("customers.tab.projectsQuotesContracts")}
                   </TabsTrigger>
                   {canViewOpportunities && (
                     <TabsTrigger className="h-12 shrink-0" value="opportunities">
@@ -2123,12 +2103,9 @@ const AdminCustomers = () => {
                       <RefreshCw className="h-4 w-4 animate-spin" aria-hidden />
                       {t("customers.tab.related.loading")}
                     </div>
-                  ) : !canViewOperationalProjects &&
-                    !canViewOpportunities &&
-                    !canViewQuotes &&
-                    !canViewContracts ? (
+                  ) : !canViewOperationalProjects && !canViewQuotes && !canViewContracts ? (
                     <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">
-                      {t("customers.tab.related.noAccess")}
+                      {t("customers.tab.related.noProjectQuoteContractAccess")}
                     </p>
                   ) : (
                     <div className="space-y-4">
@@ -2164,28 +2141,6 @@ const AdminCustomers = () => {
                                 count: project.contractCount,
                               })}
                               href={`/admin/operational-projects/${project.id}`}
-                            />
-                          ))}
-                        </RelatedSection>
-                      )}
-
-                      {canViewOpportunities && (
-                        <RelatedSection
-                          title={t("customers.tab.related.opportunities")}
-                          icon={<BriefcaseBusiness className="h-4 w-4 text-info-strong" />}
-                          count={relatedTotals.opportunities}
-                          emptyText={t("customers.tab.related.opportunities.empty")}
-                          error={relatedErrors.opportunities}
-                          viewAllHref={`/admin/opportunities?customerId=${detail.id}`}
-                          viewAllLabel={t("customers.tab.related.viewAll")}
-                        >
-                          {opportunities.map((opportunity) => (
-                            <RelatedRow
-                              key={opportunity.id}
-                              title={opportunity.name}
-                              subtitle={`${t(`opportunities.stage.${opportunity.stage}`)} · ${opportunity.winProbability}%`}
-                              value={formatMoney(opportunity.estimatedValue, opportunity.currency)}
-                              href={`/admin/opportunities?open=${opportunity.id}`}
                             />
                           ))}
                         </RelatedSection>

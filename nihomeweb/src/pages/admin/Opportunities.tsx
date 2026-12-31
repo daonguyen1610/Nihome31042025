@@ -943,81 +943,92 @@ const AdminOpportunities = ({
   };
 
   // ---------- render ----------
+  const actions = (
+    <>
+      <RecordArchiveViews
+        archived={archived}
+        onChange={(next) => {
+          listRequest.current++;
+          setLoading(true);
+          setArchived(next);
+          setPage(1);
+          if (next) setView("table");
+        }}
+      />
+      {!archived && (
+        <div className="inline-flex rounded-md border border-border bg-card p-0.5">
+          <button
+            type="button"
+            className={cn(
+              "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
+              view === "table"
+                ? "bg-workspace text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => setView("table")}
+            aria-pressed={view === "table"}
+          >
+            <List className="h-4 w-4" /> {t("opportunities.viewToggle.table")}
+          </button>
+          <button
+            type="button"
+            className={cn(
+              "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
+              view === "pipeline"
+                ? "bg-workspace text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => setView("pipeline")}
+            aria-pressed={view === "pipeline"}
+          >
+            <LayoutGrid className="h-4 w-4" /> {t("opportunities.viewToggle.pipeline")}
+          </button>
+        </div>
+      )}
+      <Button
+        variant="outline"
+        onClick={() => (view === "table" ? void fetchList() : void fetchPipeline())}
+      >
+        <RefreshCw className="mr-1.5 h-4 w-4" /> {t("common.refresh")}
+      </Button>
+      {view === "table" && (
+        <AdminExportButton
+          onClick={() => void exportOpportunities()}
+          disabled={total === 0 || exporting}
+          label={exporting ? t("common.exporting") : undefined}
+        />
+      )}
+      {canManage && !archived && !customer?.archivedAt && (
+        <Button onClick={openCreate}>
+          <Plus className="mr-1.5 h-4 w-4" /> {t("opportunities.new")}
+        </Button>
+      )}
+    </>
+  );
+
   const Layout = embedded ? Fragment : AdminLayout;
   return (
     <Layout>
       <div className="space-y-4" hidden={createOnly}>
-        <PageHeader
-          title={t("opportunities.title")}
-          count={view === "table" ? tabCount : undefined}
-          description={
-            canSeeAll || !tabCounts
-              ? t("opportunities.subtitle")
-              : t("opportunities.myScopeCount").replace("{count}", groupNumber(total))
-          }
-          actions={
-            <>
-              <RecordArchiveViews
-                archived={archived}
-                onChange={(next) => {
-                  listRequest.current++;
-                  setLoading(true);
-                  setArchived(next);
-                  setPage(1);
-                  if (next) setView("table");
-                }}
-              />
-              {!archived && (
-                <div className="inline-flex rounded-md border border-border bg-card p-0.5">
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
-                      view === "table"
-                        ? "bg-workspace text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                    onClick={() => setView("table")}
-                    aria-pressed={view === "table"}
-                  >
-                    <List className="h-4 w-4" /> {t("opportunities.viewToggle.table")}
-                  </button>
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
-                      view === "pipeline"
-                        ? "bg-workspace text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                    onClick={() => setView("pipeline")}
-                    aria-pressed={view === "pipeline"}
-                  >
-                    <LayoutGrid className="h-4 w-4" /> {t("opportunities.viewToggle.pipeline")}
-                  </button>
-                </div>
-              )}
-              <Button
-                variant="outline"
-                onClick={() => (view === "table" ? void fetchList() : void fetchPipeline())}
-              >
-                <RefreshCw className="mr-1.5 h-4 w-4" /> {t("common.refresh")}
-              </Button>
-              {view === "table" && (
-                <AdminExportButton
-                  onClick={() => void exportOpportunities()}
-                  disabled={total === 0 || exporting}
-                  label={exporting ? t("common.exporting") : undefined}
-                />
-              )}
-              {canManage && !archived && !customer?.archivedAt && (
-                <Button onClick={openCreate}>
-                  <Plus className="mr-1.5 h-4 w-4" /> {t("opportunities.new")}
-                </Button>
-              )}
-            </>
-          }
-        />
+        {customer ? (
+          <div
+            className="flex min-w-0 flex-wrap items-center gap-2"
+            data-testid="customer-opportunity-actions"
+          >
+            {actions}
+          </div>
+        ) : (
+          <PageHeader
+            title={t("opportunities.title")}
+            count={view === "table" ? tabCount : undefined}
+            description={
+              canSeeAll || !tabCounts
+                ? t("opportunities.subtitle")
+                : t("opportunities.myScopeCount").replace("{count}", groupNumber(total))
+            }
+            actions={actions}
+          />
+        )}
 
         {lookupFailed && (
           <InlineWarning
