@@ -838,4 +838,5 @@
   {"key": "tenders.plan.gateTwoApprovalRequired", "category": "tenders", "vi": "Cần duyệt Cổng 2 trước khi nộp thầu.", "en": "Gate 2 approval is required before bid submission.", "zh": "提交投标前必须通过关卡 2 审批。", "ja": "入札提出前にゲート2の承認が必要です。"},
   {"key":"tenders.detail.checklist.documentKind.Capability","category":"tenders","vi":"Hồ sơ năng lực","en":"Capability profile","zh":"能力资料","ja":"会社実績資料"},
   {"key":"tenders.detail.checklist.noOwner","category":"tenders","vi":"Chưa gán người","en":"Unassigned","zh":"未指派","ja":"未割り当て"}
+  ,{"key":"tenders.stage.gate.approverWord","category":"tenders","vi":"người duyệt","en":"reviewer","zh":"审批人","ja":"承認者"}
 ]

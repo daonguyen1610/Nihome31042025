@@ -239,12 +239,12 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                     {gateTwoOpen
                       ? t("tenders.stage.gate.requestHint", {
                           step: t(`tenders.stage.${gateStep}`),
-                          role: roleLabel,
+                          role: t("tenders.stage.gate.approverWord"),
                         })
                       : t("tenders.stage.requestHint", {
                           stage: stageLabel(tender.stage),
                           next: stageLabel(TENDER_STAGES[currentIndex + 1]),
-                          role: roleLabel,
+                          role: t("tenders.stage.gate.approverWord"),
                         })}
                   </p>
                   <div className="space-y-1">
