@@ -141,6 +141,10 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** The department group's first ring counts tasks, not projects and contracts. */
+const titleKey = (measure: OverviewMeasure, scope: OverviewScope) =>
+  `dash.wo.measure.${measure === "projects" && scope === "department" ? "departmentTasks" : measure}`;
+
 function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useI18n();
   return (
@@ -329,10 +333,7 @@ function Ring({
     };
   }, [measure, scope, department, revision, uiError]);
 
-  // The department group's first ring counts tasks, not projects and contracts.
-  const title = t(
-    `dash.wo.measure.${measure === "projects" && scope === "department" ? "departmentTasks" : measure}`,
-  );
+  const title = t(titleKey(measure, scope));
 
   let body: ReactNode;
   if (error) {
@@ -640,7 +641,7 @@ function Rows({
 
   return (
     <RegisterTable
-      label={t(`dash.wo.measure.${measure}`)}
+      label={t(titleKey(measure, scope))}
       rows={rows.map((row) => ({ ...row, id: row.projectId }))}
       columns={columns}
       emptyMessage={t("dash.wo.noProjects")}
