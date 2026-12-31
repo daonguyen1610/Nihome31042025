@@ -1956,6 +1956,15 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           )}
                         </th>
                       )}
+                      {mode !== "all" && columns.isShown("payment") && (
+                        <th className="px-3 py-3 text-right">
+                          {t(
+                            mode === "downstream"
+                              ? "financeOverview.figure.payable"
+                              : "financeOverview.figure.receivable",
+                          )}
+                        </th>
+                      )}
                       <th className="whitespace-nowrap px-3 py-3 text-left">
                         {t("contracts.field.status")} / {t("contracts.field.owner")}
                       </th>
@@ -2089,6 +2098,21 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 </>
                               ) : (
                                 "—"
+                              )}
+                            </td>
+                          )}
+                          {mode !== "all" && columns.isShown("payment") && (
+                            <td className="px-3 py-3 text-right align-top">
+                              <div className="whitespace-nowrap font-mono tabular-nums">
+                                {formatMoney(row.contractRemaining, row.currency)}
+                              </div>
+                              {mode === "upstream" && !!row.notScheduledAmount && (
+                                <div className="mt-0.5 text-xs text-muted-foreground">
+                                  {t("financeOverview.figure.notScheduled")}:{" "}
+                                  <span className="whitespace-nowrap font-mono tabular-nums">
+                                    {formatMoney(row.notScheduledAmount, row.currency)}
+                                  </span>
+                                </div>
                               )}
                             </td>
                           )}

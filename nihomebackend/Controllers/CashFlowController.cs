@@ -44,8 +44,13 @@ public sealed class CashFlowController(ICashFlowService service, SiteSettingsSer
     [HttpGet("entry-contracts")]
     [RequirePermission("finance.payments", "manage")]
     public Task<IActionResult> EntryContracts([FromQuery] ContractDirection direction,
-        [FromServices] IVoucherService vouchers, CancellationToken ct) =>
-        Execute(async userId => Ok(await vouchers.EntryContractsAsync(direction, userId, ct)));
+        [FromServices] IVoucherService vouchers, [FromServices] IPermissionService permissions, CancellationToken ct) =>
+        Execute(async userId =>
+        {
+            if (direction == ContractDirection.Upstream && !await permissions.HasAsync(userId, "crm.contracts.view", ct))
+                return Forbid();
+            return Ok(await vouchers.EntryContractsAsync(direction, userId, ct));
+        });
 
     [HttpGet("vouchers/export")]
     public Task<IActionResult> ExportVouchers([FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct) =>

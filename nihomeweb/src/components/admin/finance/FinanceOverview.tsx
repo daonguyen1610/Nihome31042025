@@ -40,6 +40,7 @@ type Figure = {
   amount?: (row: FinanceContractRow) => number | null;
   /** Belongs to the figure above it. */
   sub?: boolean;
+  performed?: boolean;
 };
 
 const amountFigure = (
@@ -50,6 +51,16 @@ const amountFigure = (
 
 const signed = (row: FinanceContractRow) => row.signedValueVnd !== null;
 
+const performedFigure = (
+  key: string,
+  amount: (row: FinanceContractRow) => number | null,
+): Figure => ({
+  key,
+  amount,
+  has: (row) => amount(row) !== null,
+  performed: true,
+});
+
 function figuresOf(direction: FinanceDirection, rows: FinanceContractRow[]): Figure[] {
   const sale = direction === "Upstream";
   // Null on every row means the person may not see it, not that it is zero.
@@ -59,8 +70,8 @@ function figuresOf(direction: FinanceDirection, rows: FinanceContractRow[]): Fig
     { key: "signedCount", has: signed },
     { key: "unsignedCount", has: (row) => !signed(row) },
     amountFigure("signedValue", (row) => row.signedValueVnd),
-    amountFigure(sale ? "performedSale" : "performedQs", (row) => row.performedQsVnd),
-    ...(sale ? [] : [amountFigure("performedReceipt", (row) => row.performedReceiptVnd)]),
+    performedFigure(sale ? "performedSale" : "performedQs", (row) => row.performedQsVnd),
+    ...(sale ? [] : [performedFigure("performedReceipt", (row) => row.performedReceiptVnd)]),
     {
       key: "noPerformed",
       has: (row) => signed(row) && row.performedQsVnd === null && row.performedReceiptVnd === null,
@@ -184,6 +195,19 @@ function ContractFigures() {
                   const matching = rows.filter(item.has);
                   // A sub-line with nothing in it adds noise, not information.
                   if (item.sub && !matching.length) return null;
+                  const label = t(`financeOverview.figure.${item.key}`);
+                  if (item.performed && matching.length === 0)
+                    return (
+                      <li
+                        key={item.key}
+                        className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm"
+                      >
+                        <span>{label}</span>
+                        <span className="text-right text-muted-foreground">
+                          {t("financeOverview.figure.noPerformed")}
+                        </span>
+                      </li>
+                    );
                   return (
                     <li key={item.key}>
                       <button
@@ -191,9 +215,14 @@ function ContractFigures() {
                         onClick={() => setOpen({ direction, key: item.key })}
                         className={`flex min-h-11 w-full items-center justify-between gap-3 py-2 pr-4 text-left text-sm hover:bg-workspace focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${item.sub ? "pl-8 text-muted-foreground" : "pl-4"}`}
                       >
-                        <span className="min-w-0">{t(`financeOverview.figure.${item.key}`)}</span>
+                        <span className="min-w-0">{label}</span>
                         <span className="shrink-0 font-medium tabular-nums text-foreground">
-                          {totalOf(item, matching)}
+                          {item.key === "liquidated"
+                            ? t("financeOverview.liquidatedTotal", {
+                                count: groupNumber(matching.length),
+                                amount: totalOf(item, matching),
+                              })
+                            : totalOf(item, matching)}
                         </span>
                       </button>
                     </li>
@@ -277,7 +306,7 @@ function CashFigures() {
                         {t("financeOverview.excluded", {
                           receipts: vnd(row.excluded.receipts),
                           payments: vnd(row.excluded.payments),
-                          projects: row.excluded.projects,
+                          projects: groupNumber(row.excluded.projects),
                         })}
                       </span>
                     )}

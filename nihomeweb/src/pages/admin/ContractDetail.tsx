@@ -907,6 +907,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                     ) : null}
                     <ScheduleTab
                       contract={contract}
+                      receiptTarget={searchParams.get("receipt")}
                       canManage={canManageMilestones}
                       onMilestoneStatus={handleMilestoneStatus}
                       onEditActualPaymentDate={openPaidDateDialog}

@@ -10,6 +10,7 @@ import LoansPage from "./LoansPage";
 
 const permissions = vi.hoisted(() => ({ codes: [] as string[] }));
 const reverse = vi.hoisted(() => vi.fn(async () => ({})));
+const addDrawdown = vi.hoisted(() => vi.fn(async () => ({})));
 const loan = {
   id: 4,
   number: "VAY-1",
@@ -47,6 +48,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 }));
 vi.mock("@/services/admin/financeApi", () => ({
   loansApi: {
+    addDrawdown,
     reverse,
     list: async () => ({
       data: { items: [loan], outstandingVnd: 500, dueSoonVnd: 0, overdueVnd: 50 },
@@ -159,4 +161,36 @@ it("lets the reverser undo a repayment without the right to record one", async (
 
   expect(await screen.findByRole("button", { name: "loans.reverse" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "loans.repay" })).toBeNull();
+});
+
+it("requires a note only when opening repaid principal is positive", async () => {
+  permissions.codes = ["finance.loans.manage"];
+  show();
+  await openLoan();
+
+  fireEvent.click(await screen.findByRole("button", { name: "loans.addDrawdown" }));
+  const note = screen.getByRole("textbox", { name: /loans.field.openingNote/ });
+  expect(note.hasAttribute("required")).toBe(false);
+  for (const [field, value] of Object.entries({
+    number: "KU-2",
+    amount: "1,500",
+    receivedOn: "2026-02-02",
+    maturesOn: "2026-08-02",
+    openingPrincipalPaid: "1,000",
+  })) {
+    fireEvent.change(document.getElementById(`loan-${field}`)!, { target: { value } });
+  }
+
+  expect(note.hasAttribute("required")).toBe(true);
+  fireEvent.change(note, { target: { value: " " } });
+  fireEvent.click(screen.getByRole("button", { name: "loans.saveDrawdown" }));
+  expect(screen.getByRole("alert").textContent).toContain("loans.error.required");
+  expect(addDrawdown).not.toHaveBeenCalled();
+
+  fireEvent.change(note, { target: { value: "Bank statement" } });
+  fireEvent.click(screen.getByRole("button", { name: "loans.saveDrawdown" }));
+  expect(addDrawdown).toHaveBeenCalledWith(
+    loan.id,
+    expect.objectContaining({ openingPrincipalPaid: 1000, openingNote: "Bank statement" }),
+  );
 });

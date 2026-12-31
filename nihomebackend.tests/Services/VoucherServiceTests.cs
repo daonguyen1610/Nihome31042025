@@ -75,6 +75,32 @@ public sealed class VoucherServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AReceiptPickerUsesTheWriteScopeForOtherOwnersAndTheCallersOwnContracts()
+    {
+        _project.ProjectManagerUserId = Accountant;
+        var linked = Purchase(ContractStatus.InProgress, _project.Id);
+        var outside = Purchase(ContractStatus.InProgress, null);
+        var owned = Purchase(ContractStatus.InProgress, null);
+        foreach (var contract in new[] { linked, outside, owned })
+        {
+            contract.Direction = ContractDirection.Upstream;
+            contract.OwnerUserId = contract == owned ? Accountant : 99;
+        }
+        _db.SaveChanges();
+        var access = new ProjectAccessService(_db, _permissions.Object);
+        var service = new VoucherService(_db, _permissions.Object, access, new CashFlowService(_db, _permissions.Object));
+
+        var options = await service.EntryContractsAsync(ContractDirection.Upstream, Accountant, default);
+        Assert.Equal([linked.Id], options.Select(option => option.ContractId));
+
+        _permissions.Setup(x => x.HasAsync(Accountant, "crm.contracts.manage", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        options = await service.EntryContractsAsync(ContractDirection.Upstream, Accountant, default);
+        Assert.Equal([linked.Id, owned.Id], options.Select(option => option.ContractId));
+    }
+
+    [Fact]
     public async Task BudgetPosition_SaysWhyThereAreNoFigures()
     {
         var unlinked = Purchase(ContractStatus.InProgress, null);

@@ -2552,7 +2552,7 @@ Menu **Tài chính kế toán** có bốn mục. Bạn chỉ thấy mục mình 
 | Quản lý thuế | Giao và theo dõi việc thuế (mục 3.6.6). |
 | Tài chính ngân hàng | Hợp đồng vay, khế ước và lịch trả nợ (mục 3.6.7). |
 
-Trang **Tổng quan** của nhóm Tài chính kế toán hiện số liệu hợp đồng toàn công ty, thu chi các dự án và ba số về khoản vay, mỗi khối theo quyền của bạn. Bấm một số để xem các dòng tạo ra số đó. Mục **Báo cáo chưa gồm** ghi rõ nguồn nào chưa có trong báo cáo.
+Trang **Tổng quan** của nhóm Tài chính kế toán hiện số liệu hợp đồng toàn công ty, thu chi các dự án và ba số về khoản vay, mỗi khối theo quyền của bạn. Bấm một số trong phần **Tình hình hợp đồng toàn công ty** để xem danh sách hợp đồng tương ứng. Các số về khoản vay mở danh sách hợp đồng vay. Mục **Báo cáo chưa gồm** ghi rõ nguồn nào chưa có trong báo cáo.
 
 **Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/007-finance/spec.md`.
 

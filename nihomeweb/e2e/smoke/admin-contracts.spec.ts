@@ -62,6 +62,7 @@ test("Finance receivables is a read-only projection of the contract registry", a
   loginInBrowserAs,
   baseURL,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.goto(`${baseURL}/admin/finance/contracts`, { waitUntil: "domcontentloaded" });
 
@@ -104,6 +105,11 @@ test("Finance receivables is a read-only projection of the contract registry", a
   await page.locator("#c-end-from").fill("2026-01-01");
   expect((await endDateResponse).ok()).toBe(true);
   await expect(page).toHaveURL(/search=HD/);
+  await expect(
+    page.getByRole("columnheader", {
+      name: /Còn phải thu theo hợp đồng|Still to collect by contract|合同应收余额|契約上の未回収額/i,
+    }),
+  ).toBeVisible();
 
   const row = page.locator('[data-testid^="contract-row-"]').first();
   await expect(row).toBeVisible();
@@ -129,7 +135,7 @@ test("Finance receivables is a read-only projection of the contract registry", a
   await expect(page).toHaveURL(/\/admin\/finance\/contracts\?search=HD.*endFrom=2026-01-01/);
   await expect(page.locator("#c-search")).toHaveValue("HD");
   await page.getByRole("tab", { name: /^(Phải trả|Payables|应付|買掛金)$/ }).click();
-  await expect(page).toHaveURL(/\/admin\/finance\/input-contracts$/);
+  await expect(page).toHaveURL(/\/admin\/finance\/input-contracts(\?|$)/);
 });
 
 test("Finance scope denies Sales and recovers from list API errors", async ({

@@ -177,6 +177,8 @@ public sealed class LoanService(AppDbContext db, IBusinessDocumentStorageService
             if (!CashRules.ValidAmount(drawdown.OpeningPrincipalPaid) || drawdown.OpeningPrincipalPaid < 0 ||
                 drawdown.OpeningPrincipalPaid >= drawdown.Amount)
                 throw Invalid("openingPrincipalPaid");
+            if (drawdown.OpeningPrincipalPaid > 0 && drawdown.OpeningNote is null)
+                throw Refuse("Nhập ghi chú cho số gốc đã trả trước khi theo dõi.", "LOAN_OPENING_NOTE_REQUIRED");
             if (drawdownId is not null && drawdown.OpeningPrincipalPaid != opening && drawdown.Repayments.Count > 0)
                 throw Refuse("Khế ước đã có khoản trả nên không đổi được gốc đã trả trước khi theo dõi.", "LOAN_LOCKED_FIELD");
 

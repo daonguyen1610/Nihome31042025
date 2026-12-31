@@ -62,6 +62,36 @@ public sealed class LoansControllerTests(NihomeWebApplicationFactory factory) : 
     }
 
     [Fact]
+    public async Task OpeningPrincipalAboveZeroRequiresANoteWhenAddingOrEditingADrawdown()
+    {
+        await LoginAsync("ACCOUNTANT");
+        var loan = await CreateAsync("VAY-GOC-01", "PerDrawdown", 1000);
+        var id = loan.GetProperty("loan").GetProperty("id").GetInt32();
+        var body = new
+        {
+            number = "KU-1",
+            amount = 800,
+            receivedOn = Day(-90),
+            maturesOn = Day(180),
+            openingPrincipalPaid = 100,
+            openingNote = " ",
+            rowVersion = Version(loan),
+        };
+        var url = $"{Url}/{id}/drawdowns";
+        var missing = await PostAsync(url, body);
+        missing.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await CodeAsync(missing)).Should().Be("LOAN_OPENING_NOTE_REQUIRED");
+
+        var saved = await OkAsync(await PostAsync(url, body with { openingNote = "Bank statement" }));
+        var drawdown = saved.GetProperty("drawdowns")[0];
+        drawdown.GetProperty("openingNote").GetString().Should().Be("Bank statement");
+        var refused = await Client.PutAsJsonAsync($"{url}/{drawdown.GetProperty("id").GetInt32()}",
+            body with { rowVersion = Version(saved) });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await CodeAsync(refused)).Should().Be("LOAN_OPENING_NOTE_REQUIRED");
+    }
+
+    [Fact]
     public async Task AClosedPeriodTakesNoRepayment()
     {
         var closed = Day(-70);

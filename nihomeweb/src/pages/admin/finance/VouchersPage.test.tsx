@@ -4,8 +4,17 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import type {
+  ContractPaymentMilestoneResponse,
+  ContractReceiptResponse,
+  ContractResponse,
+} from "@/services/adminApi";
+
+import MilestoneReceipts from "../contracts/ContractReceipts";
 import VouchersPage from "./VouchersPage";
 
+const permissions = vi.hoisted(() => ({ codes: [] as string[] }));
 const line = (sourceId: number, extra: object) => ({
   date: "2026-05-01",
   kind: "Receipt",
@@ -32,22 +41,27 @@ vi.mock("@/components/layout/AdminLayout", () => ({
 }));
 vi.mock("@/components/admin/finance/FinanceTabs", () => ({ FinanceTabs: () => null }));
 vi.mock("@/hooks/useUiError", () => ({ useUiError: () => () => "error" }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ has: () => false }) }));
+vi.mock("@/hooks/usePermissions", () => ({
+  usePermissions: () => ({ has: (code: string) => permissions.codes.includes(code) }),
+}));
 vi.mock("@/services/admin/financeApi", () => ({
   financeApi: {
     vouchers: async () => ({
       data: [
         line(1, {}),
-        line(2, { beforeOpening: true, amountVnd: 30 }),
+        line(2, { kind: "ReceiptReversal", beforeOpening: true, amountVnd: 30 }),
         line(3, { projectId: null, projectName: null, amountVnd: 7 }),
       ],
     }),
   },
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  permissions.codes = [];
+});
 
-it("splits the total into parts that add up, and hides entry without the right", async () => {
+const show = () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
@@ -55,7 +69,10 @@ it("splits the total into parts that add up, and hides entry without the right",
       </MemoryRouter>
     </QueryClientProvider>,
   );
+};
 
+it("splits the total into parts that add up, and hides entry without the right", async () => {
+  show();
   const totals = within(await screen.findByRole("table"));
   const cells = (name: string) =>
     totals.getByRole("row", { name: new RegExp(name) }).textContent?.replace(/\D+/g, " ");
@@ -67,4 +84,40 @@ it("splits the total into parts that add up, and hides entry without the right",
   expect(screen.getByText(/PT-1/)).toBeTruthy();
   expect(screen.queryByRole("link", { name: "PT-1" })).toBeNull();
   expect(screen.queryByRole("button", { name: /vouchers.entry/ })).toBeNull();
+});
+
+it("links ordinary and reversed receipts to their own destinations", async () => {
+  permissions.codes = [ADMIN_PERMS.contracts, ADMIN_PERMS.financeCashFlow];
+  show();
+
+  expect((await screen.findByRole("link", { name: "PT-1" })).getAttribute("href")).toBe(
+    "/admin/contracts/1?tab=schedule&receipt=receipt-1",
+  );
+  expect(screen.getByRole("link", { name: "PT-2" }).getAttribute("href")).toBe(
+    "/admin/contracts/1?tab=schedule&receipt=reversal-2",
+  );
+});
+
+it("focuses the requested reversal once the contract receipts load", () => {
+  const receipt = {
+    id: 2,
+    contractPaymentMilestoneId: 7,
+    receivedOn: "2026-05-01",
+    reversedOn: "2026-05-02",
+    reference: "PT-2",
+    amount: 30,
+    currency: "VND",
+  } as ContractReceiptResponse;
+  const showReceipt = (items: ContractReceiptResponse[]) => (
+    <MilestoneReceipts
+      contract={{ status: "Signed", currency: "VND" } as ContractResponse}
+      milestone={{ id: 7 } as ContractPaymentMilestoneResponse}
+      receipts={{ items, error: null, reload: async () => {} }}
+      target="reversal-2"
+      onChanged={async () => {}}
+    />
+  );
+  const { rerender } = render(showReceipt([]));
+  rerender(showReceipt([receipt]));
+  expect(document.activeElement).toBe(screen.getByText("cashFlow.reversedNote"));
 });

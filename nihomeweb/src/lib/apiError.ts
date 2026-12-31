@@ -402,6 +402,7 @@ const CODED_ERRORS: Record<string, string> = {
   TAX_ASSIGNEE_NO_DEPARTMENT: "taxTasks.error.assigneeNoDepartment",
   TAX_APPROVER_REQUIRED: "taxTasks.error.approverRequired",
   LOAN_FIELD_INVALID: "loans.error.FIELD_INVALID",
+  LOAN_OPENING_NOTE_REQUIRED: "loans.error.OPENING_NOTE_REQUIRED",
   LOAN_DATE_ORDER: "loans.error.DATE_ORDER",
   LOAN_NUMBER_DUPLICATE: "loans.error.NUMBER_DUPLICATE",
   LOAN_LIMIT_EXCEEDED: "loans.error.LIMIT_EXCEEDED",

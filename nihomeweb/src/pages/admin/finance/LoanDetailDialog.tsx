@@ -255,7 +255,12 @@ export function LoanDetailDialog({
               { name: "maturesOn", type: "date", required: true },
               { name: "rateText", maxLength: 200 },
               { name: "openingPrincipalPaid", type: "money" },
-              { name: "openingNote", type: "textarea", maxLength: 500 },
+              {
+                name: "openingNote",
+                type: "textarea",
+                maxLength: 500,
+                requiredWhen: (values) => Number(values.openingPrincipalPaid) > 0,
+              },
               ...(drawdown ? [{ name: "reason", type: "textarea" as const, maxLength: 500 }] : []),
             ]}
             note={t("loans.drawdownNote")}

@@ -15,8 +15,16 @@ export function cashSourceLink(
     return projectId && has(ADMIN_PERMS.constructionHse)
       ? `/admin/construction/hse?projectId=${projectId}&violationId=${line.sourceId}`
       : null;
-  if (line.kind.startsWith("Receipt"))
-    return has(ADMIN_PERMS.contracts) ? `/admin/contracts/${line.contractId}?tab=schedule` : null;
+  if (line.kind.startsWith("Receipt")) {
+    if (
+      !has(ADMIN_PERMS.contracts) ||
+      !(has(ADMIN_PERMS.financePayments) || has(ADMIN_PERMS.financeCashFlow))
+    )
+      return null;
+    const target =
+      line.kind === "ReceiptReversal" ? `reversal-${line.sourceId}` : `receipt-${line.sourceId}`;
+    return `/admin/contracts/${line.contractId}?tab=schedule&receipt=${target}`;
+  }
   return has(ADMIN_PERMS.financePayments)
     ? `/admin/finance-control?tab=payments&request=${encodeURIComponent(line.sourceCode)}`
     : null;

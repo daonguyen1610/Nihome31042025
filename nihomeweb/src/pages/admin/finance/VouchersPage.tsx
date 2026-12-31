@@ -147,10 +147,12 @@ const Vouchers = () => {
         actions={
           has(ADMIN_PERMS.financePaymentsManage) && (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setEntry("Upstream")}>
-                <HandCoins className="mr-2 h-4 w-4" />
-                {t("vouchers.entry.Upstream")}
-              </Button>
+              {has(ADMIN_PERMS.contracts) && (
+                <Button variant="outline" onClick={() => setEntry("Upstream")}>
+                  <HandCoins className="mr-2 h-4 w-4" />
+                  {t("vouchers.entry.Upstream")}
+                </Button>
+              )}
               <Button onClick={() => setEntry("Downstream")}>
                 <FilePlus2 className="mr-2 h-4 w-4" />
                 {t("vouchers.entry.Downstream")}

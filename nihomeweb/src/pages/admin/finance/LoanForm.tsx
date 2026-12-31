@@ -17,6 +17,7 @@ export type LoanField = {
   name: string;
   type?: "text" | "textarea" | "date" | "money" | "select";
   required?: boolean;
+  requiredWhen?: (values: LoanValues) => boolean;
   options?: { value: string; label: string }[];
   maxLength?: number;
 };
@@ -45,11 +46,12 @@ export function LoanForm({
   const [error, setError] = useState<string | null>(null);
   const set = (name: string, value: string | number) =>
     setValues((current) => ({ ...current, [name]: value }));
+  const isRequired = (field: LoanField) => field.required || field.requiredWhen?.(values);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const missing = fields.find(
-      (field) => field.required && !String(values[field.name] ?? "").trim(),
+      (field) => isRequired(field) && !String(values[field.name] ?? "").trim(),
     );
     if (missing)
       return setError(
@@ -82,11 +84,12 @@ export function LoanForm({
             >
               <Label htmlFor={id}>
                 {t(field.labelKey ?? `loans.field.${field.name}`)}
-                {field.required ? " *" : ""}
+                {isRequired(field) ? " *" : ""}
               </Label>
               {field.type === "textarea" ? (
                 <Textarea
                   id={id}
+                  required={isRequired(field)}
                   maxLength={field.maxLength}
                   value={value}
                   onChange={(event) => set(field.name, event.target.value)}

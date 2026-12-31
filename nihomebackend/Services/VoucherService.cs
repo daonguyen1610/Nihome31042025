@@ -43,12 +43,12 @@ public sealed class VoucherService(AppDbContext db, IPermissionService permissio
             contracts = contracts.Where(x => x.VendorId != null && x.OperationalProjectId.HasValue &&
                 projects.Contains(x.OperationalProjectId.Value));
         }
-        else if (!await ContractAccess.CanListAcrossOwnersAsync(permissions, userId, direction, ct))
-        {
-            // shortcut: a project member who is not the owner starts from the contract page instead.
-            contracts = contracts.Where(x => x.OwnerUserId == userId);
-        }
         var rows = await contracts.OrderBy(x => x.ContractNumber).ThenBy(x => x.Id).ToListAsync(ct);
+        if (direction == ContractDirection.Upstream)
+        {
+            var accessible = await projectAccess.ReceiptContractIdsAsync(userId, rows, ct);
+            rows.RemoveAll(contract => !accessible.Contains(contract.Id));
+        }
 
         // A liquidated contract takes a voucher only while a reversal left money open (FR-067).
         var liquidated = rows.Where(x => x.Status == ContractStatus.Liquidated).ToList();
