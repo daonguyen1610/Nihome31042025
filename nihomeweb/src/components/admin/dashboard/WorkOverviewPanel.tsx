@@ -222,7 +222,8 @@ function MyTaskLine({
   const early = own.filter((item) => item.isEarly).length;
   const parts = [
     { view: "overdue", label: t("dash.wo.tasks.late"), count: late },
-    { view: "all", label: t("dash.wo.tasks.onTime"), count: own.length - late - early },
+    // No list shows exactly the on-time ones, so this count is not a link.
+    { view: null, label: t("dash.wo.tasks.onTime"), count: own.length - late - early },
     { view: "early", label: t("dash.wo.tasks.early"), count: early },
   ];
 
@@ -231,18 +232,24 @@ function MyTaskLine({
       <span className="font-semibold">
         {t("dash.wo.tasks.assigned", { count: formatNumber(own.length, lang) })}
       </span>
-      {parts.map((part) => (
-        <Link
-          key={part.view}
-          className={`underline-offset-4 hover:underline pointer-coarse:py-2 ${
-            part.view === "overdue" && part.count > 0 ? "font-semibold text-destructive" : ""
-          }`}
-          // The list counts the same tasks as this line: the ones assigned to the caller.
-          to={`/admin/my-work?tab=overview&show=Assigned&view=${part.view}`}
-        >
-          {part.label}: <span className="tabular-nums">{formatNumber(part.count, lang)}</span>
-        </Link>
-      ))}
+      {parts.map((part) =>
+        !part.view ? (
+          <span key={part.label}>
+            {part.label}: <span className="tabular-nums">{formatNumber(part.count, lang)}</span>
+          </span>
+        ) : (
+          <Link
+            key={part.view}
+            className={`underline-offset-4 hover:underline pointer-coarse:py-2 ${
+              part.view === "overdue" && part.count > 0 ? "font-semibold text-destructive" : ""
+            }`}
+            // The list counts the same tasks as this line: the ones assigned to the caller.
+            to={`/admin/my-work?tab=overview&show=Assigned&view=${part.view}`}
+          >
+            {part.label}: <span className="tabular-nums">{formatNumber(part.count, lang)}</span>
+          </Link>
+        ),
+      )}
     </p>
   );
 }
@@ -332,6 +339,14 @@ function Ring({
               <DialogTitle>{title}</DialogTitle>
             </DialogHeader>
             <Rows measure={measure} scope={scope} rows={data.rows} />
+            {data.actualTotal != null && data.budgetTotal != null && (
+              <p className="text-right text-sm font-semibold tabular-nums">
+                {t("dash.wo.totals", {
+                  actual: formatMoney(data.actualTotal),
+                  budget: formatMoney(data.budgetTotal),
+                })}
+              </p>
+            )}
           </DialogContent>
         </Dialog>
       </>
@@ -358,6 +373,8 @@ function Donut({
 }) {
   const { t, lang } = useI18n();
   const count = (key: string) => figure.segments.find((part) => part.key === key)?.value ?? 0;
+  // Over budget the whole ring turns red, not only the excess (FR-029).
+  const colour = (key: string) => COLORS[key === "Used" && count("Over") > 0 ? "Over" : key];
   const percentRing = isPercent(kind);
   const unit = percentRing ? "%" : "";
   const centre = percentRing
@@ -390,7 +407,7 @@ function Donut({
             endAngle={-270}
           >
             {figure.segments.map((part) => (
-              <Cell key={part.key} fill={COLORS[part.key]} />
+              <Cell key={part.key} fill={colour(part.key)} />
             ))}
           </Pie>
         </PieChart>
@@ -417,7 +434,7 @@ function Donut({
             <span
               aria-hidden="true"
               className="h-3 w-3 shrink-0 rounded-sm"
-              style={{ backgroundColor: COLORS[part.key] }}
+              style={{ backgroundColor: colour(part.key) }}
             />
             <span className="min-w-0 flex-1">{t(partKey(kind, part.key))}</span>
             <span className="tabular-nums">
@@ -446,10 +463,9 @@ function Notes({
   const number = (value: number) => formatNumber(value, lang);
   const reasonCount = (reason: string) => data.rows.filter((row) => row.reason === reason).length;
 
-  if (measure === "projects") {
-    if (data.contractCount != null)
-      lines.push(t("dash.wo.contracts", { count: number(data.contractCount) }));
-  } else if (data.totalCount > 0) {
+  if (measure === "projects" && data.contractCount != null)
+    lines.push(t("dash.wo.contracts", { count: number(data.contractCount) }));
+  if ((measure !== "projects" || scope === "department") && data.totalCount > 0) {
     lines.push(
       t("dash.wo.counted", {
         included: number(data.includedCount),
@@ -466,18 +482,15 @@ function Notes({
     if (scope !== "department" && data.oldestSnapshot)
       lines.push(t("dash.wo.asOf", { date: formatDate(data.oldestSnapshot, lang) }));
   }
-  if (measure === "quantity") {
-    for (const reason of ["NoContractBoq", "NoApprovedQs"]) {
-      const count = reasonCount(reason);
-      if (count) lines.push(`${t(`dash.wo.reason.${reason}`)}: ${number(count)}`);
-    }
+  // Why a project is left out of the figure, one line per reason.
+  for (const reason of new Set(data.rows.map((row) => row.reason))) {
+    if (reason) lines.push(`${t(`dash.wo.reason.${reason}`)}: ${number(reasonCount(reason))}`);
   }
-  if (measure === "cost") {
-    const left = reasonCount("NoCostPlan");
-    if (left) lines.push(`${t("dash.wo.reason.NoCostPlan")}: ${number(left)}`);
-    if (data.unpricedProjectCount)
-      lines.push(t("dash.wo.unpriced", { count: number(data.unpricedProjectCount) }));
-  }
+  const unmatched = data.rows.reduce((sum, row) => sum + (row.unmatchedCodeCount ?? 0), 0);
+  if (unmatched) lines.push(t("dash.wo.unmatched", { count: number(unmatched) }));
+  if (data.unpricedProjectCount)
+    lines.push(t("dash.wo.unpriced", { count: number(data.unpricedProjectCount) }));
+  if (measure === "cost" && scope === "mine") lines.push(t("dash.wo.managedOnly"));
 
   if (!lines.length) return null;
   return (
@@ -550,6 +563,7 @@ function Rows({
           formatNumber(row.segments?.find((part) => part.key === key)?.value ?? 0, lang),
         ),
       ),
+      reason,
     ];
   } else if (measure === "projects") {
     columns = [

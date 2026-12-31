@@ -1208,6 +1208,54 @@
     "ja": "作業を読み込めませんでした。ページを再読み込みしてください。"
   },
   {
+    "key": "dash.wo.reason.NoCountableLine",
+    "category": "dash",
+    "vi": "Chưa có dòng khối lượng tính được",
+    "en": "No quantity line can be counted yet",
+    "zh": "尚无可计算的工程量项",
+    "ja": "計算できる数量明細がまだありません"
+  },
+  {
+    "key": "dash.wo.reason.NoSnapshot",
+    "category": "dash",
+    "vi": "Chưa chụp số liệu tiến độ",
+    "en": "No progress snapshot yet",
+    "zh": "尚未生成进度快照",
+    "ja": "進捗の記録がまだありません"
+  },
+  {
+    "key": "dash.wo.reason.NoTasks",
+    "category": "dash",
+    "vi": "Chưa có công việc",
+    "en": "No tasks yet",
+    "zh": "暂无任务",
+    "ja": "作業がまだありません"
+  },
+  {
+    "key": "dash.wo.unmatched",
+    "category": "dash",
+    "vi": "Mã QS không có trong BOQ: {count}",
+    "en": "QS codes not in the BOQ: {count}",
+    "zh": "BOQ 中没有的 QS 编码：{count}",
+    "ja": "BOQ にない QS コード：{count}"
+  },
+  {
+    "key": "dash.wo.managedOnly",
+    "category": "dash",
+    "vi": "Chỉ tính dự án bạn làm quản lý dự án",
+    "en": "Counts only projects you manage",
+    "zh": "仅统计您担任项目经理的项目",
+    "ja": "あなたがプロジェクトマネージャーの案件のみを集計します"
+  },
+  {
+    "key": "dash.wo.totals",
+    "category": "dash",
+    "vi": "Tổng: chi phí đã dùng {actual} trên Dự chi {budget}",
+    "en": "Total: {actual} spent of a {budget} budget",
+    "zh": "合计：预算 {budget}，已用 {actual}",
+    "ja": "合計：予算 {budget} のうち {actual} を使用"
+  },
+  {
     "key": "dash.wo.noActive",
     "category": "dash",
     "vi": "Chưa có dự án đang chạy trong phạm vi này",

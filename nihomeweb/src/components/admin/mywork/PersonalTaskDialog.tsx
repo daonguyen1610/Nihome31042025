@@ -100,12 +100,18 @@ export function PersonalTaskDialog({
     } catch (failure) {
       setError(extractApiError(failure, t("myWork.loadError"), t));
       setBusy(false);
+      // The details were saved before the progress step failed: show them.
+      if (task && version.current !== task.rowVersion) onChanged();
     }
   };
 
   const submit = (done: boolean) => {
     if (name.trim().length < NAME_MIN) return setError(t("myWork.error.personalName"));
     if (!start || !end || end < start) return setError(t("myWork.error.personalDates"));
+    // 400 typed for 40 would otherwise finish the task.
+    const typed = Number(percent);
+    if (task && (!Number.isInteger(typed) || typed < 0 || typed > 100))
+      return setError(t("myWork.error.personalPercent"));
     void run(() => save(done), done ? "done" : "saved");
   };
 

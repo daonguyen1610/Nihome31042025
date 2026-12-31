@@ -151,6 +151,9 @@ const TOP_ITEM_ICON_COLOR: Record<string, string> = {
   "/admin/work-packages": "text-indigo-400",
 };
 
+/** Not in the menu, but still a place people look for by name. */
+const DAILY_REPORT = "/admin/my-work?tab=manage&section=report";
+
 /** Which part of the company each menu group belongs to; groups keep their own order. */
 const NAV_SECTIONS: { labelKey: string; groupIds: string[] }[] = [
   {
@@ -933,6 +936,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       { to: notificationsItem.to, label: notificationsItem.label, icon: notificationsItem.icon },
       { to: workPackagesItem.to, label: workPackagesItem.label, icon: workPackagesItem.icon },
       { to: myWorkItem.to, label: myWorkItem.label, icon: myWorkItem.icon },
+      { to: DAILY_REPORT, label: t("myWork.section.report"), icon: myWorkItem.icon },
       { to: hrRequestsItem.to, label: hrRequestsItem.label, icon: hrRequestsItem.icon },
     ];
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
@@ -942,7 +946,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       }
     }
     return all;
-  }, [dashboardItem, notificationsItem, workPackagesItem, myWorkItem, hrRequestsItem, groups]);
+  }, [dashboardItem, notificationsItem, workPackagesItem, myWorkItem, hrRequestsItem, groups, t]);
 
   const breadcrumb = useMemo(() => {
     const crumbs: { label: string; to?: string }[] = [
@@ -974,7 +978,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     () => [
       ...(showDashboard ? [] : [dashboardItem.to]),
       ...(showNotifications ? [] : [notificationsItem.to]),
-      ...(showWorkPackages ? [] : [myWorkItem.to, workPackagesItem.to]),
+      ...(showWorkPackages ? [] : [myWorkItem.to, workPackagesItem.to, DAILY_REPORT]),
       ...(showHrRequests ? [] : [hrRequestsItem.to]),
     ],
     [

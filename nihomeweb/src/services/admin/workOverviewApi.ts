@@ -21,6 +21,7 @@ export interface OverviewRow {
   actual?: number | null;
   budget?: number | null;
   reason?: string | null;
+  unmatchedCodeCount?: number;
   segments?: OverviewSegment[] | null;
 }
 

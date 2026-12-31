@@ -135,3 +135,24 @@ it("shows nothing to a viewer with no group", () => {
 
   expect(container.firstChild).toBeNull();
 });
+
+it("says why projects are left out, and links only the counts that have a list", async () => {
+  const row = { projectId: 1, projectCode: "A", projectName: "A" };
+  get.mockResolvedValue({
+    data: {
+      ...figure,
+      rows: [
+        { ...row, reason: "NoLinkedWork" },
+        { ...row, projectId: 2, reason: "NoLinkedWork", unmatchedCodeCount: 3 },
+      ],
+    },
+  });
+  renderPanel("/admin", ADMIN_PERMS.operationalProjects, ADMIN_PERMS.workPackages);
+
+  const progress = await screen.findByTestId("work-overview-progress");
+  expect(await within(progress).findByText("dash.wo.reason.NoLinkedWork: 2")).toBeTruthy();
+  expect(within(progress).getByText("dash.wo.unmatched")).toBeTruthy();
+  await screen.findByText("dash.wo.tasks.assigned");
+  expect(screen.queryByRole("link", { name: /dash\.wo\.tasks\.onTime/ })).toBeNull();
+  expect(screen.getByRole("link", { name: /dash\.wo\.tasks\.late/ })).toBeTruthy();
+});

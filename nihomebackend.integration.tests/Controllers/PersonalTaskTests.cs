@@ -91,6 +91,16 @@ public sealed class PersonalTaskTests(NihomeWebApplicationFactory factory) : Int
             .Should().NotBe(packageId);
     }
 
+    [Fact]
+    public async Task NameOfOneLetterAndSpaces_IsRefused()
+    {
+        await LoginAsync("ARCHITECT");
+
+        using var response = await SendAsync(HttpMethod.Post, "/api/my-work/tasks", Body("a    "));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
+    }
+
     [Theory]
     [InlineData("Completed")]
     [InlineData("Cancelled")]

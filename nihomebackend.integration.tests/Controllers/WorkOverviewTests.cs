@@ -67,6 +67,20 @@ public sealed class WorkOverviewTests(NihomeWebApplicationFactory factory) : Int
         Codes(await RingAsync("cost?scope=mine")).Should().NotContain(running);
     }
 
+    [Fact]
+    public async Task DepartmentGroup_HidesProjectsTheCallerCannotOpen()
+    {
+        var (running, _) = await SeedProjectsAsync();
+
+        await LoginAsync("ARCHITECT");
+        Codes(await RingAsync("progress?scope=department")).Should().NotContain(running);
+        Codes(await RingAsync("projects?scope=department")).Should().NotContain(running);
+
+        await LoginAsync("ACCOUNTANT");
+        Codes(await RingAsync("projects?scope=department")).Should()
+            .Contain(running, "a project without department tasks is listed with that reason");
+    }
+
     private async Task<(string Running, string Cancelled)> SeedProjectsAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];

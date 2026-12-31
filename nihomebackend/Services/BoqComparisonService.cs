@@ -185,7 +185,13 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         var percent = hasWork ? BoqComparisonMath.Percent(rows) : null;
         var unmatched = rows.Where(x => x.Issue == BoqComparisonIssue.NotInBoq)
             .Select(x => x.ItemCode).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        return new() { State = percent == null ? "NoData" : "Ready", Percent = percent, UnmatchedCodeCount = unmatched };
+        return new()
+        {
+            State = percent == null ? "NoData" : "Ready",
+            Percent = percent,
+            UnmatchedCodeCount = unmatched,
+            HasApprovedWork = hasWork,
+        };
     }
 
     public async Task<IReadOnlyList<BoqComparisonRow>> BudgetRowsAsync(int projectId, CancellationToken ct)

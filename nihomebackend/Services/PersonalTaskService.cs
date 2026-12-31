@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -27,11 +28,16 @@ public sealed class PersonalTaskService(
     public const string PriorityReason = "Người lập tự đổi";
     private const string TaskCodePrefix = "CN-";
     private const int CreateAttempts = 3;
+    private const string CodeRoot = "PERSONAL-";
 
-    private static string OwnerPrefix(int userId) => $"PERSONAL-{userId}-";
+    private static string OwnerPrefix(int userId) => $"{CodeRoot}{userId}-";
 
     /// <summary>A package this service made; only these may be closed with no open task left (FR-032).</summary>
-    public static bool IsPersonal(string packageCode) => packageCode.StartsWith("PERSONAL-", StringComparison.Ordinal);
+    public static bool IsPersonal(string packageCode) => packageCode.StartsWith(CodeRoot, StringComparison.Ordinal);
+
+    /// <summary>The same test inside a database query.</summary>
+    public static readonly Expression<Func<DepartmentWorkPackage, bool>> NotPersonal =
+        package => !package.Code.StartsWith(CodeRoot);
 
     public static bool IsPersonalOf(string packageCode, int userId) =>
         packageCode.StartsWith(OwnerPrefix(userId), StringComparison.Ordinal);
@@ -44,8 +50,9 @@ public sealed class PersonalTaskService(
             {
                 return await InsertAsync(request, userId, ct);
             }
-            // Two first creates race for the package code or the task number; the loser reads again.
-            catch (DbUpdateException error) when (attempt < CreateAttempts && SequentialCodes.IsUniqueViolation(error))
+            // Two creates race for the package code, the task number or the package row; the loser reads again.
+            catch (DbUpdateException error) when (attempt < CreateAttempts &&
+                (error is DbUpdateConcurrencyException || SequentialCodes.IsUniqueViolation(error)))
             {
                 logger.LogWarning(error, "Personal task of user {UserId} hit a concurrent create.", userId);
                 db.ChangeTracker.Clear();
@@ -68,7 +75,7 @@ public sealed class PersonalTaskService(
         var (start, end) = Dates(request);
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         CrmConcurrency.Apply(db, task, request.RowVersion);
-        task.Title = request.Name.Trim();
+        task.Title = Title(request);
         task.Description = Note(request);
         task.PlannedStart = start;
         task.PlannedEnd = end;
@@ -128,7 +135,7 @@ public sealed class PersonalTaskService(
         {
             WorkPackage = package,
             WbsCode = TaskCodePrefix + NextNumber(codes, TaskCodePrefix),
-            Title = request.Name.Trim(),
+            Title = Title(request),
             Description = Note(request),
             DepartmentRoleGroupId = groupId,
             AssigneeUserId = userId,
@@ -163,6 +170,13 @@ public sealed class PersonalTaskService(
         var end = request.PlannedEnd!.Value;
         if (end < start) throw Refused("Hạn hoàn thành phải từ ngày bắt đầu trở đi.", "PERSONAL_TASK_DATES");
         return (start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), end.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+    }
+
+    /// <summary>The request's length rule counts spaces at the ends; the saved name must not.</summary>
+    private static string Title(PersonalTaskRequest request)
+    {
+        var title = request.Name.Trim();
+        return title.Length >= 2 ? title : throw Refused("Tên việc từ 2 đến 300 ký tự.");
     }
 
     private static string? Note(PersonalTaskRequest request) =>

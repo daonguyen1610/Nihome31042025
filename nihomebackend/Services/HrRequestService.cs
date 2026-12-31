@@ -834,6 +834,8 @@ public sealed class HrRequestService(
         var packages = await db.DepartmentWorkPackages.AsNoTracking()
             .Where(x => x.LeadUserId == leaverId
                 && (x.Status == WorkPackageStatus.Planned || x.Status == WorkPackageStatus.Active))
+            // A package of self-added tasks is not handed over itself; its open tasks are listed above.
+            .Where(PersonalTaskService.NotPersonal)
             .Select(x => new { x.Id, x.Code, x.Name }).ToListAsync(ct);
         result.AddRange(packages.Select(x => new HrOpenWorkResponse("Package", x.Code, x.Name, $"/admin/work-packages/{x.Id}")));
         return result;

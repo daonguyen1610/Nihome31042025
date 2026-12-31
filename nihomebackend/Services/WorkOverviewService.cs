@@ -29,6 +29,9 @@ public sealed class WorkOverviewService(
     public const string NoContractBoq = "NoContractBoq";
     public const string NoApprovedQs = "NoApprovedQs";
     public const string NoCostPlan = "NoCostPlan";
+    public const string NoCountableLine = "NoCountableLine";
+    public const string NoSnapshot = "NoSnapshot";
+    public const string NoTasks = "NoTasks";
 
     private const string ProjectsViewAll = "operations.projects.view.all";
 
@@ -96,12 +99,19 @@ public sealed class WorkOverviewService(
             await ScopeAsync(scope, userId, ct) is not { } visible) return null;
 
         var rows = new List<OverviewRow>();
+        // shortcut: quantity, cost and department progress query project by project (about 0.5 s at 30 running
+        // projects); batch the loads if the company reaches a few hundred.
         foreach (var project in await ActiveAsync(visible, ct))
         {
             var quantity = await boq.QuantityAsync(project.Id, ct);
+            var row = project.Row() with { UnmatchedCodeCount = quantity.UnmatchedCodeCount };
             rows.Add(quantity.Percent is { } percent
-                ? project.Row() with { Percent = percent }
-                : project.Row() with { Reason = quantity.State == "NoApprovedBoq" ? NoContractBoq : NoApprovedQs });
+                ? row with { Percent = percent }
+                : row with
+                {
+                    Reason = quantity.State == "NoApprovedBoq" ? NoContractBoq
+                        : quantity.HasApprovedWork ? NoCountableLine : NoApprovedQs,
+                });
         }
 
         var included = rows.Where(row => row.Reason is null).ToList();
@@ -277,7 +287,7 @@ public sealed class WorkOverviewService(
             var last = await db.ProjectScheduleProgressSnapshots
                 .Where(item => item.OperationalProjectId == project.Id)
                 .MaxAsync(item => (DateOnly?)item.AsOfDate, ct);
-            rows.Add(project.Row() with { Reason = StaleSnapshot, SnapshotDate = last });
+            rows.Add(project.Row() with { Reason = last is null ? NoSnapshot : StaleSnapshot, SnapshotDate = last });
         }
 
         return rows;
@@ -317,9 +327,11 @@ public sealed class WorkOverviewService(
             Segments = WorkOverviewMath.StatusSegments(tasks.Select(item => item.Segment)),
             IncludedCount = byProject.Count,
             TotalCount = projects.Count,
-            Rows = projects.Where(item => byProject.Contains(item.Id))
-                .Select(item => item.Row() with { Segments = WorkOverviewMath.StatusSegments(byProject[item.Id]) })
-                .ToList(),
+            Rows = projects.Select(item => item.Row() with
+            {
+                Segments = WorkOverviewMath.StatusSegments(byProject[item.Id]),
+                Reason = byProject.Contains(item.Id) ? null : NoTasks,
+            }).ToList(),
         };
     }
 

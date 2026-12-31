@@ -17,6 +17,7 @@ public sealed record OverviewRow(int ProjectId, string ProjectCode, string Proje
     public decimal? Actual { get; init; }
     public decimal? Budget { get; init; }
     public string? Reason { get; init; }
+    public int UnmatchedCodeCount { get; init; }
     public IReadOnlyList<OverviewSegment>? Segments { get; init; }
 }
 

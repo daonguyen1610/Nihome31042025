@@ -776,6 +776,7 @@ function MyWorkPage() {
                           loading={board.loading}
                           locked={board.loading || !!board.error}
                           onChanged={reloadAll}
+                          linkFor={linkFor}
                         />
                       </>
                     )}

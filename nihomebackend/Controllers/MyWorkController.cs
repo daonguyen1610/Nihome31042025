@@ -77,7 +77,6 @@ public sealed class MyWorkController(
         {
             return BadRequest(new { code = exception.Code, message = exception.Message });
         }
-        catch (CrmConcurrencyException exception) { return Conflict(new { message = exception.Message }); }
     }
 
     private async Task<ActionResult<T>> Execute<T>(Func<Task<T>> operation)

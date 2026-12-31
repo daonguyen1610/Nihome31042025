@@ -112,6 +112,8 @@ public sealed class ProjectScheduleQuantityResponse
     public string State { get; set; } = "Hidden";
     public decimal? Percent { get; set; }
     public int UnmatchedCodeCount { get; set; }
+    /// <summary>A QS batch is approved, even when none of its lines can be counted.</summary>
+    public bool HasApprovedWork { get; set; }
 }
 
 public sealed class ProjectScheduleContractComparisonResponse

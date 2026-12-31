@@ -247,6 +247,7 @@
   {"key":"myWork.personal.saved","category":"my-work","vi":"Đã lưu việc.","en":"Task saved.","zh":"任务已保存。","ja":"作業を保存しました。"},
   {"key":"myWork.personal.doneToast","category":"my-work","vi":"Đã đánh dấu xong.","en":"Task marked done.","zh":"任务已标记完成。","ja":"作業を完了にしました。"},
   {"key":"myWork.personal.cancelled","category":"my-work","vi":"Đã hủy việc.","en":"Task cancelled.","zh":"任务已取消。","ja":"作業を取り消しました。"},
+  {"key":"myWork.error.personalPercent","category":"my-work","vi":"% hoàn thành là số nguyên từ 0 đến 100.","en":"Percent done is a whole number from 0 to 100.","zh":"完成百分比须为 0 到 100 的整数。","ja":"完了率は 0 から 100 の整数です。"},
   {"key":"myWork.error.personalName","category":"my-work","vi":"Tên việc cần ít nhất 2 ký tự.","en":"The task name needs at least 2 characters.","zh":"任务名称至少需要 2 个字符。","ja":"作業名は2文字以上にしてください。"},
   {"key":"myWork.error.personalDates","category":"my-work","vi":"Hạn hoàn thành phải từ ngày bắt đầu trở đi.","en":"The due date cannot be before the start date.","zh":"截止日期不能早于开始日期。","ja":"期限は開始日以降にしてください。"},
   {"key":"myWork.error.personalClosed","category":"my-work","vi":"Việc này đã kết thúc và không sửa được nữa.","en":"This task is closed and can no longer be edited.","zh":"此任务已结束，无法再编辑。","ja":"この作業は終了しているため編集できません。"},

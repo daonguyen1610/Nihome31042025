@@ -40,9 +40,10 @@ flowchart TD
   A["Mở trang chủ"] --> B["Kiểm tra quyền của từng khối và từng số liệu"]
   B --> C["Tải hồ sơ chờ duyệt và số liệu được phép xem"]
   B --> N{"Được xem nhóm nào<br/>của Tổng quan công việc"}
-  N -->|"Toàn công ty, Theo phòng ban, Của tôi"| R["Bốn vành của nhóm đang chọn"]
+  N -->|"Toàn công ty, Theo phòng ban, Của tôi"| R["Bốn mục đo của nhóm đang chọn:<br/>vành theo quyền, hoặc dòng chữ<br/>khi nhóm chưa có nguồn số liệu"]
   R -->|"Xem số liệu"| S["Bảng từng dự án,<br/>mở dự án hoặc báo cáo nguồn"]
   N -->|"Không nhóm nào"| C
+  N -->|"Chỉ có quyền việc"| T["Dòng Việc được giao cho tôi"]
   C -->|"Có hồ sơ chờ duyệt"| D["Bấm hồ sơ để xem và xử lý"]
   C -->|"Có số liệu mới"| E["Bấm số để mở danh sách đã lọc"]
   C -->|"Việc của tôi, phễu, tuyển dụng"| H["Mở mục hoặc màn hình của phân hệ"]
@@ -60,7 +61,7 @@ flowchart TD
   C --> D["Kế hoạch của tôi:<br/>danh sách hoặc bảng"]
   C --> E["Giao việc: việc đã giao,<br/>mở Nhóm công việc"]
   C --> F["Báo cáo ngày"]
-  D -->|"Có quyền cập nhật tiến độ<br/>và thuộc một phòng"| G["Thêm việc cá nhân"]
+  D -->|"Có quyền cập nhật tiến độ"| G["Thêm việc cá nhân,<br/>máy chủ từ chối khi<br/>chưa thuộc phòng"]
   G --> H["Sửa, cập nhật %,<br/>đánh dấu xong hoặc hủy"]
 ```
 
@@ -74,7 +75,7 @@ flowchart TD
   S -->|"Có quyền và thuộc phạm vi Dự án"| T["Xem tiến độ hiện tại"]
   B --> C["Người có quyền chấm KPI<br/>chấm 5 tiêu chí, mặc định<br/>30%"]
   C --> D{"Điều kiện khóa kỳ"}
-  D -->|"Thiếu đánh giá, không<br/>có số liệu định lượng,<br/>khiếu nại còn mở, loại<br/>trừ chưa duyệt, thiếu<br/>mục tiêu hoặc dữ liệu<br/>nguồn lỗi"| E["Server từ chối khóa"]
+  D -->|"Thiếu đánh giá, không<br/>có số liệu định lượng,<br/>khiếu nại còn mở, loại<br/>trừ chưa duyệt, thiếu<br/>mục tiêu, dữ liệu nguồn<br/>lỗi, tháng chưa kết thúc<br/>hoặc điểm cần tính lại"| E["Server từ chối khóa"]
   E --> B
   D -->|"Đủ"| F["HCNS khóa kỳ: giữ nguyên<br/>kết quả, mục tiêu, tỷ lệ,<br/>tên chỉ số"]
   F --> G["Không mở khóa lại"]
@@ -247,7 +248,7 @@ Ban giám đốc xem tình hình toàn công ty bằng bốn biểu đồ. Trư�
 2. **Given** dự án chưa có tiến độ phát hành, **When** xem mục tiến độ, **Then** dự án được đếm vào "chưa có số liệu", không tính 0%.
 3. **Given** kiến trúc sư thuộc một phòng ban, **When** thêm việc ở Kế hoạch của tôi, **Then** việc giao cho chính họ và hiện trong danh sách.
 4. **Given** người duyệt vắng mặt, **When** mở phần Chờ tôi duyệt, **Then** vẫn có liên kết ủy quyền duyệt.
-5. **Given** người thiếu `construction.qs.view`, **When** mở một nhóm, **Then** không có mục khối lượng và API trả 403.
+5. **Given** người thiếu `construction.qs.view`, **When** mở nhóm Toàn công ty hoặc Của tôi, **Then** không có mục khối lượng và API trả 403.
 6. **Given** chi phí vượt Dự chi, **When** xem mục chi phí, **Then** vành ghi số thật trên 100% và chữ "Vượt Dự chi".
 7. **Given** một mục đo tải lỗi, **When** xem nhóm, **Then** chỉ mục đó báo lỗi kèm nút thử lại.
 8. **Given** đường dẫn cũ `/admin/daily-reports` hoặc `?tab=board`, **When** mở, **Then** đến đúng phần mới của Việc của tôi.
@@ -296,7 +297,7 @@ Ban giám đốc xem tình hình toàn công ty bằng bốn biểu đồ. Trư�
 Phạm vi và cách đo dưới đây là quyết định ủy quyền ngày 27/12/2026 (Opus 5.6), chốt ngày 28/12/2026. Sáu ô cung ứng và thi công đếm mọi hồ sơ trong các dự án người dùng được xem; việc của riêng từng người nằm ở khối Chờ tôi duyệt và Việc của tôi.
 
 - **FR-021** (Implemented): Trang chủ cần quyền `dashboard.view` và MUST chọn khối theo quyền của từng số; cả phễu bán hàng theo một quyền `crm.opportunities.view`. Mỗi số mới MUST dùng cùng phạm vi bản ghi và cách lọc với danh sách đích. Khi dữ liệu chưa đổi, tổng của danh sách bằng số trên trang chủ. Việc của tôi, phễu bán hàng và tuyển dụng dùng cách hiển thị riêng. Số bằng 0 hiện 0. Khi tải lỗi, trang chủ MUST hiện lỗi và nút thử lại ở phần bị ảnh hưởng. Trang chủ MUST NOT hiện số liệu bài đăng, dự án website hoặc nút tạo bài đăng.
-- **FR-022** (Implemented): Đợt 1 có Chờ tôi duyệt, Việc của tôi, hợp đồng chủ đầu tư có đợt thu quá hạn, đề nghị chi chờ duyệt (ReadyForApproval) và đã duyệt chưa chi, báo giá chờ duyệt và đã gửi khách, phễu bán hàng, pháp lý, việc thi công, nghiệm thu và tuyển dụng. Khối pháp lý dùng cách tính và nhãn của sổ pháp lý: quá hạn (chưa được cấp), sắp đến hạn trong 7 ngày (theo ngày kết thúc của công việc liên kết, nếu không có thì theo hạn mục tiêu), và sắp hết hiệu lực trong 30 ngày. Khối thi công đếm công việc và lỗi tồn đọng quá hạn. Khối nghiệm thu đếm biên bản quá hạn. Ô đếm việc quá hạn có số lớn hơn 0 dùng màu cảnh báo, nhãn vẫn ghi chữ quá hạn. Số được đếm lại mỗi lần mở trang chủ. Trang chủ ẩn Chờ tôi duyệt khi danh sách đã tải và không có hồ sơ. Khối tuyển dụng giữ số liệu và danh sách theo vị trí, kiểm tra quyền trước khi tải và báo lỗi khi tải thất bại. Đổi theo #953 (Target): trang chủ bỏ hai ô đếm Dự án, vì FR-026 đã có cùng số. Từ #953, hai ô đếm Dự án đang chạy và Tạm dừng chỉ còn ở Tổng quan CRM; trang chủ có ba nhóm của FR-025.
+- **FR-022** (Implemented): Đợt 1 có Chờ tôi duyệt, Việc của tôi, hợp đồng chủ đầu tư có đợt thu quá hạn, đề nghị chi chờ duyệt (ReadyForApproval) và đã duyệt chưa chi, báo giá chờ duyệt và đã gửi khách, phễu bán hàng, pháp lý, việc thi công, nghiệm thu và tuyển dụng. Khối pháp lý dùng cách tính và nhãn của sổ pháp lý: quá hạn (chưa được cấp), sắp đến hạn trong 7 ngày (theo ngày kết thúc của công việc liên kết, nếu không có thì theo hạn mục tiêu), và sắp hết hiệu lực trong 30 ngày. Khối thi công đếm công việc và lỗi tồn đọng quá hạn. Khối nghiệm thu đếm biên bản quá hạn. Ô đếm việc quá hạn có số lớn hơn 0 dùng màu cảnh báo, nhãn vẫn ghi chữ quá hạn. Số được đếm lại mỗi lần mở trang chủ. Trang chủ ẩn Chờ tôi duyệt khi danh sách đã tải và không có hồ sơ. Khối tuyển dụng giữ số liệu và danh sách theo vị trí, kiểm tra quyền trước khi tải và báo lỗi khi tải thất bại. Đổi theo #953 (Implemented): trang chủ bỏ hai ô đếm Dự án, vì FR-026 đã có cùng số. Từ #953, hai ô đếm Dự án đang chạy và Tạm dừng chỉ còn ở Tổng quan CRM; trang chủ có ba nhóm của FR-025.
 
 Giới hạn: tổng đơn ứng tuyển chỉ đếm đơn của vị trí đang mở và danh sách theo vị trí dừng ở 8 dòng. `GET /api/job-positions` là endpoint công khai; máy chủ chỉ trả số đơn cho người có `recruitment.applications.view` (issue #859).
 - **FR-023** (Implemented): Trang chủ thêm sáu ô đếm. Mỗi ô cần quyền xem của sổ tương ứng và đếm trên mọi dự án người dùng được xem. Các ô đếm yêu cầu vật tư đã trình chờ duyệt (`Submitted`), cảnh báo vật tư chưa xử lý (`Open`), hỏi giá đang đánh giá (`UnderEvaluation`), vi phạm HSE chờ khắc phục (`Confirmed`), RFI đang mở (`Open`, gồm cả phiếu còn chờ phân người trả lời) và hồ sơ QA/QC chờ chủ đầu tư (`PendingOwner`). Yêu cầu vật tư còn chờ Chỉ huy trưởng kiểm tra nằm ngoài số đếm. Khi bấm vào một ô, danh sách mở ra với cùng trạng thái. Khi đổi tab, bộ lọc trạng thái được xóa.
@@ -373,7 +374,7 @@ Ngoài phạm vi: doanh thu, lãi lỗ, tồn kho, hiệu quả nhà cung cấp,
   - Phần đỏ là trung bình cộng phần chậm của từng dự án, chia cho mọi dự án có số liệu. Dự án trễ (`001-projects` FR-066, `IsDelayed`) góp đúng phần chậm của nó; dự án sớm, đúng tiến độ hoặc chậm trong ngưỡng `SiteSettings.CmScheduleDelayThresholdPercent` góp 0. Dự án sớm MUST NOT bù cho dự án trễ. Khi không có dự án trễ, vành không có phần đỏ và ghi "Không có dự án trễ quá ngưỡng".
   - Phần xám là còn lại.
   - Ví dụ: dự án A kế hoạch 60%, đã làm 40%; dự án B kế hoạch 40%, đã làm 60%. Vành ghi xanh 50, đỏ 10, xám 40 và "1 dự án trễ".
-  - Dưới vành ghi số dự án trễ (`IsDelayed`), "tính trên N trong M dự án" và ngày chụp cũ nhất. Dự án chưa có tiến độ phát hành, chưa có việc liên kết, hoặc bản chụp cũ hơn hôm qua được đếm vào "chưa có số liệu" kèm lý do (và ngày bản chụp cuối), không tính 0%. Ngày chụp và cách lấy từ bản chụp chỉ áp dụng cho nhóm Toàn công ty và Của tôi.
+  - Dưới vành ghi số dự án trễ (`IsDelayed`), "tính trên N trong M dự án" và ngày chụp cũ nhất. Dự án chưa có tiến độ phát hành, chưa có việc liên kết, hoặc bản chụp cũ hơn hôm qua được đếm vào "chưa có số liệu" kèm lý do (và ngày bản chụp cuối), không tính 0%. Ngày chụp và cách lấy từ bản chụp chỉ áp dụng cho nhóm Toàn công ty và Của tôi. Dự án đã phát hành và liên kết nhưng chưa có bản chụp nào được ghi "chưa chụp số liệu tiến độ". Số dự án của mỗi lý do hiện dưới vành.
   - Số ngày lệch so với hạn hợp đồng (`001-projects` FR-067) vẫn xem ở trang từng dự án. Mục này không cộng số ngày của nhiều dự án.
   - Góp ý: MoM dòng 24, mục 2 (xanh là đã làm, đỏ là chưa làm).
   - Tham chiếu: Procore Health Dashboard ở FR-025 hiện lịch của từng dự án kèm số ngày quá hạn, và không nêu một % gộp. [Primavera P6, Percent Complete](https://docs.oracle.com/cd/G18294_01/p6help/en/47228.htm): Schedule % Complete là phần đáng ra phải xong tại ngày dữ liệu, theo ngày của baseline.
@@ -386,7 +387,7 @@ Ngoài phạm vi: doanh thu, lãi lỗ, tồn kho, hiệu quả nhà cung cấp,
   - "Kế hoạch" ở mục này là toàn bộ khối lượng theo hợp đồng. Kế hoạch từng tháng và độ lệch đã có ở So sánh BOQ (`006-procurement-boq` FR-060, FR-061); mỗi dòng dự án trong bảng số liệu có liên kết sang đó.
   - Mục này không tô đỏ, vì `006-procurement-boq` FR-060 ghi độ lệch khối lượng chỉ để xem.
   - **Nhóm Theo phòng ban: chưa có nguồn số liệu.** Đợt QS và dòng BOQ không ghi phòng ban. Mục này MUST hiện một dòng chữ "Khối lượng được ghi theo dự án, chưa ghi theo phòng ban", không vẽ vành và không hiện 0%.
-  - Dự án đã có BOQ hợp đồng nhưng chưa có đợt QS nào được duyệt MUST NOT vào trung bình và MUST NOT tính 0%; dự án được đếm ở "chưa có đợt QS được duyệt" và có trong bảng số liệu với lý do đó.
+  - Dự án đã có BOQ hợp đồng nhưng chưa có đợt QS nào được duyệt MUST NOT vào trung bình và MUST NOT tính 0%; dự án được đếm ở "chưa có đợt QS được duyệt" và có trong bảng số liệu với lý do đó. Dự án có đợt QS được duyệt nhưng không dòng nào tính được ghi "chưa có dòng khối lượng tính được". Số mã QS không có trong BOQ hiện dưới vành.
   - Góp ý: MoM dòng 24, mục 3.
   - Tham chiếu: tài liệu Procore đã đọc không có biểu đồ khối lượng gộp nhiều dự án. [FastCons, Sản lượng giao thầu](https://helpfastcons.fastwork.vn/huong-dan-chi-tiet/bao-cao-du-an/khoi-luong/san-luong-giao-thau): báo cáo so khối lượng kế hoạch với khối lượng đã làm, theo tháng và lũy kế.
   - Kết luận: **điều chỉnh**. Biểu đồ tròn hợp vì % đã kẹp ở 100. Giữ cho hai nhóm có nguồn, nói rõ chưa có nguồn ở nhóm phòng ban.
@@ -394,7 +395,7 @@ Ngoài phạm vi: doanh thu, lãi lỗ, tồn kho, hiệu quả nhà cung cấp,
 - **FR-029** (Implemented, #953): Mục này MUST là vành khuyên, giữa vành là tổng chi phí đã dùng chia tổng Dự chi hiện hành.
   - Quyền: nhóm Toàn công ty cần `finance.profit.view.all`. Nhóm Của tôi cần `finance.profit.view` và chỉ gồm dự án người dùng làm PM, cùng phạm vi `007-finance` FR-061.
   - Nguồn: `ProjectProfitService.CostAsync` của từng dự án Đang chạy. Tử số là `Totals.Actual`, mẫu số là `Totals.CurrentBudget` (`007-finance` FR-055, FR-059), VND trước VAT.
-  - Chỉ cộng dự án có BOQ hợp đồng được duyệt và Dự chi lớn hơn 0; tử số và mẫu số lấy cùng một tập dự án. Số dự án bị loại và số dự án có mã BOQ chưa có đơn giá MUST hiện dưới vành.
+  - Chỉ cộng dự án có BOQ hợp đồng được duyệt và Dự chi lớn hơn 0; tử số và mẫu số lấy cùng một tập dự án. Số dự án bị loại và số dự án có mã BOQ chưa có đơn giá MUST hiện dưới vành. Ở nhóm Của tôi, chi phí chỉ tính dự án người xem làm quản lý dự án (`007-finance` FR-061), và dưới vành ghi rõ điều đó.
   - Ví dụ: đã dùng 4.2 tỷ trên Dự chi 6 tỷ thì vành ghi 70%.
   - Vượt 100%: vành đầy, tô đỏ, giữa vành ghi số thật (ví dụ 112%) và chữ "Vượt Dự chi 12%". MUST NOT kẹp số về 100.
   - API chi phí MUST trả chi phí đã dùng và Dự chi hiện hành của từng dự án (VND trước VAT) cùng hai số tổng, để bảng "Xem số liệu" tính lại được vành. API chỉ trả dự án trong phạm vi quyền chi phí của người gọi; người thiếu quyền nhận 403. API của ba mục đo còn lại MUST NOT trả số tiền. Mỗi dòng dự án có liên kết sang báo cáo chi phí của Tài chính.
@@ -407,17 +408,17 @@ Ngoài phạm vi: doanh thu, lãi lỗ, tồn kho, hiệu quả nhà cung cấp,
   - Mỗi vành tải bằng yêu cầu riêng và chỉ khi mở nhóm của nó. Một vành lỗi thì chỉ vành đó báo lỗi kèm nút thử lại.
   - Phân biệt: đang tải, lỗi, chưa có dự án trong phạm vi (vành Tiến độ, Khối lượng, Chi phí ghi "chưa có dự án đang chạy"), chưa có số liệu, có số. MUST NOT hiện 0% thay cho chưa có số liệu.
   - Mọi phần của vành có chữ và số trong chú giải; màu không phải dấu hiệu duy nhất. Ở 390 px các vành xếp một cột.
-  - "Sớm" của một việc: việc chưa xong, chưa quá hạn, và % hoàn thành lớn hơn % kế hoạch hôm nay (`CmScheduleMath.Planned`, làm tròn một chữ số thập phân). "Trễ" là quá hạn như hiện nay. Các việc còn lại là đúng hạn.
+  - "Sớm" của một việc: việc chưa xong, chưa quá hạn, và % hoàn thành lớn hơn % kế hoạch hôm nay (`CmScheduleMath.Planned`, làm tròn một chữ số thập phân). "Trễ" là quá hạn như hiện nay. Các việc còn lại là đúng hạn. Ở nhóm Của tôi, số trễ và sớm mở đúng danh sách đó trong Việc của tôi; số đúng hạn chỉ hiển thị.
   - Chỉ việc chưa xong được xếp sớm, đúng hạn hoặc trễ.
   - Góp ý: MoM dòng 24 và 26.
   - Tham chiếu: [Power BI, Drillthrough](https://learn.microsoft.com/en-us/power-bi/create-reports/desktop-drillthrough) (từ một điểm trên biểu đồ mở trang chi tiết đã lọc, có nút quay lại). Power BI dashboard tips: để chi tiết ở báo cáo bên dưới, và dùng ít ô hơn cho màn hình nhỏ.
   - Kết luận: phần do chúng ta thêm, để người dùng kiểm được số trung bình.
 
 - **FR-031** (Implemented, #953; thay phần tab của `001-projects` FR-015): Việc của tôi MUST có hai tab.
-  - **Tổng quan**: phần Chờ tôi duyệt ở trên cùng, rồi danh sách việc liên quan đến tôi. Danh sách lọc được theo Tất cả, Trễ, Hôm nay, Sắp đến hạn, Sớm, Ưu tiên, cùng bộ lọc Liên quan và mức ưu tiên hiện có. Việc trễ đứng đầu. "Hôm nay" là việc chưa xong có hạn hôm nay; "Sắp đến hạn" dùng ngưỡng ADMIN cấu hình của `001-projects` FR-015; "Ưu tiên" là mức Cao và Khẩn cấp; "Trễ" và "Sớm" theo FR-030.
+  - **Tổng quan**: phần Chờ tôi duyệt ở trên cùng, rồi danh sách việc liên quan đến tôi. Danh sách lọc được theo Tất cả, Trễ, Hôm nay, Sắp đến hạn, Sớm, Ưu tiên, cùng bộ lọc Liên quan và mức ưu tiên hiện có. Việc trễ đứng đầu. "Hôm nay" là việc chưa xong có hạn hôm nay; "Sắp đến hạn" dùng ngưỡng ADMIN cấu hình của `001-projects` FR-015; "Ưu tiên" là mức Cao và Khẩn cấp, hoặc việc thiết kế trên đường găng (`001-projects` FR-015); "Trễ" và "Sớm" theo FR-030.
   - **Tạo và quản lý công việc**: ba phần Kế hoạch của tôi, Giao việc, Báo cáo ngày.
     - Kế hoạch của tôi giữ danh sách theo ngày, tuần, tháng, năm và dạng Bảng đang có.
-    - Giao việc hiện các việc tôi đã tạo cho người khác và nút "Giao việc cho người khác" mở Nhóm công việc. Nút chỉ hiện khi có `work.packages.manage` hoặc `work.packages.assign`. Người thiếu quyền thấy câu giải thích và hướng dẫn liên hệ quản trị viên. Người có `work.packages.view` MUST thấy liên kết "Xem nhóm công việc", kể cả khi không được giao việc.
+    - Giao việc hiện các việc đang mở tôi đã tạo cho người khác và nút "Giao việc cho người khác" mở Nhóm công việc. Nút chỉ hiện khi có `work.packages.manage` hoặc `work.packages.assign`. Người thiếu quyền thấy câu giải thích và hướng dẫn liên hệ quản trị viên. Người có `work.packages.view` MUST thấy liên kết "Xem nhóm công việc", kể cả khi không được giao việc.
     - Báo cáo ngày hiện nội dung trang báo cáo ngày hiện tại, gồm phần nhận xét cho người có quyền. Quy tắc của `001-projects` FR-018 không đổi.
   - Địa chỉ cũ MUST vẫn dùng được: `?tab=attention` và `?tab=approvals` mở Tổng quan; `?tab=plan` và `?tab=board` mở phần Kế hoạch; `/admin/daily-reports` chuyển sang phần Báo cáo ngày.
   - Góp ý: MoM dòng 26 và chữ ghi trên ảnh. Ảnh gạch cả bốn tab cũ.
@@ -427,7 +428,7 @@ Ngoài phạm vi: doanh thu, lãi lỗ, tồn kho, hiệu quả nhà cung cấp,
 - **FR-032** (Implemented, #953): Người có `work.packages.progress` và thuộc một phòng ban MUST thêm được việc cho chính mình ở phần Kế hoạch của tôi, gồm tên việc, ngày bắt đầu, hạn, mức ưu tiên và ghi chú.
   - Điều kiện "thuộc một phòng ban" là ràng buộc dữ liệu: mọi nhóm công việc bắt buộc ghi một phòng. Ai được thêm việc do quyền `work.packages.progress` quyết định, không xét phòng nào. Người chưa thuộc phòng nào thấy câu giải thích và lời nhắc nhờ quản trị viên gán phòng.
   - Máy chủ MUST đặt người thực hiện là người gọi và bỏ qua mọi người thực hiện khác gửi lên. Ngày kết thúc không được trước ngày bắt đầu.
-  - Việc này là công việc nội bộ (`WorkPackageKind.Internal`), nằm trong một nhóm công việc nội bộ riêng của người đó, do hệ thống tạo ở lần đầu. Việc không tính KPI định lượng (FR-017) và không cần người xác nhận, như việc nội bộ tự giao hiện nay.
+  - Việc này là công việc nội bộ (`WorkPackageKind.Internal`), nằm trong một nhóm công việc nội bộ riêng của người đó, do hệ thống tạo ở lần đầu. Việc không tính KPI định lượng (FR-017) và không cần người xác nhận, như việc nội bộ tự giao hiện nay. Khi người đó nghỉ việc, việc cá nhân còn mở được liệt kê và phải xong, hủy hoặc giao lại như việc khác; bản thân nhóm việc cá nhân không phải mục bàn giao.
   - Người xem được việc theo quy tắc đang giao cho nhóm công việc không gắn dự án: đồng nghiệp cùng phòng xem được (quy tắc này giữ nguyên, FR-025 chỉ nói về trang tổng quan). Hộp thêm việc MUST nói rõ điều này.
   - Giao việc cho người khác vẫn cần `work.packages.assign`.
   - Tên việc 2 đến 300 ký tự, ghi chú tối đa 4,000 ký tự, ngày bắt đầu và hạn bắt buộc, mức ưu tiên mặc định Trung bình.

@@ -158,3 +158,16 @@ it("opens a task the person added and refuses a due date before the start", asyn
   expect(screen.getByRole("alert").textContent).toBe("myWork.error.personalDates");
   expect(updateTask).not.toHaveBeenCalled();
 });
+
+it("refuses a percent over 100 instead of finishing the task", async () => {
+  open("/admin/my-work", ADMIN_PERMS.workPackages, ADMIN_PERMS.workPackagesProgress);
+
+  await userEvent.click(await screen.findByRole("link", { name: /Call the supplier/ }));
+  const percent = await screen.findByLabelText("myWork.personal.percent");
+  await userEvent.clear(percent);
+  await userEvent.type(percent, "400");
+  await userEvent.click(screen.getByRole("button", { name: "myWork.personal.save" }));
+
+  expect(screen.getByRole("alert").textContent).toBe("myWork.error.personalPercent");
+  expect(updateTask).not.toHaveBeenCalled();
+});
