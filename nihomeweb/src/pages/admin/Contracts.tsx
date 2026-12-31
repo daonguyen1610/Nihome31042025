@@ -905,10 +905,10 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     void loadSuggestedContractNumber();
   };
 
-  // Arriving from an opportunity opens the form, with or without a quote.
+  // Arriving from an opportunity or a quote opens the form; a file quote has no opportunity.
   // The form validates any missing details before saving.
   useEffect(() => {
-    if (mode !== "all" || prefillOpportunityId === null) return;
+    if (mode !== "all" || (prefillOpportunityId === null && fromQuoteId === null)) return;
     setForm({
       ...emptyForm,
       direction: fixedDirection ?? emptyForm.direction,
