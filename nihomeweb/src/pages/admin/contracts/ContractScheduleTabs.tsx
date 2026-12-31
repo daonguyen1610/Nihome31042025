@@ -48,6 +48,7 @@ const RECEIVABLE_STATUSES: ContractResponse["status"][] = [
 
 export interface ScheduleTabProps {
   contract: ContractResponse;
+  receiptTarget?: string | null;
   canManage: boolean;
   onMilestoneStatus: (milestoneId: number, next: PaymentMilestoneStatus) => Promise<void>;
   onEditActualPaymentDate: (milestoneId: number, actualPaymentDate?: string | null) => void;
@@ -58,6 +59,7 @@ export interface ScheduleTabProps {
 
 export const ScheduleTab = ({
   contract,
+  receiptTarget,
   canManage,
   onMilestoneStatus,
   onEditActualPaymentDate,
@@ -220,6 +222,7 @@ export const ScheduleTab = ({
             {upstream ? (
               <MilestoneReceipts
                 contract={contract}
+                target={receiptTarget}
                 milestone={m}
                 receipts={receipts}
                 onChanged={receiptsChanged}

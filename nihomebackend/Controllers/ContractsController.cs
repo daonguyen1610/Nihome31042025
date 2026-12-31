@@ -1398,17 +1398,11 @@ public partial class ContractsController(
         };
     }
 
-    private async Task<bool> CanListAcrossOwnersAsync(
+    private Task<bool> CanListAcrossOwnersAsync(
         int userId,
         ContractDirection? direction,
-        CancellationToken ct)
-    {
-        if (await permissions.HasAsync(userId, "crm.contracts.view.all", ct)) return true;
-        var scopedPermission = ProjectAccessService.DirectionPortfolioPermission(direction);
-        return scopedPermission is not null &&
-            await permissions.HasAsync(userId, scopedPermission, ct) &&
-            await permissions.HasAsync(userId, "operations.projects.view.all", ct);
-    }
+        CancellationToken ct) =>
+        ContractAccess.CanListAcrossOwnersAsync(permissions, userId, direction, ct);
 
     /// <summary>
     /// Owners see only their own contracts. A user who does not own the rows

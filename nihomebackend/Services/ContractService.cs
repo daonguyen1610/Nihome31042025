@@ -281,7 +281,10 @@ public class ContractService(
                 Outstanding: due.Sum(), ApprovedVoTotal: approvedVoTotal);
         }).ToList();
 
-        return new ContractListResponse
+        var balances = await ContractBalances.LoadAsync(db, rows.Select(r => r.Contract).ToList(),
+            rows.ToDictionary(r => r.Contract.Id, r => r.ApprovedDeltas.Sum()), rate, ct);
+
+        var response = new ContractListResponse
         {
             Total = total,
             Page = page,
@@ -318,6 +321,14 @@ public class ContractService(
                 phase: r.Phase, warrantyEndsOn: r.WarrantyEndsOn,
                 gateSixNotApplicable: r.GateSixNotApplicable)).ToList(),
         };
+        for (var index = 0; index < response.Items.Count; index++)
+        {
+            var item = response.Items[index];
+            item.ContractRemaining = balances[rows[index].Contract.Id].Remaining;
+            if (rows[index].Contract.Direction == ContractDirection.Upstream && item.ContractRemaining is decimal left)
+                item.NotScheduledAmount = Math.Max(0, left - next[index].Outstanding);
+        }
+        return response;
     }
 
     private sealed class ContractLifecycle

@@ -31,7 +31,7 @@ test("Finance primary-contract list is upstream-only and server-paginated", asyn
   expect((await listResponse).ok()).toBe(true);
   await expect(
     page.getByRole("heading", {
-      name: /Theo dõi phải thu|Receivables monitoring|应收跟踪|売掛金管理/i,
+      name: /Hợp đồng với khách hàng|Customer contracts|客户合同|顧客との契約/i,
     }),
   ).toBeVisible();
   await openFilters(page);
@@ -62,6 +62,7 @@ test("Finance receivables is a read-only projection of the contract registry", a
   loginInBrowserAs,
   baseURL,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.goto(`${baseURL}/admin/finance/contracts`, { waitUntil: "domcontentloaded" });
 
@@ -85,7 +86,7 @@ test("Finance receivables is a read-only projection of the contract registry", a
   ).toHaveCount(1);
   await expect(
     page.locator('#admin-nav-group-finance a[href="/admin/finance/input-contracts"]'),
-  ).toHaveCount(1);
+  ).toHaveCount(0);
 
   const filteredResponse = page.waitForResponse((response) => {
     const url = new URL(response.url());
@@ -104,6 +105,11 @@ test("Finance receivables is a read-only projection of the contract registry", a
   await page.locator("#c-end-from").fill("2026-01-01");
   expect((await endDateResponse).ok()).toBe(true);
   await expect(page).toHaveURL(/search=HD/);
+  await expect(
+    page.getByRole("columnheader", {
+      name: /Còn phải thu theo hợp đồng|Still to collect by contract|合同应收余额|契約上の未回収額/i,
+    }),
+  ).toBeVisible();
 
   const row = page.locator('[data-testid^="contract-row-"]').first();
   await expect(row).toBeVisible();
@@ -128,6 +134,8 @@ test("Finance receivables is a read-only projection of the contract registry", a
   await returnLink.click();
   await expect(page).toHaveURL(/\/admin\/finance\/contracts\?search=HD.*endFrom=2026-01-01/);
   await expect(page.locator("#c-search")).toHaveValue("HD");
+  await page.getByRole("tab", { name: /^(Phải trả|Payables|应付|買掛金)$/ }).click();
+  await expect(page).toHaveURL(/\/admin\/finance\/input-contracts(\?|$)/);
 });
 
 test("Finance scope denies Sales and recovers from list API errors", async ({
@@ -271,7 +279,7 @@ test("Finance input-contract workspace keeps scope and edits only the financial 
   expect((await listResponse).ok()).toBe(true);
   await expect(
     page.getByRole("heading", {
-      name: /Theo dõi phải trả|Payables monitoring|应付跟踪|買掛金管理/i,
+      name: /Hợp đồng với thầu phụ|Subcontractor and supplier contracts|分包商与供应商合同|下請・仕入先との契約/i,
     }),
   ).toBeVisible();
   await expect(page.locator("#c-direction")).toHaveCount(0);

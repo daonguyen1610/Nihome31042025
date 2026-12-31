@@ -78,7 +78,7 @@ test.beforeEach(async ({ page, baseURL }) => {
       body: JSON.stringify({
         languageCode: "vi",
         translations: {
-          "finance.title": "Finance control",
+          "financeNav.tab.control": "Payments and accounting periods",
           "finance.tabs.payments": "Payments",
           "finance.tabs.batches": "Payment batches",
           "finance.action.pay": "Record payment",
@@ -313,7 +313,9 @@ test("finance control renders payments, periods, corrections, and payment histor
   await page.goto(`${baseURL}/admin/finance-control`, { waitUntil: "networkidle" });
 
   await expect(
-    page.getByRole("heading", { name: /Kiểm soát tài chính|Finance control|财务管控|財務管理/i }),
+    page.getByRole("heading", {
+      name: /Thanh toán và kỳ kế toán|Payments and accounting periods|付款与会计期间|支払と会計期間/i,
+    }),
   ).toBeVisible();
   await expect(page.getByText("PAY-000001")).toBeVisible();
   await page

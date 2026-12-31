@@ -49,7 +49,7 @@ public sealed class MyWorkServiceTests : IDisposable
         };
         _db.DepartmentWorkPackages.Add(_package);
         _db.SaveChanges();
-        _myWork = new MyWorkService(_db);
+        _myWork = new MyWorkService(_db, _permissions.Object);
         _reports = new DailyWorkReportService(_db, _myWork, _permissions.Object);
     }
 

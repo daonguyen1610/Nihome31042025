@@ -265,6 +265,8 @@ public enum WorkPackagePurpose
     FinanceTenderReview = 3,
     TenderPlanning = 4,
     LegalPermitting = 5,
+    /// <summary>The one package that holds the company tax tasks (007 FR-073).</summary>
+    Tax = 6,
 }
 
 public enum InputPriceOfferStatus

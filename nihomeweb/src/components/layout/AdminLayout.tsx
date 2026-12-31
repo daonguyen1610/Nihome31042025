@@ -56,6 +56,8 @@ import {
   ChartNoAxesCombined,
   ShoppingCart,
   Landmark,
+  ReceiptText,
+  Banknote,
   Wallet,
   Boxes,
   FileCheck,
@@ -76,6 +78,7 @@ import { useI18n } from "@/lib/i18n";
 import { useAppSelector } from "@/store";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS, COMPLAINT_PERMS } from "@/lib/adminPermissions";
+import { permittedTabs, type FinanceSectionId } from "@/components/admin/finance/financeSections";
 import LanguageToggle from "@/components/LanguageToggle";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { CommandJumpDialog, type JumpNavEntry } from "@/components/layout/CommandJumpDialog";
@@ -108,6 +111,10 @@ type NavItem = {
   end?: boolean;
   /** Permission code required to see this entry. Omitted = always visible. */
   permission?: string | readonly string[];
+  /** A finance page with tabs: it links to the first tab the user may open. */
+  section?: FinanceSectionId;
+  /** Further addresses that keep this entry active. */
+  also?: string[];
   /** Hide this entry when the user already has a role-specific entry for the same route. */
   hideWhen?: readonly string[];
 };
@@ -125,6 +132,9 @@ function matchesNavRoute(to: string, pathname: string, search: string, end = fal
     Array.from(new URLSearchParams(routeSearch)).every(([key, value]) => params.get(key) === value)
   );
 }
+
+const matchesNavItem = (item: NavItem, pathname: string, search: string) =>
+  [item.to, ...(item.also ?? [])].some((to) => matchesNavRoute(to, pathname, search, item.end));
 
 /** Distinct jewel-toned icon colors for each module group on the deep navy sidebar. */
 const GROUP_ICON_COLOR: Record<string, string> = {
@@ -402,42 +412,22 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       },
       {
         id: "finance",
-        label: t("nav.finance"),
+        label: t("financeNav.group"),
         icon: Landmark,
         items: [
+          { to: "", section: "contracts", label: t("financeNav.contracts"), icon: FileText },
+          { to: "", section: "cash", label: t("financeNav.cash"), icon: Wallet },
           {
-            to: "/admin/finance/contracts",
-            label: t("nav.primaryContracts"),
-            icon: FileText,
-            permission: [ADMIN_PERMS.contractsViewAll, ADMIN_PERMS.contractsViewUpstreamAll],
+            to: "/admin/finance/tax",
+            label: t("financeNav.tax"),
+            icon: ReceiptText,
+            permission: ADMIN_PERMS.financeTax,
           },
           {
-            to: "/admin/finance/input-contracts",
-            label: t("nav.inputContracts"),
-            icon: FileText,
-            permission: [ADMIN_PERMS.contractsViewAll, ADMIN_PERMS.contractsViewDownstreamAll],
-          },
-          {
-            to: "/admin/finance/cash-flow",
-            label: t("nav.cashFlow"),
-            icon: Wallet,
-            permission: ADMIN_PERMS.financeCashFlow,
-          },
-          {
-            to: "/admin/finance/project-profit",
-            label: t("nav.projectProfit"),
-            icon: ChartNoAxesCombined,
-            permission: ADMIN_PERMS.financeProfit,
-          },
-          {
-            to: "/admin/finance-control",
-            label: t("nav.financeControl"),
-            icon: Landmark,
-            permission: [
-              ADMIN_PERMS.financePayments,
-              ADMIN_PERMS.financePeriods,
-              ADMIN_PERMS.financeCorrections,
-            ],
+            to: "/admin/finance/loans",
+            label: t("financeNav.loans"),
+            icon: Banknote,
+            permission: ADMIN_PERMS.financeLoans,
           },
         ],
       },
@@ -806,7 +796,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     () =>
       rawGroups
         .map((g) => {
-          const items = g.items.filter((it) => {
+          const resolved = g.items.flatMap((it) => {
+            if (!it.section) return [it];
+            const [first, ...rest] = permittedTabs(it.section, (code) => permissions.has(code));
+            return first ? [{ ...it, to: first.to, also: rest.map((tab) => tab.to) }] : [];
+          });
+          const items = resolved.filter((it) => {
             const scopedFinanceReader =
               (permissions.has(ADMIN_PERMS.contractsViewUpstreamAll) ||
                 permissions.has(ADMIN_PERMS.contractsViewDownstreamAll)) &&
@@ -843,7 +838,8 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   );
 
   const visiblePaths = useMemo(
-    () => new Set(groups.flatMap((g) => g.items.map((item) => item.to))),
+    () =>
+      new Set(groups.flatMap((g) => g.items.flatMap((item) => [item.to, ...(item.also ?? [])]))),
     [groups],
   );
 
@@ -859,9 +855,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   const initialOpen = useMemo(() => {
     const map: Record<string, boolean> = {};
     groups.forEach((g) => {
-      map[g.id] = g.items.some((it) =>
-        matchesNavRoute(it.to, location.pathname, location.search, it.end),
-      );
+      map[g.id] = g.items.some((it) => matchesNavItem(it, location.pathname, location.search));
     });
     return map;
   }, [groups, location.pathname, location.search]);
@@ -871,11 +865,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     setOpenGroups((current) => {
       const next = { ...current };
       groups.forEach((group) => {
-        if (
-          group.items.some((item) =>
-            matchesNavRoute(item.to, location.pathname, location.search, item.end),
-          )
-        ) {
+        if (group.items.some((item) => matchesNavItem(item, location.pathname, location.search))) {
           next[group.id] = true;
         }
       });
@@ -959,7 +949,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     }
     // find longest matching route so nested routes still resolve correctly
     const matches = flatItems
-      .filter((it) => matchesNavRoute(it.to, location.pathname, location.search))
+      .filter((it) => matchesNavItem(it, location.pathname, location.search))
       .sort((a, b) => b.to.length - a.to.length);
     const current = matches[0];
     if (!current) return crumbs;
@@ -1029,7 +1019,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const renderItem = (item: NavItem, groupLabel?: string, accentClass?: string) => {
-    const matches = matchesNavRoute(item.to, location.pathname, location.search, item.end);
+    const matches = matchesNavItem(item, location.pathname, location.search);
     const active =
       matches &&
       !flatItems.some(
@@ -1150,7 +1140,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                 section &&
                 !groups.slice(0, index).some((other) => section.groupIds.includes(other.id));
               const groupActive = g.items.some((it) =>
-                matchesNavRoute(it.to, location.pathname, location.search, it.end),
+                matchesNavItem(it, location.pathname, location.search),
               );
               const isOpen = openGroups[g.id] ?? false;
               const groupAccent = GROUP_ICON_COLOR[g.id] ?? "text-slate-300";

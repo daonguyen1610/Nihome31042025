@@ -118,6 +118,10 @@ public class ContractResponse
     public DateTime? NextPaymentDueDate { get; set; }
     public decimal? NextPaymentAmount { get; set; }
     public decimal? OutstandingScheduledAmount { get; set; }
+    /// <summary>Still to collect or pay by contract (007 FR-067); lists only.</summary>
+    public decimal? ContractRemaining { get; set; }
+    /// <summary>The part of the sale remainder no instalment asks for yet; lists only.</summary>
+    public decimal? NotScheduledAmount { get; set; }
     public int OverduePaymentMilestoneCount { get; set; }
     /// <summary>Overdue milestones for which no payment request was made yet.</summary>
     public int OverdueUnrequestedCount { get; set; }

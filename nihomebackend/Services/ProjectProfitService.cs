@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -12,6 +13,9 @@ public interface IProjectProfitService
 
     /// <summary>Budget, commitments and actual cost per BOQ item, to date (007-finance FR-059).</summary>
     Task<ProjectCostReport?> GetCostAsync(int projectId, int userId, CancellationToken ct);
+
+    /// <summary>The cost figures of the items on one contract, or why there are none (FR-072).</summary>
+    Task<BudgetPositionResponse?> BudgetPositionAsync(int contractId, int userId, CancellationToken ct);
 
     /// <summary>
     /// The same figures without a permission check, for a caller that has its own. Pending also counts contracts
@@ -105,6 +109,32 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
         var project = await (await VisibleAsync(userId, ct)).Where(x => x.Id == projectId)
             .Select(x => new { x.Id, x.Code, x.Name }).SingleOrDefaultAsync(ct);
         return project == null ? null : await CostAsync(project.Id, project.Code, project.Name, false, ct);
+    }
+
+    public async Task<BudgetPositionResponse?> BudgetPositionAsync(int contractId, int userId, CancellationToken ct)
+    {
+        var contract = await db.Contracts.AsNoTracking().Where(x => x.Id == contractId)
+            .Select(x => new { x.OperationalProjectId }).SingleOrDefaultAsync(ct);
+        if (contract == null) return null;
+        static BudgetPositionResponse Nothing(string state, int? projectId) => new(state, projectId, []);
+        if (contract.OperationalProjectId is not int projectId)
+            return Nothing(BudgetPositionResponse.NotLinked, null);
+        // Approving a payment batch does not open cost figures: the reach is the profit report's (FR-061).
+        var report = await permissions.HasAsync(userId, "finance.profit.view", ct)
+            ? await GetCostAsync(projectId, userId, ct)
+            : null;
+        if (report == null) return Nothing(BudgetPositionResponse.NoPermission, null);
+        var items = (await db.ContractLines.AsNoTracking().Where(x => x.ContractId == contractId)
+                .Select(x => new { x.ProjectBoqLine.ItemCode, x.ProjectBoqLine.Unit }).ToListAsync(ct))
+            .Select(x => BoqComparisonMath.Key(x.ItemCode, x.Unit)).ToHashSet();
+        if (items.Count == 0) return Nothing(BudgetPositionResponse.NotLinked, projectId);
+        if (report.Totals.CurrentBudget == null) return Nothing(BudgetPositionResponse.NoBudget, projectId);
+        var rows = report.Lines.Where(x => items.Contains(BoqComparisonMath.Key(x.ItemCode, x.Unit)))
+            .OrderBy(x => x.ItemCode)
+            .Select(x => new BudgetPositionRow(x.ItemCode, x.Description, x.Unit, x.CurrentBudget, x.Projected,
+                x.Remaining, x.Projected > 0 && x.Remaining < 0))
+            .ToList();
+        return new BudgetPositionResponse(BudgetPositionResponse.Ok, projectId, rows);
     }
 
     public async Task<ProjectCostReport> CostAsync(int projectId, string code, string name, bool pending,
@@ -206,6 +236,11 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
             ledger.UsdVndRate);
     }
 
+    /// <summary>The QS batches that count as performed work (FR-055).</summary>
+    internal static readonly Expression<Func<ConstructionQsBatch, bool>> ValidBatch = x => x.ArchivedAt == null &&
+        x.Status == ConstructionReviewStatus.CmApproved && x.RecordState == ConstructionQsRecordState.Active &&
+        x.IsActiveLineage && x.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal;
+
     private static decimal Dong(decimal amount) => Math.Round(amount, 0, MidpointRounding.AwayFromZero);
 
     /// <summary>An open contract counts what it ordered or already delivered, whichever is more; any other
@@ -221,10 +256,8 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
     {
         var rate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        var valid = db.ConstructionQsBatches.AsNoTracking().Where(x => x.ArchivedAt == null &&
-            projectIds.Contains(x.OperationalProjectId) && x.Status == ConstructionReviewStatus.CmApproved &&
-            x.RecordState == ConstructionQsRecordState.Active && x.IsActiveLineage &&
-            x.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal);
+        var valid = db.ConstructionQsBatches.AsNoTracking().Where(ValidBatch)
+            .Where(x => projectIds.Contains(x.OperationalProjectId));
         if (until is DateOnly last)
         {
             var end = last.AddDays(1).ToDateTime(TimeOnly.MinValue);

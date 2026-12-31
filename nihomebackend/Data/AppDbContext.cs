@@ -232,6 +232,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PaymentBatchItem> PaymentBatchItems => Set<PaymentBatchItem>();
     public DbSet<AccountingPeriod> AccountingPeriods => Set<AccountingPeriod>();
     public DbSet<AccountingCorrection> AccountingCorrections => Set<AccountingCorrection>();
+    public DbSet<LoanContract> LoanContracts => Set<LoanContract>();
+    public DbSet<LoanDrawdown> LoanDrawdowns => Set<LoanDrawdown>();
+    public DbSet<LoanScheduleLine> LoanScheduleLines => Set<LoanScheduleLine>();
+    public DbSet<LoanRepayment> LoanRepayments => Set<LoanRepayment>();
+    public DbSet<LoanFile> LoanFiles => Set<LoanFile>();
+    public DbSet<LoanHistory> LoanHistories => Set<LoanHistory>();
 
     public DbSet<DesignProject> DesignProjects => Set<DesignProject>();
 
@@ -304,6 +310,107 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     // Internationalization (i18n)
     public DbSet<Translation> Translations => Set<Translation>();
     public DbSet<EntityTranslation> EntityTranslations => Set<EntityTranslation>();
+
+    /// <summary>007-finance FR-075 to FR-078. Nothing is deleted, so no relation cascades.</summary>
+    private static void ConfigureLoans(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<LoanContract>(b =>
+        {
+            b.ToTable("loan_contracts");
+            b.Property(item => item.Number).HasMaxLength(100).IsRequired();
+            b.Property(item => item.NormalizedNumber).HasMaxLength(100).IsRequired();
+            b.Property(item => item.Lender).HasMaxLength(200).IsRequired();
+            b.Property(item => item.NormalizedLender).HasMaxLength(200).IsRequired();
+            b.Property(item => item.Method).HasConversion<string>().HasMaxLength(20);
+            b.Property(item => item.Amount).HasPrecision(18, 2);
+            b.Property(item => item.Currency).HasMaxLength(3).IsRequired();
+            b.Property(item => item.Purpose).HasMaxLength(500).IsRequired();
+            b.Property(item => item.InterestTerms).HasMaxLength(1000);
+            b.Property(item => item.Collateral).HasMaxLength(1000);
+            b.Property(item => item.Note).HasMaxLength(2000);
+            b.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(item => item.CancelReason).HasMaxLength(500);
+            b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasIndex(item => new { item.NormalizedLender, item.NormalizedNumber })
+                .IsUnique()
+                .HasFilter("[Status] <> 'Cancelled'");
+            b.HasMany(item => item.Drawdowns).WithOne()
+                .HasForeignKey(item => item.LoanContractId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(item => item.Files).WithOne()
+                .HasForeignKey(item => item.LoanContractId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(item => item.History).WithOne()
+                .HasForeignKey(item => item.LoanContractId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LoanDrawdown>(b =>
+        {
+            b.ToTable("loan_drawdowns");
+            b.Property(item => item.Number).HasMaxLength(100).IsRequired();
+            b.Property(item => item.NormalizedNumber).HasMaxLength(100).IsRequired();
+            b.Property(item => item.Amount).HasPrecision(18, 2);
+            b.Property(item => item.RateText).HasMaxLength(200);
+            b.Property(item => item.OpeningPrincipalPaid).HasPrecision(18, 2);
+            b.Property(item => item.OpeningNote).HasMaxLength(500);
+            b.Property(item => item.CancelReason).HasMaxLength(500);
+            b.HasIndex(item => new { item.LoanContractId, item.NormalizedNumber })
+                .IsUnique()
+                .HasFilter("[CancelledAt] IS NULL");
+            // A replaced schedule line is removed; the loan history keeps the old lines.
+            b.HasMany(item => item.Schedule).WithOne()
+                .HasForeignKey(item => item.LoanDrawdownId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(item => item.Repayments).WithOne()
+                .HasForeignKey(item => item.LoanDrawdownId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LoanScheduleLine>(b =>
+        {
+            b.ToTable("loan_schedule_lines");
+            b.Property(item => item.Principal).HasPrecision(18, 2);
+            b.Property(item => item.Interest).HasPrecision(18, 2);
+            b.HasIndex(item => new { item.LoanDrawdownId, item.DueOn });
+        });
+        modelBuilder.Entity<LoanRepayment>(b =>
+        {
+            b.ToTable("loan_repayments");
+            b.Property(item => item.Principal).HasPrecision(18, 2);
+            b.Property(item => item.Interest).HasPrecision(18, 2);
+            b.Property(item => item.BankReference).HasMaxLength(100).IsRequired();
+            b.Property(item => item.ReversalReason).HasMaxLength(500);
+        });
+        modelBuilder.Entity<LoanFile>(b =>
+        {
+            b.ToTable("loan_files");
+            b.Property(item => item.FileName).HasMaxLength(255).IsRequired();
+            b.Property(item => item.Path).HasMaxLength(500).IsRequired();
+            b.Property(item => item.ContentType).HasMaxLength(100).IsRequired();
+            b.Property(item => item.RemoveReason).HasMaxLength(500);
+            b.HasOne<LoanDrawdown>().WithMany()
+                .HasForeignKey(item => item.LoanDrawdownId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LoanHistory>(b =>
+        {
+            b.ToTable("loan_histories");
+            b.Property(item => item.Action).HasMaxLength(40).IsRequired();
+            b.Property(item => item.Reason).HasMaxLength(500);
+            b.HasIndex(item => new { item.LoanContractId, item.At });
+        });
+        // Every person column is a user key, so deleting a user reports the loan records it would orphan.
+        foreach (var (entity, column) in new[]
+                 {
+                     (typeof(LoanContract), nameof(LoanContract.CreatedByUserId)),
+                     (typeof(LoanContract), nameof(LoanContract.UpdatedByUserId)),
+                     (typeof(LoanContract), nameof(LoanContract.FollowerUserId)),
+                     (typeof(LoanDrawdown), nameof(LoanDrawdown.CreatedByUserId)),
+                     (typeof(LoanScheduleLine), nameof(LoanScheduleLine.CreatedByUserId)),
+                     (typeof(LoanRepayment), nameof(LoanRepayment.CreatedByUserId)),
+                     (typeof(LoanRepayment), nameof(LoanRepayment.ReversedByUserId)),
+                     (typeof(LoanFile), nameof(LoanFile.CreatedByUserId)),
+                     (typeof(LoanFile), nameof(LoanFile.RemovedByUserId)),
+                     (typeof(LoanHistory), nameof(LoanHistory.ActorUserId)),
+                 })
+        {
+            modelBuilder.Entity(entity).HasOne(typeof(ApplicationUser)).WithMany()
+                .HasForeignKey(column).OnDelete(DeleteBehavior.NoAction);
+        }
+    }
 
     private static void ConfigureArchive<T>(ModelBuilder modelBuilder) where T : class, IArchivableRecord
     {
@@ -2345,6 +2452,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.PaymentRequestId, item.ChangedAt });
         });
 
+        ConfigureLoans(modelBuilder);
+
         modelBuilder.Entity<AccountingPeriod>(b =>
         {
             b.ToTable("accounting_periods");
@@ -2891,6 +3000,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.ContractId, item.Status });
             b.HasIndex(item => new { item.Kind, item.DepartmentRoleGroupId, item.Status });
             b.HasIndex(item => new { item.Purpose, item.Status });
+            // 007 FR-073: one package holds every company tax task.
+            b.HasIndex(item => item.Purpose, "UX_department_work_packages_tax")
+                .IsUnique()
+                .HasFilter("[Purpose] = 'Tax'");
             b.HasIndex(item => new { item.OperationalProjectId, item.Purpose })
                 .IsUnique()
                 .HasFilter("[OperationalProjectId] IS NOT NULL AND [Purpose] = 'LegalPermitting'");

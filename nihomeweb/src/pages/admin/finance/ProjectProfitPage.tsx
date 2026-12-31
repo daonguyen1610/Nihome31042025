@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { FinanceTabs } from "@/components/admin/finance/FinanceTabs";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -454,7 +455,7 @@ export default function ProjectProfitPage() {
     <AdminLayout>
       <div className="space-y-5">
         <PageHeader
-          title={t("projectProfit.title")}
+          title={t("financeNav.tab.profit")}
           description={`${t("projectProfit.subtitle")} ${t("projectProfit.basisDetail")}`}
           actions={
             !cost && (
@@ -476,6 +477,7 @@ export default function ProjectProfitPage() {
             )
           }
         />
+        <FinanceTabs section="cash" />
         {rate != null && (
           <p className={muted}>
             {t("projectProfit.basisShort", { rate: groupNumber(rate) })}{" "}

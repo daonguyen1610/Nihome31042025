@@ -25,6 +25,7 @@ const PURPOSES: readonly WorkPackagePurpose[] = [
   "FinanceTenderReview",
   "TenderPlanning",
   "LegalPermitting",
+  "Tax",
 ];
 
 const filterSelectClass =

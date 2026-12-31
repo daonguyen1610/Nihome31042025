@@ -35,6 +35,13 @@ public static class CashRules
             throw new FinanceOperationException("Chọn năm báo cáo không sau năm hiện tại.", "CASH_YEAR_INVALID");
     }
 
+    public static void EnsureVoucherRange(DateOnly from, DateOnly to)
+    {
+        if (to < from || from.Year != to.Year)
+            throw new FinanceOperationException("Chọn khoảng ngày trong cùng một năm, ngày đầu không sau ngày cuối.",
+                "ACCOUNTING_RANGE_INVALID");
+    }
+
     public static decimal Share(decimal value, decimal percent, string currency) =>
         Math.Round(value * percent / 100m, currency == "VND" ? 0 : 2, MidpointRounding.AwayFromZero);
 
