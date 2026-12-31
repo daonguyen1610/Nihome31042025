@@ -25,8 +25,11 @@ public class ContractAttachmentServiceTests : IDisposable
         _db.Customers.Add(new Customer { Name = "C", Type = CustomerType.Company });
         _db.Users.Add(new ApplicationUser
         {
-            Id = 100, FullName = "Contract owner", PhoneNumber = "0900000100",
-            Email = "attachment-owner@nihome.test", PasswordHash = "test",
+            Id = 100,
+            FullName = "Contract owner",
+            PhoneNumber = "0900000100",
+            Email = "attachment-owner@nihome.test",
+            PasswordHash = "test",
         });
         _db.SaveChanges();
         var customerId = _db.Customers.Single().Id;

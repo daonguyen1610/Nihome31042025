@@ -462,7 +462,11 @@ public class CustomersControllerTests : IntegrationTestBase
             .ToDictionary(property => property.Name, property => property.Value.GetInt32());
         counts.Should().BeEquivalentTo(new Dictionary<string, int>
         {
-            ["Signed"] = 2, ["ProjectCompleted"] = 1, ["Quoted"] = 5, ["Opportunity"] = 1, ["NoOpportunity"] = 1,
+            ["Signed"] = 2,
+            ["ProjectCompleted"] = 1,
+            ["Quoted"] = 5,
+            ["Opportunity"] = 1,
+            ["NoOpportunity"] = 1,
         });
 
         var suspended = await ReadJsonAsync(await Client.GetAsync($"{url}&status=Suspended"));
