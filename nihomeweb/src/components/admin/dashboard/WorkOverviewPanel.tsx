@@ -141,6 +141,18 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div role="alert" className="space-y-2">
+      <p className="text-sm text-destructive">{message}</p>
+      <Button size="sm" variant="outline" onClick={onRetry}>
+        {t("common.retry")}
+      </Button>
+    </div>
+  );
+}
+
 function DepartmentPicker({
   value,
   onChange,
@@ -150,18 +162,19 @@ function DepartmentPicker({
 }) {
   const { t } = useI18n();
   const [departments, setDepartments] = useState<OverviewDepartment[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
     workOverviewApi
       .departments()
       .then((res) => current && setDepartments(res.data))
-      // The picker then offers "all departments" only; each ring reports its own failure.
-      .catch(() => current && setDepartments([]));
+      .catch(() => current && setFailed(true));
     return () => {
       current = false;
     };
-  }, []);
+  }, [attempt]);
 
   const name = (item: OverviewDepartment) =>
     item.labelKey ? t(item.labelKey) : t(`projectScheduleProgress.work.source.${item.kind}`);
@@ -178,6 +191,15 @@ function DepartmentPicker({
         placeholder={t("dash.wo.department")}
         ariaLabel={t("dash.wo.department")}
       />
+      {failed && (
+        <LoadError
+          message={t("dash.wo.departmentsFailed")}
+          onRetry={() => {
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -195,6 +217,7 @@ function MyTaskLine({
   const { t, lang } = useI18n();
   const [items, setItems] = useState<MyWorkItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -209,9 +232,18 @@ function MyTaskLine({
     return () => {
       current = false;
     };
-  }, [onHasTasks]);
+  }, [onHasTasks, attempt]);
 
-  if (failed) return <p className="text-sm text-destructive">{t("dash.wo.tasks.failed")}</p>;
+  if (failed)
+    return (
+      <LoadError
+        message={t("dash.wo.tasks.loadFailed")}
+        onRetry={() => {
+          setFailed(false);
+          setAttempt((value) => value + 1);
+        }}
+      />
+    );
   if (!items) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
 
   const own = items.filter(isOwnOpen);
@@ -301,14 +333,7 @@ function Ring({
 
   let body: ReactNode;
   if (error) {
-    body = (
-      <div role="alert" className="space-y-2">
-        <p className="text-sm text-destructive">{error}</p>
-        <Button size="sm" variant="outline" onClick={() => setRevision((value) => value + 1)}>
-          {t("common.retry")}
-        </Button>
-      </div>
-    );
+    body = <LoadError message={error} onRetry={() => setRevision((value) => value + 1)} />;
   } else if (!data) {
     body = <p className="py-6 text-center text-sm text-muted-foreground">{t("common.loading")}</p>;
   } else {
@@ -531,12 +556,16 @@ function Rows({
   };
   const reason: RegisterColumn<OverviewRow & { id: number }> = {
     header: t("dash.wo.column.note"),
-    cell: (row) =>
-      row.reason
-        ? `${t(`dash.wo.reason.${row.reason}`)}${
-            row.snapshotDate ? ` (${formatDate(row.snapshotDate, lang)})` : ""
-          }`
-        : "—",
+    cell: (row) => {
+      const notes: string[] = [];
+      if (row.reason) {
+        const date = row.snapshotDate ? ` (${formatDate(row.snapshotDate, lang)})` : "";
+        notes.push(`${t(`dash.wo.reason.${row.reason}`)}${date}`);
+      }
+      if (row.unmatchedCodeCount)
+        notes.push(t("dash.wo.unmatched", { count: formatNumber(row.unmatchedCodeCount, lang) }));
+      return notes.join(" · ") || "—";
+    },
   };
   const value = (
     header: string,

@@ -889,6 +889,44 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Resignation_ListsAPersonalPackage_OnlyWhenSomeoneElseStillHasWorkInIt()
+    {
+        var leaver = await NewColleagueAsync("ARCHITECT");
+        var today = await TodayAsync();
+        await AsAsync(leaver);
+        using var add = new HttpRequestMessage(HttpMethod.Post, "/api/my-work/tasks")
+        {
+            Content = JsonContent.Create(new { name = "Sắp xếp bản vẽ lưu", plannedStart = today, plannedEnd = today }),
+        };
+        add.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        using var added = await Client.SendAsync(add);
+        added.StatusCode.Should().Be(HttpStatusCode.OK, await added.Content.ReadAsStringAsync());
+        var id = Id(await OkAsync(HttpMethod.Post, "/api/hr-requests", new
+        {
+            type = "Resignation",
+            reason = "Chuyển chỗ ở",
+            lastWorkingDate = today.AddDays(10),
+            approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
+        }));
+
+        async Task<List<string?>> KindsAsync() => (await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}"))
+            .GetProperty("openWork").EnumerateArray().Select(x => x.GetProperty("kind").GetString()).ToList();
+        (await KindsAsync()).Should().Contain("Task").And.NotContain("Package");
+
+        var other = await IdOfAsync("MEP_ENGINEER");
+        await WithDbAsync(async db =>
+        {
+            var task = await db.DepartmentWorkTasks.AsNoTracking().SingleAsync(x => x.AssigneeUserId == leaver.Id);
+            task.Id = 0;
+            task.WbsCode = "CN-99";
+            task.AssigneeUserId = other;
+            db.DepartmentWorkTasks.Add(task);
+            await db.SaveChangesAsync();
+        });
+        (await KindsAsync()).Should().Contain("Package");
+    }
+
+    [Fact]
     public async Task Leave_CannotBeDecidedThroughADelegationByThePersonPickedForAnotherStep()
     {
         var requester = await NewColleagueAsync(Staff);

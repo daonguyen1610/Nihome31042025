@@ -101,6 +101,19 @@ public sealed class PersonalTaskTests(NihomeWebApplicationFactory factory) : Int
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task EditOverAChangedTask_IsRefused()
+    {
+        await LoginAsync("ARCHITECT");
+        var taskId = (await CreateAsync("Kiểm tra bản vẽ cửa tầng 1")).GetProperty("id").GetInt32();
+
+        using var stale = await SendAsync(HttpMethod.Put, $"/api/my-work/tasks/{taskId}",
+            Body("Sửa từ màn hình cũ", Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 })));
+
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict, await stale.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(stale)).GetProperty("code").GetString().Should().Be("crm_concurrency_conflict");
+    }
+
     [Theory]
     [InlineData("Completed")]
     [InlineData("Cancelled")]
@@ -120,11 +133,19 @@ public sealed class PersonalTaskTests(NihomeWebApplicationFactory factory) : Int
     }
 
     [Fact]
-    public async Task HumanResources_WithoutTheProgressPermission_CannotAddATask()
+    public async Task HumanResources_PlansItsOwnWork()
     {
         await LoginAsync("HR");
 
-        using var response = await SendAsync(HttpMethod.Post, "/api/my-work/tasks", Body("Chuẩn bị hồ sơ nhân sự"));
+        (await CreateAsync("Chuẩn bị hồ sơ nhân sự")).GetProperty("code").GetString().Should().StartWith("CN-");
+    }
+
+    [Fact]
+    public async Task Board_WithoutTheProgressPermission_CannotAddATask()
+    {
+        await LoginAsync("BGD");
+
+        using var response = await SendAsync(HttpMethod.Post, "/api/my-work/tasks", Body("Chuẩn bị báo cáo giao ban"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }

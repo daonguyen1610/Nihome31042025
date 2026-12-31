@@ -856,4 +856,19 @@ public class RbacSeederTests : IDisposable
         var defaults = RbacSeedData.Default.RolePermissions[roleCode];
         return PermissionCatalog.ExpandPatterns(defaults.Patterns, allCodes, defaults.Deny).Count;
     }
+
+    [Fact]
+    public void Seed_GivesHumanResourcesItsOwnWorkOnce()
+    {
+        RbacSeeder.Seed(_db);
+        IQueryable<RolePermission> Progress() => _db.RolePermissions.Where(grant =>
+            grant.Role.Code == "HR" && grant.Permission.Module == "work.packages" && grant.Permission.Action == "progress");
+        Assert.Single(Progress());
+
+        _db.RolePermissions.RemoveRange(Progress());
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(Progress());
+    }
 }

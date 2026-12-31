@@ -1200,12 +1200,20 @@
     "ja": "前倒し"
   },
   {
-    "key": "dash.wo.tasks.failed",
+    "key": "dash.wo.tasks.loadFailed",
     "category": "dash",
-    "vi": "Chưa tải được việc của bạn. Tải lại trang để thử lại.",
-    "en": "Your tasks could not be loaded. Reload the page to try again.",
-    "zh": "未能加载您的任务。请刷新页面重试。",
-    "ja": "作業を読み込めませんでした。ページを再読み込みしてください。"
+    "vi": "Chưa tải được việc của bạn.",
+    "en": "Your tasks could not be loaded.",
+    "zh": "未能加载您的任务。",
+    "ja": "作業を読み込めませんでした。"
+  },
+  {
+    "key": "dash.wo.departmentsFailed",
+    "category": "dash",
+    "vi": "Chưa tải được danh sách phòng ban.",
+    "en": "The department list could not be loaded.",
+    "zh": "未能加载部门列表。",
+    "ja": "部署一覧を読み込めませんでした。"
   },
   {
     "key": "dash.wo.reason.NoCountableLine",

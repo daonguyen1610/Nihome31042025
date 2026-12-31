@@ -558,7 +558,7 @@ Quyết định ủy quyền (NICON cho phép), ngày 23 và 24/12/2026:
 
 QT-11 và ma trận duyệt trong Bộ quy trình ngày 19/11/2026 (dòng 300 đến 306 và 333) quy định người lập, người kiểm tra và người duyệt. Khi luồng trong mẫu ISO cũ khác với Bộ quy trình, áp dụng Bộ quy trình. Ba loại phiếu dùng chung mẫu PH-14 (PRD v2, dòng 54 và 306). Trình tạo loại phiếu theo cấu hình (N-10) nằm ngoài phạm vi #757.
 
-- **FR-041** (Implemented). Ma trận quyền có các quyền sau. Máy chủ cấp quyền mặc định một lần cho cả cơ sở dữ liệu mới và đang dùng. Khi quản trị viên thu hồi quyền, khởi động lại không cấp lại. Vai trò HCNS được cấp một lần quyền `work.packages.view` để mở Việc của tôi và Ủy quyền duyệt; thu hồi rồi thì khởi động lại không cấp lại. Hai vai trò hệ thống giữ mọi quyền. Ngoài cấu hình bước duyệt, máy chủ và giao diện chỉ xét quyền, không xét mã hay tên vai trò hoặc phòng ban.
+- **FR-041** (Implemented). Ma trận quyền có các quyền sau. Máy chủ cấp quyền mặc định một lần cho cả cơ sở dữ liệu mới và đang dùng. Khi quản trị viên thu hồi quyền, khởi động lại không cấp lại. Vai trò HCNS được cấp một lần quyền `work.packages.view` để mở Việc của tôi và Ủy quyền duyệt, và `work.packages.progress` để tự lập việc cho mình (`009-reports-kpi` FR-032); thu hồi rồi thì khởi động lại không cấp lại. Hai vai trò hệ thống giữ mọi quyền. Ngoài cấu hình bước duyệt, máy chủ và giao diện chỉ xét quyền, không xét mã hay tên vai trò hoặc phòng ban.
 
   | Quyền | Dùng cho | Mặc định |
   |---|---|---|

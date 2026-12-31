@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -28,16 +27,12 @@ public sealed class PersonalTaskService(
     public const string PriorityReason = "Người lập tự đổi";
     private const string TaskCodePrefix = "CN-";
     private const int CreateAttempts = 3;
-    private const string CodeRoot = "PERSONAL-";
+    public const string CodeRoot = "PERSONAL-";
 
     private static string OwnerPrefix(int userId) => $"{CodeRoot}{userId}-";
 
     /// <summary>A package this service made; only these may be closed with no open task left (FR-032).</summary>
     public static bool IsPersonal(string packageCode) => packageCode.StartsWith(CodeRoot, StringComparison.Ordinal);
-
-    /// <summary>The same test inside a database query.</summary>
-    public static readonly Expression<Func<DepartmentWorkPackage, bool>> NotPersonal =
-        package => !package.Code.StartsWith(CodeRoot);
 
     public static bool IsPersonalOf(string packageCode, int userId) =>
         packageCode.StartsWith(OwnerPrefix(userId), StringComparison.Ordinal);

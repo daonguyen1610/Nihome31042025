@@ -156,3 +156,18 @@ it("says why projects are left out, and links only the counts that have a list",
   expect(screen.queryByRole("link", { name: /dash\.wo\.tasks\.onTime/ })).toBeNull();
   expect(screen.getByRole("link", { name: /dash\.wo\.tasks\.late/ })).toBeTruthy();
 });
+
+it("offers a retry when the task line or the department list fails", async () => {
+  departments.mockRejectedValueOnce(new Error("down"));
+  myWork.mockRejectedValueOnce(new Error("down"));
+  renderPanel("/admin?group=department", ADMIN_PERMS.operationalProjects);
+  const list = await screen.findByText("dash.wo.departmentsFailed");
+  await userEvent.click(within(list.parentElement!).getByRole("button", { name: "common.retry" }));
+  expect(departments).toHaveBeenCalledTimes(2);
+
+  cleanup();
+  renderPanel("/admin?group=mine", ADMIN_PERMS.workPackages);
+  const line = await screen.findByText("dash.wo.tasks.loadFailed");
+  await userEvent.click(within(line.parentElement!).getByRole("button", { name: "common.retry" }));
+  expect(await screen.findByText("dash.wo.tasks.assigned")).toBeTruthy();
+});
