@@ -15,12 +15,14 @@ import {
 } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatMoney, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import {
   financeApi,
   type FinanceContractRow,
+  loansApi,
   type FinanceDirection,
 } from "@/services/admin/financeApi";
 import { useAppSelector } from "@/store";
@@ -321,6 +323,46 @@ function CashFigures() {
   );
 }
 
+/** Company loans, apart from project cash (007 FR-077). */
+function LoanFigures() {
+  const { t } = useI18n();
+  const uiError = useUiError();
+  const userId = useAppSelector((state) => state.auth.user?.userId);
+  const query = useQuery({
+    queryKey: ["finance-loan-totals", userId],
+    queryFn: async () => (await loansApi.list()).data,
+    retry: false,
+  });
+
+  return (
+    <WorkBlockCard title={t("loans.title")}>
+      {query.isLoading ? (
+        <ListSkeleton rows={3} />
+      ) : query.isError || !query.data ? (
+        <div className="p-3">
+          <PageError message={uiError(query.error)} onRetry={() => void query.refetch()} />
+        </div>
+      ) : (
+        <ul className="divide-y divide-border/80">
+          {(["outstanding", "dueSoon", "overdue"] as const).map((name) => (
+            <li key={name}>
+              <Link
+                to="/admin/finance/loans"
+                className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-workspace focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <span className="min-w-0">{t(`loans.total.${name}`)}</span>
+                <span className="shrink-0 font-medium tabular-nums">
+                  {vnd(query.data[`${name}Vnd`])}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </WorkBlockCard>
+  );
+}
+
 const NOT_INCLUDED = ["ledger", "invoices", "advances", "other"] as const;
 
 /** The company figures on the finance overview (007 FR-066 to FR-069). */
@@ -329,11 +371,13 @@ export function FinanceOverview() {
   const { has } = usePermissions();
   const contracts = canSeeContractOverview(has);
   const cash = canSeeCashOverview(has);
-  if (!contracts && !cash) return null;
+  const loans = has(ADMIN_PERMS.financeLoans);
+  if (!contracts && !cash && !loans) return null;
   return (
     <div className="space-y-4">
       {contracts && <ContractFigures />}
       {cash && <CashFigures />}
+      {loans && <LoanFigures />}
       {/* A missing source is named, never shown as zero. */}
       <details className="text-sm text-muted-foreground">
         <summary className="min-h-11 cursor-pointer py-3 font-medium">

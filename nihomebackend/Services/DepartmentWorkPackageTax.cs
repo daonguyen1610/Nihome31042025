@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
 

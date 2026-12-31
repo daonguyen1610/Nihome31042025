@@ -103,7 +103,8 @@ export const overviewBlocks = (area: DepartmentAreaId, has: Has) =>
 export const hasOverviewContent = (area: DepartmentAreaId, has: Has) =>
   has(ADMIN_PERMS.operationalProjects) ||
   overviewBlocks(area, has).length > 0 ||
-  (area === "finance" && (canSeeContractOverview(has) || canSeeCashOverview(has)));
+  (area === "finance" &&
+    (canSeeContractOverview(has) || canSeeCashOverview(has) || has(ADMIN_PERMS.financeLoans)));
 
 export function projectHref(
   area: DepartmentAreaId,

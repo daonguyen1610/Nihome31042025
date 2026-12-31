@@ -1880,6 +1880,30 @@ Năm sau năm hiện tại trả `CASH_YEAR_INVALID`.
 `ProjectProfitService` lấy ngân sách qua `IBoqComparisonService.BudgetRowsAsync`. Giá xuất kho tính ở
 `ProjectCostMath.CostIssues`. `CashRules.VisibleProjectsAsync` giữ phạm vi dự án chung với dòng tiền.
 
+#### Tổng quan tài chính, phiếu thu chi, thuế và khoản vay (#961)
+
+Quyền nằm trên từng endpoint; không endpoint nào xét vai trò hay phòng ban.
+
+| Endpoint | Quyền | Ghi chú |
+|---|---|---|
+| `GET /api/finance/overview/contracts` | quyền xem hợp đồng toàn công ty (FR-065) | dòng hợp đồng theo hai chiều, kèm tỷ giá |
+| `GET /api/finance/overview/cash?year=` | `finance.cashflow.view` và `.view.all` | 12 tháng, phần bị loại và hợp đồng chưa gắn dự án |
+| `GET /api/finance/cash-flow/vouchers?from=&to=` | `finance.cashflow.view` | khoảng ngày trong một năm |
+| `GET /api/finance/cash-flow/entry-contracts?direction=` | quyền ghi của chiều đó | hợp đồng đã ký chọn được khi lập phiếu |
+| `GET /api/finance/contracts/{id}/budget-position` | quyền xem đề nghị thanh toán | so đề nghị chi với Dự chi |
+| `GET /api/finance/tax-tasks`, `GET .../people` | `finance.tax.view`; `people` cần `.manage` | lọc `assigneeId`, `status`, `dueFrom`, `dueTo` |
+| `POST`, `PUT /{taskId}`, `DELETE /{taskId}` | `finance.tax.manage` | `DELETE` là lưu trữ; `PUT` và `DELETE` gửi `If-Match` |
+| `GET /api/finance/loans`, `/{id}`, `/{id}/history`, `/{id}/files/{fileId}` | `finance.loans.view` | danh sách kèm ba tổng VND |
+| `GET /api/finance/loans/people` | `finance.loans.manage` | người theo dõi chọn được |
+| `POST /`, `PUT /{id}`, `POST /{id}/cancel`, `/{id}/settle` | `finance.loans.manage` | |
+| `POST /{id}/drawdowns`, `PUT /{id}/drawdowns/{d}`, `POST .../{d}/cancel`, `PUT .../{d}/schedule`, `POST .../{d}/repayments` | `finance.loans.manage` | trả `warning: LOAN_INTEREST_ABOVE_SCHEDULE` khi lãi vượt lịch |
+| `POST /api/finance/loans/repayments/{r}/reverse` | `finance.loans.view` và `finance.corrections.reverse` | |
+| `POST /{id}/files`, `POST /{id}/files/{fileId}/remove` | `finance.loans.manage` | multipart `file`, `rowVersion`, `drawdownId`; tệp 20 MB |
+
+Mọi lần ghi khoản vay gửi `rowVersion` của hợp đồng vay; dữ liệu cũ trả `409` mã `LOAN_STALE`. Lỗi nghiệp vụ trả `400` với mã `LOAN_*` và `params` đã định dạng sẵn. Tạo hợp đồng, khế ước, khoản trả, đảo và tạo việc thuế yêu cầu `Idempotency-Key`. Tệp khoản vay nằm ở `files/business-documents/loans`, không phục vụ tĩnh.
+
+Việc thuế là việc nội bộ trong một gói duy nhất `Purpose = Tax`. Gói và lịch sử gói chỉ mở cho người có `finance.tax.view` hoặc `.manage`, hoặc người có việc trong đó, và khi đó chỉ thấy việc của mình. Màn hình không đóng và không xóa được gói này.
+
 ### 8.6 Hợp đồng: tiến độ thực hiện, nhắc hạn, chăm sóc, nối tiếp
 
 **Tiến độ thực hiện.** `GET /api/contracts/{id}/execution-progress`

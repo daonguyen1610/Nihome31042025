@@ -149,3 +149,139 @@ export const taxTasksApi = {
   archive: (id: number, rowVersion: string) =>
     api.delete(`/finance/tax-tasks/${id}`, withIfMatch(rowVersion)),
 };
+
+export type LoanRow = {
+  id: number;
+  number: string;
+  lender: string;
+  signedOn: string;
+  method: "PerDrawdown" | "CreditLine";
+  amount: number;
+  currency: "VND" | "USD";
+  expiresOn: string;
+  status: "Active" | "Settled" | "Cancelled";
+  followerName: string | null;
+  received: number;
+  principalPaid: number;
+  outstanding: number;
+  available: number;
+  overLimit: boolean;
+  overdue: number;
+  dueSoon: number;
+  nextDueOn: string | null;
+  nextDueAmount: number;
+};
+
+export type LoanTotals = {
+  outstandingVnd: number;
+  dueSoonVnd: number;
+  overdueVnd: number;
+  usdVndRate: number;
+};
+
+export type LoanList = LoanTotals & { items: LoanRow[] };
+
+export type LoanScheduleLine = { dueOn: string; principal: number; interest: number };
+
+export type LoanRepayment = {
+  id: number;
+  paidOn: string;
+  principal: number;
+  interest: number;
+  bankReference: string;
+  reversedOn: string | null;
+  reversalReason: string | null;
+};
+
+export type LoanDrawdown = {
+  id: number;
+  number: string;
+  receivedOn: string;
+  amount: number;
+  maturesOn: string;
+  rateText: string | null;
+  openingPrincipalPaid: number;
+  openingNote: string | null;
+  cancelled: boolean;
+  cancelReason: string | null;
+  principalPaid: number;
+  interestPaid: number;
+  outstanding: number;
+  unscheduled: number;
+  scheduledInterest: number;
+  overduePrincipal: number;
+  overdueInterest: number;
+  dueSoon: number;
+  nextDue: LoanScheduleLine | null;
+  schedule: LoanScheduleLine[];
+  repayments: LoanRepayment[];
+};
+
+export type LoanFile = {
+  id: number;
+  drawdownId: number | null;
+  fileName: string;
+  size: number;
+  createdAt: string;
+};
+
+export type LoanDetail = {
+  loan: LoanRow;
+  purpose: string;
+  interestTerms: string | null;
+  collateral: string | null;
+  note: string | null;
+  followerUserId: number | null;
+  settledOn: string | null;
+  cancelReason: string | null;
+  rowVersion: string;
+  drawdowns: LoanDrawdown[];
+  files: LoanFile[];
+};
+
+export type LoanHistoryRow = {
+  id: number;
+  action: string;
+  beforeJson: string | null;
+  afterJson: string | null;
+  reason: string | null;
+  actorName: string;
+  at: string;
+};
+
+/** Every write carries the version of the loan contract it was read at (007 FR-078). */
+export const loansApi = {
+  list: () => api.get<LoanList>("/finance/loans"),
+  people: () => api.get<TaxTaskPerson[]>("/finance/loans/people"),
+  get: (id: number) => api.get<LoanDetail>(`/finance/loans/${id}`),
+  history: (id: number) => api.get<LoanHistoryRow[]>(`/finance/loans/${id}/history`),
+  create: (body: object) => api.post<LoanDetail>("/finance/loans", body),
+  update: (id: number, body: object) => api.put(`/finance/loans/${id}`, body),
+  cancel: (id: number, body: object) => api.post(`/finance/loans/${id}/cancel`, body),
+  settle: (id: number, body: object) => api.post(`/finance/loans/${id}/settle`, body),
+  addDrawdown: (id: number, body: object) => api.post(`/finance/loans/${id}/drawdowns`, body),
+  updateDrawdown: (id: number, drawdownId: number, body: object) =>
+    api.put(`/finance/loans/${id}/drawdowns/${drawdownId}`, body),
+  cancelDrawdown: (id: number, drawdownId: number, body: object) =>
+    api.post(`/finance/loans/${id}/drawdowns/${drawdownId}/cancel`, body),
+  replaceSchedule: (id: number, drawdownId: number, body: object) =>
+    api.put(`/finance/loans/${id}/drawdowns/${drawdownId}/schedule`, body),
+  repay: (id: number, drawdownId: number, body: object) =>
+    api.post<{ warning: string | null }>(
+      `/finance/loans/${id}/drawdowns/${drawdownId}/repayments`,
+      body,
+    ),
+  reverse: (repaymentId: number, body: object) =>
+    api.post(`/finance/loans/repayments/${repaymentId}/reverse`, body),
+  addFile: (id: number, file: File, rowVersion: string, drawdownId?: number) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("rowVersion", rowVersion);
+    if (drawdownId) form.append("drawdownId", String(drawdownId));
+    return api.post(`/finance/loans/${id}/files`, form);
+  },
+  file: (id: number, fileId: number) =>
+    api.get<Blob>(`/finance/loans/${id}/files/${fileId}`, { responseType: "blob" }),
+  removeFile: (id: number, fileId: number, body: object) =>
+    api.post(`/finance/loans/${id}/files/${fileId}/remove`, body),
+};

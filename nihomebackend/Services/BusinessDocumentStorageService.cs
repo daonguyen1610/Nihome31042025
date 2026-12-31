@@ -18,6 +18,7 @@ public enum BusinessDocumentArea
     Complaints,
     Equipment,
     Construction,
+    Loans,
 }
 
 public class BusinessDocumentStorageException(string message) : Exception(message)
@@ -69,6 +70,7 @@ public class BusinessDocumentStorageService(IWebHostEnvironment env) : IBusiness
             [BusinessDocumentArea.Complaints] = "complaints",
             [BusinessDocumentArea.Equipment] = "equipment",
             [BusinessDocumentArea.Construction] = "construction",
+            [BusinessDocumentArea.Loans] = "loans",
         };
 
     public async Task<BusinessDocumentUploadResponse> StoreAsync(

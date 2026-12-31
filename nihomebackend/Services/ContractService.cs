@@ -270,7 +270,6 @@ public class ContractService(
                 Outstanding: due.Sum(), ApprovedVoTotal: approvedVoTotal);
         }).ToList();
 
-        var rate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         var balances = await ContractBalances.LoadAsync(db, rows.Select(r => r.Contract).ToList(),
             rows.ToDictionary(r => r.Contract.Id, r => r.ApprovedDeltas.Sum()), rate, ct);
 
