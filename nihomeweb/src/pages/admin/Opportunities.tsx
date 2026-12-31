@@ -1030,6 +1030,12 @@ const AdminOpportunities = ({
           />
         )}
 
+        {embedded && !canSeeAll && tabCounts && (
+          <p className="text-sm text-muted-foreground">
+            {t("opportunities.myScopeCount").replace("{count}", groupNumber(total))}
+          </p>
+        )}
+
         {lookupFailed && (
           <InlineWarning
             message={t("common.lookupLoadFailed")}

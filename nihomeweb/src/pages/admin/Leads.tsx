@@ -72,6 +72,7 @@ import {
 } from "@/services/adminApi";
 import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings";
 import { formatTime } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const STATUSES: LeadStatus[] = [
   "New",
@@ -566,6 +567,12 @@ const AdminLeads = () => {
             </Button>
           )}
         </div>
+
+        {!canSeeAll && tabCounts && (
+          <p className="text-sm text-muted-foreground">
+            {t("leads.myScopeCount").replace("{count}", groupNumber(total))}
+          </p>
+        )}
 
         {lookupFailed && (
           <InlineWarning
