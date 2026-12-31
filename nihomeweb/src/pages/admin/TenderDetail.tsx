@@ -774,59 +774,62 @@ const ChecklistTab = ({
   const rowDetails = (item: TenderChecklistItemResponse) => (
     <div className="mt-1 space-y-1 text-xs text-muted-foreground">
       <div>{t(`tenders.detail.checklist.documentKind.${item.documentKind}`)}</div>
-      {canEdit(item) && activeSections.length > 0 && (
-        <Select
-          value={item.sectionCode}
-          disabled={savingId === item.id}
-          onValueChange={(sectionCode) => void onPatch(item.id, { sectionCode })}
-        >
-          <SelectTrigger aria-label={t("tenders.plan.section")} className="h-8">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {!activeSections.some((section) => section.code === item.sectionCode) &&
-              item.sectionCode && (
-                <SelectItem value={item.sectionCode} disabled>
-                  {sectionName(item.sectionCode)}
+      {/* Side by side when the table has room, so a row stays short. */}
+      <div className="grid gap-1 xl:min-w-[20rem] xl:grid-cols-2">
+        {canEdit(item) && activeSections.length > 0 && (
+          <Select
+            value={item.sectionCode}
+            disabled={savingId === item.id}
+            onValueChange={(sectionCode) => void onPatch(item.id, { sectionCode })}
+          >
+            <SelectTrigger aria-label={t("tenders.plan.section")} className="h-8">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {!activeSections.some((section) => section.code === item.sectionCode) &&
+                item.sectionCode && (
+                  <SelectItem value={item.sectionCode} disabled>
+                    {sectionName(item.sectionCode)}
+                  </SelectItem>
+                )}
+              {activeSections.map((section) => (
+                <SelectItem key={section.code} value={section.code}>
+                  {section.name}
                 </SelectItem>
-              )}
-            {activeSections.map((section) => (
-              <SelectItem key={section.code} value={section.code}>
-                {section.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-      {canEdit(item) ? (
-        <Input
-          value={noteDrafts[item.id] ?? item.note ?? ""}
-          onChange={(event) => {
-            const value = event.currentTarget.value;
-            setNoteDrafts((drafts) => ({ ...drafts, [item.id]: value }));
-          }}
-          maxLength={4000}
-          aria-label={t("tenders.field.note")}
-          placeholder={t("tenders.field.note")}
-          onBlur={(event) => {
-            const draft = event.currentTarget.value;
-            const value = draft.trim();
-            if (value !== (item.note ?? "")) {
-              void onPatch(item.id, { note: value || null }).then((saved) => {
-                if (!saved) return;
-                setNoteDrafts((drafts) => {
-                  if (drafts[item.id] !== draft) return drafts;
-                  const remaining = { ...drafts };
-                  delete remaining[item.id];
-                  return remaining;
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {canEdit(item) ? (
+          <Input
+            value={noteDrafts[item.id] ?? item.note ?? ""}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setNoteDrafts((drafts) => ({ ...drafts, [item.id]: value }));
+            }}
+            maxLength={4000}
+            aria-label={t("tenders.field.note")}
+            placeholder={t("tenders.field.note")}
+            onBlur={(event) => {
+              const draft = event.currentTarget.value;
+              const value = draft.trim();
+              if (value !== (item.note ?? "")) {
+                void onPatch(item.id, { note: value || null }).then((saved) => {
+                  if (!saved) return;
+                  setNoteDrafts((drafts) => {
+                    if (drafts[item.id] !== draft) return drafts;
+                    const remaining = { ...drafts };
+                    delete remaining[item.id];
+                    return remaining;
+                  });
                 });
-              });
-            }
-          }}
-        />
-      ) : (
-        item.note && <div>{item.note}</div>
-      )}
+              }
+            }}
+          />
+        ) : (
+          item.note && <div>{item.note}</div>
+        )}
+      </div>
     </div>
   );
 
