@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { FinanceOverview } from "@/components/admin/finance/FinanceOverview";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { RegisterTable } from "@/components/admin/RegisterTable";
 import { WorkBlock, WorkBlockCard } from "@/components/admin/dashboard/WorkBlock";
@@ -142,6 +143,7 @@ function OverviewBody({ area }: { area: DepartmentAreaId }) {
           ))}
         </div>
       )}
+      {area === "finance" && <FinanceOverview />}
       {has(ADMIN_PERMS.operationalProjects) && <ProjectList area={area} />}
     </div>
   );

@@ -477,7 +477,11 @@ const DepartmentWorkPackages = () => {
     (task.blockingPredecessorTaskIds ?? [])
       .map((id) => detail?.tasks.find((item) => item.id === id)?.wbsCode ?? `#${id}`)
       .join(", ");
-  const completionPath = detail ? buildCompletionPath(detail, taskPermits, permitsLoaded, t) : null;
+  // The tax package is never closed (007-finance FR-073), so it shows no path towards closing.
+  const completionPath =
+    detail && detail.purpose !== "Tax"
+      ? buildCompletionPath(detail, taskPermits, permitsLoaded, t)
+      : null;
   // An approval this person can give now takes the filled button of the pricing panel.
   const priceDecisionWaits = Boolean(
     detail?.inputPriceOffers.some(
@@ -559,6 +563,8 @@ const DepartmentWorkPackages = () => {
       !sourceArchived &&
       canAssign &&
       detail.canAssignTasks &&
+      // Tax tasks are added on the tax page and never split.
+      detail.purpose !== "Tax" &&
       !task.kpiDefinitionId &&
       ["Planned", "InProgress"].includes(task.status);
     const canEditTask =
@@ -1008,7 +1014,7 @@ const DepartmentWorkPackages = () => {
                   {!sourceArchived &&
                     canAssign &&
                     detail.canAssignTasks &&
-                    detail.purpose !== "LegalPermitting" &&
+                    !["LegalPermitting", "Tax"].includes(detail.purpose) &&
                     !["Completed", "Cancelled"].includes(detail.status) && (
                       <Button
                         className="w-full sm:w-auto"

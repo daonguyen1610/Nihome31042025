@@ -139,7 +139,7 @@ public static class PaymentCeilings
             if (!contracts.TryGetValue(batch.ContractId, out var contract)) return null;
             var planned = contract.Value + appendices[contract.Id].Sum();
             var settled = contract.SettlementValue < planned;
-            var ceiling = settled ? contract.SettlementValue!.Value : planned;
+            var ceiling = Ceiling(planned, contract.SettlementValue);
             var counted = approved[contract.Id].Where(x => x.Id != batch.Id && x.Id != batch.SupersedesBatchId)
                 .Append(batch).ToList();
             var excess = counted.Sum(x => x.CertifiedAmount) - ceiling;
@@ -172,6 +172,10 @@ public static class PaymentCeilings
         var excess = (await QsContractExcessAsync(db, [request.ContractId], ct))(batch);
         return excess is null ? null : (batch, excess);
     }
+
+    /// <summary>The most a purchase contract may pay (FR-035): a lower settlement value wins.</summary>
+    internal static decimal Ceiling(decimal planned, decimal? settlement) =>
+        settlement < planned ? settlement.Value : planned;
 
     internal static async Task<decimal> PlannedAsync(AppDbContext db, int contractId, decimal value, CancellationToken ct) =>
         value + (await db.ContractAppendices.AsNoTracking()

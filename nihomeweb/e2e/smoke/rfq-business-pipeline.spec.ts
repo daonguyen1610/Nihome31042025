@@ -418,7 +418,7 @@ for (const outcome of ["Checked", "Rejected"] as const) {
       await page.goto("/admin/finance-control");
       await page.getByRole("button", { name: "Create request", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: /\S/ });
-      await dialog.getByRole("combobox", { name: "Downstream contract", exact: true }).click();
+      await dialog.getByRole("combobox", { name: "Payable contract", exact: true }).click();
       // This is a business handoff assertion. Do not replace it with a direct API
       // payment or elevated-role session if the ordinary accountant cannot select it.
       await expect(page.getByRole("option", { name: new RegExp(contractNumber) })).toBeVisible();

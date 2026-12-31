@@ -352,6 +352,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMaterialAlertService, MaterialAlertService>();
         services.AddScoped<IContractReceiptService, ContractReceiptService>();
         services.AddScoped<ICashFlowService, CashFlowService>();
+        services.AddScoped<IFinanceOverviewService, FinanceOverviewService>();
+        services.AddScoped<IVoucherService, VoucherService>();
+        services.AddScoped<ITaxTaskService, TaxTaskService>();
+        services.AddScoped<ILoanService, LoanService>();
         services.AddScoped<IProjectProfitService, ProjectProfitService>();
         services.AddScoped<IWorkOverviewService, WorkOverviewService>();
         services.AddScoped<ICostPlanService, CostPlanService>();

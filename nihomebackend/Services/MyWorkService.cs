@@ -29,7 +29,7 @@ public static class MyWorkRelations
 /// or created, read from the existing task records, plus the work tasks related to them
 /// (CC, or a predecessor or successor of a task they do).
 /// </summary>
-public sealed class MyWorkService(AppDbContext db)
+public sealed class MyWorkService(AppDbContext db, IPermissionService permissions)
 {
     /// <summary>
     /// Without a range: open work only (the attention lists). With a range: every
@@ -42,8 +42,11 @@ public sealed class MyWorkService(AppDbContext db)
         var today = await DisplaySettings.TodayAsync(db, ct);
         var dueSoonDays = await SiteSettingsService.GetMyWorkDueSoonDaysAsync(db, ct);
 
+        // Having created a tax task shows it only while the creator may still see tax work (007-finance FR-073).
+        var seesTax = await permissions.HasAsync(userId, DepartmentWorkPackageService.TaxViewPermission, ct);
         var workTasks = db.DepartmentWorkTasks.AsNoTracking()
-            .Where(task => task.AssigneeUserId == userId || task.CreatedByUserId == userId
+            .Where(task => task.AssigneeUserId == userId
+                || task.CreatedByUserId == userId && (seesTax || task.WorkPackage.Purpose != WorkPackagePurpose.Tax)
                 || task.CcUsers.Any(cc => cc.UserId == userId)
                 || task.Predecessors.Any(link => link.PredecessorTask.AssigneeUserId == userId
                     && link.PredecessorTask.Status != WorkTaskStatus.Disabled)

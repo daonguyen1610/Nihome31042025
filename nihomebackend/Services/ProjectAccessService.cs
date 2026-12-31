@@ -93,6 +93,39 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         _ => null,
     };
 
+    public async Task<IReadOnlySet<int>> ReceiptContractIdsAsync(int userId, IReadOnlyCollection<Contract> contracts,
+        CancellationToken ct)
+    {
+        if (contracts.Count == 0 || await permissions.HasAsync(userId, "crm.contracts.view.all", ct))
+            return contracts.Select(contract => contract.Id).ToHashSet();
+
+        var canManage = await permissions.HasAsync(userId, "crm.contracts.manage", ct);
+        var allProjects = await HasAdministrativeBypassAsync(userId, ct);
+        var portfolios = new HashSet<ContractDirection>();
+        if (allProjects)
+        {
+            foreach (var direction in contracts.Select(contract => contract.Direction).Distinct())
+            {
+                if (DirectionPortfolioPermission(direction) is { } code && await permissions.HasAsync(userId, code, ct))
+                    portfolios.Add(direction);
+            }
+        }
+
+        var projectIds = contracts.Where(contract => contract.OperationalProjectId.HasValue)
+            .Select(contract => contract.OperationalProjectId!.Value).Distinct().ToArray();
+        var projects = projectIds.Length == 0 ? new HashSet<int>() :
+            (await DirectlyVisibleProjects(userId, allProjects)
+                .Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(ct)).ToHashSet();
+
+        // Approval delegation can open records for reading and deciding, but cannot change receipts.
+        return contracts.Where(contract =>
+                (canManage && contract.OwnerUserId == userId) ||
+                portfolios.Contains(contract.Direction) ||
+                (contract.OperationalProjectId is int projectId && projects.Contains(projectId)) ||
+                ContractReviewService.InChain(contract.ReviewStepsJson, userId))
+            .Select(contract => contract.Id).ToHashSet();
+    }
+
     public async Task<bool> CanViewQsBatchAsync(int userId, int projectId, int? batchId, CancellationToken ct = default) =>
         await CanViewOperationalProjectDirectlyAsync(userId, projectId, ct) ||
         (batchId is int id && await ReachesDelegatedRecordAsync(userId, entry =>
@@ -126,23 +159,19 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     private readonly Dictionary<(int UserId, string? Sources), List<PendingApprovalService.Entry>> delegatedRecords = new();
 
     private async Task<bool> CanViewOperationalProjectDirectlyAsync(int userId, int projectId, CancellationToken ct)
-    {
-        if (await HasAdministrativeBypassAsync(userId, ct))
-        {
-            return await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId, ct);
-        }
+        => await DirectlyVisibleProjects(userId, await HasAdministrativeBypassAsync(userId, ct))
+            .AnyAsync(project => project.Id == projectId, ct);
 
-        return await db.OperationalProjects.AsNoTracking().AnyAsync(project =>
-            project.Id == projectId &&
-            (project.ProjectManagerUserId == userId ||
-             project.CreatedByUserId == userId ||
-             project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null) ||
-             // The assigned approver needs to open the project to review the
-             // master schedule; this grant ends when the revision is decided.
-             project.ScheduleRevisions.Any(revision =>
-                 revision.Status == ProjectScheduleRevisionStatus.PendingApproval &&
-                 revision.ApproverUserId == userId)), ct);
-    }
+    private IQueryable<OperationalProject> DirectlyVisibleProjects(int userId, bool allProjects) =>
+        db.OperationalProjects.AsNoTracking().Where(project =>
+            allProjects || project.ProjectManagerUserId == userId ||
+            project.CreatedByUserId == userId ||
+            project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null) ||
+            // The assigned approver needs to open the project to review the
+            // master schedule; this grant ends when the revision is decided.
+            project.ScheduleRevisions.Any(revision =>
+                revision.Status == ProjectScheduleRevisionStatus.PendingApproval &&
+                revision.ApproverUserId == userId));
 
     public async Task<bool> CanManageTeamAsync(
         int userId,

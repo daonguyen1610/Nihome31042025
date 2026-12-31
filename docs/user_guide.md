@@ -2543,6 +2543,17 @@ Mở cảnh báo để so nhu cầu/hạn mức với số đã nhận, đã xu�
 
 ### 3.6 Tài chính
 
+Menu **Tài chính kế toán** có bốn mục. Bạn chỉ thấy mục mình được cấp quyền.
+
+| Mục | Dùng để |
+|---|---|
+| Quản lý hợp đồng | Theo dõi phải thu và phải trả trên hợp đồng đã tạo ở CRM, CM và Cung ứng. Ở đây không tạo hợp đồng. |
+| Quản lý thu chi | Phiếu thu chi, dòng tiền, lãi lỗ và Dự chi, thanh toán và kỳ kế toán. |
+| Quản lý thuế | Giao và theo dõi việc thuế (mục 3.6.6). |
+| Tài chính ngân hàng | Hợp đồng vay, khế ước và lịch trả nợ (mục 3.6.7). |
+
+Trang **Tổng quan** của nhóm Tài chính kế toán hiện số liệu hợp đồng toàn công ty, thu chi các dự án và ba số về khoản vay, mỗi khối theo quyền của bạn. Bấm một số trong hai bảng **Hợp đồng với khách hàng** và **Hợp đồng với thầu phụ, nhà cung cấp** để xem danh sách hợp đồng tương ứng. Các số về khoản vay mở danh sách hợp đồng vay. Mục **Báo cáo chưa gồm** ghi rõ nguồn nào chưa có trong báo cáo.
+
 **Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/007-finance/spec.md`.
 
 *Hai chiều tiền: phải thu và phải trả*
@@ -2648,7 +2659,7 @@ Hợp đồng là một bản ghi duy nhất trong **Sổ hợp đồng** ([3.1.
 
 #### 3.6.1 Theo dõi phải thu
 
-**Tài chính → Theo dõi phải thu** liệt kê hợp đồng đầu ra: lọc theo người phụ trách, dự án, trạng thái, ngày kết thúc; hiện giá trị hiện tại sau VO đã duyệt, tổng hợp rủi ro thu, khoản phải thu kế tiếp; xuất CSV toàn bộ kết quả lọc. Số quá hạn và đến hạn trong 30 ngày chỉ tính hợp đồng Đã ký, Đang thực hiện, Tạm dừng hoặc Đã quyết toán; đợt thu gắn mốc thiết kế chưa mở thì không tính.
+**Tài chính kế toán → Quản lý hợp đồng**, tab **Phải thu**, liệt kê hợp đồng với khách hàng: lọc theo người phụ trách, dự án, trạng thái, ngày kết thúc; hiện giá trị hiện tại sau VO đã duyệt, tổng hợp rủi ro thu, khoản phải thu kế tiếp; xuất CSV toàn bộ kết quả lọc. Số quá hạn và đến hạn trong 30 ngày chỉ tính hợp đồng Đã ký, Đang thực hiện, Tạm dừng hoặc Đã quyết toán; đợt thu gắn mốc thiết kế chưa mở thì không tính.
 
 Kinh doanh tạo hợp đồng đầu ra theo một trong hai cách: tạo thẳng từ Cơ hội khi khách đã đồng ý giá trị, hoặc từ báo giá đã duyệt, còn hiệu lực, chưa dùng. Với cách thứ hai, Tài chính phải duyệt rà soát thương mại trước ([3.0.2](#302-công-việc-phòng-ban-trước-hợp-đồng)); báo giá phải khớp khách hàng, dự án và Cơ hội của hợp đồng. Đợt thanh toán gắn với tiến độ nghiệm thu; quy tắc đợt thanh toán và nhắc hạn ở [3.1.7](#317-hợp-đồng).
 
@@ -2671,7 +2682,7 @@ ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức
 
 #### 3.6.2 Theo dõi phải trả và đề nghị thanh toán
 
-**Tài chính → Theo dõi phải trả** cố định ở hợp đồng đầu vào (cung cấp vật tư, thầu phụ): lọc theo nhà cung cấp, dự án, người phụ trách, trạng thái, ngày, giá trị; tổng hợp nghĩa vụ thanh toán, đợt chưa trả kế tiếp, số đợt quá hạn của từng hợp đồng và số hợp đồng có đợt đến hạn trong 30 ngày; xuất CSV. Số quá hạn và đến hạn chỉ tính hợp đồng Đã ký, Đang thực hiện, Tạm dừng hoặc Đã quyết toán.
+**Tài chính kế toán → Quản lý hợp đồng**, tab **Phải trả**, cố định ở hợp đồng với thầu phụ và nhà cung cấp: lọc theo nhà cung cấp, dự án, người phụ trách, trạng thái, ngày, giá trị; tổng hợp nghĩa vụ thanh toán, đợt chưa trả kế tiếp, số đợt quá hạn của từng hợp đồng và số hợp đồng có đợt đến hạn trong 30 ngày; xuất CSV. Số quá hạn và đến hạn chỉ tính hợp đồng Đã ký, Đang thực hiện, Tạm dừng hoặc Đã quyết toán.
 
 - Một dự án có thể có nhiều hợp đồng đầu vào. Chọn nhà cung cấp đang hoạt động đúng loại: Nhà cung cấp hoặc Cả hai cho hợp đồng cung cấp; Thầu phụ hoặc Cả hai cho hợp đồng thầu phụ.
 - Kế toán xem được hợp đồng đầu vào trên toàn bộ dự án mình được xem, cập nhật lịch, kế toán phụ trách, trạng thái thanh toán. Không tạo hợp đồng, không sửa thông tin chính, trạng thái pháp lý, tệp, phụ lục, không xóa.
@@ -2696,7 +2707,7 @@ Lịch sử đề nghị lưu lý do, người nhập và thời điểm. Khi g�
 
 Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng lại. Dùng **Tạo revision** kèm lý do: bản trước và tài liệu vẫn xem được trong lịch sử, số hóa đơn giữ với đề nghị; sửa bản Nháp mới (chọn QS đúng, cập nhật tài liệu) rồi gửi lại. Đề nghị đã gửi hoặc đã duyệt revision được khi QS không còn hợp lệ; đề nghị bị từ chối revision được để sửa hồ sơ. Liên kết QS chỉ ghi nguồn gốc, không thay kiểm tra hóa đơn, chứng từ, hợp đồng. Người lập, sửa, gửi hoặc kiểm tra một đề nghị không được duyệt chính đề nghị đó.
 
-**Đợt chi tuần** (tab **Đợt chi** ở **Tài chính**)
+**Đợt chi tuần** (tab **Đợt chi** ở **Thanh toán và kỳ kế toán**)
 
 Đề nghị kiểm tra trước 17:00 thứ 6 vào đợt tuần đó; từ 17:00 trở đi vào đợt tuần sau. Ngày chốt, giờ chốt và ngày chi (mặc định thứ 3) do quản trị viên đặt ở Cấu hình KPI.
 
@@ -2790,7 +2801,7 @@ Mở **Thi công → Gia hạn tiến độ**, chọn dự án.
 
 **Đảo khoản thu hoặc khoản đã chi.** Người có quyền đảo (mặc định Ban giám đốc) bấm **Đảo khoản thu** ở lịch thu, hoặc **Đảo khoản đã chi** ở đề nghị thanh toán, chọn ngày đảo và ghi lý do. Chứng từ gốc được giữ, khoản đảo tính vào tháng của ngày đảo. Kỳ kế toán đã đóng thì không ghi và không đảo được.
 
-**Xem dòng tiền.** Mở **Tài chính → Dòng tiền dự án**, chọn năm rồi mở dự án để xem số dư đầu kỳ, thu, chi, cuối kỳ từng tháng và danh sách chứng từ. PM chỉ thấy dự án mình quản lý. Kế toán, Trưởng bộ phận Tài chính và Ban giám đốc thấy mọi dự án. **Xuất Excel** gồm bảng tháng và chứng từ. Số tiền gồm VAT; ngoại tệ quy đổi theo tỷ giá lưu trên từng chứng từ. Hợp đồng chưa gắn dự án và bút toán điều chỉnh không nằm trong báo cáo. Đợt chi nhà cung cấp chỉ đánh dấu Đã thanh toán trên hợp đồng, không qua đề nghị thanh toán, cũng không vào cột Chi. Ai xem được hợp đồng đều thấy số đã thu và còn phải thu; chứng từ thu chỉ người có quyền tài chính xem. Giá trị tăng theo phụ lục ghi thu được ngay, và chỉ hiện trong số còn phải thu của đợt khi hợp đồng quyết toán.
+**Xem dòng tiền.** Mở **Tài chính kế toán → Quản lý thu chi → Dòng tiền**, chọn năm rồi mở dự án để xem số dư đầu kỳ, thu, chi, cuối kỳ từng tháng và danh sách chứng từ. PM chỉ thấy dự án mình quản lý. Kế toán, Trưởng bộ phận Tài chính và Ban giám đốc thấy mọi dự án. **Xuất Excel** gồm bảng tháng và chứng từ. Số tiền gồm VAT; ngoại tệ quy đổi theo tỷ giá lưu trên từng chứng từ. Hợp đồng chưa gắn dự án và bút toán điều chỉnh không nằm trong báo cáo. Đợt chi nhà cung cấp chỉ đánh dấu Đã thanh toán trên hợp đồng, không qua đề nghị thanh toán, cũng không vào cột Chi. Ai xem được hợp đồng đều thấy số đã thu và còn phải thu; chứng từ thu chỉ người có quyền tài chính xem. Giá trị tăng theo phụ lục ghi thu được ngay, và chỉ hiện trong số còn phải thu của đợt khi hợp đồng quyết toán.
 
 **Tiền phạt thầu phụ.** Khoản thu riêng vào cột Thu của dự án theo ngày thu. Khi đảo, cột Thu ghi số âm trong tháng đảo theo tỷ giá gốc. Nếu có quyền xem vi phạm HSE, bạn có thể bấm số chứng từ để mở vi phạm. Khoản phạt đã khấu trừ chỉ làm giảm số thực chi. Khoản thu cũ thiếu ngày thu hiện **Chưa xác minh** và vẫn tính vào dòng tiền theo ngày nhập. Để xuất khoản này cho kế toán, hãy đảo rồi ghi lại với ngày thu và số chứng từ.
 
@@ -2798,13 +2809,46 @@ Mở **Thi công → Gia hạn tiến độ**, chọn dự án.
 
 **Số dư đầu kỳ.** Với dự án đang chạy, Kế toán bấm **Số dư đầu kỳ**, chọn ngày đầu tháng, nhập số tiền (có thể âm) và giải thích. Chứng từ trước ngày này đã nằm trong số dư nên không cộng lại.
 
-**Xem lãi lỗ.** Mở **Tài chính → Lãi lỗ dự án**, chọn năm rồi chọn dự án. PM xem dự án mình quản lý. Người có quyền xem tất cả dự án có thể đối chiếu lãi gộp giữa các dự án. Cột **Lãi gộp lũy kế** tính từ đầu dự án đến hết năm đã chọn.
+**Xem lãi lỗ.** Mở **Tài chính kế toán → Quản lý thu chi → Lãi lỗ và Dự chi**, chọn năm rồi chọn dự án. PM xem dự án mình quản lý. Người có quyền xem tất cả dự án có thể đối chiếu lãi gộp giữa các dự án. Cột **Lãi gộp lũy kế** tính từ đầu dự án đến hết năm đã chọn.
 
 Trong tab **Lãi lỗ**, bấm một tháng để lọc chứng từ. Bấm **Tất cả các tháng** để xem lại cả năm. Doanh thu lấy từ QS đầu ra đã duyệt, chi phí trực tiếp gồm QS đầu vào đã duyệt và vật tư đã xuất kho. Lãi gộp bằng doanh thu trừ chi phí trực tiếp, không tính tiền phạt thầu phụ. Khi chưa có doanh thu, biên lãi gộp hiện dấu gạch ngang. Xem **Chưa tính vào lãi lỗ** để đối chiếu hợp đồng chưa có QS đầu ra, khoản đã chi chưa gắn QS và phiếu nhập kho chưa có đơn giá.
 
 Nhập đơn giá QS đầu ra trước VAT theo BOQ hợp đồng. Báo cáo dùng tỷ giá trong **Cài đặt chung** và ghi rõ khoản nào gồm VAT, tạm tính theo BOQ hoặc tính bằng 0 vì thiếu đơn giá.
 
 **So chi phí với Dự chi.** Dự chi là khối lượng và đơn giá trước VAT của BOQ hợp đồng, cộng mọi VO đã duyệt. Mở tab **Chi phí so với Dự chi** để xem số lũy kế đến hiện tại, bất kể năm đã chọn. Tìm theo mã, tên hoặc đơn vị. Chọn **Chỉ hiện mục vượt Dự chi** để xem dòng có chi phí dự kiến cao hơn Dự chi hiện hành. Phần VO chủ đầu tư chưa xác nhận được ghi riêng dưới Dự chi hiện hành. Cảnh báo không chặn thao tác. Khi chưa có BOQ được duyệt, bạn vẫn xem được phần đã ký và đã dùng. Cam kết chưa phân về hạng mục hiện riêng, gồm VAT và không cộng vào bảng.
+
+#### 3.6.5 Phiếu thu chi
+
+Mở **Quản lý thu chi → Phiếu thu chi**, chọn khoảng ngày để xem chung phiếu thu và khoản chi. Bảng tổng tách số tính vào thu chi, số trước số dư đầu kỳ và số của hợp đồng chưa gắn dự án. **Tạo phiếu thu** và **Tạo đề nghị chi** yêu cầu chọn một hợp đồng đã ký trước. Với phiếu thu, hệ thống mở lịch thu của hợp đồng; bấm ghi thu ở đợt cần thu.
+
+#### 3.6.6 Quản lý thuế
+
+Mở **Tài chính kế toán → Quản lý thuế**. Kế toán và Trưởng bộ phận Tài chính tạo việc thuế: tên việc, người làm, người duyệt, hạn và mức ưu tiên. Người duyệt phải khác người làm. Hệ thống không chọn sẵn người nào và không tự tính hạn hay số thuế. Hộp thoại tạo và sửa cho đính kèm tối đa 10 tệp, ví dụ thông báo tiếp nhận hồ sơ và chứng từ nộp tiền. Mở việc để cập nhật tiến độ, gửi duyệt hoặc đính kèm thêm.
+
+Danh sách đặt việc quá hạn lên đầu và lọc theo người làm, trạng thái, khoảng hạn. Người có quyền xem thuế thấy mọi việc. Người làm, người duyệt và người nhận bản sao chỉ thấy việc của mình. Trưởng nhóm, người tạo gói hoặc người cùng phòng không vì thế mà thấy được việc thuế. Khi người làm nghỉ việc, hệ thống không tự chuyển việc thuế cho người nhận bàn giao; giao lại ở trang này. Nhắc quá hạn lần đầu gửi người làm; lần hai gửi người giao việc và những người có cả quyền nhận việc quá hạn và quyền xem thuế.
+
+Bảng tham khảo hạn nộp dưới đây theo văn bản hiệu lực từ 01/7/2026. Trước khi nhập hạn, hãy kiểm tra loại khai của công ty và quyết định gia hạn đang áp dụng.
+
+| Loại khai | Hạn nộp hồ sơ | Căn cứ |
+|---|---|---|
+| Từng lần phát sinh | Ngày thứ 10 kể từ ngày tiếp theo ngày phát sinh | Nghị định 252/2026/NĐ-CP, Điều 10 khoản 1 |
+| Theo tháng | Ngày 20 của tháng tiếp theo | Điều 10 khoản 2 |
+| Theo quý | Ngày cuối của tháng đầu quý tiếp theo | Điều 10 khoản 3 |
+| Theo năm | Ngày cuối của tháng đầu năm tiếp theo | Điều 10 khoản 4 |
+| Quyết toán | Ngày cuối của tháng thứ 3 kể từ ngày kết thúc kỳ quyết toán | Điều 10 khoản 5 điểm a |
+| Nộp tiền thuế tự tính | Chậm nhất ngày cuối của hạn nộp hồ sơ | Luật Quản lý thuế 108/2025/QH15, Điều 14 khoản 1 điểm a |
+
+#### 3.6.7 Tài chính ngân hàng
+
+Mở **Tài chính kế toán → Tài chính ngân hàng**. Đầu trang hiện tổng dư nợ, khoản đến hạn trong 30 ngày và khoản quá hạn, quy ra VND theo tỷ giá trong **Cài đặt chung**. Khoản vay không vào dòng tiền dự án, thu chi các dự án hay lãi lỗ dự án.
+
+1. **Tạo hợp đồng vay** theo hợp đồng đã ký: số, bên cho vay, ngày ký, ngày hết hạn, phương thức (**Từng lần** hoặc **Hạn mức**), số tiền, tiền tệ (VND hoặc USD) và mục đích. Nihome không có bước duyệt vay.
+2. Mở hợp đồng, bấm **Thêm khế ước** cho mỗi lần nhận tiền. Từng lần: tổng các khế ước không vượt số tiền vay. Hạn mức: dư nợ cộng khế ước mới không vượt hạn mức. Khế ước có từ trước khi dùng Nihome thì nhập số gốc đã trả và chỉ xếp lịch các kỳ còn lại.
+3. Bấm **Sửa lịch trả nợ** và nhập từng kỳ theo thông báo của ngân hàng. Hệ thống không tính lãi. Gốc chưa xếp lịch được coi là đến hạn vào ngày đáo hạn khế ước.
+4. Bấm **Ghi khoản trả**, nhập ngày, số chứng từ ngân hàng, gốc và lãi. Ngày trả không nằm trong kỳ kế toán đã đóng.
+5. Khi mọi khế ước đã trả hết gốc và đủ lãi trên lịch, bấm **Tất toán** và đính kèm xác nhận của ngân hàng.
+
+Khoản trả đã ghi không sửa được. Ghi sai thì người có quyền đảo (mặc định Ban giám đốc) bấm **Đảo khoản trả**, chọn ngày và ghi lý do, rồi người quản lý khoản vay ghi lại khoản đúng. Đảo khoản trả của hợp đồng đã tất toán đưa hợp đồng về **Đang hiệu lực**. Hai người cùng sửa một hợp đồng vay thì người lưu sau được báo tải lại. Sửa số tiền vay, hạn mức, ngày hết hạn, ngày đáo hạn hoặc lịch đã có phải ghi lý do; phần **Lịch sử thay đổi** giữ giá trị trước và sau.
 
 ### 3.7 Tài liệu dự án và Google Drive
 

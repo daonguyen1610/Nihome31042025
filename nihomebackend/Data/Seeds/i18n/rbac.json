@@ -3360,5 +3360,13 @@
   {"key": "rbac.perm.crm.customers.purge.label", "category": "rbac", "vi": "Xóa vĩnh viễn khách hàng", "en": "Permanently delete customers", "zh": "永久删除客户", "ja": "顧客を完全に削除"},
   {"key": "rbac.perm.crm.customers.purge.description", "category": "rbac", "vi": "Xem ảnh hưởng và xác nhận xóa vĩnh viễn khách hàng đã lưu trữ.", "en": "Review the impact and confirm permanent deletion of an archived customer.", "zh": "查看影响并确认永久删除已归档的客户。", "ja": "影響を確認し、アーカイブ済みの顧客を完全に削除します。"},
   {"key":"rbac.perm.construction.hse.fine.approve.label","category":"rbac","vi":"Duyệt tiền phạt thầu phụ","en":"Approve subcontractor fines","zh":"审批分包商罚款","ja":"下請業者の罰金を承認"},
-  {"key":"rbac.perm.construction.hse.fine.approve.description","category":"rbac","vi":"Duyệt, từ chối và ghi kết quả tranh chấp tiền phạt thầu phụ được giao.","en":"Approve, reject and record the dispute result of assigned subcontractor fines.","zh":"审批、驳回并记录指派给自己的分包商罚款争议结果。","ja":"担当する下請業者の罰金を承認・却下し、異議の結果を記録します。"}
+  {"key":"rbac.perm.construction.hse.fine.approve.description","category":"rbac","vi":"Duyệt, từ chối và ghi kết quả tranh chấp tiền phạt thầu phụ được giao.","en":"Approve, reject and record the dispute result of assigned subcontractor fines.","zh":"审批、驳回并记录指派给自己的分包商罚款争议结果。","ja":"担当する下請業者の罰金を承認・却下し、異議の結果を記録します。"},
+  {"key":"rbac.perm.finance.tax.view.label","category":"rbac","vi":"Xem việc thuế","en":"View tax tasks","zh":"查看税务工作","ja":"税務タスクを表示"},
+  {"key":"rbac.perm.finance.tax.view.description","category":"rbac","vi":"Xem mọi việc thuế của công ty.","en":"View every company tax task.","zh":"查看公司的所有税务工作。","ja":"会社のすべての税務タスクを表示します。"},
+  {"key":"rbac.perm.finance.tax.manage.label","category":"rbac","vi":"Quản lý việc thuế","en":"Manage tax tasks","zh":"管理税务工作","ja":"税務タスクを管理"},
+  {"key":"rbac.perm.finance.tax.manage.description","category":"rbac","vi":"Tạo, sửa, giao và lưu trữ việc thuế.","en":"Create, edit, assign and archive tax tasks.","zh":"创建、编辑、分配和归档税务工作。","ja":"税務タスクの作成、編集、割り当て、保管を行います。"},
+  {"key":"rbac.perm.finance.loans.view.label","category":"rbac","vi":"Xem hợp đồng vay","en":"View loans","zh":"查看贷款","ja":"借入を表示"},
+  {"key":"rbac.perm.finance.loans.view.description","category":"rbac","vi":"Xem hợp đồng vay, khế ước, lịch trả nợ và tải tệp.","en":"View loan contracts, drawdowns, repayment schedules and download files.","zh":"查看贷款合同、借据、还款计划并下载文件。","ja":"借入契約、借入実行、返済予定を表示し、ファイルをダウンロードします。"},
+  {"key":"rbac.perm.finance.loans.manage.label","category":"rbac","vi":"Quản lý hợp đồng vay","en":"Manage loans","zh":"管理贷款","ja":"借入を管理"},
+  {"key":"rbac.perm.finance.loans.manage.description","category":"rbac","vi":"Ghi hợp đồng vay, khế ước, lịch và khoản trả nợ.","en":"Record loan contracts, drawdowns, schedules and repayments.","zh":"登记贷款合同、借据、还款计划和还款。","ja":"借入契約、借入実行、返済予定、返済を記録します。"}
 ]

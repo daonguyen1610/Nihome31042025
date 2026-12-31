@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
 using NihomeBackend.Models.DTOs.Requests;
@@ -51,10 +52,11 @@ public partial class ContractsController
     {
         if (GetUserId() is not int userId) return Unauthorized();
         if (!await permissions.HasAsync(userId, "crm.contracts.view", ct)) return Forbid();
-        async Task<bool> CanChange(CancellationToken token) =>
-            await CanReadContractAcrossOwnersAsync(userId, id, token) ||
-            await permissions.HasAsync(userId, "crm.contracts.manage", token) &&
-            await ContractExistsForCallerAsync(id, userId, canSeeAll: false, token);
+        async Task<bool> CanChange(CancellationToken token)
+        {
+            var contracts = await db.Contracts.AsNoTracking().Where(contract => contract.Id == id).ToListAsync(token);
+            return (await projectAccess.ReceiptContractIdsAsync(userId, contracts, token)).Contains(id);
+        }
         try
         {
             var result = await operation(userId, CanChange);

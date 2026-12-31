@@ -205,7 +205,11 @@ public sealed record PaymentLineQs(string? Code, string? NoQsReason, IReadOnlyLi
 /// <summary>Decision is Pending, Approved, Returned or Withdrawn (revised before anyone decided it).</summary>
 public sealed record PaymentBatchItemResponse(int Id, int PaymentRequestId, string Code, string VendorName, string ProjectCode,
     string ProjectName, string ContractNumber, string SupplierInvoiceNumber, decimal Amount, string Currency, string Decision,
-    string? DecisionReason, string? DecidedByName, string PaymentStatus, string PaymentRowVersion, bool CanDecide, bool CanPay, PaymentLineQs? Qs = null);
+    string? DecisionReason, string? DecidedByName, string PaymentStatus, string PaymentRowVersion, bool CanDecide, bool CanPay, PaymentLineQs? Qs = null)
+{
+    /// <summary>Opens the budget position of the contract (007-finance FR-072).</summary>
+    public int ContractId { get; init; }
+}
 
 public sealed record PaymentBatchTotalResponse(string Currency, decimal Amount, decimal ApprovedAmount);
 

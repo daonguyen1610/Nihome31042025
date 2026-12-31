@@ -18,6 +18,8 @@ public interface IProjectAccessService
     /// </summary>
     Task<bool> CanReadContractAcrossOwnersAsync(int userId, int contractId, CancellationToken ct = default,
         bool includeReviewers = true);
+    Task<IReadOnlySet<int>> ReceiptContractIdsAsync(int userId, IReadOnlyCollection<Contract> contracts,
+        CancellationToken ct);
     Task<bool> CanViewQsBatchAsync(int userId, int projectId, int? batchId, CancellationToken ct = default);
     /// <summary>
     /// Whether a running approval delegation lets the user reach a record that waits for the person they

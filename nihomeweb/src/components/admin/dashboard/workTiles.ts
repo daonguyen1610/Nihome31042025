@@ -7,6 +7,7 @@ type WorkRequest =
   | "onHoldDesigns"
   | "collections"
   | "payments"
+  | "taxTasks"
   | "pendingQuotes"
   | "sentQuotes"
   | "permits"
@@ -110,6 +111,14 @@ const blocks: readonly WorkBlockDefinition[] = [
         permission: ADMIN_PERMS.financePayments,
         request: "payments",
         count: "approved",
+      },
+      {
+        labelKey: "dash.work.overdueTax",
+        alert: true,
+        to: "/admin/finance/tax?overdue=1",
+        permission: ADMIN_PERMS.financeTax,
+        request: "taxTasks",
+        count: "overdue",
       },
     ],
   },
