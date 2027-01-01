@@ -114,19 +114,19 @@ namespace nihomebackend.Migrations
             // Old quotes take the customer of their opportunity before the foreign key is added.
             migrationBuilder.Sql("""
                 UPDATE q SET CustomerId = o.CustomerId
-                FROM dbo.quotes AS q
-                JOIN dbo.opportunities AS o ON o.Id = q.OpportunityId
+                FROM [quotes] AS q
+                JOIN [opportunities] AS o ON o.Id = q.OpportunityId
                 WHERE q.CustomerId = 0;
 
-                IF EXISTS (SELECT 1 FROM dbo.quotes AS q
-                           LEFT JOIN dbo.customers AS c ON c.Id = q.CustomerId
+                IF EXISTS (SELECT 1 FROM [quotes] AS q
+                           LEFT JOIN [customers] AS c ON c.Id = q.CustomerId
                            WHERE c.Id IS NULL)
                     THROW 51000, 'Quote customer backfill is incomplete.', 1;
                 """);
 
             // Old checklist rows get one of the two sections of the new tender form.
             migrationBuilder.Sql("""
-                UPDATE dbo.tender_checklist_items
+                UPDATE [tender_checklist_items]
                 SET SectionCode = CASE
                         WHEN DocumentKind IN (N'BidSecurity', N'Boq')
                           OR TemplateCode IN (N'bid-bond', N'bid-security', N'boq')
