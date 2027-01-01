@@ -110,22 +110,6 @@ export function DesignNextStepPanel({
           <PageLoading />
         ) : mine ? (
           <>
-            {mine.progressPercent != null ? (
-              <p className="text-sm">
-                {t("designProjects.overview.mine.progress", {
-                  percent: formatNumber(mine.progressPercent),
-                })}
-              </p>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm text-muted-foreground">
-                  {t("designProjects.overview.mine.noProgress")}
-                </p>
-                <Button variant="outline" size="sm" onClick={() => onOpenTab("schedule")}>
-                  {t("designProjects.detail.tab.schedule")}
-                </Button>
-              </div>
-            )}
             {mine.tasks.items.length ? (
               <ul className="divide-y divide-border">
                 {mine.tasks.items.map((task) => {
@@ -190,6 +174,23 @@ export function DesignNextStepPanel({
             <p className="mt-1 text-sm text-muted-foreground">
               {t(`designProjects.overview.nextStep.${project.currentStage}`)}
             </p>
+            {mine &&
+              (mine.progressPercent != null ? (
+                <p className="mt-2 text-sm">
+                  {t("designProjects.overview.mine.progress", {
+                    percent: formatNumber(mine.progressPercent),
+                  })}
+                </p>
+              ) : (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className="text-sm text-muted-foreground">
+                    {t("designProjects.overview.mine.noProgress")}
+                  </p>
+                  <Button variant="outline" size="sm" onClick={() => onOpenTab("schedule")}>
+                    {t("designProjects.detail.tab.schedule")}
+                  </Button>
+                </div>
+              ))}
           </div>
           {project.currentStage !== "Completed" && (
             <Button variant="outline" size="sm" onClick={() => onOpenTab(nextTab)}>
