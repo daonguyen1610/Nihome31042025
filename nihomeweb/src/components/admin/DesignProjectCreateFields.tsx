@@ -28,10 +28,12 @@ export function DesignProjectCreateFields({
   value,
   onChange,
   people,
+  contractDateSource,
 }: {
   value: DesignCreateFieldsValue;
   onChange: (patch: Partial<DesignCreateFieldsValue>) => void;
   people: Option[];
+  contractDateSource?: string;
 }) {
   const { t } = useI18n();
   const available = people.filter(
@@ -126,6 +128,11 @@ export function DesignProjectCreateFields({
             })}
           </fieldset>
         </>
+      )}
+      {contractDateSource && (
+        <p className="text-xs text-muted-foreground md:col-span-2">
+          {t("designProjects.form.datesFromContract", { code: contractDateSource })}
+        </p>
       )}
       <FieldScope>
         <Label>{t("designProjects.field.startDate")}</Label>

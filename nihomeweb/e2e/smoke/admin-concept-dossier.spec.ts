@@ -33,7 +33,7 @@ test("Concept dossier preserves context and supports accessible responsive forms
   await page.goto(`${baseURL}/admin/design-projects/${projectId}?tab=concept`, {
     waitUntil: "networkidle",
   });
-  await page.getByRole("button", { name: /^Hồ sơ$|^Files$/i }).click();
+  await page.getByRole("button", { name: /^(Hồ sơ|Dossier)$/i }).click();
 
   const dossier = page.getByTestId(`concept-dossier-${optionId}`);
   const region = page.getByRole("region", { name: /./ }).filter({ has: dossier });
@@ -206,7 +206,7 @@ test("Concept dossier preserves context and supports accessible responsive forms
     throw new Error(failure.stdout?.toString() || failure.message);
   }
   await page.reload({ waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /^Hồ sơ$|^Files$/i }).click();
+  await page.getByRole("button", { name: /^(Hồ sơ|Dossier)$/i }).click();
   for (const [index, selector] of [
     [0, "img"],
     [1, "canvas"],
@@ -355,7 +355,6 @@ test("Concept dossier preserves context and supports accessible responsive forms
   await page.goto(`${baseURL}/admin/design-projects/${projectId}?tab=concept`, {
     waitUntil: "networkidle",
   });
-  await page.getByRole("button", { name: /^資料$|^Files$|^Hồ sơ$/i }).click();
   await page.getByRole("button", { name: "破棄", exact: true }).click();
   await page
     .getByRole("alertdialog")
@@ -363,7 +362,10 @@ test("Concept dossier preserves context and supports accessible responsive forms
     .click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "破棄", exact: true })).toHaveCount(0);
-  await dossier.getByRole("tab", { name: /お客様の意見|意見|Client feedback/i }).click();
+  await page.goto(`${baseURL}/admin/design-projects/${projectId}/coordination?tab=reviews`, {
+    waitUntil: "networkidle",
+  });
+  await page.locator("#concept-feedback-option").selectOption(String(optionId));
   await expect(dossier.getByText(/Giữ sân trong theo thống nhất với chủ đầu tư/)).toBeVisible();
   expect(browserErrors).toEqual([]);
 });

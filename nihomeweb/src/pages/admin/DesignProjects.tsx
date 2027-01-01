@@ -337,6 +337,10 @@ const AdminDesignProjects = () => {
   // With a contract chosen the project comes from that contract; without one
   // (design first, contract later) the user picks the project directly.
   const selectedContract = contracts.find((c) => c.id === form.contractId);
+  const contractDateSource =
+    selectedContract && (selectedContract.startDate || selectedContract.endDate)
+      ? selectedContract.contractNumber
+      : undefined;
   const projectFromContract =
     form.operationalProjectId == null ? (selectedContract?.operationalProjectId ?? null) : null;
   const projectOptions = useMemo(
@@ -1061,10 +1065,10 @@ const AdminDesignProjects = () => {
                     </FieldScope>
                   </>
                 ) : null}
-                {selectedContract && (selectedContract.startDate || selectedContract.endDate) && (
+                {contractDateSource && (
                   <p className="text-xs text-muted-foreground md:col-span-2">
                     {t("designProjects.form.datesFromContract", {
-                      code: selectedContract.contractNumber,
+                      code: contractDateSource,
                     })}
                   </p>
                 )}
@@ -1129,6 +1133,7 @@ const AdminDesignProjects = () => {
                 <DesignProjectCreateFields
                   value={{ ...form, directMembers }}
                   people={userOptions}
+                  contractDateSource={contractDateSource}
                   onChange={({ directMembers: nextMembers, ...patch }) => {
                     if (nextMembers) setDirectMembers(nextMembers);
                     setForm((current) => ({ ...current, ...patch }));
