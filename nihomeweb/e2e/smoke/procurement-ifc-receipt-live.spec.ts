@@ -115,6 +115,18 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
     });
     expect(supplementary.ok(), await supplementary.text()).toBe(true);
     const supplementaryId = (await supplementary.json()).id;
+    const acceptance = await api.post(`/api/operational-projects/${rootId}/documents`, {
+      headers: { ...headers, "Idempotency-Key": randomUUID() },
+      multipart: {
+        file: { name: "NICON-BB-02.png", mimeType: "image/png", buffer: bytes },
+        category: "DesignShopDrawing",
+        sourceModule: "Design",
+        sourceEntityType: "ShopDrawing",
+        sourceRecordId: String(drawing.id),
+      },
+    });
+    expect(acceptance.ok(), await acceptance.text()).toBe(true);
+    const acceptanceId = (await acceptance.json()).id;
     fixtureSql(
       `UPDATE project_documents SET SyncStatus=N'Synced', DesiredOperation=N'None', NextSyncAttemptAt=NULL WHERE OperationalProjectId=${rootId} AND SourceEntityType=N'ShopDrawing' AND SourceRecordId=${drawing.id};`,
     );
@@ -143,7 +155,11 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
       expect(createdReview.ok(), await createdReview.text()).toBe(true);
       const reviewId = (await createdReview.json()).id;
       fixtureSql(
-        `UPDATE design_reviews SET Status=N'ClientApproved', ClientSubmittedAt=SYSUTCDATETIME(), ClientDecidedAt=SYSUTCDATETIME(), ClientDecisionRecordedByUserId=CreatedByUserId WHERE Id=${reviewId} AND DesignProjectId=${designId};`,
+        `UPDATE design_reviews
+          SET Status=N'ClientApproved', ClientSubmittedAt=SYSUTCDATETIME(), ClientDecidedAt=SYSUTCDATETIME(),
+              ClientDecisionRecordedByUserId=CreatedByUserId, ClientAcceptanceDocumentId=${acceptanceId},
+              ClientAcceptanceSignedBy=N'Đại diện khách hàng kiểm thử', ClientAcceptanceSignedAt=SYSUTCDATETIME()
+          WHERE Id=${reviewId} AND DesignProjectId=${designId};`,
       );
     };
     await approveFixture([supplementaryId]);
@@ -216,10 +232,10 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
       `UPDATE ifc_release_items SET ReleasedFileSha256=REPLICATE('0',64) WHERE IfcReleaseId=${releaseId};`,
     );
     for (const scenario of [
-      { lang: "vi", width: 390, text: "Liên hệ Thiết kế" },
-      { lang: "en", width: 768, text: "Ask Design" },
-      { lang: "zh", width: 1440, text: "联系设计" },
-      { lang: "ja", width: 390, text: "設計部門" },
+      { lang: "vi", width: 390, heading: "Hồ sơ IFC nhận", text: "Liên hệ Thiết kế" },
+      { lang: "en", width: 768, heading: "Received IFC dossiers", text: "Ask Design" },
+      { lang: "zh", width: 1440, heading: "收到的IFC档案", text: "联系设计" },
+      { lang: "ja", width: 390, heading: "受信IFC図書", text: "設計部門" },
     ]) {
       await page.evaluate(
         (language) => localStorage.setItem("nicon_lang", language),
@@ -227,6 +243,9 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
       );
       await page.setViewportSize({ width: scenario.width, height: 900 });
       await page.reload();
+      await expect(
+        page.getByTestId("procurement-ifc-inbox").getByRole("heading", { name: scenario.heading }),
+      ).toBeVisible();
       await expect(packet).toBeVisible();
       await packet.getByRole("button").first().click();
       await expect(page.getByTestId("procurement-ifc-inbox")).toContainText(scenario.text);
