@@ -280,7 +280,7 @@ export function CompleteDesignStageDialog({
                     <option value="">{t(keyPrefix + ".choose")}</option>
                     {preview.conceptOptions.map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.name} · R{item.latestRevisionNumber ?? "–"}
+                        {item.name} · R{String(item.latestRevisionNumber ?? "–").padStart(2, "0")}
                       </option>
                     ))}
                   </select>
@@ -344,6 +344,17 @@ export function CompleteDesignStageDialog({
                         ) : (
                           item.label
                         )}
+                        {(item.kind === "primaryFile" ||
+                          item.kind === "approval" ||
+                          item.kind === "feedback") &&
+                          " · " +
+                            [
+                              documents.find((entry) => entry.id === item.documentId)
+                                ?.originalFileName,
+                              t(keyPrefix + ".item." + item.code),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                         {root &&
                           preview.canEdit &&
                           item.documentId != null &&
@@ -490,6 +501,9 @@ export function CompleteDesignStageDialog({
                 </>
               )}
             </div>
+          )}
+          {preview && !noOption && approving && selectedAcceptance?.syncStatus !== "Synced" && (
+            <p className="text-sm text-muted-foreground">{t(keyPrefix + ".needAcceptance")}</p>
           )}
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => void load()}>
