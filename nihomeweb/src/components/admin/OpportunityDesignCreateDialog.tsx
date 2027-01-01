@@ -225,7 +225,7 @@ export function OpportunityDesignCreateDialog({
                 />
               </FieldScope>
               <FieldScope className="space-y-2">
-                <Label>{t("opportunities.field.operationalProject")}</Label>
+                <Label>{t("designProjects.create.projectName")}</Label>
                 <SearchableSelect
                   value={projectId ? String(projectId) : null}
                   onChange={(value) => setProjectId(value ? Number(value) : null)}
@@ -234,7 +234,7 @@ export function OpportunityDesignCreateDialog({
                     label: `${project.code} · ${project.name}`,
                   }))}
                   disabled={!!opportunity.operationalProjectId}
-                  ariaLabel={t("opportunities.field.operationalProject")}
+                  ariaLabel={t("designProjects.create.projectName")}
                   placeholder={t("opportunities.project.select")}
                 />
                 {!opportunity.operationalProjectId && canCreateProject && (
