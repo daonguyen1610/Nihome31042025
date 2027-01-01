@@ -109,7 +109,8 @@ public sealed class ContractMilestoneDesignStageTests(NihomeWebApplicationFactor
     {
         var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("NICON_SQL_TEST_CONNECTION"))
         {
-            InitialCatalog = $"NiconDesignHttp_{Guid.NewGuid():N}", Pooling = false,
+            InitialCatalog = $"NiconDesignHttp_{Guid.NewGuid():N}",
+            Pooling = false,
         }.ConnectionString;
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connection).Options;
         await using var db = new AppDbContext(options);
@@ -156,8 +157,12 @@ public sealed class ContractMilestoneDesignStageTests(NihomeWebApplicationFactor
             dossier.CurrentStage = DesignProjectStage.ShopDrawing;
             var drawing = new ShopDrawing
             {
-                DesignProjectId = dossier.Id, DrawingCode = "KT-SD-001", Title = "Approved drawing",
-                ConstructionItem = "Structure", DisciplineCode = "structure", Status = ShopDrawingStatus.Approved,
+                DesignProjectId = dossier.Id,
+                DrawingCode = "KT-SD-001",
+                Title = "Approved drawing",
+                ConstructionItem = "Structure",
+                DisciplineCode = "structure",
+                Status = ShopDrawingStatus.Approved,
             };
             db.ShopDrawings.Add(drawing);
             var userId = UserIdOf(client);
@@ -165,22 +170,33 @@ public sealed class ContractMilestoneDesignStageTests(NihomeWebApplicationFactor
             {
                 Contract = new Contract
                 {
-                    OperationalProjectId = project.Id, CustomerId = customer.Id,
-                    ContractNumber = "DESIGN-HTTP-BB02", Direction = ContractDirection.Upstream,
-                    Status = ContractStatus.InProgress, OwnerUserId = userId,
+                    OperationalProjectId = project.Id,
+                    CustomerId = customer.Id,
+                    ContractNumber = "DESIGN-HTTP-BB02",
+                    Direction = ContractDirection.Upstream,
+                    Status = ContractStatus.InProgress,
+                    OwnerUserId = userId,
                 },
-                Order = 1, Name = "Signed design acceptance", OpensOnDesignStage = DesignReviewStage.ShopDrawing,
+                Order = 1,
+                Name = "Signed design acceptance",
+                OpensOnDesignStage = DesignReviewStage.ShopDrawing,
             };
             db.ContractPaymentMilestones.Add(milestone);
             await db.SaveChangesAsync();
 
             ProjectDocument Document(string? slot, string name) => new()
             {
-                OperationalProjectId = project.Id, SourceRecordId = drawing.Id, SourceEntityType = nameof(ShopDrawing),
-                SourceSlot = slot, SourceModule = ProjectDocumentSourceModule.Design,
-                Category = ProjectDocumentCategory.DesignShopDrawing, OriginalFileName = name,
-                LocalPath = $"/files/design-http/{name}", ContentType = "application/pdf",
-                SyncStatus = ProjectDocumentSyncStatus.Synced, Sha256 = new string('a', 64),
+                OperationalProjectId = project.Id,
+                SourceRecordId = drawing.Id,
+                SourceEntityType = nameof(ShopDrawing),
+                SourceSlot = slot,
+                SourceModule = ProjectDocumentSourceModule.Design,
+                Category = ProjectDocumentCategory.DesignShopDrawing,
+                OriginalFileName = name,
+                LocalPath = $"/files/design-http/{name}",
+                ContentType = "application/pdf",
+                SyncStatus = ProjectDocumentSyncStatus.Synced,
+                Sha256 = new string('a', 64),
             };
             var primary = Document("file", "drawing.pdf");
             var signature = Document(null, "signed.pdf");
@@ -192,8 +208,11 @@ public sealed class ContractMilestoneDesignStageTests(NihomeWebApplicationFactor
             {
                 Content = JsonContent.Create(new
                 {
-                    stage = "ShopDrawing", decision = "ClientApproved", files = new[] { new { primary.Id, primary.Sha256 } },
-                    clientAcceptanceDocumentId = signature.Id, clientAcceptanceSignedBy = "Client",
+                    stage = "ShopDrawing",
+                    decision = "ClientApproved",
+                    files = new[] { new { primary.Id, primary.Sha256 } },
+                    clientAcceptanceDocumentId = signature.Id,
+                    clientAcceptanceSignedBy = "Client",
                     clientAcceptanceSignedAt = DateTime.UtcNow.AddDays(-1),
                 }),
             };

@@ -74,14 +74,16 @@ public partial class IfcReleasesControllerTests
     [Fact]
     public async Task PunchPinOnRevA_StillOpensRevABytes_AfterRevBIsReleasedAndThePunchReopens()
     {
-        var (projectId, releaseId) = await CompleteDraftAsync();
-        var draftDrawing = await WithDbAsync(db => db.IfcReleaseItems.Where(x => x.IfcReleaseId == releaseId).Select(x => x.ShopDrawingId).SingleAsync());
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var (projectId, draftDrawing, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
         using (var form = new MultipartFormDataContent { { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes($"ShopDrawing:{draftDrawing}")), "file", "rev-a.pdf" } })
         {
             var uploadedA = await Client.PostAsync($"/api/shop-drawings/{draftDrawing}/upload", form);
             uploadedA.StatusCode.Should().Be(HttpStatusCode.OK, await uploadedA.Content.ReadAsStringAsync());
         }
+        foreach (var status in new[] { "InReview", "Approved" })
+            (await Client.PostAsJsonAsync($"/api/shop-drawings/{draftDrawing}/status", new { status })).EnsureSuccessStatusCode();
+        var releaseId = await CreateFullDraftAsync(projectId, draftDrawing);
         await OkStepAsync(Preparer, releaseId, "submit");
         await OkStepAsync(ChuNhiem, releaseId, "approve");
         await OkStepAsync(ProjectManager, releaseId, "approve");

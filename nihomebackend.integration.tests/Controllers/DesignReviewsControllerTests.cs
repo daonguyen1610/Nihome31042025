@@ -160,8 +160,12 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
         {
             DesignReview Review(int number, DesignReviewStatus state) => new()
             {
-                DesignProjectId = fixture.DesignProjectId, ConceptRevisionId = fixture.ConceptRevisionId,
-                Stage = DesignReviewStage.Concept, RevisionNumber = number, Status = state, DesignManagerUserId = userId,
+                DesignProjectId = fixture.DesignProjectId,
+                ConceptRevisionId = fixture.ConceptRevisionId,
+                Stage = DesignReviewStage.Concept,
+                RevisionNumber = number,
+                Status = state,
+                DesignManagerUserId = userId,
             };
             var open = Review(1, status);
             db.DesignReviews.AddRange(open, Review(2, DesignReviewStatus.Rejected));
@@ -171,7 +175,9 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
         var path = $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage";
         using var rejected = await SendWithKeyAsync(HttpMethod.Post, path, new
         {
-            stage = "Concept", conceptRevisionId = fixture.ConceptRevisionId, decision = "Rejected",
+            stage = "Concept",
+            conceptRevisionId = fixture.ConceptRevisionId,
+            decision = "Rejected",
         });
         rejected.StatusCode.Should().Be(HttpStatusCode.Conflict);
         var error = await ReadJsonAsync(rejected);

@@ -293,8 +293,12 @@ public class DesignProjectService(
             if (!await projectAccess.CanViewDesignProjectAsync(callerUserId, id, ct))
                 throw new DesignProjectOperationException("Dự án đã có hồ sơ. Bạn cần quyền xem hồ sơ.",
                     "DESIGN_CREATE_DOSSIER_HIDDEN", status: 403);
-            current.OperationalProjectId = projectId;
-            await db.SaveChangesAsync(ct);
+            if (current.OperationalProjectId is null)
+            {
+                await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, current.CustomerId, ct);
+                current.OperationalProjectId = projectId;
+                await db.SaveChangesAsync(ct);
+            }
             if (transaction is not null) await transaction.CommitAsync(ct);
             return new EnsureDesignProjectResult((await GetAsync(id, ct))!, false);
         }

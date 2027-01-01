@@ -35,20 +35,24 @@ test("Concept dossier preserves context and supports accessible responsive forms
   });
   await page.getByRole("button", { name: /^Hồ sơ$|^Files$/i }).click();
 
-  await page.getByRole("button", { name: /Hoàn thành giai đoạn|Complete stage/i }).click();
+  const dossier = page.getByTestId(`concept-dossier-${optionId}`);
+  const region = page.getByRole("region", { name: /./ }).filter({ has: dossier });
+  await expect(region).toBeFocused();
+
+  const completeTrigger = page.getByRole("button", {
+    name: /Hoàn thành giai đoạn|Complete stage/i,
+  });
+  await completeTrigger.click();
   const completeStage = page.getByRole("dialog", { name: /Hoàn thành giai đoạn|Complete stage/i });
   await expect(completeStage).toBeVisible();
   await expect(completeStage.getByText(/Phối cảnh|Perspective/i)).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(completeTrigger).toBeFocused();
 
-  const dossier = page.getByTestId(`concept-dossier-${optionId}`);
   await expect(dossier).toBeVisible();
   await expect(dossier.getByText(/^(Phiên bản|Version) R00$/)).toBeVisible();
   // With a single version there is nothing to choose, so no selector is shown.
   await expect(dossier.getByRole("combobox")).toHaveCount(0);
-  // Opening the dossier moves focus to it.
-  const region = page.getByRole("region", { name: /./ }).filter({ has: dossier });
-  await expect(region).toBeFocused();
   await expect(dossier.locator('input[type="file"]')).toHaveCount(0);
   const perspective = dossier.getByTestId("concept-item-Perspective");
   await perspective.getByRole("button", { name: /^(Thêm file|Add file):/ }).click();
@@ -110,7 +114,10 @@ test("Concept dossier preserves context and supports accessible responsive forms
     ),
   );
   const pdf = readFileSync(
-    new URL("../../../nihomebackend/wwwroot/files/design/basic/kt-bd-001.pdf", import.meta.url),
+    new URL(
+      "../../../nihomebackend/wwwroot/files/asbuilt/sample-minute-foundation.pdf",
+      import.meta.url,
+    ),
   );
   const fixtureFiles = [
     {

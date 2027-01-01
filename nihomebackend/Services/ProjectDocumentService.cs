@@ -366,14 +366,16 @@ public sealed class ProjectDocumentService(
         await using var transaction = optionId.HasValue
             ? await ConceptDossierTransaction.BeginAsync(db, checked((int)optionId.Value), ct)
             : db.Database.CurrentTransaction == null ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
+        if (!optionId.HasValue) await ProjectMutationLock.AcquireAsync(db, projectId, ct);
         var document = await FindAsync(projectId, documentId, ct);
         if (document is null || !await CanChangeAsync(document, callerUserId, ct)) return false;
         await EnsureConstructionEvidenceIsUnlinkedAsync(projectId, documentId, ct);
+        if (await db.DesignReviews.AnyAsync(review => review.ClientAcceptanceDocumentId == documentId, ct))
+            throw await LinkedEvidenceErrorAsync("DESIGN_ACCEPTANCE_DOCUMENT_LINKED", ct);
         if (await db.ConceptArtifacts.AnyAsync(item => item.ProjectDocumentId == documentId &&
                 item.ConceptRevision.FrozenAt != null, ct) ||
             await db.DesignReviews.AnyAsync(review => review.Stage == DesignReviewStage.Concept &&
-                (review.ClientAcceptanceDocumentId == documentId ||
-                 review.ClientSubmittedAt != null && review.Documents.Any(item => item.ProjectDocumentId == documentId)), ct))
+                review.ClientSubmittedAt != null && review.Documents.Any(item => item.ProjectDocumentId == documentId), ct))
             throw new ProjectDocumentValidationException("Hồ sơ Concept đã trình và biên bản nghiệm thu phải được giữ nguyên; hãy tạo revision mới.");
         if (await db.ConstructionResourceRequests.AnyAsync(x => x.SupplyDocumentId == documentId, ct))
             throw new ProjectDocumentValidationException("This document is supply evidence for a construction resource request and cannot be deleted.");
@@ -465,12 +467,14 @@ public sealed class ProjectDocumentService(
     private async Task EnsureConstructionEvidenceIsUnlinkedAsync(int projectId, long documentId, CancellationToken ct)
     {
         if (await IsConstructionEvidenceAsync(db, projectId, documentId, ct))
-        {
-            const string code = "CONSTRUCTION_EVIDENCE_LINKED";
-            var message = await db.Translations.Where(x => x.Key == "error." + code && x.LanguageCode == "vi")
-                .Select(x => x.Value).FirstOrDefaultAsync(ct);
-            throw new ProjectDocumentValidationException(message ?? code, code);
-        }
+            throw await LinkedEvidenceErrorAsync("CONSTRUCTION_EVIDENCE_LINKED", ct);
+    }
+
+    private async Task<ProjectDocumentValidationException> LinkedEvidenceErrorAsync(string code, CancellationToken ct)
+    {
+        var message = await db.Translations.Where(x => x.Key == "error." + code && x.LanguageCode == "vi")
+            .Select(x => x.Value).FirstOrDefaultAsync(ct);
+        return new ProjectDocumentValidationException(message ?? code, code);
     }
 
     internal static async Task<bool> IsDeletionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>

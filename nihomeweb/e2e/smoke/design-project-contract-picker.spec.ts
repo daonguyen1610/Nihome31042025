@@ -49,10 +49,8 @@ test("the design project contract picker lists only customer contracts and names
   await page.goto("/admin/design-projects", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Tạo hồ sơ thiết kế" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Tạo hồ sơ thiết kế" });
-  await expect(dialog.getByText("Tên dự án", { exact: true })).toBeVisible();
-  await expect(
-    dialog.getByText("Người trực tiếp thực hiện", { exact: true }).first(),
-  ).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: /^Tên dự án/ })).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: "Người trực tiếp thực hiện" })).toBeVisible();
   await dialog
     .locator("label", { hasText: "Hợp đồng" })
     .locator("xpath=..")

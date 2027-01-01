@@ -8,7 +8,7 @@ test("design project dialog requires an operational project when no contract is 
   loginInBrowserAs,
   page,
 }) => {
-  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  await loginInBrowserAs(page, TEST_USERS.admin);
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin/design-projects");
@@ -22,17 +22,18 @@ test("design project dialog requires an operational project when no contract is 
   await expect(projectField).toBeVisible();
   await expect(projectField).toContainText(/Dự án|Operational project/);
   await expect(dialog.getByText("Chủ nhiệm thiết kế", { exact: true })).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Khách hàng" }).click();
+  await page.getByRole("option").first().click();
 
   let posted = false;
   page.on("request", (request) => {
     if (request.method() === "POST" && new URL(request.url()).pathname === "/api/design-projects")
       posted = true;
   });
-  await dialog
-    .getByRole("button", { name: /Lưu|Save/ })
-    .last()
-    .click();
-  await expect(page.getByTestId("design-project-form-error")).toBeVisible();
+  await dialog.getByRole("button", { name: "Tạo hồ sơ thiết kế" }).click();
+  await expect(page.getByTestId("design-project-form-error")).toHaveText(
+    "Vui lòng chọn Dự án, hoặc chọn Hợp đồng đã gắn Dự án.",
+  );
   expect(posted).toBe(false);
 
   // The taller form still fits a phone: the dialog scrolls instead of
@@ -78,15 +79,13 @@ test("a direct create form asks for a project name through the project selector"
   loginInBrowserAs,
 }) => {
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
-  await loginInBrowserAs(page, TEST_USERS.salesManager);
+  await loginInBrowserAs(page, TEST_USERS.admin);
   await page.goto("/admin/design-projects");
   await page
     .getByRole("button", { name: /New design dossier|Create design dossier|Tạo hồ sơ thiết kế/i })
     .first()
     .click();
   const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByTestId("design-project-operational-project").getByRole("combobox"),
-  ).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: /^Project name/i })).toBeVisible();
   await expect(dialog.locator("#design-project-name")).toHaveCount(0);
 });

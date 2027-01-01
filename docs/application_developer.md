@@ -2172,9 +2172,14 @@ phát hành và người theo dõi ở CC. Email lỗi theo hàng
 `emails/needs-review`, `resolve` đã bỏ.
 
 **Chuyển sang Thiết kế trước hợp đồng.** `POST /api/opportunities/{id}/design-project`
-(`name` 1–300, `note` ≤ 4,000; cần `crm.opportunities.manage` và
-`operations.projects.manage`) tạo Design Project giai đoạn Concept, không cần hợp đồng.
-Từ chối Opportunity Lost hoặc chưa có dự án; gọi lại idempotent (response có `created`).
+cần quyền `crm.opportunities.manage`, `operations.projects.manage` và quyền xem Dự án.
+Nếu Cơ hội chưa gắn Dự án, gửi `operationalProjectId` của Dự án cùng khách hàng.
+Server gắn Dự án và tạo hồ sơ giai đoạn Ý tưởng trong cùng giao dịch. Tên hồ sơ lấy từ Dự án.
+Có thể gửi `contractId`, `startDate`, `deadline` và `note` (tối đa 4.000 ký tự).
+Các trường `designManagerUserId`, `designLeadUserId` và `directMembers` cần quyền
+quản lý đội Dự án. API từ chối Cơ hội đã Thua và chặn liên kết mới cho khách đã lưu trữ.
+Nếu Dự án đã có hồ sơ còn hiệu lực và người gọi có quyền xem, API trả hồ sơ đó
+với `created: false`. Gửi lại cùng `Idempotency-Key` trả kết quả ban đầu.
 
 **Nhiều luồng thiết kế.** Một dự án có nhiều Design Project; một hợp đồng có tối đa một.
 Field số ít cũ trả luồng cũ nhất; đọc hợp đồng không mượn luồng của hợp đồng khác.
@@ -3596,6 +3601,8 @@ chỉnh); việc được giao từng review vẫn quyết định quyền truy 
 - `GET /api/design-projects/{projectId}/reviews/complete-stage` trả bộ tệp dự kiến gồm ID và SHA-256, ID đợt mới nhất ngoài Nháp, đợt đang mở, mục thiếu, bản vẽ bị bỏ qua, quyền ghi và đợt có thể dùng lại. Mục thiếu có thể kèm `documentId` để thử đồng bộ lại. Ý tưởng nhận thêm `conceptOptionId` và lấy ID đợt ngoài Nháp mới nhất của Rev mới nhất trên phương án đã chọn. Người có phạm vi một hoặc nhiều bộ môn nhận 403 vì thao tác cần xem toàn bộ hồ sơ.
 - `POST` cùng tuyến nhận giai đoạn, ID phiên bản Ý tưởng hoặc null, ID đợt mới nhất ngoài Nháp hoặc null, bộ tệp và quyết định. Tuyến này và `client-decision` yêu cầu `Idempotency-Key`. Các tuyến ghi quyết định và tạo hồ sơ thiết kế dùng Read Committed và khóa ghi theo Dự án. Lấy khóa Dự án trước khóa phương án hoặc khóa cấp mã. Ghi quyết định và mở đợt thu trong cùng giao dịch. Ghi nhật ký và gửi thông báo sau commit. Gửi lại cùng khóa không ghi lại nhật ký.
 - `AdvanceOnly` ở Ý tưởng hoặc Cơ sở dùng bộ tệp đã ký từ GET. Nếu có đợt đang mở trong cùng giai đoạn, từ chối hoàn thành dù đã có đợt mới hơn. Khách đồng ý ở Chi tiết vẫn ở Chi tiết. IFC giữ tuyến duyệt riêng.
+- `DELETE /api/operational-projects/{id}/documents/{documentId}` trả 400
+  `DESIGN_ACCEPTANCE_DOCUMENT_LINKED` nếu đợt trình ở bất kỳ giai đoạn nào đang giữ tệp làm biên bản khách duyệt.
 - Lỗi 409 gồm `DESIGN_STAGE_NOT_CURRENT`, `DESIGN_STAGE_FILES_CHANGED`, `DESIGN_STAGE_REVIEW_OPEN` và `DESIGN_STAGE_ACCEPTANCE_NOT_SYNCED`. Lỗi 422 gồm `DESIGN_STAGE_FILES_MISSING`, `DESIGN_STAGE_ACCEPTANCE_REQUIRED` và `DESIGN_STAGE_FEEDBACK_OPEN`. Quyết định không hợp lệ hoặc ghi chú dài hơn 4.000 ký tự trả 400 `DESIGN_STAGE_DECISION_INVALID`. Nếu chỉ được chuyển giai đoạn từ bộ đã ký, lỗi này có `details.reuseOnly: true`. Thiếu quyền ghi trả 403 `DESIGN_STAGE_FORBIDDEN`. Hồ sơ ngoài phạm vi xem trả 404.
 - Lối tạo từ Cơ hội cần chọn Dự án trước hợp đồng. Nếu hồ sơ đã có nằm ngoài phạm vi xem, GET trả trạng thái `hidden` và POST trả 403 `DESIGN_CREATE_DOSSIER_HIDDEN`.
 - Bốn cột nullable trên `design_reviews` gồm `ClientDecisionSpeaker` (200), `ClientDecisionChannel` (80), `ClientDecisionStatedOn` (date) và `ClientDecisionEvidenceSource` (1000). Migration `AddDesignReviewClientDecisionDetails` cần giữ nguyên bản ghi cũ.

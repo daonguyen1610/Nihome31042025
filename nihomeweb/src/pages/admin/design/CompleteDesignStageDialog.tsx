@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -231,22 +232,19 @@ export function CompleteDesignStageDialog({
 
   return (
     <>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => {
-          setPreview(null);
-          setOpen(true);
-        }}
-      >
-        {t(keyPrefix + ".title")}
-      </Button>
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (!busy) setOpen(next);
+          if (busy) return;
+          if (next) setPreview(null);
+          setOpen(next);
         }}
       >
+        <DialogTrigger asChild>
+          <Button size="sm" variant="outline">
+            {t(keyPrefix + ".title")}
+          </Button>
+        </DialogTrigger>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t(keyPrefix + ".title")}</DialogTitle>
@@ -301,7 +299,7 @@ export function CompleteDesignStageDialog({
               )}
               {preview.files.length > 0 && (
                 <div>
-                  <Label>{t(keyPrefix + ".files")}</Label>
+                  <h3 className="text-sm font-medium leading-none">{t(keyPrefix + ".files")}</h3>
                   <ul className="list-inside list-disc">
                     {preview.files.map((file) => (
                       <li className="break-all" key={file.id}>
@@ -313,7 +311,7 @@ export function CompleteDesignStageDialog({
               )}
               {preview.missingItems.length > 0 && (
                 <div>
-                  <Label>{t(keyPrefix + ".missing")}</Label>
+                  <h3 className="text-sm font-medium leading-none">{t(keyPrefix + ".missing")}</h3>
                   <ul className="list-inside list-disc">
                     {preview.missingItems.map((item, index) => (
                       <li key={index}>

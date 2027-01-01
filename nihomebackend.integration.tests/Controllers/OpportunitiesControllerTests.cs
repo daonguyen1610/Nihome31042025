@@ -170,6 +170,47 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         (await Client.PostAsJsonAsync(route, new { operationalProjectId = projectId })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StartDesign_ArchivedCustomer_RejectsNewDossierOrProjectLink(bool hasDossier)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var (opportunityId, projectId) = await CreateOpportunityWithProjectAsync();
+        var route = $"/api/opportunities/{opportunityId}/design-project";
+        if (hasDossier)
+            (await Client.PostAsJsonAsync(route, new { operationalProjectId = projectId })).EnsureSuccessStatusCode();
+
+        var customerId = await WithDbAsync(async db =>
+        {
+            var opportunity = await db.Opportunities.SingleAsync(item => item.Id == opportunityId);
+            var project = await db.OperationalProjects.SingleAsync(item => item.Id == projectId);
+            var customer = await db.Customers.SingleAsync(item => item.Id == opportunity.CustomerId);
+            var dossier = await db.DesignProjects.SingleOrDefaultAsync(item => item.OperationalProjectId == projectId);
+            opportunity.Stage = OpportunityStage.Won;
+            opportunity.OperationalProjectId = null;
+            project.Status = OperationalProjectStatus.Completed;
+            customer.ArchivedAt = DateTime.UtcNow;
+            if (dossier is not null) dossier.Status = DesignProjectStatus.Completed;
+            await db.SaveChangesAsync();
+            return customer.Id;
+        });
+
+        var response = await Client.PostAsJsonAsync(route, new { operationalProjectId = projectId });
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict, await response.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("CUSTOMER_ARCHIVE_PARENT");
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ADMIN"));
+        var direct = await DesignProjectCreateFixture.PostAsync(Client, new { operationalProjectId = projectId, customerId });
+        direct.StatusCode.Should().Be(HttpStatusCode.Conflict, await direct.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(direct)).GetProperty("code").GetString().Should().Be("CUSTOMER_ARCHIVE_PARENT");
+
+        (await WithDbAsync(db => db.Opportunities.Where(item => item.Id == opportunityId)
+            .Select(item => item.OperationalProjectId).SingleAsync())).Should().BeNull();
+        (await WithDbAsync(db => db.DesignProjects.CountAsync(item => item.OperationalProjectId == projectId)))
+            .Should().Be(hasDossier ? 1 : 0);
+    }
+
     [Fact]
     public async Task StartDesign_RejectsMissingProject_LostAndForeignOpportunity()
     {
