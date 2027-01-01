@@ -479,7 +479,7 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                 <p className="mt-0.5 max-w-3xl text-xs text-muted-foreground">
                   {clientReviewReady
                     ? t("basicDesign.readiness.clientApproved")
-                    : t("basicDesign.readiness.clientMissing")}
+                    : t("basicDesign.readiness.clientPending")}
                 </p>
               </div>
             </div>
