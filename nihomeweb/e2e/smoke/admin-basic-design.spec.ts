@@ -1,4 +1,5 @@
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { actorId, test, expect, TEST_USERS } from "../fixtures/auth";
+import { execSql } from "../fixtures/db";
 import {
   approveDesignStage,
   createDesignProject,
@@ -25,6 +26,69 @@ import {
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
+
+test("a failed Basic drawing file upload retries on the same saved record", async ({
+  page,
+  api,
+  loginAs,
+  loginInBrowserAs,
+}) => {
+  const actor = { Authorization: `Bearer ${await loginAs(TEST_USERS.designLead)}` };
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+  const customerId = await createOwnCustomer(api, headers, "BD retry");
+  const dossierId = await createDesignProject(api, {
+    headers,
+    name: `E2E Basic retry ${uid()}`,
+    customerId,
+    projectManagerUserId: actorId(actor),
+  });
+  execSql(`UPDATE design_projects SET CurrentStage=N'BasicDesign' WHERE Id=${dossierId};`);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginInBrowserAs(page, TEST_USERS.designLead);
+  await page.goto(`/admin/design-projects/${dossierId}?tab=basic`);
+  const create = /Tạo bản vẽ|New document/i;
+  await page.getByRole("button", { name: create }).click();
+  const form = page.getByRole("dialog", { name: create });
+  await form.getByRole("combobox").first().click();
+  await page.getByRole("option", { name: /Kiến trúc|Architecture/i }).click();
+  const filename = `KC-mong-${uid()}`;
+  await form.getByTestId("basic-design-create-file").setInputFiles({
+    name: filename + ".pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4"),
+  });
+  await expect(form.locator('[data-form-field="title"] input')).toHaveValue(filename);
+
+  const uploads: string[] = [];
+  await page.route("**/api/basic-design-docs/*/upload", async (route) => {
+    uploads.push(new URL(route.request().url()).pathname);
+    if (uploads.length === 1) {
+      await route.fulfill({ status: 400, json: { message: "Upload failed" } });
+    } else {
+      await route.continue();
+    }
+  });
+  await form.getByRole("button", { name: create }).click();
+  const retry = page.getByRole("button", { name: /Tải lại tệp|Retry file upload/i });
+  await expect(retry).toBeVisible();
+  await expect(page.locator('[id^="basic-design-doc-"]').filter({ hasText: filename })).toHaveCount(
+    1,
+  );
+  const response = page.waitForResponse((result) => new URL(result.url()).pathname === uploads[0]);
+  await retry.click();
+  expect((await response).ok()).toBeTruthy();
+  await expect(retry).toHaveCount(0);
+  expect(uploads).toEqual([uploads[0], uploads[0]]);
+  await expect(page.locator('[id^="basic-design-doc-"]').filter({ hasText: filename })).toHaveCount(
+    1,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: create }).click();
+  await expect(form).toBeVisible();
+  await expect(form.getByTestId("basic-design-create-file")).toBeAttached();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
 
 test.describe("NIH-115 — Basic Design + Detail Design unlock (real-user flow)", () => {
   test("Design Lead can walk a project from Concept → Basic Design → Detail Design", async ({

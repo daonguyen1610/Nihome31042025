@@ -384,18 +384,33 @@ public class BasicDesignDocsControllerTests : IntegrationTestBase
         (await ReadJsonAsync(proj)).GetProperty("currentStage").GetString().Should().Be("ShopDrawing");
     }
 
-    [Fact]
-    public async Task UnlockShopDrawing_AllDisciplinesApprovedWithoutClientReview_ReportsBlockedAndPreservesStage()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnlockShopDrawing_WithoutCurrentClientAcceptance_KeepsBasicStage(bool unsyncedReview)
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateBasicStageProjectAsync();
+        var documentIds = new List<int>();
         foreach (var discipline in new[] { "architecture", "structure", "mep" })
         {
             var documentId = await CreateDocAsync(projectId, discipline);
+            documentIds.Add(documentId);
             (await Client.PostAsJsonAsync($"/api/basic-design-docs/{documentId}/status", new { status = "SubmittedForReview" }))
                 .EnsureSuccessStatusCode();
             (await Client.PostAsJsonAsync($"/api/basic-design-docs/{documentId}/status", new { status = "InternallyApproved" }))
                 .EnsureSuccessStatusCode();
+        }
+        if (unsyncedReview)
+        {
+            await CreateClientApprovedDesignReviewAsync(projectId, DesignReviewStage.BasicDesign, documentIds.ToArray());
+            await WithDbAsync(async db =>
+            {
+                var review = await db.DesignReviews.Include(item => item.ClientAcceptanceDocument)
+                    .SingleAsync(item => item.DesignProjectId == projectId);
+                review.ClientAcceptanceDocument!.SyncStatus = ProjectDocumentSyncStatus.Failed;
+                await db.SaveChangesAsync();
+            });
         }
 
         var readinessResponse = await Client.GetAsync($"/api/basic-design-docs?designProjectId={projectId}");
@@ -408,10 +423,9 @@ public class BasicDesignDocsControllerTests : IntegrationTestBase
         var unlockResponse = await Client.PostAsync(
             $"/api/basic-design-docs/design-project/{projectId}/unlock-shop-drawing", null);
         unlockResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(unlockResponse)).GetProperty("message").GetString()
-            .Should().Be(
-                "Chưa thể chuyển sang Thiết kế chi tiết vì hồ sơ trình Basic Design mới nhất chưa được khách hàng duyệt. " +
-                "Hãy mở tab Trình duyệt, tạo hoặc mở hồ sơ Basic Design, rồi ghi nhận quyết định khách hàng duyệt.");
+        var error = await ReadJsonAsync(unlockResponse);
+        error.GetProperty("code").GetString().Should().Be("DESIGN_STAGE_ACCEPTANCE_REQUIRED");
+        error.GetProperty("message").GetString().Should().Contain("BB-02 đã ký, đồng bộ");
 
         var projectResponse = await Client.GetAsync($"/api/design-projects/{projectId}");
         projectResponse.EnsureSuccessStatusCode();

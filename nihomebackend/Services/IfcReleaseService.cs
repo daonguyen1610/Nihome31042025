@@ -347,9 +347,17 @@ public partial class IfcReleaseService(
         var review = await db.DesignReviews.AsNoTracking()
             .Where(item => item.DesignProjectId == entity.DesignProjectId &&
                 item.Stage == DesignReviewStage.ShopDrawing && item.Status != DesignReviewStatus.Draft)
+            .Include(item => item.ClientAcceptanceDocument)
             .Include(item => item.Documents).ThenInclude(item => item.ProjectDocument)
             .OrderByDescending(item => item.RevisionNumber)
             .FirstOrDefaultAsync(ct);
+        if (review is { Status: DesignReviewStatus.ClientApproved } && !DesignReviewService.HasCurrentClientAcceptance(review))
+        {
+            var unsynced = review.ClientAcceptanceDocument is { DeletedAt: null, SyncStatus: not ProjectDocumentSyncStatus.Synced };
+            throw new IfcReleaseOperationException(
+                "Kiểm tra BB-02 đã ký và đồng bộ ở giai đoạn Thiết kế chi tiết trước khi gửi duyệt IFC.",
+                unsynced ? "DESIGN_STAGE_ACCEPTANCE_NOT_SYNCED" : "DESIGN_STAGE_ACCEPTANCE_REQUIRED");
+        }
         var approvedDrawingIds = review?.Documents.Where(document =>
                 document.SourceEntityTypeSnapshot == nameof(ShopDrawing) &&
                 document.ProjectDocument.DeletedAt == null &&

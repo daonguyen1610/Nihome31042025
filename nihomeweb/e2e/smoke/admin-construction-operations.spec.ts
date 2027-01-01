@@ -354,8 +354,14 @@ test("BCH QA/QC form sends a type for each evidence document on mobile", async (
   await page.getByRole("option", { name: /Hồ sơ chất lượng vật liệu/ }).click();
   await page.getByTestId("project-wbs-select").click();
   await page.getByRole("option", { name: /WBS-FOUNDATION-01 · Thi công móng/ }).click();
-  await page.getByTestId("qa-qc-ifc-release").click();
-  await page.getByRole("option", { name: /IFC-FOUNDATION-01/ }).click();
+  const ifcRelease = page.getByTestId("qa-qc-ifc-release");
+  await ifcRelease.click();
+  await expect(page.getByRole("option", { name: /IFC-FOUNDATION-01/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("Enter");
+  await expect(ifcRelease).toContainText("IFC-FOUNDATION-01");
   await page.locator("#qa-title").fill("Kiểm tra bê tông móng");
   await page.getByTestId("qa-add-evidence").click();
   await page.getByTestId("qa-evidence-document-0").click();

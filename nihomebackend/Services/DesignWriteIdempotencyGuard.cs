@@ -88,7 +88,9 @@ public sealed class DesignWriteIdempotencyGuard(
         using var body = JsonDocument.Parse(responseJson);
         var result = body.RootElement.TryGetProperty("designProject", out var dossier) ? dossier : body.RootElement;
         var id = ReadId(result, "id");
-        return id.HasValue && await access.CanViewDesignProjectAsync(userId, id.Value, ct)
+        var contract = ReadId(result, "contractId");
+        return id.HasValue && await access.CanOpenDesignDossierAsync(userId, id.Value, ct)
+            && (!contract.HasValue || await access.CanReadContractAsync(userId, contract.Value, ct))
             ? null
             : NotFound();
     }

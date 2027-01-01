@@ -188,7 +188,7 @@ export interface CompleteDesignStageRequest extends DesignDecisionDetails {
   reason?: string;
   clientAcceptanceDocumentId?: number;
   clientAcceptanceSignedBy?: string;
-  clientAcceptanceSignedAt?: string;
+  clientAcceptanceSignedOn?: string;
 }
 
 export interface CompleteDesignStageResult {

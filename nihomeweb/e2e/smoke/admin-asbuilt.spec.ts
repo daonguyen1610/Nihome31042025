@@ -258,7 +258,7 @@ test("the as-built menu checks the as-built view permission", async ({
   await designGroup.click();
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page).toHaveURL(/\/admin\/construction\/asbuilt$/);
+  await expect(page).toHaveURL(/\/admin\/construction\/(?:asbuilt|cm\/quality\?tab=asbuilt)$/);
   await loginInBrowserAs(page, TEST_USERS.sale);
   await page.goto("/admin");
   if (await designGroup.isVisible()) await designGroup.click();

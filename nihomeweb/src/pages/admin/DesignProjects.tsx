@@ -6,6 +6,7 @@ import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { collectLookupPages, emptyLookup } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDesignProjectContracts } from "@/hooks/useDesignProjectContracts";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -148,7 +149,7 @@ const AdminDesignProjects = () => {
 
   // lookups
   const [customers, setCustomers] = useState<CustomerResponse[]>([]);
-  const [contracts, setContracts] = useState<ContractResponse[]>([]);
+  const [contractLookup, setContractLookup] = useState<ContractResponse[]>([]);
   // Projects the caller can see; a design flow always belongs to one.
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
   const [users, setUsers] = useState<UserOption[]>([]);
@@ -164,14 +165,14 @@ const AdminDesignProjects = () => {
               ).catch(emptyLookup)
             : emptyLookup(),
           canViewContracts
-            ? collectLookupPages((page) => adminApi.listContracts({ pageSize: 200, page })).catch(
-                emptyLookup,
-              )
+            ? collectLookupPages((page) =>
+                adminApi.listContracts({ pageSize: 200, page, direction: "Upstream" }),
+              ).catch(emptyLookup)
             : emptyLookup(),
         ]);
         if (cancelled) return;
         setCustomers(custResp.data.items ?? []);
-        setContracts(ctrResp.data.items ?? []);
+        setContractLookup(ctrResp.data.items ?? []);
         try {
           const { data } = await collectLookupPages((page) =>
             adminApi.listOperationalProjects({ pageSize: 100, page }),
@@ -304,6 +305,10 @@ const AdminDesignProjects = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const isEdit = !!editingDetail;
   const needsProject = !!editingDetail && editingDetail.operationalProjectId == null;
+  const contracts = useDesignProjectContracts(
+    contractLookup,
+    dialogOpen && canViewContracts ? (form.operationalProjectId ?? null) : null,
+  );
 
   // A filtered unique index on DesignProject.ContractId allows exactly one design
   // project per contract, and a contract spawns its own when it moves to

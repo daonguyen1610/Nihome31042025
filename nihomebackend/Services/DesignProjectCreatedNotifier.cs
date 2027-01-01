@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
@@ -28,8 +29,11 @@ public sealed class DesignProjectCreatedNotifier(
         {
             var named = new[] { dossier.DesignManagerUserId, dossier.DesignLeadUserId, dossier.ProjectManagerUserId }
                 .Where(userId => userId.HasValue).Select(userId => userId!.Value);
+            var members = await db.OperationalProjectMembers.AsNoTracking()
+                .Where(member => member.DesignProjectId == dossier.Id && member.EndedAt == null && member.User.IsActive)
+                .Select(member => member.UserId).ToListAsync(ct);
             var holders = await permissions.ActiveHoldersAsync(db, DesignProjectGrants.ReceiveNew, ct);
-            var recipients = named.Concat(holders).Where(userId => userId != createdByUserId).Distinct().ToList();
+            var recipients = named.Concat(members).Concat(holders).Where(userId => userId != createdByUserId).Distinct().ToList();
             if (recipients.Count == 0) return;
             await notifications.NotifyManyFromTemplateAsync(recipients, Template,
                 new Dictionary<string, string>

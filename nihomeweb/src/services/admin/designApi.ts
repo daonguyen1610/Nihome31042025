@@ -386,7 +386,7 @@ export const designApi = {
     note: string | null,
     rowVersion: string,
     key: string,
-    acceptance?: { documentId: number; signedBy: string; signedAt: string },
+    acceptance?: { documentId: number; signedBy: string; signedOn: string },
     details?: DesignDecisionDetails,
   ) =>
     api.post<DesignReviewResponse>(
@@ -398,7 +398,7 @@ export const designApi = {
         rowVersion,
         clientAcceptanceDocumentId: acceptance?.documentId,
         clientAcceptanceSignedBy: acceptance?.signedBy,
-        clientAcceptanceSignedAt: acceptance?.signedAt,
+        clientAcceptanceSignedOn: acceptance?.signedOn || undefined,
       },
       { headers: { ...withIdempotencyKey(key).headers, ...withIfMatch(rowVersion).headers } },
     ),

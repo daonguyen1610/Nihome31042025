@@ -45,6 +45,7 @@ public class RecordDesignClientDecisionRequest
     public string? ClientDecisionEvidenceSource { get; set; }
     public long? ClientAcceptanceDocumentId { get; set; }
     public string? ClientAcceptanceSignedBy { get; set; }
+    public DateOnly? ClientAcceptanceSignedOn { get; set; }
     public DateTime? ClientAcceptanceSignedAt { get; set; }
     public string? RowVersion { get; set; }
 }

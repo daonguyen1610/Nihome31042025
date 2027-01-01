@@ -452,6 +452,17 @@ public class BasicDesignDocServiceTests : IDisposable
             SyncStatus = ProjectDocumentSyncStatus.Synced,
         }).ToList();
         _db.ProjectDocuments.AddRange(documents);
+        var acceptance = new ProjectDocument
+        {
+            OperationalProjectId = _operationalProjectId,
+            Category = ProjectDocumentCategory.DesignBasic,
+            SourceModule = ProjectDocumentSourceModule.Design,
+            SourceEntityType = nameof(BasicDesignDoc),
+            SourceRecordId = basicDesignDocIds[0],
+            LocalPath = "/files/project-documents/basic-acceptance.pdf",
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
+        };
+        _db.ProjectDocuments.Add(acceptance);
         await _db.SaveChangesAsync();
         _db.DesignReviews.Add(new DesignReview
         {
@@ -460,6 +471,9 @@ public class BasicDesignDocServiceTests : IDisposable
             RevisionNumber = 1,
             Title = "Basic Design client approval",
             Status = DesignReviewStatus.ClientApproved,
+            ClientAcceptanceDocumentId = acceptance.Id,
+            ClientAcceptanceSignedBy = "Đại diện chủ đầu tư",
+            ClientAcceptanceSignedAt = DateTime.UtcNow,
             DesignManagerUserId = _userId,
             CreatedByUserId = _userId,
             UpdatedByUserId = _userId,

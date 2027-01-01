@@ -500,8 +500,8 @@ public class BasicDesignDocService(
 
         if (!readiness.HasClientApprovedReview)
             throw new BasicDesignDocOperationException(
-                "Chưa thể chuyển sang Thiết kế chi tiết vì hồ sơ trình Basic Design mới nhất chưa được khách hàng duyệt. " +
-                "Hãy mở tab Trình duyệt, tạo hoặc mở hồ sơ Basic Design, rồi ghi nhận quyết định khách hàng duyệt.");
+                "Để chuyển sang Thiết kế chi tiết, lần duyệt Cơ sở mới nhất cần quyết định khách đồng ý và BB-02 đã ký, đồng bộ. " +
+                "Mở tab Trình duyệt để kiểm tra quyết định và biên bản.", "DESIGN_STAGE_ACCEPTANCE_REQUIRED");
         if (!readiness.ReadyForDetailDesign)
         {
             var missing = readiness.RequiredDisciplineCodes
@@ -570,10 +570,11 @@ public class BasicDesignDocService(
         var review = await db.DesignReviews.AsNoTracking()
             .Where(item => item.DesignProjectId == designProjectId &&
                 item.Stage == DesignReviewStage.BasicDesign && item.Status != DesignReviewStatus.Draft)
+            .Include(item => item.ClientAcceptanceDocument)
             .Include(item => item.Documents).ThenInclude(item => item.ProjectDocument)
             .OrderByDescending(item => item.RevisionNumber)
             .FirstOrDefaultAsync(ct);
-        var hasClientApprovedReview = review?.Status == DesignReviewStatus.ClientApproved;
+        var hasClientApprovedReview = DesignReviewService.HasCurrentClientAcceptance(review);
         var validDocumentIds = review?.Documents.Where(document =>
                 document.SourceEntityTypeSnapshot == nameof(BasicDesignDoc) &&
                 document.ProjectDocument.DeletedAt == null &&

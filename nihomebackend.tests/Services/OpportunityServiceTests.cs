@@ -1588,7 +1588,7 @@ public class OpportunityServiceTests : IDisposable
             DesignLeadUserId = designLead.Id,
             ProjectManagerUserId = sales.Id,
         };
-        _designProjects.Setup(item => item.EnsureForOpportunityAsync(opportunity.Id, sales.Id, It.IsAny<StartOpportunityDesignRequest>(),
+        _designProjects.Setup(item => item.EnsureForOpportunityAsync(opportunity.Id, sales.Id, false, It.IsAny<StartOpportunityDesignRequest>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EnsureDesignProjectResult(dossier, created));
 
@@ -1644,7 +1644,7 @@ public class OpportunityServiceTests : IDisposable
             designCreatedNotifier: new DesignProjectCreatedNotifier(
                 _db, _notifications.Object, permissions.Object, NullLogger<DesignProjectCreatedNotifier>.Instance));
         var dossier = new DesignProjectResponse { Id = 78, ProjectCode = "DP-2026-078", Name = "Thiết kế showroom" };
-        _designProjects.Setup(item => item.EnsureForOpportunityAsync(opportunity.Id, sales.Id, It.IsAny<StartOpportunityDesignRequest>(),
+        _designProjects.Setup(item => item.EnsureForOpportunityAsync(opportunity.Id, sales.Id, false, It.IsAny<StartOpportunityDesignRequest>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EnsureDesignProjectResult(dossier, true));
 

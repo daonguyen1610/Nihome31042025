@@ -27,6 +27,7 @@ import { groupNumber } from "@/lib/numberFormat";
 
 interface Props {
   projectId: number;
+  designProjectId: number;
   optionId: number;
   reviews: DesignReviewResponse[];
   canManage: boolean;
@@ -37,6 +38,7 @@ interface Props {
 
 export const ConceptDossierPanel = ({
   projectId,
+  designProjectId,
   optionId,
   reviews,
   canManage,
@@ -67,7 +69,7 @@ export const ConceptDossierPanel = ({
     try {
       const [revisionResult, documentResult] = await Promise.all([
         adminApi.listConceptRevisions(optionId),
-        adminApi.listProjectDocuments(projectId),
+        adminApi.listProjectDocuments(projectId, designProjectId),
       ]);
       if (request !== loadRequest.current) return false;
       setRevisions(revisionResult.data);
@@ -85,7 +87,7 @@ export const ConceptDossierPanel = ({
     } finally {
       if (request === loadRequest.current) setLoading(false);
     }
-  }, [optionId, projectId, t, uiError]);
+  }, [designProjectId, optionId, projectId, t, uiError]);
 
   useEffect(() => {
     void load();

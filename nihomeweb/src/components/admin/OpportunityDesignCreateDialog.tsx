@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
+import { useDesignProjectContracts } from "@/hooks/useDesignProjectContracts";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
@@ -62,10 +63,14 @@ export function OpportunityDesignCreateDialog({
   const [projectId, setProjectId] = useState<number | null>(null);
   const [preview, setPreview] = useState<OpportunityDesignPreview | null>(null);
   const [contractId, setContractId] = useState<number | null>(null);
-  const [contracts, setContracts] = useState<ContractResponse[]>([]);
+  const [contractLookup, setContractLookup] = useState<ContractResponse[]>([]);
   const [people, setPeople] = useState<{ value: string; label: string }[]>([]);
   const [fields, setFields] = useState<DesignCreateFieldsValue>({ directMembers: [] });
   const canViewContracts = has(ADMIN_PERMS.contracts);
+  const contracts = useDesignProjectContracts(
+    contractLookup,
+    open && canViewContracts ? projectId : null,
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,9 +108,9 @@ export function OpportunityDesignCreateDialog({
         const [peopleResult, contractResult] = await Promise.all([
           adminApi.getPeopleDirectory().catch(() => null),
           canViewContracts
-            ? collectLookupPages((page) => adminApi.listContracts({ page, pageSize: 100 })).catch(
-                () => null,
-              )
+            ? collectLookupPages((page) =>
+                adminApi.listContracts({ page, pageSize: 100, direction: "Upstream" }),
+              ).catch(() => null)
             : null,
         ]);
         if (cancelled) return;
@@ -115,7 +120,7 @@ export function OpportunityDesignCreateDialog({
             label: person.fullName ?? person.email ?? String(person.id),
           })),
         );
-        setContracts(contractResult?.data.items ?? []);
+        setContractLookup(contractResult?.data.items ?? []);
       } catch (reason) {
         if (!cancelled) setError(uiError(reason));
       } finally {
@@ -147,6 +152,20 @@ export function OpportunityDesignCreateDialog({
       cancelled = true;
     };
   }, [open, opportunityId, projectId, uiError]);
+
+  const contractOptions = contracts
+    .filter(
+      (contract) =>
+        contract.direction === "Upstream" &&
+        contract.customerId === opportunity?.customerId &&
+        (!contract.operationalProjectId || contract.operationalProjectId === projectId) &&
+        !contract.designProjectId,
+    )
+    .map((contract) => ({ value: String(contract.id), label: contract.contractNumber }));
+  const suggested = preview?.suggestedContract;
+  if (suggested && !contractOptions.some((option) => option.value === String(suggested.id))) {
+    contractOptions.unshift({ value: String(suggested.id), label: suggested.contractNumber });
+  }
 
   const submit = async () => {
     if (!opportunity || saving) return;
@@ -263,19 +282,7 @@ export function OpportunityDesignCreateDialog({
                       onChange={(id) => setContractId(id ? Number(id) : null)}
                       options={[
                         { value: "", label: t("designProjects.form.contractNone") },
-                        ...contracts
-                          .filter(
-                            (contract) =>
-                              contract.direction === "Upstream" &&
-                              contract.customerId === opportunity.customerId &&
-                              (!contract.operationalProjectId ||
-                                contract.operationalProjectId === projectId) &&
-                              !contract.designProjectId,
-                          )
-                          .map((contract) => ({
-                            value: String(contract.id),
-                            label: contract.contractNumber,
-                          })),
+                        ...contractOptions,
                       ]}
                       placeholder={t("designProjects.form.contractNone")}
                     />
@@ -319,15 +326,20 @@ export function OpportunityDesignCreateDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("common.cancel")}
           </Button>
-          <Button
-            data-testid="opportunity-design-submit"
-            disabled={
-              saving || !opportunity || opportunity.stage === "Lost" || preview?.state !== "create"
-            }
-            onClick={() => void submit()}
-          >
-            {t("opportunities.action.createDesignProject")}
-          </Button>
+          {(!preview || preview.state === "create") && (
+            <Button
+              data-testid="opportunity-design-submit"
+              disabled={
+                saving ||
+                !opportunity ||
+                opportunity.stage === "Lost" ||
+                preview?.state !== "create"
+              }
+              onClick={() => void submit()}
+            >
+              {t("opportunities.action.createDesignProject")}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

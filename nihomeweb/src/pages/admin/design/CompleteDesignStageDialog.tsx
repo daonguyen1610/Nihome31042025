@@ -100,7 +100,9 @@ export function CompleteDesignStageDialog({
   const [busy, setBusy] = useState(false);
   const [invalidField, setInvalidField] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
   const request = useRef<{ data: string; key: string }>();
+  const uploadRequest = useRef<{ file: File; target: string; key: string }>();
   const loadId = useRef(0);
   const id = useId();
   const root = project.operationalProjectId;
@@ -108,19 +110,28 @@ export function CompleteDesignStageDialog({
   const load = useCallback(async () => {
     const sequence = ++loadId.current;
     setError(null);
+    setDocuments([]);
+    setDocumentsError(null);
+    const pendingDocuments = root
+      ? adminApi.listProjectDocuments(root, project.id).then(
+          (files) => {
+            if (sequence === loadId.current) setDocuments(files.data);
+          },
+          (failure: unknown) => {
+            if (sequence === loadId.current) setDocumentsError(uiError(failure));
+          },
+        )
+      : undefined;
     try {
-      const [result, files] = await Promise.all([
-        adminApi.previewDesignStage(project.id, stage, optionId),
-        root ? adminApi.listProjectDocuments(root) : Promise.resolve(null),
-      ]);
+      const result = await adminApi.previewDesignStage(project.id, stage, optionId);
       if (sequence !== loadId.current) return;
       setPreview(result.data);
-      setDocuments(files?.data ?? []);
       if (result.data.reusableReview) setDecision("AdvanceOnly");
       else setDecision((current) => (current === "AdvanceOnly" ? "ClientApproved" : current));
     } catch (failure) {
       if (sequence === loadId.current) setError(uiError(failure));
     }
+    await pendingDocuments;
   }, [project.id, stage, optionId, root, uiError]);
 
   useEffect(() => {
@@ -170,8 +181,7 @@ export function CompleteDesignStageDialog({
     if (approving) {
       payload.clientAcceptanceDocumentId = acceptanceId;
       payload.clientAcceptanceSignedBy = signedBy;
-      if (signedOn)
-        payload.clientAcceptanceSignedAt = new Date(signedOn + "T00:00:00").toISOString();
+      if (signedOn) payload.clientAcceptanceSignedOn = signedOn;
     } else if (decision !== "AdvanceOnly") {
       Object.assign(payload, details, { reason });
     }
@@ -192,6 +202,10 @@ export function CompleteDesignStageDialog({
   const sendFile = async () => {
     const recordId = [...sourcesInSet].find((value): value is number => value != null);
     if (!root || !recordId || !upload || busy) return;
+    const target = `${root}/${source.entityType}/${recordId}`;
+    if (uploadRequest.current?.file !== upload || uploadRequest.current.target !== target) {
+      uploadRequest.current = { file: upload, target, key: newIdempotencyKey() };
+    }
     setBusy(true);
     setError(null);
     try {
@@ -199,13 +213,14 @@ export function CompleteDesignStageDialog({
         root,
         upload,
         source.category,
-        newIdempotencyKey(),
+        uploadRequest.current.key,
         {
           module: "Design",
           entityType: source.entityType,
           recordId,
         },
       );
+      uploadRequest.current = undefined;
       setAcceptanceId(data.id);
       setUpload(null);
       await load();
@@ -266,11 +281,15 @@ export function CompleteDesignStageDialog({
                     id={id + "option"}
                     value={preview.selectedConceptOptionId ?? ""}
                     onChange={(event) => {
+                      setPreview(null);
                       setAcceptanceId(undefined);
+                      setUpload(null);
                       setOptionId(event.target.value ? Number(event.target.value) : undefined);
                     }}
                   >
-                    <option value="">{t(keyPrefix + ".choose")}</option>
+                    <option value="" disabled={preview.conceptOptions.length === 1}>
+                      {t(keyPrefix + ".choose")}
+                    </option>
                     {preview.conceptOptions.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.name} · R{String(item.latestRevisionNumber ?? "–").padStart(2, "0")}
@@ -471,7 +490,10 @@ export function CompleteDesignStageDialog({
                   <Label htmlFor={id + "signed"}>{t(keyPrefix + ".signed")}</Label>
                   <Input
                     id={id + "signed"}
-                    aria-invalid={invalidField === "clientAcceptanceSignedAt"}
+                    aria-invalid={
+                      invalidField === "clientAcceptanceSignedOn" ||
+                      invalidField === "clientAcceptanceSignedAt"
+                    }
                     type="date"
                     value={signedOn}
                     onChange={(event) => setSignedOn(event.target.value)}
@@ -503,6 +525,11 @@ export function CompleteDesignStageDialog({
           {error && (
             <p className="text-sm text-destructive" role="alert">
               {error}
+            </p>
+          )}
+          {preview && approving && documentsError && (
+            <p className="text-sm text-destructive" role="alert">
+              {documentsError}
             </p>
           )}
           <DialogFooter>

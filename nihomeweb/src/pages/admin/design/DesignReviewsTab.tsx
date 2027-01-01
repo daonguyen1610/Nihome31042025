@@ -479,9 +479,7 @@ export const DesignReviewsTab = ({
             ? {
                 documentId: Number(acceptanceDocumentIds[review.id]),
                 signedBy: signedBy[review.id]?.trim() ?? "",
-                signedAt: signedAt[review.id]
-                  ? new Date(`${signedAt[review.id]}T00:00:00`).toISOString()
-                  : "",
+                signedOn: signedAt[review.id] ?? "",
               }
             : undefined,
           decisionDetails[review.id],
@@ -1297,6 +1295,7 @@ export const DesignReviewsTab = ({
               mode="feedback"
               optionId={feedbackOptionId}
               projectId={project.operationalProjectId}
+              designProjectId={projectId}
               reviews={[]}
               locked
               canManage={isDesignTeam}

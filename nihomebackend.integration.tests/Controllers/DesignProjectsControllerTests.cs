@@ -704,6 +704,8 @@ public class DesignProjectsControllerTests : IntegrationTestBase
     [InlineData("duplicate")]
     [InlineData("manager")]
     [InlineData("inactive")]
+    [InlineData("null")]
+    [InlineData("unknownRole")]
     public async Task Create_InvalidExecutor_LeavesNoDossier(string scenario)
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
@@ -722,7 +724,8 @@ public class DesignProjectsControllerTests : IntegrationTestBase
         });
         try
         {
-            var members = Enumerable.Repeat(new { userId = memberId, roleCode = "Architect" },
+            var members = Enumerable.Repeat(
+                scenario == "null" ? null : new { userId = memberId, roleCode = scenario == "unknownRole" ? "Reviewer" : "Architect" },
                 scenario == "duplicate" ? 2 : 1);
             var bad = await DesignProjectCreateFixture.PostAsync(Client, new
             {
@@ -734,6 +737,12 @@ public class DesignProjectsControllerTests : IntegrationTestBase
             bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await ReadJsonAsync(bad)).GetProperty("code").GetString().Should().Be("DESIGN_CREATE_MEMBER_INVALID");
             (await WithDbAsync(db => db.DesignProjects.AnyAsync(item => item.OperationalProjectId == operationalProjectId)))
+                .Should().BeFalse();
+            (await WithDbAsync(db => db.OperationalProjectMembers.AnyAsync(item =>
+                item.OperationalProjectId == operationalProjectId && item.DesignProjectId != null)))
+                .Should().BeFalse();
+            (await WithDbAsync(db => db.OperationalProjectTeamHistory.AnyAsync(item =>
+                item.OperationalProjectId == operationalProjectId)))
                 .Should().BeFalse();
         }
         finally

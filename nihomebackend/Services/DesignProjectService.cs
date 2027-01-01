@@ -114,6 +114,7 @@ public class DesignProjectService(
 
     public async Task<DesignProjectResponse> CreateAsync(CreateDesignProjectRequest request, int callerUserId, CancellationToken ct = default)
     {
+        await EnsureContractVisibleAsync(request.ContractId, callerUserId, ct);
         var projectId = request.OperationalProjectId ??
             await projectAccess.ResolveDesignCreateOperationalProjectIdAsync(null, request.ContractId, ct)
             ?? throw new DesignProjectOperationException("Vui lòng chọn Dự án.",
@@ -183,7 +184,7 @@ public class DesignProjectService(
     private async Task<List<UpsertOperationalProjectMemberRequest>> PrepareDirectMembersAsync(
         CreateDesignProjectRequest request, int? managerId, CancellationToken ct)
     {
-        if (request.DirectMembers is null)
+        if (request.DirectMembers is null || request.DirectMembers.Any(member => member is null))
             throw new DesignProjectOperationException("Danh sách người thực hiện không hợp lệ.",
                 "DESIGN_CREATE_MEMBER_INVALID", "directMembers");
 
@@ -217,9 +218,11 @@ public class DesignProjectService(
     }
 
     public async Task<EnsureDesignProjectResult> EnsureForOpportunityAsync(
-        int opportunityId, int callerUserId, StartOpportunityDesignRequest request, CancellationToken ct = default)
+        int opportunityId, int callerUserId, bool canSeeAll, StartOpportunityDesignRequest request,
+        CancellationToken ct = default)
     {
-        var initial = await db.Opportunities.AsNoTracking().SingleAsync(item => item.Id == opportunityId, ct);
+        var initial = await db.Opportunities.AsNoTracking().SingleOrDefaultAsync(item => item.Id == opportunityId, ct)
+            ?? throw OpportunityNotFound();
         var projectId = initial.OperationalProjectId ?? request.OperationalProjectId
             ?? throw new DesignProjectOperationException("Vui lòng chọn Dự án.",
                 "DESIGN_CREATE_PROJECT_REQUIRED", "operationalProjectId");
@@ -276,7 +279,12 @@ public class DesignProjectService(
 
         async Task<Opportunity> ReadOpportunityAsync()
         {
-            var current = await db.Opportunities.SingleAsync(item => item.Id == opportunityId, ct);
+            var current = await ArchivedRecordGuard.Locked<Opportunity>(db)
+                .SingleOrDefaultAsync(item => item.Id == opportunityId &&
+                    (canSeeAll || item.OwnerUserId == callerUserId), ct) ?? throw OpportunityNotFound();
+            RecordArchiving.EnsureActive(current.ArchivedAt);
+            if (current.Stage == OpportunityStage.Lost)
+                throw new OpportunityOperationException("Không thể tạo dự án thiết kế từ Cơ hội đã đánh dấu Thua.");
             if (current.OperationalProjectId is { } linked && linked != projectId ||
                 request.OperationalProjectId is { } selected && selected != projectId)
                 throw new DesignProjectOperationException("Dự án của Cơ hội đã đổi. Hãy tải lại.",
@@ -290,7 +298,7 @@ public class DesignProjectService(
 
         async Task<EnsureDesignProjectResult> ReuseAsync(int id, Opportunity current)
         {
-            if (!await projectAccess.CanViewDesignProjectAsync(callerUserId, id, ct))
+            if (!await projectAccess.CanOpenDesignDossierAsync(callerUserId, id, ct))
                 throw new DesignProjectOperationException("Dự án đã có hồ sơ. Bạn cần quyền xem hồ sơ.",
                     "DESIGN_CREATE_DOSSIER_HIDDEN", status: 403);
             if (current.OperationalProjectId is null)
@@ -303,6 +311,9 @@ public class DesignProjectService(
             return new EnsureDesignProjectResult((await GetAsync(id, ct))!, false);
         }
     }
+
+    private static DesignProjectOperationException OpportunityNotFound() =>
+        new("Không tìm thấy Cơ hội trong phạm vi của bạn.", "NOT_FOUND", status: 404);
 
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
         int id, CancellationToken ct = default) =>
@@ -375,6 +386,8 @@ public class DesignProjectService(
                 "Không thể chuyển dự án thiết kế sang Dự án khác.");
         }
         var designManagerUserId = ResolveDesignManagerId(request.DesignManagerUserId, request.ProjectManagerUserId);
+        if (request.ContractId != entity.ContractId)
+            await EnsureContractVisibleAsync(request.ContractId, callerUserId, ct);
         await EnsureRelationsAsync(request, designManagerUserId, id, ct);
         // Attaching a Project is a new link, which an archived customer does not take (002 FR-055).
         if (!entity.OperationalProjectId.HasValue && request.OperationalProjectId.HasValue)
@@ -587,6 +600,13 @@ public class DesignProjectService(
         if (paths is null) yield break;
         foreach (var path in paths.Select(value => value?.Trim()).Where(value => !string.IsNullOrWhiteSpace(value)))
             if (path!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) yield return path;
+    }
+
+    private async Task EnsureContractVisibleAsync(int? contractId, int callerUserId, CancellationToken ct)
+    {
+        if (contractId is { } id && !await projectAccess.CanReadContractAsync(callerUserId, id, ct))
+            throw new DesignProjectOperationException("Hợp đồng không có trong phạm vi xem của bạn.",
+                "NOT_FOUND", "contractId", 404);
     }
 
     private async Task EnsureRelationsAsync(

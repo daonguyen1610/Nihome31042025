@@ -916,7 +916,7 @@ Khi danh sách trống, mở phiếu Cổng 1 hoặc mở Cơ hội để gắn 
 **Thiết kế trước hợp đồng.** Kinh doanh có thể gắn Dự án của cùng khách hàng khi tạo/sửa Cơ hội.
 
 - **Liên kết Dự án** mở ô chọn dự án. **Tạo Dự án mới** mở form Dự án với khách hàng đã chọn sẵn; tạo xong quay lại Cơ hội và lưu để xác nhận liên kết. Tạo dự án ở đây cần cả quyền quản lý Cơ hội và quyền quản lý Dự án; PM quản lý được dự án được giao nhưng không tạo được bản ghi bán hàng này.
-- **Tạo hồ sơ thiết kế** (cạnh **Tạo Báo giá**, khi Cơ hội chưa Thua): mở hộp thoại ngay trên Cơ hội, xác nhận dự án và tên hồ sơ rồi lưu. Nếu Cơ hội chưa có dự án, chọn dự án có sẵn hoặc bấm **Tạo dự án** ngay trong hộp thoại. Lưu sẽ gắn dự án vào Cơ hội và mở một Hồ sơ thiết kế ở giai đoạn Ý tưởng, không cần hợp đồng. Lưu lại lần nữa trả về hồ sơ đã có, không tạo trùng. Nhân sự thiết kế nhận hồ sơ sau khi được phân công vào dự án.
+- **Tạo hồ sơ thiết kế** (cạnh **Tạo Báo giá**, khi Cơ hội chưa Thua) mở hộp thoại ngay trên Cơ hội. Chọn Dự án, rồi chọn hợp đồng nếu cần. Có thể gán Chủ nhiệm, Chủ trì và người trực tiếp thực hiện theo từng vai trò. Khi lưu, hệ thống gắn Dự án vào Cơ hội và mở hồ sơ ở giai đoạn Ý tưởng. Nếu đã có hồ sơ chưa hủy, người có quyền xem dùng **Mở hồ sơ thiết kế**.
 - Tạo trực tiếp từ danh sách Hồ sơ thiết kế cần quyền quản lý Hồ sơ thiết kế, quản lý Cơ hội và quản lý đội ngũ Dự án; vai trò chỉ có quyền Thiết kế không khởi tạo được.
 
 **Tạo hợp đồng từ Cơ hội.** Với Cơ hội chưa Thua, **Tạo hợp đồng** mở hợp đồng nháp kèm khách hàng và dự án. Không bắt buộc báo giá khi khách đã đồng ý giá trị. Nếu có báo giá đã duyệt còn dùng được, form điền sẵn báo giá và giá. Dự toán gói thầu không phải là báo giá CRM.
@@ -1323,7 +1323,7 @@ Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi 
 
 #### 3.2.1 Hồ sơ thiết kế, đội ngũ và tiến độ
 
-**Tạo hồ sơ.** Hồ sơ thiết kế chỉ được tạo bằng thao tác chủ động, kể cả trước khi có hợp đồng (thiết kế trước, ký sau). Tạo từ Cơ hội đã có hợp đồng bán ra đã ký thì hồ sơ gắn sẵn hợp đồng đó (đổi được ở form hồ sơ). Chuyển hợp đồng sang Đang thực hiện không tự tạo hồ sơ. Trong **Tạo hồ sơ thiết kế**, chọn Dự án hoặc một hợp đồng đã thuộc dự án. Ô Hợp đồng chỉ liệt kê hợp đồng ký với khách hàng đã chọn (không có đơn mua hàng với nhà cung cấp), mỗi dòng ghi đủ khách hàng và dự án; chọn hợp đồng thì ô Khách hàng tự điền theo hợp đồng, và Ngày bắt đầu, Hạn hoàn thành còn trống được lấy từ ngày bắt đầu, ngày kết thúc dự kiến của hợp đồng (vẫn sửa được). Đổi sang hợp đồng khác, kể cả khi sửa hồ sơ đã lưu, thì ngày đang lấy từ hợp đồng trước đổi theo hợp đồng mới; ngày bạn đã tự nhập được giữ nguyên. Hồ sơ tạo từ Cơ hội vẫn là hồ sơ đó khi dự án có thêm hợp đồng; tạo từ hợp đồng không sinh hồ sơ trùng. Kinh doanh cần quyền quản lý Cơ hội, quản lý Dự án và quản lý đội ngũ dự án để khởi tạo (xem [3.1.3](#313-cơ-hội)).
+**Tạo hồ sơ.** Mở **Tạo hồ sơ thiết kế** từ danh sách hoặc Cơ hội. Có thể lưu hồ sơ trước khi ký hợp đồng. Nếu cần gắn hợp đồng, chọn hợp đồng bán ra của khách hàng và Dự án trong phạm vi bạn được xem. Từ Cơ hội, chọn Dự án trước. Khi tạo từ danh sách, có thể chọn hợp đồng trước để điền khách hàng và Dự án. Form ở danh sách cũng điền ngày bắt đầu và hạn hoàn thành còn trống theo hợp đồng. Nếu đổi hợp đồng, ngày lấy từ hợp đồng cũ cập nhật theo hợp đồng mới và hệ thống giữ ngày đã nhập tay. Sau khi lưu, có thể đổi người trực tiếp thực hiện ở tab **Đội ngũ**.
 
 **Cảnh báo hạn hoàn thành.** Nếu Hạn hoàn thành của hồ sơ nằm sau ngày kết thúc muộn nhất của các hợp đồng đã ký trong dự án (xem [3.0](#30-dự-án)), trang hồ sơ hiện cảnh báo kèm số ngày vượt. Ngày bắt đầu không bị cảnh báo vì thiết kế được làm trước khi ký hợp đồng. Cảnh báo không chặn việc lưu.
 
@@ -1378,7 +1378,7 @@ Thay tệp của bản đã duyệt nội bộ đưa bản về Đang thiết k�
 
 Bản vẽ thi công chi tiết theo bộ môn (Kiến trúc, Kết cấu, MEP, Nội thất), theo hạng mục công trình, có phiên bản, trình duyệt và rà soát chéo. Hệ thống quản lý thông tin bản vẽ, trạng thái, lý do revision và hồ sơ phát hành IFC; tệp tải lên, xem trước, tải về được và hiện ở tab **Tài liệu**. Bản vẽ được liên kết tới công việc thi công ở bước thi công ([3.4.1](#341-tiến-độ-thi-công)).
 
-Ở Chi tiết, thao tác **Hoàn thành giai đoạn** liệt kê bản vẽ chưa đủ điều kiện và ghi quyết định cho bộ tệp đủ điều kiện. Thay tệp của bản đã duyệt hoặc chờ IFC đưa bản về Đang thiết kế. Sau khi khách duyệt, gửi gói IFC qua luồng duyệt riêng.
+Ở Chi tiết, **Hoàn thành giai đoạn** liệt kê bản vẽ chưa đủ điều kiện và ghi quyết định cho bộ tệp đủ điều kiện. Thay tệp của bản đã duyệt hoặc chờ IFC đưa bản về Đang thiết kế. Nếu BB-02 cũ mất đồng bộ, thử đồng bộ lại hoặc ghi lần duyệt mới với BB-02 thay thế. Khi BB-02 đã đồng bộ, gửi gói IFC qua luồng duyệt riêng.
 
 #### 3.2.5 Trình duyệt và quyết định của khách
 

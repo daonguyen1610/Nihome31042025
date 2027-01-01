@@ -382,19 +382,23 @@ public sealed class DesignReviewServiceTests : IDisposable
             nameof(ContractPaymentMilestone), basic.Id, It.IsAny<string>(), It.IsAny<string>()), Times.Once);
     }
 
-    [Fact]
-    public async Task SignedBb02_DueDateIsTheSigningDayUsersSeeInVietnam()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SignedBb02_DueDateIsTheSigningDayUsersSeeInVietnam(bool dateOnly)
     {
         var milestone = CustomerMilestone(DesignReviewStage.BasicDesign);
         var (review, bb02) = BasicReviewWithAcceptance();
         var approval = Bb02Approval(bb02);
-        // The browser sends 28/11 00:00 Vietnam time, i.e. 27/11 17:00 UTC.
-        approval.ClientAcceptanceSignedAt = new DateTime(2026, 11, 27, 17, 0, 0, DateTimeKind.Utc);
+        approval.ClientAcceptanceSignedOn = dateOnly ? new DateOnly(2026, 11, 28) : null;
+        approval.ClientAcceptanceSignedAt = dateOnly ? null : new DateTime(2026, 11, 27, 17, 0, 0, DateTimeKind.Utc);
 
         await service.RecordClientDecisionAsync(projectId, review.Id, approval, managerId, default);
 
         db.ChangeTracker.Clear();
         Assert.Equal(new DateTime(2026, 11, 28), db.ContractPaymentMilestones.Single(item => item.Id == milestone.Id).DueDate);
+        Assert.Equal(new DateTime(2026, 11, 27, 17, 0, 0, DateTimeKind.Utc),
+            db.DesignReviews.Single(item => item.Id == review.Id).ClientAcceptanceSignedAt);
     }
 
     [Fact]

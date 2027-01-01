@@ -31,6 +31,9 @@ public class DesignProjectServiceTests : IDisposable
         _projectAccess.Setup(service => service.HasAdministrativeBypassAsync(
                 It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
+        _projectAccess.Setup(service => service.CanReadContractAsync(
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         _sut = new DesignProjectService(
             _db,
             NullLogger<DesignProjectService>.Instance,
@@ -598,7 +601,7 @@ public class DesignProjectServiceTests : IDisposable
         _db.Opportunities.Add(opportunity);
         await _db.SaveChangesAsync();
 
-        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, new StartOpportunityDesignRequest());
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, canSeeAll: true, new StartOpportunityDesignRequest());
 
         Assert.True(result.Created);
         Assert.NotEqual(closed.Id, result.DesignProject.Id);
@@ -631,7 +634,7 @@ public class DesignProjectServiceTests : IDisposable
         _db.Contracts.Add(newest);
         await _db.SaveChangesAsync();
 
-        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, new StartOpportunityDesignRequest { ContractId = newest.Id });
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, canSeeAll: true, new StartOpportunityDesignRequest { ContractId = newest.Id });
 
         Assert.True(result.Created);
         Assert.Equal(newest.Id, result.DesignProject.ContractId);
@@ -656,7 +659,7 @@ public class DesignProjectServiceTests : IDisposable
         });
         await _db.SaveChangesAsync();
 
-        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, new StartOpportunityDesignRequest());
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, canSeeAll: true, new StartOpportunityDesignRequest());
 
         Assert.Null(result.DesignProject.ContractId);
     }

@@ -485,6 +485,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
           </div>
           <ConceptDossierPanel
             projectId={project.operationalProjectId}
+            designProjectId={project.id}
             optionId={expandedRow.id}
             reviews={reviews.filter((review) => review.conceptOptionId === expandedId)}
             canManage={canManage}

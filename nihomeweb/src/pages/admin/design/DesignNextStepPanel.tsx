@@ -6,6 +6,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { formatDate, formatNumber } from "@/lib/displaySettings";
 import { InlineWarning, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
+import { ListPagination } from "@/components/admin/ListPagination";
 import {
   adminApi,
   type DesignProjectResponse,
@@ -28,6 +29,8 @@ type Counts = {
   reviewsClient?: number;
 };
 
+const MY_WORK_PAGE_SIZE = 100;
+
 const isForbidden = (reason: unknown) =>
   (reason as { response?: { status?: number } })?.response?.status === 403;
 
@@ -46,6 +49,36 @@ export function DesignNextStepPanel({
   const [counts, setCounts] = useState<Counts>({});
   const [error, setError] = useState<string | null>(null);
 
+  const getMyPage = useCallback(
+    (page: number) =>
+      project.operationalProjectId
+        ? adminApi
+            .getDesignSchedule(project.operationalProjectId, {
+              designProjectId: project.id,
+              assignedToMe: true,
+              page,
+              pageSize: MY_WORK_PAGE_SIZE,
+            })
+            .then(({ data }) => data)
+        : Promise.resolve(null),
+    [project.id, project.operationalProjectId],
+  );
+
+  const openMyPage = useCallback(
+    async (page: number) => {
+      setMinePending(true);
+      setError(null);
+      try {
+        setMine(await getMyPage(page));
+      } catch (failure) {
+        setError(uiError(failure));
+      } finally {
+        setMinePending(false);
+      }
+    },
+    [getMyPage, uiError],
+  );
+
   const load = useCallback(async () => {
     setError(null);
     const scheduleId = project.operationalProjectId;
@@ -60,15 +93,7 @@ export function DesignNextStepPanel({
       schedule({ pendingApprovalOnly: true }),
       schedule({ overdueOnly: true }),
       adminApi.listDesignReviews(project.id).then(({ data }) => data),
-      scheduleId
-        ? adminApi
-            .getDesignSchedule(scheduleId, {
-              designProjectId: project.id,
-              assignedToMe: true,
-              pageSize: 100,
-            })
-            .then(({ data }) => data)
-        : Promise.resolve(null),
+      getMyPage(1),
     ]);
     setMine(mySchedule.status === "fulfilled" ? mySchedule.value : null);
     setMinePending(false);
@@ -84,7 +109,7 @@ export function DesignNextStepPanel({
       reviewsInternal: reviewList?.filter((review) => review.status === "InternalReview").length,
       reviewsClient: reviewList?.filter((review) => review.status === "SubmittedToClient").length,
     });
-  }, [project.id, project.operationalProjectId, uiError]);
+  }, [getMyPage, project.id, project.operationalProjectId, uiError]);
 
   useEffect(() => {
     void load();
@@ -157,6 +182,14 @@ export function DesignNextStepPanel({
               <p className="text-sm text-muted-foreground">
                 {t("designProjects.overview.mine.empty")}
               </p>
+            )}
+            {mine.tasks.totalCount > MY_WORK_PAGE_SIZE && (
+              <ListPagination
+                page={mine.tasks.page}
+                pageSize={MY_WORK_PAGE_SIZE}
+                total={mine.tasks.totalCount}
+                onPageChange={openMyPage}
+              />
             )}
           </>
         ) : (

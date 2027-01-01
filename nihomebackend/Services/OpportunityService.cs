@@ -171,7 +171,6 @@ public class OpportunityService(
             .Include(o => o.Customer)
             .Include(o => o.Owner)
             .Include(o => o.OperationalProject)
-                .ThenInclude(project => project!.DesignProjects)
             .Include(o => o.Activities)
                 .ThenInclude(a => a.CreatedBy)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
@@ -199,6 +198,15 @@ public class OpportunityService(
             : [];
 
         var response = Map(op, op.Customer.Name, op.Owner?.FullName, op.Activities, contracts, op.Customer.ArchivedAt != null);
+        if (op.OperationalProjectId is { } projectId)
+        {
+            var design = await FindCurrentDossierAsync(projectId, ct);
+            if (design is not null && await projectAccess.CanOpenDesignDossierAsync(callerUserId, design.Id, ct))
+            {
+                response.DesignProjectId = design.Id;
+                response.DesignProjectCode = design.ProjectCode;
+            }
+        }
         response.Gate1Passed = await OpportunityAssessmentService.PassedAsync(db, op.Id, ct);
         response.WonQuoteArchived = op.WonQuoteId is int wonQuoteId
             && await db.Quotes.AnyAsync(q => q.Id == wonQuoteId && q.ArchivedAt != null, ct);
@@ -515,7 +523,7 @@ public class OpportunityService(
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
-        var op = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == id, ct);
+        var op = await ArchivedRecordGuard.Locked<Opportunity>(db).FirstOrDefaultAsync(o => o.Id == id, ct);
         if (op is null) return null;
         if (!canSeeAll && op.OwnerUserId != callerUserId) return null;
         RecordArchiving.EnsureActive(op.ArchivedAt);
@@ -657,19 +665,16 @@ public class OpportunityService(
         if (!await db.OperationalProjects.AnyAsync(item => item.Id == projectId && item.CustomerId == opportunity.CustomerId, ct))
             return null;
 
-        var existing = await db.DesignProjects.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId && item.Status != DesignProjectStatus.Cancelled)
-            .OrderBy(item => item.Id)
-            .Select(item => new OpportunityDesignDossierResponse(item.Id, item.ProjectCode, item.Name))
-            .FirstOrDefaultAsync(ct);
+        var existing = await FindCurrentDossierAsync(projectId, ct);
         if (existing is not null)
         {
-            var canView = await projectAccess.CanViewDesignProjectAsync(callerUserId, existing.Id, ct);
+            var canView = await projectAccess.CanOpenDesignDossierAsync(callerUserId, existing.Id, ct);
             return new(canView ? "existing" : "hidden", projectId, opportunity.CustomerId, canView ? existing : null, null);
         }
 
         var canViewContracts = permissions is not null && await permissions.HasAsync(callerUserId, "crm.contracts.view", ct);
-        var canViewAll = canViewContracts && await permissions!.HasAsync(callerUserId, "crm.contracts.view.upstream.all", ct);
+        var canViewAll = canViewContracts && await ContractAccess.CanListAcrossOwnersAsync(
+            permissions!, callerUserId, ContractDirection.Upstream, ct);
         var suggested = canViewContracts
             ? await db.Contracts.AsNoTracking()
                 .Where(contract => contract.OpportunityId == id && contract.OperationalProjectId == projectId &&
@@ -684,6 +689,13 @@ public class OpportunityService(
         var canAssignTeam = await projectAccess.CanManageTeamAsync(callerUserId, projectId, ct);
         return new("create", projectId, opportunity.CustomerId, null, suggested, canAssignTeam);
     }
+
+    private Task<OpportunityDesignDossierResponse?> FindCurrentDossierAsync(int projectId, CancellationToken ct) =>
+        db.DesignProjects.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId && item.Status != DesignProjectStatus.Cancelled)
+            .OrderBy(item => item.Id)
+            .Select(item => new OpportunityDesignDossierResponse(item.Id, item.ProjectCode, item.Name))
+            .FirstOrDefaultAsync(ct);
 
     public async Task<OpportunityDesignStartResponse?> StartDesignAsync(
         int id,
@@ -711,7 +723,7 @@ public class OpportunityService(
             return null;
         }
 
-        var result = await designProjects.EnsureForOpportunityAsync(id, callerUserId, request, ct);
+        var result = await designProjects.EnsureForOpportunityAsync(id, callerUserId, canSeeAll, request, ct);
         if (result.Created && designCreatedNotifier is not null)
             await IdempotencyAttribute.AfterCommitAsync(httpContext?.HttpContext,
                 () => designCreatedNotifier.NotifyAsync(result.DesignProject, callerUserId, opportunity.Name, ct));
@@ -990,8 +1002,6 @@ public class OpportunityService(
             CustomerName = customerName,
             CustomerArchived = customerArchived,
             OperationalProjectId = op.OperationalProjectId,
-            DesignProjectId = op.OperationalProject?.DesignProjects.OrderBy(project => project.Id).FirstOrDefault()?.Id,
-            DesignProjectCode = op.OperationalProject?.DesignProjects.OrderBy(project => project.Id).FirstOrDefault()?.ProjectCode,
             OwnerUserId = op.OwnerUserId,
             OwnerName = ownerName,
             EstimatedValue = op.EstimatedValue,

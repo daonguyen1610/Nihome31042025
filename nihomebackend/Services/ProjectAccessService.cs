@@ -49,6 +49,14 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
             entry.Item.Source != PendingApprovalSources.QsBatch, ct);
     }
 
+    public async Task<bool> CanReadContractAsync(int userId, int contractId, CancellationToken ct = default)
+    {
+        if (!await permissions.HasAsync(userId, "crm.contracts.view", ct)) return false;
+        return await db.Contracts.AsNoTracking().AnyAsync(contract => contract.Id == contractId &&
+            contract.OwnerUserId == userId, ct) ||
+            await CanReadContractAcrossOwnersAsync(userId, contractId, ct, includeReviewers: false);
+    }
+
     public async Task<bool> CanReadContractAcrossOwnersAsync(
         int userId,
         int contractId,
@@ -334,6 +342,10 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         return await AccessibleDesignProjects(userId).AnyAsync(project => project.Id == designProjectId, ct) ||
             await ReachesDelegatedRecordAsync(userId, entry => entry.DesignProjectId == designProjectId, ct);
     }
+
+    public async Task<bool> CanOpenDesignDossierAsync(int userId, int designProjectId, CancellationToken ct = default) =>
+        await permissions.HasAsync(userId, "design.projects.view", ct) &&
+        await CanViewDesignProjectAsync(userId, designProjectId, ct);
 
     public Task<DesignProjectPermissions> GetDesignProjectPermissionsAsync(
         int userId,

@@ -356,6 +356,7 @@ public sealed partial class DesignReviewService(
         if (review.Status != DesignReviewStatus.SubmittedToClient)
             throw new DesignReviewOperationException("Chỉ ghi nhận quyết định khi hồ sơ đã trình khách hàng.");
         await EnsureEvidenceUnchangedAsync(review, ct);
+        await ApplySigningDateAsync(request, ct);
         ApplyVersion(review, request.RowVersion!);
         var opened = await PersistDecisionAsync(review, project, request, callerUserId, ct);
         if (review.Status == DesignReviewStatus.ClientApproved)
@@ -433,6 +434,25 @@ public sealed partial class DesignReviewService(
 
     private static DesignReviewOperationException InvalidDecision(string field) =>
         new("Kiểm tra thông tin quyết định của khách hàng.", "DESIGN_STAGE_DECISION_INVALID", 400, field);
+
+    private async Task ApplySigningDateAsync(RecordDesignClientDecisionRequest request, CancellationToken ct)
+    {
+        if (request.ClientAcceptanceSignedOn is not { } date) return;
+        if (date == default || request.ClientAcceptanceSignedAt.HasValue)
+            throw InvalidDecision("clientAcceptanceSignedOn");
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        if (date > DateOnly.FromDateTime(DisplaySettings.TodayIn(zone)))
+            throw InvalidDecision("clientAcceptanceSignedOn");
+        request.ClientAcceptanceSignedAt = DisplaySettings.UtcStartOf(date, zone);
+    }
+
+    internal static bool HasCurrentClientAcceptance(DesignReview? review) =>
+        review is
+        {
+            Status: DesignReviewStatus.ClientApproved, ClientAcceptanceSignedAt: not null,
+            ClientAcceptanceDocument: { DeletedAt: null, SyncStatus: ProjectDocumentSyncStatus.Synced }
+        } &&
+        !string.IsNullOrWhiteSpace(review.ClientAcceptanceSignedBy);
 
     /// <summary>
     /// The client's signed acceptance of the stage: TK-M03 for Concept, BB-02 for Basic and
@@ -721,18 +741,23 @@ public sealed partial class DesignReviewService(
         var advancing = request.Decision is "AdvanceOnly" or nameof(DesignReviewStatus.ClientApproved);
         if (!preview.CanEdit || advancing && !preview.CanFinalize)
             throw new DesignReviewOperationException("Bạn chưa có quyền ghi quyết định này.", "DESIGN_STAGE_FORBIDDEN", 403);
+        await ApplySigningDateAsync(request, ct);
         if (preview.OpenReview is { } open)
             throw new DesignReviewOperationException("Hãy xử lý đợt trình đang mở.", "DESIGN_STAGE_REVIEW_OPEN", 409,
                 details: new { reviewId = open.Id });
-        if (preview.ConceptRevisionId != request.ConceptRevisionId || request.Files is null ||
+        if (request.Files is null || request.Files.Any(file => file is null))
+            throw InvalidDecision("files");
+        if (preview.ConceptRevisionId != request.ConceptRevisionId ||
             !preview.Files.Select(file => (file.Id, file.Sha256)).OrderBy(file => file.Id)
                 .SequenceEqual(request.Files.Select(file => (file.Id, file.Sha256)).OrderBy(file => file.Id)))
             throw StageFilesChanged();
 
-        var mostRecent = await QueryTracked(projectId).Where(item => item.Stage == stage && item.Status != DesignReviewStatus.Draft)
+        var mostRecent = await QueryTracked(projectId).Include(item => item.ClientAcceptanceDocument)
+            .Where(item => item.Stage == stage && item.Status != DesignReviewStatus.Draft)
             .OrderByDescending(item => item.RevisionNumber).FirstOrDefaultAsync(ct);
         if (stage == DesignReviewStage.ShopDrawing && mostRecent is not null &&
             request.Decision == mostRecent.Status.ToString() &&
+            (mostRecent.Status != DesignReviewStatus.ClientApproved || HasCurrentClientAcceptance(mostRecent)) &&
             mostRecent.Documents.Select(file => (Id: file.ProjectDocumentId, Sha256: file.Sha256Snapshot)).OrderBy(file => file.Id)
                 .SequenceEqual(request.Files.Select(file => (file.Id, file.Sha256)).OrderBy(file => file.Id)))
         {
@@ -863,6 +888,7 @@ public sealed partial class DesignReviewService(
         var selectedRevisionId = option?.LatestRevisionId;
         var latest = await Query(project.Id).Where(item => item.Stage == stage && item.Status != DesignReviewStatus.Draft &&
                 (stage != DesignReviewStage.Concept || selectedRevisionId.HasValue && item.ConceptRevisionId == selectedRevisionId))
+            .Include(item => item.ClientAcceptanceDocument)
             .OrderByDescending(item => item.RevisionNumber).FirstOrDefaultAsync(ct);
         if (requestedOptionId.HasValue && option is null)
             throw new DesignReviewOperationException("Không tìm thấy phương án trong hồ sơ này.", "NOT_FOUND", 404);
@@ -940,14 +966,11 @@ public sealed partial class DesignReviewService(
         }
 
         StageReusableReviewResponse? reused = null;
-        if (latest?.Status == DesignReviewStatus.ClientApproved && latest.ClientAcceptanceDocumentId is { } acceptanceId &&
-            latest.ClientAcceptanceSignedAt.HasValue && !string.IsNullOrWhiteSpace(latest.ClientAcceptanceSignedBy) &&
+        if (latest?.ClientAcceptanceDocumentId is { } acceptanceId && HasCurrentClientAcceptance(latest) &&
             (stage == DesignReviewStage.Concept && option?.LatestRevisionId == latest.ConceptRevisionId ||
              stage == DesignReviewStage.BasicDesign && required.All(code => latest.Documents.Any(doc =>
                  basicById.TryGetValue((int)doc.SourceRecordIdSnapshot, out var discipline) &&
-                 string.Equals(discipline, code, StringComparison.OrdinalIgnoreCase)))) &&
-            await db.ProjectDocuments.AnyAsync(item => item.Id == acceptanceId && item.DeletedAt == null &&
-                item.SyncStatus == ProjectDocumentSyncStatus.Synced, ct))
+                 string.Equals(discipline, code, StringComparison.OrdinalIgnoreCase)))))
         {
             var eligible = files.ToDictionary(file => file.Id);
             if (latest.Documents.Count > 0 && latest.Documents.All(doc =>

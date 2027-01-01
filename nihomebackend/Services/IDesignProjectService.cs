@@ -39,6 +39,7 @@ public interface IDesignProjectService
     Task<EnsureDesignProjectResult> EnsureForOpportunityAsync(
         int opportunityId,
         int callerUserId,
+        bool canSeeAll,
         StartOpportunityDesignRequest request,
         CancellationToken ct = default);
 

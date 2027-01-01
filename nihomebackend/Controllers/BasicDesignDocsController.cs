@@ -279,7 +279,7 @@ public class BasicDesignDocsController(
         }
         catch (BasicDesignDocOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return ex.Code is null ? BadRequest(new { message = ex.Message }) : BadRequest(new { code = ex.Code, message = ex.Message });
         }
     }
 
