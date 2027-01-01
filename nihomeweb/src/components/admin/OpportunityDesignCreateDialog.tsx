@@ -168,8 +168,11 @@ export function OpportunityDesignCreateDialog({
     setSaving(true);
     setFormError(null);
     try {
+      // The server refuses assignments from someone who does not manage the project team.
+      const noTeam = { projectManagerUserId: null, designLeadUserId: null, directMembers: [] };
       const { data } = await adminApi.startOpportunityDesign(opportunity.id, {
         ...fields,
+        ...(preview?.canAssignTeam ? {} : noTeam),
         operationalProjectId: projectId,
         contractId,
         note: fields.note?.trim() || null,
@@ -280,8 +283,13 @@ export function OpportunityDesignCreateDialog({
                   <DesignProjectCreateFields
                     value={fields}
                     onChange={(patch) => setFields((current) => ({ ...current, ...patch }))}
-                    people={people}
+                    people={preview.canAssignTeam ? people : []}
                   />
+                  {!preview.canAssignTeam && (
+                    <p role="status" className="text-sm text-muted-foreground md:col-span-2">
+                      {t("designProjects.create.teamLater")}
+                    </p>
+                  )}
                 </div>
               )}
               {preview?.state === "hidden" && (

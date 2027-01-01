@@ -1540,6 +1540,33 @@ public class OpportunityServiceTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task PreviewDesignAsync_SaysWhetherTheCallerMayAssignTheTeam(bool managesTeam)
+    {
+        var owner = await SeedUserAsync();
+        var customer = await SeedCustomerAsync(owner.Id);
+        var opportunity = await SeedOpportunityAsync(customer, owner);
+        var project = new OperationalProject
+        {
+            Code = "TMP-PREVIEW",
+            Name = "Preview project",
+            CustomerId = customer.Id,
+        };
+        _db.OperationalProjects.Add(project);
+        await _db.SaveChangesAsync();
+        _projectAccess.Setup(item => item.CanViewOperationalProjectAsync(
+            owner.Id, project.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _projectAccess.Setup(item => item.CanManageTeamAsync(
+            owner.Id, project.Id, It.IsAny<CancellationToken>())).ReturnsAsync(managesTeam);
+
+        var preview = await _sut.PreviewDesignAsync(opportunity.Id, owner.Id, false, project.Id);
+
+        Assert.Equal("create", preview!.State);
+        Assert.Equal(managesTeam, preview.CanAssignTeam);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task StartDesignAsync_TellsTheDesignTeamOnlyWhenADossierIsCreated(bool created)
     {
         var sales = await SeedUserAsync();

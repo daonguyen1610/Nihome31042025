@@ -72,7 +72,8 @@ public class OpportunityResponse
 
 public sealed record OpportunityDesignPreviewResponse(
     string State, int OperationalProjectId, int CustomerId,
-    OpportunityDesignDossierResponse? DesignProject, OpportunityDesignContractResponse? SuggestedContract);
+    OpportunityDesignDossierResponse? DesignProject, OpportunityDesignContractResponse? SuggestedContract,
+    bool CanAssignTeam = false);
 
 public sealed record OpportunityDesignDossierResponse(int Id, string ProjectCode, string Name);
 public sealed record OpportunityDesignContractResponse(int Id, string ContractNumber);

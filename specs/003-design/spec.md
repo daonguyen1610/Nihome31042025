@@ -184,7 +184,7 @@ Kinh doanh hoặc người có đủ quyền tạo Hồ sơ thiết kế cho D�
 
 1. Người có cả `design.projects.manage`, `crm.opportunities.manage` và quyền quản lý đội của Dự án (mặc định là ADMIN) chọn khách, tìm Dự án theo mã hoặc tên rồi tạo hồ sơ thứ hai trước khi có hợp đồng. Tên hồ sơ lấy theo Dự án và mã riêng phân biệt hai hồ sơ. Kinh doanh tạo từ Cơ hội với cùng bộ ô. Nếu Dự án đã có hồ sơ chưa hủy thì từ Cơ hội chỉ mở hồ sơ đó.
 2. Chọn một hợp đồng hợp lệ sau Dự án thì Dự án vẫn giữ nguyên. Chọn hợp đồng trước thì form điền khách và Dự án theo hợp đồng.
-3. Kinh doanh thêm một kỹ sư kết cấu và một kỹ sư MEP. Lưu xong, cả hai hiện ở tab Đội ngũ với quyền Xem, Tạo, Sửa và có lịch sử. Nếu một người ngừng hoạt động, xuất hiện hai lần hoặc đã là Chủ nhiệm hay Chủ trì trên form, server nêu tên người đó và từ chối cả lần tạo.
+3. Người quản lý đội của Dự án (Quản lý dự án, Chủ trì thiết kế của Dự án hoặc ADMIN) thêm một kỹ sư kết cấu và một kỹ sư MEP. Người không quản lý đội thì form không cho chọn người và nói ai thêm được ở tab Đội ngũ. Lưu xong, cả hai hiện ở tab Đội ngũ với quyền Xem, Tạo, Sửa và có lịch sử. Nếu một người ngừng hoạt động, xuất hiện hai lần hoặc đã là Chủ nhiệm hay Chủ trì trên form, server nêu tên người đó và từ chối cả lần tạo.
 
 ---
 

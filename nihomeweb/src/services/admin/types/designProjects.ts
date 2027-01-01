@@ -133,6 +133,7 @@ export interface OpportunityDesignPreview {
   customerId: number;
   designProject: { id: number; projectCode: string; name: string } | null;
   suggestedContract: { id: number; contractNumber: string } | null;
+  canAssignTeam: boolean;
 }
 
 export interface DesignDecisionDetails {

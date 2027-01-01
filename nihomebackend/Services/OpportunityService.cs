@@ -681,7 +681,8 @@ public class OpportunityService(
                 .Select(contract => new OpportunityDesignContractResponse(contract.Id, contract.ContractNumber))
                 .FirstOrDefaultAsync(ct)
             : null;
-        return new("create", projectId, opportunity.CustomerId, null, suggested);
+        var canAssignTeam = await projectAccess.CanManageTeamAsync(callerUserId, projectId, ct);
+        return new("create", projectId, opportunity.CustomerId, null, suggested, canAssignTeam);
     }
 
     public async Task<OpportunityDesignStartResponse?> StartDesignAsync(
