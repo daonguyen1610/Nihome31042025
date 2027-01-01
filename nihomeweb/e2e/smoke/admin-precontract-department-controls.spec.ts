@@ -621,7 +621,7 @@ test.describe("MoM §5 pre-contract department controls", () => {
     await expect(requests).toContainText("Từ chối: 1");
     for (const width of [390, 768]) {
       await page.setViewportSize({ width, height: 900 });
-      await expect(requests.getByRole("link", { name: /WP-2026-/ })).toBeVisible();
+      await expect(requests.getByRole("link", { name: /WP-\d{4}-/ })).toBeVisible();
       const requestBounds = await requests.boundingBox();
       expect(requestBounds?.x).toBeGreaterThanOrEqual(0);
       expect((requestBounds?.x ?? 0) + (requestBounds?.width ?? 0)).toBeLessThanOrEqual(width);
