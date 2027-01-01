@@ -96,7 +96,9 @@ test.describe("CRM quote entry", () => {
     try {
       await loginInBrowserAs(page, TEST_USERS.sale);
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(`/admin/quotes?create=1&opportunityId=${lead.convertedOpportunityId}`);
+      await page.goto(
+        `/admin/quotes?create=1&method=calculated&opportunityId=${lead.convertedOpportunityId}`,
+      );
       const dialog = page.getByTestId("quote-create-dialog");
       await expect(dialog).toBeVisible();
       await expect(dialog.getByTestId("quote-method")).toHaveCount(0);
@@ -127,7 +129,7 @@ test.describe("CRM quote entry", () => {
       expect(quote.grandTotal).toBe(0);
       await expect(page).toHaveURL(new RegExp(`/admin/quotes/${quoteId}$`));
       await expect(page.getByText(/bước 1:|step 1:/i)).toBeVisible();
-      await expect(page.getByTestId("quote-edit")).toHaveCount(0);
+      await expect(page.getByTestId("quote-edit")).toBeVisible();
       await expect(page.getByRole("button", { name: /gửi duyệt|submit/i })).toHaveCount(0);
       await expect(
         page.getByRole("link", { name: /yêu cầu giá đầu vào|request input pricing/i }),

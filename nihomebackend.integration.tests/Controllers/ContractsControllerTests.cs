@@ -75,6 +75,8 @@ public class ContractsControllerTests : IntegrationTestBase
                 Opportunity = opportunity,
                 Customer = opportunity.Customer,
                 CustomerId = opportunity.CustomerId,
+                // A contract can only take a quote its author may read.
+                OwnerUserId = UserIdOf(Client),
                 OperationalProjectId = await db.OperationalProjects
                     .Where(project => project.CustomerId == customerId)
                     .Select(project => (int?)project.Id).FirstOrDefaultAsync(),
@@ -1895,6 +1897,24 @@ public class ContractsControllerTests : IntegrationTestBase
             $"/api/contracts?direction=Downstream&type=Subcontract&vendorId={vendor.Id}"));
         filtered.GetProperty("items").EnumerateArray()
             .Should().Contain(item => item.GetProperty("id").GetInt32() == body.GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task Create_WithQuoteOutsideReadScope_IsRefused()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var customerId = await CreateCustomerAsync();
+        await WithDbAsync(async db =>
+        {
+            var quote = await db.Quotes.SingleAsync(item => item.Id == _approvedQuoteIds[customerId]);
+            quote.OwnerUserId = null;
+            await db.SaveChangesAsync();
+        });
+
+        var res = await Client.PostAsJsonAsync("/api/contracts", ContractBody(customerId, "Draft", 100));
+
+        res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be("CONTRACT_QUOTE_OUT_OF_SCOPE");
     }
 
     [Fact]

@@ -124,7 +124,7 @@ for (const width of [390, 768, 1440]) {
       panel.getByText("Filters changed. Select Apply to update the results."),
     ).toBeVisible();
     await expect(panel.getByRole("button", { name: "View included tenders" })).toBeDisabled();
-    await panel.getByRole("combobox", { name: "Customer", exact: true }).click();
+    await panel.getByRole("combobox", { name: "Customer name", exact: true }).click();
     await page.getByRole("option", { name: "Long Thanh Manufacturing" }).click();
     await panel.getByRole("combobox", { name: "Preparer", exact: true }).click();
     await page.getByRole("option", { name: "Nguyen Minh Quan" }).click();

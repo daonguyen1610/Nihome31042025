@@ -365,7 +365,10 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
         response.url().endsWith(`/api/tenders/${tenderId}/checklist/${customItem.id}`),
     );
     await customRow.getByRole("button", { name: /Xóa mục hồ sơ|Delete document item/ }).click();
-    expect((await deleteCustomResponse).status()).toBe(200);
+    const deletedCustom = await deleteCustomResponse;
+    expect(deletedCustom.status()).toBe(200);
+    // Every checklist write moves the tender version, so the next write sends this one.
+    const { rowVersion: latestRowVersion } = await deletedCustom.json();
     await expect(customRow).toHaveCount(0);
 
     const capabilityItem = checklistItems.find((item) => item.templateCode === "capability");
@@ -402,7 +405,7 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     await personOption(page, assignee.fullName).click();
     const ownerResponse = await ownerResponsePromise;
     expect(ownerResponse.status(), await ownerResponse.text()).toBe(200);
-    expect(ownerResponse.request().headers()["if-match"]).toBe(`"${tender.rowVersion}"`);
+    expect(ownerResponse.request().headers()["if-match"]).toBe(`"${latestRowVersion}"`);
     expect(ownerResponse.headers().etag).toBeTruthy();
     expect(
       (await ownerResponse.json()).checklistItems.find(
@@ -554,7 +557,7 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     const confirmation = page.getByRole("alertdialog");
     await expect(confirmation).toContainText(/Cổng 2|Gate 2/);
     expect(changes).toBe(0);
-    await confirmation.getByRole("button", { name: /Hủy|Cancel/ }).click();
+    await confirmation.getByRole("button", { name: /Huỷ|Hủy|Cancel/ }).click();
     await expect(requiredCheckbox).toBeChecked();
     expect(changes).toBe(0);
     await requiredCheckbox.click();

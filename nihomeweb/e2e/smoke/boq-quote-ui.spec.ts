@@ -63,7 +63,7 @@ test("a BOQ quote is created in the browser from the approved project BOQ", asyn
 
     await loginInBrowserAs(page, TEST_USERS.sale);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
-    await page.goto(`/admin/quotes?create=1&opportunityId=${opportunityId}`, {
+    await page.goto(`/admin/quotes?create=1&method=calculated&opportunityId=${opportunityId}`, {
       waitUntil: "networkidle",
     });
     // The quote type is chosen when the quote is created, so sending for approval never asks for it.

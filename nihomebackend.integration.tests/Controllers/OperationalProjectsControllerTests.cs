@@ -32,6 +32,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
                 Opportunity = opportunity,
                 Customer = opportunity.Customer,
                 CustomerId = opportunity.CustomerId,
+                OwnerUserId = UserIdOf(Client),
                 OperationalProjectId = projectId,
                 Status = QuoteStatus.Approved,
             };
