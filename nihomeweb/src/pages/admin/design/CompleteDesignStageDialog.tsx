@@ -252,11 +252,6 @@ export function CompleteDesignStageDialog({
             <DialogTitle>{t(keyPrefix + ".title")}</DialogTitle>
             <DialogDescription>{t(keyPrefix + ".hint")}</DialogDescription>
           </DialogHeader>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
           {!preview && !error && <p>{t("common.loading")}</p>}
           {noOption && (
             <p className="text-sm text-muted-foreground" role="status">
@@ -504,6 +499,11 @@ export function CompleteDesignStageDialog({
           )}
           {preview && !noOption && approving && selectedAcceptance?.syncStatus !== "Synced" && (
             <p className="text-sm text-muted-foreground">{t(keyPrefix + ".needAcceptance")}</p>
+          )}
+          {error && (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
           )}
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => void load()}>
