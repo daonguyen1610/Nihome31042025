@@ -13643,6 +13643,9 @@ namespace nihomebackend.Migrations
                         .HasColumnType("nvarchar(3)")
                         .HasDefaultValue("VND");
 
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("DiscountPercent")
                         .HasColumnType("decimal(5,2)");
 
@@ -13676,7 +13679,7 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("OperationalProjectId")
                         .HasColumnType("int");
 
-                    b.Property<int>("OpportunityId")
+                    b.Property<int?>("OpportunityId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OwnerUserId")
@@ -13691,6 +13694,10 @@ namespace nihomebackend.Migrations
 
                     b.Property<int?>("ProjectBoqRevisionId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ProjectNameText")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<DateTime?>("RateOverrideAt")
                         .HasColumnType("datetime2");
@@ -13751,7 +13758,7 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("UpdatedByUserId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("ValidUntil")
+                    b.Property<DateTime?>("ValidUntil")
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("VatPercent")
@@ -13770,6 +13777,8 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.HasIndex("CreatedAt");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("InputPriceOfferId");
 
@@ -13808,6 +13817,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("EvidenceJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("FromStatus")
                         .HasMaxLength(30)
@@ -13884,6 +13896,9 @@ namespace nihomebackend.Migrations
                     b.Property<long>("FileSize")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("IsMain")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Label")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -13900,6 +13915,10 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("QuoteId")
+                        .IsUnique()
+                        .HasFilter("[IsMain] = 1");
 
                     b.HasIndex("UploadedByUserId");
 
@@ -16615,7 +16634,7 @@ namespace nihomebackend.Migrations
                     b.Property<DateTime?>("InvitationReceivedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("InvitationReceivedByUserId")
+                    b.Property<int?>("InvitationReceivedByUserId")
                         .HasColumnType("int");
 
                     b.Property<string>("InvitationReference")
@@ -16685,7 +16704,7 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<DateTime>("SubmissionDeadline")
+                    b.Property<DateTime?>("SubmissionDeadline")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("SubmittedAt")
@@ -16835,12 +16854,21 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<string>("OriginalFileName")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
                     b.Property<int?>("OwnerUserId")
                         .HasColumnType("int");
+
+                    b.Property<string>("SectionCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
@@ -17226,6 +17254,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<DateTime?>("InternalDeadline")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsRequired")
                         .HasColumnType("bit");
 
@@ -17233,9 +17264,20 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<string>("OriginalFileName")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SectionCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<string>("Sha256")
                         .HasMaxLength(64)
@@ -22219,6 +22261,12 @@ namespace nihomebackend.Migrations
                         .WithMany()
                         .HasForeignKey("ArchivedByUserId");
 
+                    b.HasOne("NihomeBackend.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("NihomeBackend.Models.ProcurementInputPriceOffer", "InputPriceOffer")
                         .WithMany()
                         .HasForeignKey("InputPriceOfferId")
@@ -22237,8 +22285,7 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.Opportunity", "Opportunity")
                         .WithMany()
                         .HasForeignKey("OpportunityId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "Owner")
                         .WithMany()
@@ -22251,6 +22298,8 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("ApprovalApprover");
+
+                    b.Navigation("Customer");
 
                     b.Navigation("InputPriceOffer");
 
@@ -23063,8 +23112,7 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "InvitationReceivedByUser")
                         .WithMany()
                         .HasForeignKey("InvitationReceivedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
                         .WithMany()
