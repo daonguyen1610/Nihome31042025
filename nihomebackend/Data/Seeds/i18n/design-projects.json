@@ -464,6 +464,7 @@
   {"key": "designProjects.overview.mine.waiting", "category": "designProjects", "vi": "Chờ bộ phận khác", "en": "Waiting for another team", "zh": "等待其他团队", "ja": "他チームの対応待ち"},
   {"key": "designProjects.overview.mine.overdue", "category": "designProjects", "vi": "Quá hạn", "en": "Overdue", "zh": "逾期", "ja": "期限超過"},
   {"key": "designProjects.overview.mine.empty", "category": "designProjects", "vi": "Bạn chưa được giao việc trong hồ sơ này.", "en": "You have no assignments in this dossier.", "zh": "您在此资料中没有分配的任务。", "ja": "この設計資料には担当作業がありません。"},
+  {"key": "designProjects.overview.mine.noAccess", "category": "designProjects", "vi": "Bạn chưa có quyền xem kế hoạch của hồ sơ. Hãy đề nghị ADMIN cấp quyền.", "en": "You cannot view the dossier plan. Ask ADMIN for access.", "zh": "您无权查看此资料的计划。请向 ADMIN 申请权限。", "ja": "この設計資料の計画を表示する権限がありません。ADMIN に権限を依頼してください。"},
   {"key": "designProjects.overview.mine.unavailable", "category": "designProjects", "vi": "Chưa xem được kế hoạch của hồ sơ.", "en": "The dossier plan is unavailable.", "zh": "无法查看此资料的计划。", "ja": "この設計資料の計画を表示できません。"},
   {"key": "designProjects.overview.mine.dossierProgress", "category": "designProjects", "vi": "Tiến trình hồ sơ", "en": "Dossier activity", "zh": "设计资料进展", "ja": "設計資料の進行状況"}
 ]

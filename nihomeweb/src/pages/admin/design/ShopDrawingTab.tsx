@@ -256,9 +256,16 @@ export const ShopDrawingTab = ({ project }: Props) => {
 
   const handleUploadFile = async (docId: number, file: File) => {
     setUploadingId(docId);
+    const before = rows.find((row) => row.id === docId)?.status;
     try {
       await adminApi.uploadShopDrawingFile(docId, file);
-      toast({ title: t("shopDrawing.fileUploaded") });
+      toast({
+        title: t("shopDrawing.fileUploaded"),
+        description:
+          before === "Approved" || before === "PendingIfc"
+            ? t("designProjects.reviews.reapproval")
+            : undefined,
+      });
       setFailedUpload((previous) => (previous?.id === docId ? null : previous));
       await fetchRows();
       return true;

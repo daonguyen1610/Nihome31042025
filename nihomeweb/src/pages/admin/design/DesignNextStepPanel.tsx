@@ -161,7 +161,9 @@ export function DesignNextStepPanel({
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {t("designProjects.overview.mine.unavailable")}
+            {!error && project.operationalProjectId
+              ? t("designProjects.overview.mine.noAccess")
+              : t("designProjects.overview.mine.unavailable")}
           </p>
         )}
       </section>

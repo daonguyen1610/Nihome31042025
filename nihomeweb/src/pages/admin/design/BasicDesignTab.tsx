@@ -231,9 +231,14 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
 
   const handleUploadFile = async (docId: number, file: File) => {
     setUploadingId(docId);
+    const before = rows.find((row) => row.id === docId)?.status;
     try {
       await adminApi.uploadBasicDesignDocFile(docId, file);
-      toast({ title: t("basicDesign.fileUploaded") });
+      toast({
+        title: t("basicDesign.fileUploaded"),
+        description:
+          before === "InternallyApproved" ? t("designProjects.reviews.reapproval") : undefined,
+      });
       setFailedUpload((previous) => (previous?.id === docId ? null : previous));
       await fetchRows();
       return true;

@@ -294,7 +294,9 @@ export function CompleteDesignStageDialog({
               )}
               {!preview.canFinalize && (
                 <p>
-                  {t(keyPrefix + ".lead", { names: preview.designLeadNames.join(", ") || "–" })}
+                  {preview.designLeadNames.length
+                    ? t(keyPrefix + ".leadOnly", { names: preview.designLeadNames.join(", ") })
+                    : t(keyPrefix + ".noLead")}
                 </p>
               )}
               {preview.files.length > 0 && (
