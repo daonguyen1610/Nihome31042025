@@ -501,7 +501,9 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         CancellationToken ct = default,
         string? disciplineCode = null) =>
         !await IsDesignDossierClosedAsync(designProjectId, ct) &&
-        await HasDesignRoleAsync(userId, designProjectId, disciplineCode, approvalOnly: true, ct);
+        (await permissions.HasAsync(userId, DesignProjectGrants.ManageAll, ct) ||
+         await HasDesignPermissionAsync(userId, designProjectId, DesignProjectAction.Update, false, ct, disciplineCode) &&
+         await IsDesignLeadAsync(userId, designProjectId, disciplineCode, ct));
 
     public async Task<bool> CanViewDesignResourceAsync(
         int userId,
@@ -870,16 +872,12 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
             .ToDictionary(item => item.Id, item => item.DesignProjectId);
     }
 
-    private async Task<bool> HasDesignRoleAsync(
+    private async Task<bool> IsDesignLeadAsync(
         int userId,
         int designProjectId,
         string? disciplineCode,
-        bool approvalOnly,
         CancellationToken ct)
     {
-        if (await HasAdministrativeBypassAsync(userId, ct))
-            return await db.DesignProjects.AsNoTracking().AnyAsync(project => project.Id == designProjectId, ct);
-
         var project = await db.DesignProjects.AsNoTracking()
             .Where(item => item.Id == designProjectId)
             .Select(item => new
@@ -890,9 +888,8 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
             })
             .SingleOrDefaultAsync(ct);
         if (project is null) return false;
-        if (project.DesignLeadUserId == userId || !approvalOnly && project.ProjectManagerUserId == userId) return true;
-        if (!project.OperationalProjectId.HasValue)
-            return project.DesignLeadUserId == userId || (!approvalOnly && project.ProjectManagerUserId == userId);
+        if (project.DesignLeadUserId == userId) return true;
+        if (!project.OperationalProjectId.HasValue) return false;
 
         return await db.OperationalProjectMembers.AsNoTracking().AnyAsync(member =>
             member.OperationalProjectId == project.OperationalProjectId.Value &&
@@ -900,11 +897,7 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
                 member.Roles.Any(role => role.EndedAt == null && role.Scope == ProjectRoleScope.Project)) &&
             member.UserId == userId && member.EndedAt == null &&
             member.Roles.Any(role => role.EndedAt == null &&
-                (role.RoleCode == ProjectTeamRoleCode.DesignLead ||
-                 (!approvalOnly && role.RoleCode != ProjectTeamRoleCode.Observer &&
-                  role.RoleCode != ProjectTeamRoleCode.LegalOfficer &&
-                  role.RoleCode != ProjectTeamRoleCode.SiteEngineer &&
-                  role.RoleCode != ProjectTeamRoleCode.QuantitySurveyor)) &&
+                role.RoleCode == ProjectTeamRoleCode.DesignLead &&
                 (role.Scope == ProjectRoleScope.Project ||
                  role.Scope == ProjectRoleScope.Module && role.ScopeValue == "Design" ||
                  role.Scope == ProjectRoleScope.Discipline && disciplineCode != null &&

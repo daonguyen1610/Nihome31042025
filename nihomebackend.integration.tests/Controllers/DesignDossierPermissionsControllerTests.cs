@@ -161,6 +161,10 @@ public sealed class DesignDossierPermissionsControllerTests(NihomeWebApplication
         });
         await LoginAsync("ARCHITECT");
         (await WaiveAsync()).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using var privatePreview = await Client.GetAsync(
+            $"/api/design-projects/{fixture.DesignId}/reviews/complete-stage?stage=BasicDesign");
+        privatePreview.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(privatePreview)).GetProperty("code").GetString().Should().Be("DESIGN_STAGE_FORBIDDEN");
 
         await WithDbAsync(async db =>
         {

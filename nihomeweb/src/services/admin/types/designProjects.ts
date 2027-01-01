@@ -161,6 +161,7 @@ export interface DesignStagePreview {
     recordId: number | null;
     revisionId: number | null;
     label: string;
+    documentId?: number | null;
   }[];
   skippedDrawings: {
     id: number;

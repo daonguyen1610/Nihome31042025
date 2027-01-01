@@ -374,6 +374,8 @@ public sealed partial class DesignReviewService(
             decision is not (DesignReviewStatus.ClientApproved or DesignReviewStatus.ClientChangesRequested or DesignReviewStatus.Rejected))
             throw InvalidDecision("decision");
         var note = NullIfEmpty(request.Note);
+        if (note?.Length > 4000)
+            throw InvalidDecision(request is CompleteDesignStageRequest ? "reason" : "note");
         if (decision != DesignReviewStatus.ClientApproved)
             note = RequiredDecisionValue(note, 4000, request is CompleteDesignStageRequest ? "reason" : "note");
         if (decision == DesignReviewStatus.ClientApproved)
@@ -691,6 +693,11 @@ public sealed partial class DesignReviewService(
         int projectId, CompleteDesignStageRequest request, int callerUserId, CancellationToken ct)
     {
         var stage = ParseStage(request.Stage);
+        if (Enum.TryParse<DesignReviewStatus>(request.Decision, true, out var decision) &&
+            decision is DesignReviewStatus.ClientApproved or DesignReviewStatus.ClientChangesRequested or DesignReviewStatus.Rejected)
+            request.Decision = decision.ToString();
+        if (NullIfEmpty(request.Reason)?.Length > 4000) throw InvalidDecision("reason");
+        if (NullIfEmpty(request.Note)?.Length > 4000) throw InvalidDecision("note");
         if (await GetVisibleProjectAsync(projectId, callerUserId, ct) is null) return null;
         await using var transaction = await LockDesignProjectAsync(projectId, ct);
         var project = await GetVisibleProjectAsync(projectId, callerUserId, ct);
@@ -753,12 +760,15 @@ public sealed partial class DesignReviewService(
                 !string.IsNullOrWhiteSpace(request.ClientDecisionChannel) ||
                 !string.IsNullOrWhiteSpace(request.ClientDecisionStatedOn) ||
                 !string.IsNullOrWhiteSpace(request.ClientDecisionEvidenceSource))
-                throw InvalidDecision("decision");
+                throw new DesignReviewOperationException(
+                    "Chọn phương án khác ở Ý tưởng, thay tệp ở Cơ sở hoặc chuyển tiếp rồi ghi yêu cầu ở giai đoạn sau.",
+                    "DESIGN_STAGE_DECISION_INVALID", 400, "decision", new { reuseOnly = true });
             if (preview.MissingItems.Any(item => item.Kind == "feedback")) throw StageFeedbackOpen();
-            await AdvanceStageAsync(mostRecent!, callerUserId, ct, strict: true);
+            var reusable = await QueryTracked(projectId).SingleAsync(item => item.Id == preview.ReusableReview.Id, ct);
+            await AdvanceStageAsync(reusable, callerUserId, ct, strict: true);
             if (conceptTransaction is not null) await conceptTransaction.CommitAsync(ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
-            return StageResult(mostRecent!, NextStage(stage), true);
+            return StageResult(reusable, NextStage(stage), true);
         }
         if (request.Decision == "AdvanceOnly") throw InvalidDecision("decision");
         if (preview.MissingItems.Any(item => item.Kind == "feedback")) throw StageFeedbackOpen();
@@ -828,8 +838,15 @@ public sealed partial class DesignReviewService(
     private async Task<CompleteDesignStagePreview> BuildStagePreviewAsync(
         DesignProject project, DesignReviewStage stage, int? requestedOptionId, int userId, CancellationToken ct)
     {
-        var latest = await Query(project.Id).Where(item => item.Stage == stage && item.Status != DesignReviewStatus.Draft)
-            .OrderByDescending(item => item.RevisionNumber).FirstOrDefaultAsync(ct);
+        if (await access.GetAccessibleDesignDisciplinesAsync(userId, project.Id, ct) is not null)
+            throw new DesignReviewOperationException("Cần quyền xem toàn bộ hồ sơ thiết kế.", "DESIGN_STAGE_FORBIDDEN", 403);
+        var open = await db.DesignReviews.AsNoTracking()
+            .Where(item => item.DesignProjectId == project.Id && item.Stage == stage &&
+                (item.Status == DesignReviewStatus.InternalReview || item.Status == DesignReviewStatus.ReadyForClient ||
+                 item.Status == DesignReviewStatus.SubmittedToClient))
+            .OrderByDescending(item => item.RevisionNumber)
+            .Select(item => new StageOpenReviewResponse(item.Id, item.Stage.ToString(), item.Status.ToString()))
+            .FirstOrDefaultAsync(ct);
         var options = stage == DesignReviewStage.Concept
             ? await db.ConceptOptions.AsNoTracking()
                 .Where(item => item.DesignProjectId == project.Id && item.Status != ConceptOptionStatus.Discarded)
@@ -843,6 +860,10 @@ public sealed partial class DesignReviewService(
             : [];
         var chosen = requestedOptionId ?? (options.Count == 1 ? options[0].Id : null);
         var option = options.SingleOrDefault(item => item.Id == chosen);
+        var selectedRevisionId = option?.LatestRevisionId;
+        var latest = await Query(project.Id).Where(item => item.Stage == stage && item.Status != DesignReviewStatus.Draft &&
+                (stage != DesignReviewStage.Concept || selectedRevisionId.HasValue && item.ConceptRevisionId == selectedRevisionId))
+            .OrderByDescending(item => item.RevisionNumber).FirstOrDefaultAsync(ct);
         if (requestedOptionId.HasValue && option is null)
             throw new DesignReviewOperationException("Không tìm thấy phương án trong hồ sơ này.", "NOT_FOUND", 404);
         var missing = new List<StageMissingResponse>();
@@ -865,20 +886,26 @@ public sealed partial class DesignReviewService(
             if (rev.FrozenAt.HasValue && (latest?.Status != DesignReviewStatus.ClientApproved ||
                 latest.ConceptRevisionId != selectedRevision))
                 missing.Add(new("checklist", "newRevision", option.Id, selectedRevision, option.Name));
-            if (rev.Artifacts.Select(item => item.ProjectDocumentId).Distinct().Count() != files.Count)
-                missing.Add(new("primaryFile", "primaryFileNotSynced", option.Id, selectedRevision, option.Name));
+            var syncedIds = files.Select(file => file.Id).ToHashSet();
+            foreach (var artifact in rev.Artifacts.DistinctBy(item => item.ProjectDocumentId))
+                if (!syncedIds.Contains(artifact.ProjectDocumentId))
+                    missing.Add(new("primaryFile", "primaryFileNotSynced", option.Id, selectedRevision,
+                        option.Name, artifact.ProjectDocumentId));
             if (await ConceptDossierService.HasUnansweredFeedbackAsync(db, option.Id, rev.Number, ct))
                 missing.Add(new("feedback", "DESIGN_STAGE_FEEDBACK_OPEN", option.Id, selectedRevision, option.Name));
         }
         else if (stage != DesignReviewStage.Concept)
         {
             var records = stage == DesignReviewStage.BasicDesign
-                ? await db.BasicDesignDocs.AsNoTracking().Where(item => item.DesignProjectId == project.Id)
+                ? await db.BasicDesignDocs.AsNoTracking().Where(item => item.DesignProjectId == project.Id &&
+                    item.Status != BasicDesignDocStatus.Cancelled && item.Status != BasicDesignDocStatus.Rejected)
                     .Select(item => new StageRecord(item.Id, "", item.Title, 0, item.DisciplineCode,
                         item.Status == BasicDesignDocStatus.InternallyApproved ||
                         item.Status == BasicDesignDocStatus.SubmittedForPermit || item.Status == BasicDesignDocStatus.PermitApproved))
                     .ToListAsync(ct)
-                : await db.ShopDrawings.AsNoTracking().Where(item => item.DesignProjectId == project.Id)
+                : await db.ShopDrawings.AsNoTracking().Where(item => item.DesignProjectId == project.Id &&
+                    item.Status != ShopDrawingStatus.Cancelled && item.Status != ShopDrawingStatus.Rejected &&
+                    item.Status != ShopDrawingStatus.Released)
                     .Select(item => new StageRecord(item.Id, item.DrawingCode, item.Title, item.RevisionNumber,
                         item.DisciplineCode, item.Status == ShopDrawingStatus.Approved || item.Status == ShopDrawingStatus.PendingIfc))
                     .ToListAsync(ct);
@@ -897,7 +924,8 @@ public sealed partial class DesignReviewService(
                     doc.SyncStatus != ProjectDocumentSyncStatus.Synced || doc.Sha256.Length != 64 ? "primaryFileNotSynced" : null;
                 if (reason is not null)
                 {
-                    missing.Add(new(record.Approved ? "primaryFile" : "approval", reason, record.Id, null, record.Name));
+                    missing.Add(new(record.Approved ? "primaryFile" : "approval", reason, record.Id, null, record.Name,
+                        record.Approved ? doc?.Id : null));
                     if (stage == DesignReviewStage.ShopDrawing)
                         skipped.Add(new(record.Id, record.Code, record.Name, record.Revision, reason));
                     continue;
@@ -947,8 +975,6 @@ public sealed partial class DesignReviewService(
         if (project.DesignLeadUserId is { } mainLead) leadIds.Add(mainLead);
         var leadNames = await db.Users.AsNoTracking().Where(user => leadIds.Contains(user.Id) && user.IsActive)
             .OrderBy(user => user.FullName).Select(user => user.FullName ?? user.Email ?? "").ToListAsync(ct);
-        var open = latest?.Status is DesignReviewStatus.InternalReview or DesignReviewStatus.ReadyForClient or DesignReviewStatus.SubmittedToClient
-            ? new StageOpenReviewResponse(latest.Id, latest.Stage.ToString(), latest.Status.ToString()) : null;
         return new(stage.ToString(), project.CurrentStage.ToString(), chosen, option?.LatestRevisionId,
             options, options.Where(item => item.Id != chosen).Select(item => new StageDiscardedOptionResponse(item.Id, item.Name)).ToList(),
             files.OrderBy(item => item.Id).ToList(), missing, skipped, open, reused, canEdit, canFinalize, leadNames, latest?.Id);

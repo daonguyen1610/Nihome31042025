@@ -347,6 +347,23 @@ public class BasicDesignDocServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UploadFileAsync_FirstFileClearsApproval()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        var record = await _db.BasicDesignDocs.SingleAsync(item => item.Id == created.Id);
+        Assert.Null(record.FilePath);
+        record.Status = BasicDesignDocStatus.InternallyApproved;
+        record.ApprovedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var uploaded = await _sut.UploadFileAsync(created.Id, FormFile("first", "first.pdf"), _userId);
+
+        Assert.Equal("InProgress", uploaded!.Status);
+        Assert.Null(await _db.BasicDesignDocs.AsNoTracking().Where(item => item.Id == created.Id)
+            .Select(item => item.ApprovedAt).SingleAsync());
+    }
+
+    [Fact]
     public async Task UploadFileAsync_Replacement_CleansTheReplacedFile()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);

@@ -1,7 +1,7 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
 public sealed record StageFileResponse(long Id, string Sha256, string Name);
-public sealed record StageMissingResponse(string Kind, string Code, int? RecordId, int? RevisionId, string Label);
+public sealed record StageMissingResponse(string Kind, string Code, int? RecordId, int? RevisionId, string Label, long? DocumentId = null);
 public sealed record StageSkippedDrawingResponse(int Id, string DrawingCode, string Name, int RevisionNumber, string Reason);
 public sealed record StageOpenReviewResponse(int Id, string Stage, string Status);
 public sealed record StageReusableReviewResponse(int Id, long ClientAcceptanceDocumentId);

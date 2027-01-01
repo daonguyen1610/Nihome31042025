@@ -190,7 +190,7 @@ public sealed class DesignReviewsController(
     [HttpPost("complete-stage")]
     [RequirePermission("design.projects", "view")]
     [DesignDecisionErrors]
-    [Idempotency("design.reviews.complete-stage", typeof(DesignWriteIdempotencyGuard), requireKey: true, atomic: true)]
+    [Idempotency("design.reviews.complete-stage", typeof(DesignWriteIdempotencyGuard), requireKey: true, atomic: true, isolationLevel: System.Data.IsolationLevel.ReadCommitted)]
     public async Task<ActionResult<CompleteDesignStageResult>> CompleteStage(
         int projectId, [FromBody] CompleteDesignStageRequest request, CancellationToken ct)
     {
@@ -198,7 +198,17 @@ public sealed class DesignReviewsController(
         try
         {
             var result = await service.CompleteStageAsync(projectId, request, userId, ct);
-            return result is null ? NotFound() : Ok(result);
+            if (result is null) return NotFound();
+            if (!result.ReusedReview || request.Decision == "AdvanceOnly")
+                IdempotencyAttribute.AfterCommit(HttpContext, () => audit.Log(new AuditEvent
+                {
+                    Action = "design-review.complete-stage",
+                    ResourceType = "DesignReview",
+                    ResourceId = result.Review.Id.ToString(),
+                    Message = $"Design review #{result.Review.Id}: {request.Decision} ({result.Review.Stage}).",
+                    NewValue = new { ActorUserId = userId, ReviewId = result.Review.Id, request.Decision, result.Review.Stage },
+                }));
+            return Ok(result);
         }
         catch (DesignReviewOperationException exception) { return StageError(exception); }
         catch (CrmConcurrencyException exception)
@@ -218,7 +228,7 @@ public sealed class DesignReviewsController(
     [HttpPost("{reviewId:int}/client-decision")]
     [RequirePermission("design.projects", "view")]
     [DesignDecisionErrors]
-    [Idempotency("design.reviews.client-decision", typeof(DesignWriteIdempotencyGuard), requireKey: true, atomic: true)]
+    [Idempotency("design.reviews.client-decision", typeof(DesignWriteIdempotencyGuard), requireKey: true, atomic: true, isolationLevel: System.Data.IsolationLevel.ReadCommitted)]
     public async Task<ActionResult<DesignReviewResponse>> ClientDecision(
         int projectId, int reviewId, [FromBody] RecordDesignClientDecisionRequest request, CancellationToken ct)
     {
@@ -229,7 +239,7 @@ public sealed class DesignReviewsController(
             request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
             var result = await service.RecordClientDecisionAsync(projectId, reviewId, request, userId.Value, ct);
             if (result is null) return NotFound();
-            Log("design-review.client-decision", result);
+            IdempotencyAttribute.AfterCommit(HttpContext, () => Log("design-review.client-decision", result));
             CrmConcurrency.SetResponseEntityTag(Response, result.RowVersion);
             return Ok(result);
         }

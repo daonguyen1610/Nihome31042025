@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
+using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
@@ -120,17 +121,18 @@ public sealed class DesignWriteIdempotencyGuard(
         try
         {
             using var request = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: ct);
-            if (request.RootElement.ValueKind != JsonValueKind.Object ||
-                !request.RootElement.TryGetProperty("decision", out var decision) ||
-                decision.ValueKind != JsonValueKind.String || decision.GetString() is not ("AdvanceOnly" or "ClientApproved"))
+            if (request.RootElement.ValueKind != JsonValueKind.Object) return null;
+            var decision = ReadString(request.RootElement, "decision");
+            if (decision != "AdvanceOnly" &&
+                (!Enum.TryParse<DesignReviewStatus>(decision, true, out var parsed) || parsed != DesignReviewStatus.ClientApproved))
                 return null;
-            var stage = request.RootElement.TryGetProperty("stage", out var rawStage) &&
-                rawStage.ValueKind == JsonValueKind.String ? rawStage.GetString() : null;
-            var code = stage switch
+            var stage = ReadString(request.RootElement, "stage");
+            if (!Enum.TryParse<DesignReviewStage>(stage, true, out var parsedStage)) return null;
+            var code = parsedStage switch
             {
-                "Concept" => "design.concepts.finalize",
-                "BasicDesign" => "design.basic.approve",
-                "ShopDrawing" => "design.shop.approve",
+                DesignReviewStage.Concept => "design.concepts.finalize",
+                DesignReviewStage.BasicDesign => "design.basic.approve",
+                DesignReviewStage.ShopDrawing => "design.shop.approve",
                 _ => null,
             };
             return code is null || await permissions.HasAsync(userId, code, ct) &&
@@ -140,6 +142,12 @@ public sealed class DesignWriteIdempotencyGuard(
         catch (JsonException) { return null; }
         finally { context.Request.Body.Position = position; }
     }
+
+    private static string? ReadString(JsonElement body, string name) =>
+        body.EnumerateObject().LastOrDefault(field =>
+            string.Equals(field.Name, name, StringComparison.OrdinalIgnoreCase)).Value is { ValueKind: JsonValueKind.String } value
+            ? value.GetString()
+            : null;
 
     private static int? ReadId(JsonElement body, string name)
     {

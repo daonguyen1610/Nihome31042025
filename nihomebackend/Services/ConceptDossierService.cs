@@ -305,7 +305,7 @@ public sealed class ConceptDossierService(
                  revision.Number == 0 && item.ConceptRevisionId == null && item.Documents.Any(document =>
                      document.SourceEntityTypeSnapshot == nameof(ConceptOption) &&
                      document.SourceRecordIdSnapshot == revision.ConceptOptionId)))
-            .OrderByDescending(item => item.RevisionNumber)
+            .OrderByDescending(item => item.ConceptRevisionId != null).ThenByDescending(item => item.RevisionNumber)
             .Select(item => new { item.Status, item.ClientAcceptanceDocumentId }).FirstOrDefaultAsync(ct);
         return lastReview is not null &&
             (lastReview.Status is DesignReviewStatus.ClientChangesRequested or DesignReviewStatus.Rejected

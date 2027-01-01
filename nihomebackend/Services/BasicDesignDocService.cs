@@ -340,7 +340,7 @@ public class BasicDesignDocService(
 
         var now = DateTime.UtcNow;
         var previousPath = entity.FilePath;
-        if (!string.IsNullOrWhiteSpace(previousPath) && entity.Status == BasicDesignDocStatus.InternallyApproved)
+        if (entity.Status == BasicDesignDocStatus.InternallyApproved)
         {
             entity.Status = BasicDesignDocStatus.InProgress;
             entity.ApprovedAt = null;

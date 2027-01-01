@@ -1,3 +1,10 @@
+using System.Collections.Concurrent;
+using System.Data;
+using System.Data.Common;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using NihomeBackend.Services.Audit;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging.Abstractions;
 using NihomeBackend.Data;
@@ -95,6 +102,142 @@ public sealed class ContractMilestoneDesignStageTests(NihomeWebApplicationFactor
         (await ReadJsonAsync(rejected)).GetProperty("code").GetString().Should().Be("MILESTONE_DESIGN_STAGE_INVALID");
         (await WithDbAsync(db => db.ContractPaymentMilestones.CountAsync(item => item.ContractId == contract.Id)))
             .Should().Be(0);
+    }
+
+    [SqlEvidenceFact]
+    public async Task HttpCreate_SerializesTwoWritersAtReadCommitted_AndAuditsAfterCommit()
+    {
+        var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("NICON_SQL_TEST_CONNECTION"))
+        {
+            InitialCatalog = $"NiconDesignHttp_{Guid.NewGuid():N}", Pooling = false,
+        }.ConnectionString;
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connection).Options;
+        await using var db = new AppDbContext(options);
+        try
+        {
+            await db.Database.EnsureCreatedAsync();
+            TestDataSeeder.Seed(db);
+            var customer = new Customer { Name = "Concurrent design customer" };
+            var project = new OperationalProject { Customer = customer, Code = "DESIGN-HTTP", Name = "Concurrent design project" };
+            db.OperationalProjects.Add(project);
+            await db.SaveChangesAsync();
+            var auditTransactions = new ConcurrentQueue<(string Action, bool InTransaction)>();
+            var locks = new ProjectLockIsolation();
+            await using var host = Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<AppDbContext>>();
+                services.RemoveAll<AppDbContext>();
+                services.RemoveAll<IAuditLogger>();
+                services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connection).AddInterceptors(locks));
+                services.AddSingleton<IAuditLogger>(scope =>
+                    new CommitObserver(scope.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), auditTransactions));
+            }));
+            using var client = host.CreateClient();
+            await AuthTestHelper.AuthenticateAsync(client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+            var body = new { customerId = customer.Id, operationalProjectId = project.Id };
+            var key = Guid.NewGuid().ToString("N");
+            var responses = await Task.WhenAll(
+                DesignProjectCreateFixture.PostAsync(client, body, key),
+                DesignProjectCreateFixture.PostAsync(client, body));
+            foreach (var response in responses)
+            {
+                using (response)
+                    response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+            }
+            using var replay = await DesignProjectCreateFixture.PostAsync(client, body, key);
+            replay.StatusCode.Should().Be(HttpStatusCode.Created);
+            replay.Headers.GetValues("Idempotency-Replayed").Should().Contain("true");
+            locks.Levels.Should().Equal(IsolationLevel.ReadCommitted, IsolationLevel.ReadCommitted);
+            auditTransactions.Should().Equal(("design-project.create", false), ("design-project.create", false));
+            var dossiers = await db.DesignProjects.Where(item => item.OperationalProjectId == project.Id).ToListAsync();
+            dossiers.Should().HaveCount(2);
+
+            var dossier = dossiers[0];
+            dossier.CurrentStage = DesignProjectStage.ShopDrawing;
+            var drawing = new ShopDrawing
+            {
+                DesignProjectId = dossier.Id, DrawingCode = "KT-SD-001", Title = "Approved drawing",
+                ConstructionItem = "Structure", DisciplineCode = "structure", Status = ShopDrawingStatus.Approved,
+            };
+            db.ShopDrawings.Add(drawing);
+            var userId = UserIdOf(client);
+            var milestone = new ContractPaymentMilestone
+            {
+                Contract = new Contract
+                {
+                    OperationalProjectId = project.Id, CustomerId = customer.Id,
+                    ContractNumber = "DESIGN-HTTP-BB02", Direction = ContractDirection.Upstream,
+                    Status = ContractStatus.InProgress, OwnerUserId = userId,
+                },
+                Order = 1, Name = "Signed design acceptance", OpensOnDesignStage = DesignReviewStage.ShopDrawing,
+            };
+            db.ContractPaymentMilestones.Add(milestone);
+            await db.SaveChangesAsync();
+
+            ProjectDocument Document(string? slot, string name) => new()
+            {
+                OperationalProjectId = project.Id, SourceRecordId = drawing.Id, SourceEntityType = nameof(ShopDrawing),
+                SourceSlot = slot, SourceModule = ProjectDocumentSourceModule.Design,
+                Category = ProjectDocumentCategory.DesignShopDrawing, OriginalFileName = name,
+                LocalPath = $"/files/design-http/{name}", ContentType = "application/pdf",
+                SyncStatus = ProjectDocumentSyncStatus.Synced, Sha256 = new string('a', 64),
+            };
+            var primary = Document("file", "drawing.pdf");
+            var signature = Document(null, "signed.pdf");
+            db.ProjectDocuments.AddRange(primary, signature);
+            await db.SaveChangesAsync();
+
+            using var stageRequest = new HttpRequestMessage(HttpMethod.Post,
+                $"/api/design-projects/{dossier.Id}/reviews/complete-stage")
+            {
+                Content = JsonContent.Create(new
+                {
+                    stage = "ShopDrawing", decision = "ClientApproved", files = new[] { new { primary.Id, primary.Sha256 } },
+                    clientAcceptanceDocumentId = signature.Id, clientAcceptanceSignedBy = "Client",
+                    clientAcceptanceSignedAt = DateTime.UtcNow.AddDays(-1),
+                }),
+            };
+            stageRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            using var completed = await client.SendAsync(stageRequest);
+            completed.StatusCode.Should().Be(HttpStatusCode.OK, await completed.Content.ReadAsStringAsync());
+            auditTransactions.Should().ContainSingle(item => item.Action == "design-review.complete-stage" && !item.InTransaction);
+            (await db.Notifications.CountAsync(item => item.TemplateCode == DesignAcceptanceMilestoneService.TemplateCode &&
+                item.RefEntityId == milestone.Id && item.UserId == userId)).Should().Be(1);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private sealed class ProjectLockIsolation : DbCommandInterceptor
+    {
+        public ConcurrentQueue<IsolationLevel> Levels { get; } = new();
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("sp_getapplock", StringComparison.Ordinal) &&
+                command.Parameters.Cast<DbParameter>().Any(parameter =>
+                    parameter.Value is string resource && resource.StartsWith("operational-project:mutation:", StringComparison.Ordinal)))
+                Levels.Enqueue(command.Transaction!.IsolationLevel);
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    private sealed class CommitObserver(Microsoft.AspNetCore.Http.IHttpContextAccessor http,
+        ConcurrentQueue<(string Action, bool InTransaction)> transactions) : IAuditLogger
+    {
+        public void Log(string action, string resourceType, string? resourceId, string message) { }
+
+        public void Log(AuditEvent value)
+        {
+            if (value.Status == AuditStatus.Success && value.Action is "design-project.create" or "design-review.complete-stage")
+            {
+                var db = http.HttpContext!.RequestServices.GetRequiredService<AppDbContext>();
+                transactions.Enqueue((value.Action, db.Database.CurrentTransaction is not null));
+            }
+        }
     }
 
     [SqlEvidenceFact]

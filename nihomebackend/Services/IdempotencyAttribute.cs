@@ -19,7 +19,8 @@ public sealed class IdempotencyAttribute(
     string scope,
     Type? requestGuardType = null,
     bool requireKey = false,
-    bool atomic = false)
+    bool atomic = false,
+    IsolationLevel isolationLevel = IsolationLevel.Serializable)
     : Attribute, IAsyncResourceFilter, IAsyncActionFilter
 {
     public string Scope { get; } = scope;
@@ -182,7 +183,7 @@ public sealed class IdempotencyAttribute(
         var ct = context.HttpContext.RequestAborted;
         var db = services.GetRequiredService<AppDbContext>();
         await using var transaction = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+            ? await db.Database.BeginTransactionAsync(isolationLevel, ct) : null;
         var executed = await next();
         if ((executed.Exception is null || executed.ExceptionHandled) &&
             TryGetCacheableResult(executed.Result, out var statusCode, out var value))
@@ -192,8 +193,7 @@ public sealed class IdempotencyAttribute(
                 CaptureReplayHeaders(context.HttpContext.Response), ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
             context.HttpContext.Items.Remove(typeof(AtomicReservation));
-            (context.HttpContext.Items[typeof(Action)] as Action)?.Invoke();
-            if (context.HttpContext.Items[typeof(Func<Task>)] is Func<Task> afterCommit)
+            foreach (var afterCommit in reservation.AfterCommit)
                 await afterCommit();
         }
     }
@@ -201,18 +201,26 @@ public sealed class IdempotencyAttribute(
     /// <summary>Runs now, or after the atomic transaction commits, so a rolled-back write leaves no trace.</summary>
     public static void AfterCommit(HttpContext? http, Action action)
     {
-        if (http?.Items.ContainsKey(typeof(AtomicReservation)) == true) http.Items[typeof(Action)] = action;
+        if (http?.Items[typeof(AtomicReservation)] is AtomicReservation reservation)
+            reservation.AfterCommit.Add(() =>
+            {
+                action();
+                return Task.CompletedTask;
+            });
         else action();
     }
 
     public static Task AfterCommitAsync(HttpContext? http, Func<Task> action)
     {
-        if (http?.Items.ContainsKey(typeof(AtomicReservation)) != true) return action();
-        http.Items[typeof(Func<Task>)] = action;
+        if (http?.Items[typeof(AtomicReservation)] is not AtomicReservation reservation) return action();
+        reservation.AfterCommit.Add(action);
         return Task.CompletedTask;
     }
 
-    private sealed record AtomicReservation(string Key, string Fingerprint, int? UserId);
+    private sealed record AtomicReservation(string Key, string Fingerprint, int? UserId)
+    {
+        public List<Func<Task>> AfterCommit { get; } = [];
+    }
 
     private static bool TryGetCacheableResult(
         IActionResult? result,

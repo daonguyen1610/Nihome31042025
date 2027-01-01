@@ -629,6 +629,11 @@ function cancelBlockedMessage(t: Translate, params: Record<string, unknown>): st
 export function codedErrorMessage(data: unknown, t: Translate): string | null {
   if (!data || typeof data !== "object" || !("code" in data) || typeof data.code !== "string")
     return null;
+  if (
+    data.code === "DESIGN_STAGE_DECISION_INVALID" &&
+    (data as { details?: { reuseOnly?: boolean } }).details?.reuseOnly === true
+  )
+    return t("designProjects.reviews.complete.reuseOptions");
   const key = data.code.startsWith("RFQ_SELECTION_")
     ? `rfq.error.selection.${data.code
         .slice("RFQ_SELECTION_".length)

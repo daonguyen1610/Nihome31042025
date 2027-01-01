@@ -511,8 +511,7 @@ public class ShopDrawingService(
 
         var now = DateTime.UtcNow;
         var previousPath = entity.FilePath;
-        if (!string.IsNullOrWhiteSpace(previousPath) &&
-            entity.Status is ShopDrawingStatus.Approved or ShopDrawingStatus.PendingIfc)
+        if (entity.Status is ShopDrawingStatus.Approved or ShopDrawingStatus.PendingIfc)
         {
             entity.Status = ShopDrawingStatus.Drafting;
             entity.ApprovedAt = null;

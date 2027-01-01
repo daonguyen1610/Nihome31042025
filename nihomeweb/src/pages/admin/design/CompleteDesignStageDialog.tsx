@@ -214,6 +214,20 @@ export function CompleteDesignStageDialog({
     }
   };
 
+  const retrySync = async (documentId: number) => {
+    if (!root || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await adminApi.retryProjectDocument(root, documentId);
+      await load();
+    } catch (failure) {
+      setError(uiError(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <>
       <Button
@@ -323,6 +337,25 @@ export function CompleteDesignStageDialog({
                         ) : (
                           item.label
                         )}
+                        {root &&
+                          preview.canEdit &&
+                          item.documentId != null &&
+                          documents.some(
+                            (entry) =>
+                              entry.id === item.documentId && entry.syncStatus === "Failed",
+                          ) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="ml-2"
+                              disabled={busy}
+                              onClick={() =>
+                                item.documentId != null && void retrySync(item.documentId)
+                              }
+                            >
+                              {t("common.retry")}
+                            </Button>
+                          )}
                       </li>
                     ))}
                   </ul>
@@ -336,7 +369,10 @@ export function CompleteDesignStageDialog({
                 </p>
               )}
               {preview.reusableReview ? (
-                <p>{t(keyPrefix + ".reuse")}</p>
+                <div>
+                  <p>{t(keyPrefix + ".reuse")}</p>
+                  <p>{t(keyPrefix + ".reuseOptions")}</p>
+                </div>
               ) : (
                 <div className="space-y-1">
                   <Label htmlFor={id + "decision"}>{t(keyPrefix + ".decision")}</Label>
@@ -358,15 +394,17 @@ export function CompleteDesignStageDialog({
                   </select>
                 </div>
               )}
+              {(approving || decision === "AdvanceOnly") &&
+                preview.canFinalize &&
+                preview.discardedOptions.length > 0 && (
+                  <p>
+                    {t(keyPrefix + ".discard", {
+                      names: preview.discardedOptions.map((item) => item.name).join(", "),
+                    })}
+                  </p>
+                )}
               {approving && preview.canFinalize && (
                 <>
-                  {preview.discardedOptions.length > 0 && (
-                    <p>
-                      {t(keyPrefix + ".discard", {
-                        names: preview.discardedOptions.map((item) => item.name).join(", "),
-                      })}
-                    </p>
-                  )}
                   <Label htmlFor={id + "acceptance"}>{t(keyPrefix + ".acceptance")}</Label>
                   <select
                     id={id + "acceptance"}
@@ -385,6 +423,16 @@ export function CompleteDesignStageDialog({
                       </option>
                     ))}
                   </select>
+                  {root && selectedAcceptance?.syncStatus === "Failed" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void retrySync(selectedAcceptance.id)}
+                    >
+                      {t("common.retry")}
+                    </Button>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <LocalizedFileInput
                       accept="application/pdf,image/jpeg,image/png"

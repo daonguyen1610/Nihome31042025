@@ -285,7 +285,7 @@ public class OpportunitiesController(
 
     [HttpPost("{id:int}/design-project")]
     [RequirePermission("crm.opportunities", "manage")]
-    [Idempotency("crm.opportunities.design-project", typeof(DesignWriteIdempotencyGuard), atomic: true)]
+    [Idempotency("crm.opportunities.design-project", typeof(DesignWriteIdempotencyGuard), atomic: true, isolationLevel: System.Data.IsolationLevel.ReadCommitted)]
     public async Task<ActionResult<OpportunityDesignStartResponse>> StartDesign(
         int id,
         [FromBody] StartOpportunityDesignRequest request,
@@ -305,14 +305,14 @@ public class OpportunitiesController(
             if (response is null) return NotFound();
             if (response.Created)
             {
-                audit.Log(new AuditEvent
+                IdempotencyAttribute.AfterCommit(HttpContext, () => audit.Log(new AuditEvent
                 {
                     Action = "opportunity.design-project.create",
                     ResourceType = EntityTypes.Opportunity,
                     ResourceId = id.ToString(),
                     Message = $"Design project #{response.DesignProject.Id} ({response.DesignProject.ProjectCode}) created from opportunity #{id}.",
                     NewValue = response.DesignProject,
-                });
+                }));
             }
             return Ok(response);
         }

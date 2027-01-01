@@ -19,6 +19,21 @@ public sealed class ProjectAccessServiceTests : IDisposable
             .ReturnsAsync(false);
     }
 
+    [Theory]
+    [InlineData(ProjectTeamRoleCode.Architect, false, false)]
+    [InlineData(ProjectTeamRoleCode.DesignLead, false, true)]
+    [InlineData(ProjectTeamRoleCode.Architect, true, true)]
+    public async Task CanApproveDesignProject_ViewAllDoesNotReplaceDesignLeadOrManageAll(
+        ProjectTeamRoleCode role, bool manageAll, bool expected)
+    {
+        var (userId, _, designId) = AddProjectMember(role, ProjectRoleScope.Project);
+        Grant(userId, "operations.projects.view.all");
+        if (manageAll) Grant(userId, DesignProjectGrants.ManageAll);
+        var service = new ProjectAccessService(_db, _permissions.Object);
+
+        Assert.Equal(expected, await service.CanApproveDesignProjectAsync(userId, designId));
+    }
+
     [Fact]
     public async Task CanManageTeamAsync_ProjectManagerWithoutGlobalManage_IsDenied()
     {

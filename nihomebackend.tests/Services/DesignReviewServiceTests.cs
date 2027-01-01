@@ -398,6 +398,21 @@ public sealed class DesignReviewServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ClientApproval_RejectsAnOversizedNote()
+    {
+        var (review, bb02) = BasicReviewWithAcceptance();
+        var approval = Bb02Approval(bb02);
+        approval.Note = new string('a', 4001);
+
+        var error = await Assert.ThrowsAsync<DesignReviewOperationException>(() =>
+            service.RecordClientDecisionAsync(projectId, review.Id, approval, managerId, default));
+
+        Assert.Equal("DESIGN_STAGE_DECISION_INVALID", error.Code);
+        Assert.Equal("note", error.Field);
+        Assert.Equal(DesignReviewStatus.SubmittedToClient, db.DesignReviews.Single(item => item.Id == review.Id).Status);
+    }
+
+    [Fact]
     public async Task ClientApprovalOfBasicDesign_NeedsASeparateSignedBb02()
     {
         var milestone = CustomerMilestone(DesignReviewStage.BasicDesign);

@@ -968,6 +968,14 @@
     "ja": "発注者の設計審査結果を記録"
   },
   {
+    "key": "log.action.design-review.complete-stage",
+    "category": "log",
+    "vi": "Hoàn thành giai đoạn thiết kế",
+    "en": "Complete design stage",
+    "zh": "完成设计阶段",
+    "ja": "設計段階を完了"
+  },
+  {
     "key": "log.action.design-review.comment",
     "category": "log",
     "vi": "Góp ý thiết kế",

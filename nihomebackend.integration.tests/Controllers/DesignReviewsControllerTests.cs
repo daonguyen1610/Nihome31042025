@@ -56,7 +56,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task AdvanceOnly_ReusesFrozenConceptDespiteLaterDraftAndChecksSnapshot()
+    public async Task AdvanceOnly_ReusesFrozenConceptDespiteLaterReviewOfAnotherOptionAndChecksSnapshot()
     {
         var fixture = await CreateFixtureAsync();
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:DESIGN"));
@@ -89,21 +89,25 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
                     Sha256Snapshot = file.Sha256,
                 }).ToList(),
             };
+            var otherRev = new ConceptRevision
+            {
+                ConceptOption = new ConceptOption { DesignProjectId = fixture.DesignProjectId, Name = "Other option" },
+            };
             db.DesignReviews.AddRange(accepted, new DesignReview
             {
                 DesignProjectId = fixture.DesignProjectId,
-                ConceptRevisionId = revision.Id,
+                ConceptRevision = otherRev,
                 Stage = DesignReviewStage.Concept,
-                Status = DesignReviewStatus.Draft,
+                Status = DesignReviewStatus.Rejected,
                 RevisionNumber = 2,
                 DesignManagerUserId = userId,
-                Title = "Later draft",
+                Title = "Later rejection on another option",
             });
             await db.SaveChangesAsync();
             return accepted.Id;
         });
         var path = $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage";
-        var preview = await ReadJsonAsync(await Client.GetAsync($"{path}?stage=Concept"));
+        var preview = await ReadJsonAsync(await Client.GetAsync($"{path}?stage=Concept&conceptOptionId={fixture.ConceptOptionId}"));
         preview.GetProperty("reusableReview").GetProperty("id").GetInt32().Should().Be(acceptedId);
         var payload = new
         {
@@ -141,6 +145,54 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
         replay.Headers.GetValues("Idempotency-Replayed").Should().Contain("true");
         (await WithDbAsync(db => db.DesignReviews.CountAsync(item => item.DesignProjectId == fixture.DesignProjectId)))
             .Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(DesignReviewStatus.InternalReview)]
+    [InlineData(DesignReviewStatus.ReadyForClient)]
+    [InlineData(DesignReviewStatus.SubmittedToClient)]
+    public async Task CompleteStage_OlderOpenReviewBlocksEvenWithNewerClosedReview(DesignReviewStatus status)
+    {
+        var fixture = await CreateFixtureAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
+        var userId = UserIdOf(Client);
+        var openId = await WithDbAsync(async db =>
+        {
+            DesignReview Review(int number, DesignReviewStatus state) => new()
+            {
+                DesignProjectId = fixture.DesignProjectId, ConceptRevisionId = fixture.ConceptRevisionId,
+                Stage = DesignReviewStage.Concept, RevisionNumber = number, Status = state, DesignManagerUserId = userId,
+            };
+            var open = Review(1, status);
+            db.DesignReviews.AddRange(open, Review(2, DesignReviewStatus.Rejected));
+            await db.SaveChangesAsync();
+            return open.Id;
+        });
+        var path = $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage";
+        using var rejected = await SendWithKeyAsync(HttpMethod.Post, path, new
+        {
+            stage = "Concept", conceptRevisionId = fixture.ConceptRevisionId, decision = "Rejected",
+        });
+        rejected.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var error = await ReadJsonAsync(rejected);
+        error.GetProperty("code").GetString().Should().Be("DESIGN_STAGE_REVIEW_OPEN");
+        error.GetProperty("details").GetProperty("reviewId").GetInt32().Should().Be(openId);
+    }
+
+    [Fact]
+    public async Task CompleteStage_ApprovalWithDifferentCasingStillRequiresFinalizePermission()
+    {
+        var fixture = await CreateFixtureAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
+
+        using var result = await SendWithKeyAsync(HttpMethod.Post,
+            $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage",
+            new { Stage = "concept", Decision = "clientapproved", conceptRevisionId = fixture.ConceptRevisionId });
+
+        result.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(result)).GetProperty("code").GetString().Should().Be("DESIGN_STAGE_FORBIDDEN");
+        (await WithDbAsync(db => db.DesignReviews.AnyAsync(item => item.DesignProjectId == fixture.DesignProjectId)))
+            .Should().BeFalse();
     }
 
     [Fact]
