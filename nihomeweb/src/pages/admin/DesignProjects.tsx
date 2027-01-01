@@ -442,7 +442,7 @@ const AdminDesignProjects = () => {
       return;
     }
     if (!isEdit && !form.operationalProjectId && !projectFromContract) {
-      setFormError(t("designProjects.form.projectRequired"));
+      setFormError(t("designProjects.create.projectRequired"));
       return;
     }
     if (isEdit && !form.name.trim()) {
@@ -882,7 +882,7 @@ const AdminDesignProjects = () => {
         <DialogContent className="max-h-[90vh] w-[95vw] max-w-2xl overflow-y-auto sm:w-full">
           <DialogHeader>
             <DialogTitle>{isEdit ? t("designProjects.edit") : t("designProjects.new")}</DialogTitle>
-            <DialogDescription>{t("designProjects.form.createHint")}</DialogDescription>
+            <DialogDescription>{t("designProjects.create.formHint")}</DialogDescription>
           </DialogHeader>
           {/* Fields shrink with the dialog, so a long value never pushes it off screen. */}
           <div className="grid min-w-0 gap-3 md:grid-cols-2 [&>*]:min-w-0">
@@ -971,7 +971,7 @@ const AdminDesignProjects = () => {
                         }));
                       }}
                       options={projectOptions}
-                      placeholder={t("designProjects.form.projectPlaceholder")}
+                      placeholder={t("opportunities.project.select")}
                     />
                     <p className="mt-1 text-xs text-muted-foreground">
                       {projectOptions.length === 0
@@ -1151,7 +1151,7 @@ const AdminDesignProjects = () => {
               {t("common.cancel")}
             </Button>
             <Button onClick={() => void submitForm()} disabled={saving}>
-              {t("common.save")}
+              {t(isEdit ? "common.save" : "designProjects.new")}
             </Button>
           </DialogFooter>
         </DialogContent>

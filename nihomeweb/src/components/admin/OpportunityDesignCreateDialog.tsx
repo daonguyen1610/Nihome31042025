@@ -151,7 +151,7 @@ export function OpportunityDesignCreateDialog({
   const submit = async () => {
     if (!opportunity || saving) return;
     if (!projectId) {
-      setFormError(t("opportunities.designProject.projectRule"));
+      setFormError(t("opportunities.designProject.chooseProject"));
       return;
     }
     if (
