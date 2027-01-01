@@ -33,6 +33,12 @@ public sealed class IdempotencyAttribute(
         var key = context.HttpContext.Request.Headers["Idempotency-Key"].FirstOrDefault();
         if (RequireKey && !IdempotencyService.IsValidKey(key))
         {
+            if (RequestGuardType == typeof(DesignWriteIdempotencyGuard))
+            {
+                context.Result = DesignWriteIdempotencyGuard.Error(
+                    400, "IDEMPOTENCY_KEY_INVALID", "Khóa gửi yêu cầu không hợp lệ.", "Idempotency-Key");
+                return;
+            }
             context.Result = new BadRequestObjectResult(new ProblemDetails
             {
                 Status = StatusCodes.Status400BadRequest,
@@ -59,13 +65,34 @@ public sealed class IdempotencyAttribute(
             var fingerprint = await fingerprintService.ComputeAsync(
                 context.HttpContext.Request, context.HttpContext.RequestAborted);
             var userId = ResolveUserId(context.HttpContext.User);
-            var begin = await service.TryBeginAsync(
-                Scope, key, fingerprint, userId, context.HttpContext.RequestAborted);
+            IdempotencyService.BeginResult begin;
+            try
+            {
+                begin = await service.TryBeginAsync(
+                    Scope, key, fingerprint, userId, context.HttpContext.RequestAborted);
+            }
+            catch (IdempotencyConflictException) when (RequestGuardType == typeof(DesignWriteIdempotencyGuard))
+            {
+                context.Result = DesignWriteIdempotencyGuard.Error(
+                    409, "IDEMPOTENCY_PAYLOAD_MISMATCH", "Yêu cầu khác đã dùng khóa này.");
+                return;
+            }
 
             if (begin == IdempotencyService.BeginResult.Replay)
             {
                 var hit = await service.TryGetCachedAsync(
                     Scope, key, fingerprint, userId, context.HttpContext.RequestAborted);
+                if (RequestGuardType is not null)
+                {
+                    var guard = (IIdempotencyRequestGuard)context.HttpContext.RequestServices.GetRequiredService(RequestGuardType);
+                    var rejection = await guard.ValidateReplayAsync(
+                        context.HttpContext, hit?.ResponseJson, context.HttpContext.RequestAborted);
+                    if (rejection is not null)
+                    {
+                        context.Result = rejection;
+                        return;
+                    }
+                }
                 if (RequestGuardType is null && await ReplayScope.ProjectAsync(
                         context, context.HttpContext.RequestAborted) is { } outOfScope)
                 {
@@ -93,6 +120,12 @@ public sealed class IdempotencyAttribute(
 
             if (begin == IdempotencyService.BeginResult.InProgress)
             {
+                if (RequestGuardType == typeof(DesignWriteIdempotencyGuard))
+                {
+                    context.Result = DesignWriteIdempotencyGuard.Error(
+                        409, "IDEMPOTENCY_IN_PROGRESS", "Yêu cầu đang được xử lý. Hãy thử lại.");
+                    return;
+                }
                 context.Result = new ConflictObjectResult(new ProblemDetails
                 {
                     Status = StatusCodes.Status409Conflict,
@@ -160,6 +193,8 @@ public sealed class IdempotencyAttribute(
             if (transaction is not null) await transaction.CommitAsync(ct);
             context.HttpContext.Items.Remove(typeof(AtomicReservation));
             (context.HttpContext.Items[typeof(Action)] as Action)?.Invoke();
+            if (context.HttpContext.Items[typeof(Func<Task>)] is Func<Task> afterCommit)
+                await afterCommit();
         }
     }
 
@@ -168,6 +203,13 @@ public sealed class IdempotencyAttribute(
     {
         if (http?.Items.ContainsKey(typeof(AtomicReservation)) == true) http.Items[typeof(Action)] = action;
         else action();
+    }
+
+    public static Task AfterCommitAsync(HttpContext? http, Func<Task> action)
+    {
+        if (http?.Items.ContainsKey(typeof(AtomicReservation)) != true) return action();
+        http.Items[typeof(Func<Task>)] = action;
+        return Task.CompletedTask;
     }
 
     private sealed record AtomicReservation(string Key, string Fingerprint, int? UserId);

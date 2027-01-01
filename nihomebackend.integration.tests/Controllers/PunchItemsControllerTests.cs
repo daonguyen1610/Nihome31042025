@@ -1,3 +1,4 @@
+using NihomeBackend.IntegrationTests.Infrastructure;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -437,7 +438,7 @@ public class PunchItemsControllerTests : IntegrationTestBase
             .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"])
             .Select(user => user.Id)
             .SingleAsync());
-        var res = await Client.PostAsJsonAsync("/api/design-projects", new
+        var res = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"Punch fixture {Guid.NewGuid():N}",
             customerId,

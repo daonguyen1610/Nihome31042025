@@ -70,6 +70,13 @@ public class OpportunityResponse
     public bool Gate1Passed { get; set; } = true;
 }
 
+public sealed record OpportunityDesignPreviewResponse(
+    string State, int OperationalProjectId, int CustomerId,
+    OpportunityDesignDossierResponse? DesignProject, OpportunityDesignContractResponse? SuggestedContract);
+
+public sealed record OpportunityDesignDossierResponse(int Id, string ProjectCode, string Name);
+public sealed record OpportunityDesignContractResponse(int Id, string ContractNumber);
+
 public class OpportunityDesignStartResponse
 {
     public bool Created { get; set; }

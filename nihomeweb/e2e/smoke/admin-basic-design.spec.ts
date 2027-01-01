@@ -119,11 +119,38 @@ test.describe("NIH-115 — Basic Design + Detail Design unlock (real-user flow)"
       page.getByRole("button", { name: /T\u1ea1o b\u1ea3n v\u1ebd|New document/i }),
     ).toBeVisible();
 
+    await page.getByRole("button", { name: /Tạo bản vẽ|New document/i }).click();
+    const createForm = page.getByRole("dialog");
+    const title = createForm.locator('[data-form-field="title"] input');
+    const file = createForm.getByTestId("basic-design-create-file");
+    await file.setInputFiles({
+      name: "KC-mong.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4"),
+    });
+    await expect(title).toHaveValue("KC-mong");
+    await title.fill("Móng do kỹ sư đặt tên");
+    await file.setInputFiles({
+      name: "KC-mong-moi.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4"),
+    });
+    await expect(title).toHaveValue("Móng do kỹ sư đặt tên");
+    await page.keyboard.press("Escape");
+
     // ---------- 4. Create + approve 1 doc per required discipline ----------
     // We drive this through the API (faster + less flaky than clicking through
     // three dialogs) and then verify the UI reflects it.
     const disciplines = ["architecture", "structure", "mep"];
     const documentIds: number[] = [];
+    await page.getByRole("button", { name: /Hoàn thành giai đoạn|Complete stage/i }).click();
+    const completeStage = page.getByRole("dialog", {
+      name: /Hoàn thành giai đoạn|Complete stage/i,
+    });
+    await expect(completeStage).toBeVisible();
+    await expect(completeStage.getByText(/Kiến trúc|Architecture/i)).toBeVisible();
+    await page.keyboard.press("Escape");
+
     for (const disciplineCode of disciplines) {
       const doc = await api.post("/api/basic-design-docs", {
         headers: authHeader,

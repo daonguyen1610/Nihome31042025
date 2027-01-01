@@ -27,6 +27,18 @@ public sealed class ProjectTeamService(
         Role(ProjectTeamRoleCode.Observer, "I"),
     ];
 
+    internal static string? DesignExecutorPosition(string roleCode) =>
+        RoleDefinitions.Any(role => role.Code == roleCode && role.Raci == "R")
+            ? roleCode switch
+            {
+                nameof(ProjectTeamRoleCode.Architect) => "Kiến trúc sư",
+                nameof(ProjectTeamRoleCode.StructuralEngineer) => "Kỹ sư kết cấu",
+                nameof(ProjectTeamRoleCode.MepEngineer) => "Kỹ sư MEP",
+                nameof(ProjectTeamRoleCode.InteriorDesigner) => "Thiết kế nội thất",
+                _ => null,
+            }
+            : null;
+
     public async Task<OperationalProjectTeamResponse?> GetAsync(
         int projectId,
         int callerUserId,
@@ -141,7 +153,7 @@ public sealed class ProjectTeamService(
         bool callerAuthorized = false)
     {
         if (!callerAuthorized) await EnsureCanManageAsync(projectId, callerUserId, ct, request.DesignProjectId);
-        await using var transaction = db.Database.IsRelational()
+        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(
                 request.DesignProjectId.HasValue ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted, ct)
             : null;

@@ -346,7 +346,7 @@ public partial class IfcReleaseService(
         var drawingIds = entity.Items.Select(item => item.ShopDrawingId).Distinct().ToList();
         var review = await db.DesignReviews.AsNoTracking()
             .Where(item => item.DesignProjectId == entity.DesignProjectId &&
-                item.Stage == DesignReviewStage.ShopDrawing)
+                item.Stage == DesignReviewStage.ShopDrawing && item.Status != DesignReviewStatus.Draft)
             .Include(item => item.Documents).ThenInclude(item => item.ProjectDocument)
             .OrderByDescending(item => item.RevisionNumber)
             .FirstOrDefaultAsync(ct);

@@ -26,6 +26,10 @@ import type {
   DesignApprovalInboxTask,
   DesignApprovalInboxReview,
   DesignReviewStage,
+  DesignStagePreview,
+  CompleteDesignStageRequest,
+  CompleteDesignStageResult,
+  DesignDecisionDetails,
 } from "./types/designProjects";
 import type {
   ConfirmDeletionRequest,
@@ -89,6 +93,8 @@ import type {
 export const designApi = {
   listDesignProjects: (params: DesignProjectListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.operationalProjectId != null)
+      q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.customerId != null) q.append("customerId", String(params.customerId));
     if (params.contractId != null) q.append("contractId", String(params.contractId));
     if (params.projectManagerUserId != null)
@@ -106,8 +112,8 @@ export const designApi = {
     return api.get<DesignProjectListResponse>(`/design-projects${qs ? `?${qs}` : ""}`);
   },
   getDesignProject: (id: number) => api.get<DesignProjectResponse>(`/design-projects/${id}`),
-  createDesignProject: (body: CreateDesignProjectRequest) =>
-    api.post<DesignProjectResponse>("/design-projects", body),
+  createDesignProject: (body: CreateDesignProjectRequest, key = newIdempotencyKey()) =>
+    api.post<DesignProjectResponse>("/design-projects", body, withIdempotencyKey(key)),
   updateDesignProject: (id: number, body: UpdateDesignProjectRequest) =>
     api.put<DesignProjectResponse>(`/design-projects/${id}`, body),
   getDesignProjectDeletionImpact: (id: number) =>
@@ -363,6 +369,16 @@ export const designApi = {
       { rowVersion },
       { headers: { ...withIdempotencyKey(key).headers, ...withIfMatch(rowVersion).headers } },
     ),
+  previewDesignStage: (projectId: number, stage: DesignReviewStage, conceptOptionId?: number) =>
+    api.get<DesignStagePreview>(`/design-projects/${projectId}/reviews/complete-stage`, {
+      params: { stage, conceptOptionId },
+    }),
+  completeDesignStage: (projectId: number, body: CompleteDesignStageRequest, key: string) =>
+    api.post<CompleteDesignStageResult>(
+      `/design-projects/${projectId}/reviews/complete-stage`,
+      body,
+      withIdempotencyKey(key),
+    ),
   recordDesignClientDecision: (
     projectId: number,
     reviewId: number,
@@ -371,11 +387,13 @@ export const designApi = {
     rowVersion: string,
     key: string,
     acceptance?: { documentId: number; signedBy: string; signedAt: string },
+    details?: DesignDecisionDetails,
   ) =>
     api.post<DesignReviewResponse>(
       `/design-projects/${projectId}/reviews/${reviewId}/client-decision`,
       {
         decision,
+        ...details,
         note,
         rowVersion,
         clientAcceptanceDocumentId: acceptance?.documentId,
@@ -485,23 +503,6 @@ export const designApi = {
   removeConceptWaiver: (id: number, revisionId: number, kind: ConceptArtifactKind) =>
     api.delete<ConceptRevisionResponse>(
       `/concept-options/${id}/revisions/${revisionId}/waivers/${kind}`,
-    ),
-  addConceptFeedback: (
-    id: number,
-    revisionId: number,
-    body: {
-      customerName: string;
-      channel: string;
-      evidenceSource: string;
-      occurredAt: string;
-      comment: string;
-      projectDocumentId?: number | null;
-    },
-  ) =>
-    api.post<ConceptRevisionResponse>(
-      `/concept-options/${id}/revisions/${revisionId}/feedback`,
-      body,
-      withIdempotencyKey(newIdempotencyKey()),
     ),
   respondConceptFeedback: (
     id: number,

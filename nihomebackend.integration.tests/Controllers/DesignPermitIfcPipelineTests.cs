@@ -1,3 +1,4 @@
+using NihomeBackend.IntegrationTests.Infrastructure;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -41,7 +42,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
             rowVersion = await ApproveContractReviewAsync(Id(contract)),
         });
         await LoginAsync("SUPER_ADMIN");
-        var design = await PostAsync("/api/design-projects", new
+        var design = await PostDesignProjectAsync(new
         {
             operationalProjectId = fixture.OperationalProjectId,
             customerId = fixture.CustomerId,
@@ -125,9 +126,8 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         await RejectAsync(conceptPath + "/status", new { status = "Finalized" }, HttpStatusCode.NotFound);
         (await GetAsync(conceptPath)).GetProperty("status").GetString().Should().Be("Drafting");
         await AssertStageAsync(projectId, DesignProjectStage.Concept);
-        await ApproveReviewAsync(projectId, DesignReviewStage.Concept, Id(concept));
         await LoginAsync("DEPT_HEAD:DESIGN");
-        await StatusAsync(conceptPath, "Finalized");
+        await CompleteStageAsync(projectId, DesignReviewStage.Concept, [Id(concept)]);
         await AssertStageAsync(projectId, DesignProjectStage.BasicDesign);
         (await GetAsync($"/api/concept-options/{Id(alternative)}")).GetProperty("status").GetString().Should().Be("Discarded");
 
@@ -188,8 +188,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
 
         await LoginAsync("DEPT_HEAD:DESIGN");
         foreach (var basicId in basicIds) await StatusAsync($"/api/basic-design-docs/{basicId}", "PermitApproved");
-        await ApproveReviewAsync(projectId, DesignReviewStage.BasicDesign, basicIds.ToArray());
-        await PostAsync($"/api/basic-design-docs/design-project/{projectId}/unlock-shop-drawing");
+        await CompleteStageAsync(projectId, DesignReviewStage.BasicDesign, basicIds.ToArray());
         await AssertStageAsync(projectId, DesignProjectStage.ShopDrawing);
         var release = await PostAsync("/api/ifc-releases", new { designProjectId = projectId, title = "Factory construction issue 01" });
         var releasePath = $"/api/ifc-releases/{Id(release)}";
@@ -220,7 +219,14 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
             await LoginAsync("DEPT_HEAD:DESIGN");
         }
         await StatusAsync(shopPath, "Approved");
-        await ApproveReviewAsync(projectId, DesignReviewStage.ShopDrawing, shopId);
+        var omitted = await PostAsync("/api/shop-drawings", new
+        {
+            designProjectId = projectId,
+            disciplineCode = "architecture",
+            constructionItem = "Later work",
+            title = "Drawing still in draft",
+        });
+        await CompleteStageAsync(projectId, DesignReviewStage.ShopDrawing, [shopId], Id(omitted));
         await RejectAsync(shopPath + "/status", new { status = "Released" }, HttpStatusCode.BadRequest);
         (await GetAsync(shopPath)).GetProperty("status").GetString().Should().Be("Approved");
         await PostAsync(releasePath + "/items", new { shopDrawingIds = new[] { shopId } });
@@ -279,14 +285,19 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
     }
     private async Task<JsonElement> PostWithIdempotencyAsync(string path, object body)
     {
+        using var response = await SendWithKeyAsync(HttpMethod.Post, path, body);
+        response.IsSuccessStatusCode.Should().BeTrue($"POST {path}: {await response.Content.ReadAsStringAsync()}");
+        return await ReadJsonAsync(response);
+    }
+
+    private async Task<HttpResponseMessage> SendWithKeyAsync(HttpMethod method, string path, object body)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = JsonContent.Create(body),
         };
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
-        var response = await Client.SendAsync(request);
-        response.IsSuccessStatusCode.Should().BeTrue($"POST {path}: {await response.Content.ReadAsStringAsync()}");
-        return await ReadJsonAsync(response);
+        return await Client.SendAsync(request);
     }
     private async Task RejectAsync(string path, object? body, HttpStatusCode expected)
     {
@@ -298,36 +309,125 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
     private async Task AssertStageAsync(int projectId, DesignProjectStage stage) =>
         (await WithDbAsync(db => db.DesignProjects.SingleAsync(p => p.Id == projectId))).CurrentStage.Should().Be(stage);
 
-    private async Task ApproveReviewAsync(int projectId, DesignReviewStage stage, params int[] sourceRecordIds)
+    private async Task CompleteStageAsync(int projectId, DesignReviewStage stage, int[] records, int? skippedDrawingId = null)
     {
-        await CreateClientApprovedDesignReviewAsync(projectId, stage, sourceRecordIds);
-        if (stage != DesignReviewStage.ShopDrawing) return;
-        // The upload endpoint already registers the real primary bytes. Approve
-        // that source document, not the generic helper's synthetic PDF hash.
+        var source = stage switch
+        {
+            DesignReviewStage.Concept => nameof(ConceptOption),
+            DesignReviewStage.BasicDesign => nameof(BasicDesignDoc),
+            _ => nameof(ShopDrawing),
+        };
+        var category = stage switch
+        {
+            DesignReviewStage.Concept => ProjectDocumentCategory.DesignConcept,
+            DesignReviewStage.BasicDesign => ProjectDocumentCategory.DesignBasic,
+            _ => ProjectDocumentCategory.DesignShopDrawing,
+        };
+        var userId = UserIdOf(Client);
+        var signature = await WithDbAsync(async db =>
+        {
+            var project = await db.DesignProjects.SingleAsync(item => item.Id == projectId);
+            ProjectDocument File(string name, ProjectDocumentSyncStatus status) => new()
+            {
+                OperationalProjectId = project.OperationalProjectId!.Value,
+                Category = category,
+                SourceModule = ProjectDocumentSourceModule.Design,
+                SourceEntityType = source,
+                SourceRecordId = records[0],
+                LocalPath = $"/files/project-documents/{Guid.NewGuid():N}.pdf",
+                OriginalFileName = name,
+                ContentType = "application/pdf",
+                Sha256 = new string('d', 64),
+                SyncStatus = status,
+                CreatedByUserId = userId,
+                UpdatedByUserId = userId,
+            };
+
+            if (stage == DesignReviewStage.Concept)
+            {
+                var revision = await db.ConceptRevisions.SingleAsync(item => item.ConceptOptionId == records[0]);
+                foreach (var kind in new[] { ConceptArtifactKind.Perspective, ConceptArtifactKind.SiteRoofPlan,
+                             ConceptArtifactKind.FloorPlan, ConceptArtifactKind.Section, ConceptArtifactKind.Presentation })
+                {
+                    revision.Artifacts.Add(new ConceptArtifact
+                    {
+                        Kind = kind,
+                        CreatedByUserId = userId,
+                        FloorLabel = kind == ConceptArtifactKind.FloorPlan ? "Ground floor" : null,
+                        ProjectDocument = File($"{kind}.pdf", ProjectDocumentSyncStatus.Synced),
+                    });
+                }
+            }
+            else
+            {
+                var primary = await db.ProjectDocuments.Where(item => item.SourceEntityType == source &&
+                    item.SourceSlot == "file" && item.SourceRecordId != null &&
+                    records.Contains((int)item.SourceRecordId.Value) && item.DeletedAt == null)
+                    .ToListAsync();
+                primary.Should().HaveCount(records.Length);
+                foreach (var document in primary)
+                {
+                    document.SyncStatus = ProjectDocumentSyncStatus.Synced;
+                    document.DesiredOperation = ProjectDocumentDesiredOperation.None;
+                }
+            }
+            var acceptance = File("Signed acceptance.pdf", ProjectDocumentSyncStatus.Pending);
+            db.ProjectDocuments.Add(acceptance);
+            await db.SaveChangesAsync();
+            return acceptance.Id;
+        });
+
+        var path = $"/api/design-projects/{projectId}/reviews/complete-stage";
+        var query = $"{path}?stage={stage}" + (stage == DesignReviewStage.Concept ? $"&conceptOptionId={records[0]}" : "");
+        var preview = await GetAsync(query);
+        if (skippedDrawingId.HasValue)
+            preview.GetProperty("skippedDrawings").EnumerateArray().Should()
+                .Contain(item => item.GetProperty("id").GetInt32() == skippedDrawingId.Value);
+        var signedAt = DateTime.UtcNow.AddDays(-1);
+        object Body(JsonElement stagePreview) => new
+        {
+            stage = stage.ToString(),
+            decision = "ClientApproved",
+            conceptRevisionId = stagePreview.GetProperty("conceptRevisionId"),
+            latestNonDraftReviewId = stagePreview.GetProperty("latestNonDraftReviewId"),
+            files = stagePreview.GetProperty("files"),
+            clientAcceptanceDocumentId = signature,
+            clientAcceptanceSignedBy = "Client representative",
+            clientAcceptanceSignedAt = signedAt,
+        };
+
+        using var pending = await SendWithKeyAsync(HttpMethod.Post, path, Body(preview));
+        pending.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(pending)).GetProperty("code").GetString().Should().Be("DESIGN_STAGE_ACCEPTANCE_NOT_SYNCED");
         await WithDbAsync(async db =>
         {
-            var review = await db.DesignReviews.Include(x => x.Documents).ThenInclude(x => x.ProjectDocument)
-                .Where(x => x.DesignProjectId == projectId && x.Stage == stage)
-                .OrderByDescending(x => x.RevisionNumber).FirstAsync();
-            foreach (var snapshot in review.Documents.ToList())
-            {
-                var drawing = await db.ShopDrawings.SingleAsync(x => x.Id == snapshot.SourceRecordIdSnapshot);
-                var primary = await db.ProjectDocuments.SingleAsync(x => x.SourceEntityType == nameof(ShopDrawing) &&
-                    x.SourceRecordId == drawing.Id && x.SourceSlot == "file" && x.LocalPath == drawing.FilePath);
-                primary.SyncStatus = ProjectDocumentSyncStatus.Synced;
-                primary.DesiredOperation = ProjectDocumentDesiredOperation.None;
-                db.DesignReviewDocuments.Remove(snapshot);
-                db.ProjectDocuments.Remove(snapshot.ProjectDocument);
-                review.Documents.Add(new DesignReviewDocument
-                {
-                    ProjectDocumentId = primary.Id,
-                    SourceEntityTypeSnapshot = nameof(ShopDrawing),
-                    SourceRecordIdSnapshot = drawing.Id,
-                    Sha256Snapshot = primary.Sha256,
-                });
-            }
+            var document = await db.ProjectDocuments.SingleAsync(item => item.Id == signature);
+            document.SyncStatus = ProjectDocumentSyncStatus.Synced;
             await db.SaveChangesAsync();
         });
+
+        if (stage == DesignReviewStage.ShopDrawing)
+        {
+            await UploadAsync($"/api/shop-drawings/{records[0]}/upload", "Replacement construction detail PDF");
+            using var changed = await SendWithKeyAsync(HttpMethod.Post, path, Body(preview));
+            changed.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ReadJsonAsync(changed)).GetProperty("code").GetString().Should().Be("DESIGN_STAGE_FILES_CHANGED");
+            await StatusAsync($"/api/shop-drawings/{records[0]}", "InReview");
+            await StatusAsync($"/api/shop-drawings/{records[0]}", "Approved");
+            await WithDbAsync(async db =>
+            {
+                var replacement = await db.ProjectDocuments.Where(item => item.SourceEntityType == source &&
+                        item.SourceRecordId == records[0] && item.SourceSlot == "file" && item.DeletedAt == null)
+                    .OrderByDescending(item => item.Id).FirstAsync();
+                replacement.SyncStatus = ProjectDocumentSyncStatus.Synced;
+                replacement.DesiredOperation = ProjectDocumentDesiredOperation.None;
+                await db.SaveChangesAsync();
+            });
+            preview = await GetAsync(query);
+        }
+
+        var completed = await PostWithIdempotencyAsync(path, Body(preview));
+        completed.GetProperty("review").GetProperty("status").GetString().Should().Be("ClientApproved");
     }
 
     private async Task UploadAsync(string path, string contents, string? kind = null)
@@ -397,4 +497,11 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
             await db.SaveChangesAsync();
             return (customer.Id, operational.Id, roleIds["DEPT_HEAD:DESIGN"], quote.Id);
         });
+    private async Task<System.Text.Json.JsonElement> PostDesignProjectAsync(object payload)
+    {
+        using var response = await DesignProjectCreateFixture.PostAsync(Client, payload);
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return await ReadJsonAsync(response);
+    }
+
 }

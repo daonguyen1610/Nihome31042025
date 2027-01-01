@@ -105,9 +105,14 @@ public class AddOpportunityActivityRequest
 
 public class StartOpportunityDesignRequest
 {
-    [Required]
-    [StringLength(300, MinimumLength = 1)]
-    public string Name { get; set; } = string.Empty;
+    public string? Name { get; set; }
+    public int? OperationalProjectId { get; set; }
+    public int? ContractId { get; set; }
+    public int? DesignManagerUserId { get; set; }
+    public int? DesignLeadUserId { get; set; }
+    public List<DesignDirectMemberRequest> DirectMembers { get; set; } = [];
+    public DateTime? StartDate { get; set; }
+    public DateTime? Deadline { get; set; }
 
     [StringLength(4000)]
     public string? Note { get; set; }

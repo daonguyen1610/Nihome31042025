@@ -1359,17 +1359,10 @@ Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi 
 
 #### 3.2.2 Thiết kế ý tưởng
 
-Quản lý mô hình 3D, mặt bằng công năng, ảnh trình bày; ghi ý kiến khách hàng; quản lý phương án và phiên bản; trình khách duyệt.
-
-1. Mở **Hồ sơ và ý kiến** của một phương án. Khung mở toàn chiều rộng bên dưới danh sách phương án, có hai phần **Hồ sơ** và **Ý kiến khách hàng và phản hồi**.
-2. Ở **Hồ sơ**, tải lên: mô hình 3D gốc, phối cảnh, mặt bằng tổng thể/mái, mặt bằng các tầng (ghi tên tầng), mặt cắt, PDF trình bày. Ảnh và PDF xem ngay trong hệ thống (PDF có chuyển trang); mô hình 3D chỉ tải về. Checklist hiện tài liệu đã gắn, ngoại lệ đã ghi và phần còn thiếu, kèm trạng thái đồng bộ từng tệp. Mục nào không áp dụng thì ghi lý do, nhưng vẫn phải có mô hình 3D hoặc phối cảnh thật. Mọi tệp trình phải thuộc đúng phương án, đúng revision và đã đồng bộ. Gắn nhầm thì gỡ tệp hoặc ngoại lệ khỏi bản nháp; tệp gốc vẫn còn trong Tài liệu dự án.
-3. Trình khách. Phiên bản đã trình bị khóa.
-4. Sau khi trình, ghi nguyên văn ý kiến khách, người đại diện, kênh, thời điểm và bằng chứng (biên bản, email, tài liệu). Ghi phản hồi và kết quả xử lý trước khi trình phiên bản thay thế R01 trở đi. Nút tạo phiên bản sửa chỉ hiện khi lần trình gần nhất cho phép.
-5. **Chốt phương án** chỉ mở khi khách đã duyệt và đã có biên bản nghiệm thu ký. Ở tab Trình duyệt, chọn tệp TK-M03 đã ký (đã đồng bộ, tách riêng), nhập người ký phía khách và ngày ký, rồi chốt đúng phương án đã duyệt.
-
-- Tab **Hồ sơ** liệt kê từng mục. Mỗi dòng cho biết đã có file, không áp dụng hay còn thiếu; bấm **Thêm file** hoặc **Không áp dụng** (ghi lý do ít nhất 10 ký tự) ngay tại dòng đó.
-- Dải trạng thái đầu khung cho biết còn gì đang chặn việc trình: mục thiếu, file đang đồng bộ, file đồng bộ lỗi, hoặc ý kiến khách ở phiên bản trước chưa được phản hồi.
-- Phiên bản mới (R01 trở đi) chỉ tạo được sau khi hồ sơ bị trả lại nội bộ, hoặc khách yêu cầu sửa hay từ chối. Bắt buộc chọn **lý do**: yêu cầu khách hàng, cơ quan nhà nước, lỗi nội bộ hoặc lý do khác trong danh mục.
+1. Mở **Hồ sơ** trên thẻ phương án. Gắn tệp vào từng mục của phiên bản. Nếu một mục không áp dụng, ghi lý do ít nhất 10 ký tự. Khi miễn phối cảnh, vẫn cần mô hình 3D. Chờ đồng bộ trước khi trình.
+2. Mở **Hoàn thành giai đoạn**. Chọn phương án, kiểm tra phiên bản mới nhất và các phương án sẽ bị loại. Khi khách đồng ý, chọn TK-M03 đã ký và đồng bộ, rồi nhập người ký và ngày ký.
+3. Nếu khách yêu cầu sửa hoặc từ chối, ghi lý do, người nêu quyết định, kênh và ngày trao đổi. Có thể ghi thêm nguồn bằng chứng. Lập phiên bản mới trước khi trình lại.
+4. Mở **Trình duyệt** để xem và trả lời ý kiến đã lưu. Ý kiến chưa được trả lời sẽ chặn việc trình hoặc chốt.
 
 Kinh doanh trình khách theo ISO; Chủ nhiệm ghi nhận việc trình và quyết định. Biên bản TK-M02 không thay TK-M03. Khách không cần đăng nhập hay ký qua cổng, và không cần trình xem 3D chuyên dụng để chốt. Chốt một phương án thì các phương án còn lại bị loại. Bỏ một phương án cần xác nhận; tài liệu đã trình và lịch sử vẫn giữ. Số lần trình nội bộ được ghi riêng với số revision của phương án.
 
@@ -1377,20 +1370,19 @@ Kinh doanh trình khách theo ISO; Chủ nhiệm ghi nhận việc trình và qu
 
 Bản vẽ phục vụ xin phép xây dựng, thuyết minh kỹ thuật, phân theo bộ môn Kiến trúc, Kết cấu, MEP; có phiên bản, tài liệu pháp lý liên quan, tải lên và xem trước tệp.
 
-**Điều kiện mở Thiết kế chi tiết** (hiển thị trên tab):
+Gửi duyệt và duyệt trên từng dòng. Để mở Chi tiết, mỗi bộ môn Kiến trúc, Kết cấu và MEP cần có ít nhất một bản đủ điều kiện và tệp chính đã đồng bộ. Mở **Hoàn thành giai đoạn**, kiểm bộ tệp và ghi khách đồng ý kèm BB-02 đã ký. Nếu đã có đợt khách duyệt hợp lệ phủ ba bộ môn, chọn **Chuyển giai đoạn** để dùng lại.
 
-1. Mỗi bộ môn Kiến trúc, Kết cấu, MEP có ít nhất một hồ sơ đã duyệt nội bộ.
-2. Tạo đợt trình duyệt Thiết kế cơ sở từ các hồ sơ đã đồng bộ đó và ghi quyết định khách đã duyệt ở **Trình duyệt**.
-
-**Mở khoá Thiết kế chi tiết** bị khóa đến khi lần trình gần nhất phủ đủ ba bộ môn. Dùng **Mở Trình duyệt** để làm bước còn thiếu.
+Thay tệp của bản đã duyệt nội bộ đưa bản về Đang thiết kế. Gửi duyệt và duyệt lại tệp mới.
 
 #### 3.2.4 Thiết kế chi tiết
 
 Bản vẽ thi công chi tiết theo bộ môn (Kiến trúc, Kết cấu, MEP, Nội thất), theo hạng mục công trình, có phiên bản, trình duyệt và rà soát chéo. Hệ thống quản lý thông tin bản vẽ, trạng thái, lý do revision và hồ sơ phát hành IFC; tệp tải lên, xem trước, tải về được và hiện ở tab **Tài liệu**. Bản vẽ được liên kết tới công việc thi công ở bước thi công ([3.4.1](#341-tiến-độ-thi-công)).
 
+Ở Chi tiết, thao tác **Hoàn thành giai đoạn** liệt kê bản vẽ chưa đủ điều kiện và ghi quyết định cho bộ tệp đủ điều kiện. Thay tệp của bản đã duyệt hoặc chờ IFC đưa bản về Đang thiết kế. Sau khi khách duyệt, gửi gói IFC qua luồng duyệt riêng.
+
 #### 3.2.5 Trình duyệt và quyết định của khách
 
-Có hai nơi duyệt cho hai quyết định khác nhau:
+Dùng **Trình duyệt** khi cần lấy góp ý nội bộ. Đợt đã mở cần được xử lý trước khi dùng **Hoàn thành giai đoạn**.
 
 1. **Tiến độ**: người thực hiện hoàn thành, người duyệt duy nhất của công việc (một Chủ trì) duyệt hoặc trả lại.
 2. **Trình duyệt**: thành viên đội ngũ thiết kế có quyền cập nhật (Chủ nhiệm và Chủ trì luôn có) tạo đợt trình nội bộ, trình nội bộ, tổng hợp ý kiến, trình khách và ghi quyết định khách; không cần chờ các đầu việc của giai đoạn được duyệt. Người nhận được chỉ định xem bằng chứng và góp ý, không duyệt.
@@ -1401,7 +1393,7 @@ Có hai nơi duyệt cho hai quyết định khác nhau:
 - Thông báo trình duyệt mở thẳng đợt trình được giao, kể cả với người ngoài đội ngũ. Trang này không cho vào tab hay tài liệu khác của dự án.
 - Chủ nhiệm chọn người nhận theo từng người, theo phòng ban, hoặc cả hai. Chọn phòng ban thì hệ thống thêm các thành viên đang hoạt động được phép nhận hồ sơ trình (trừ chính Chủ nhiệm); phòng không còn ai đủ điều kiện sẽ bị từ chối. Mặc định Kinh doanh, Trưởng phòng Kinh doanh, PM, BGĐ và các vai trò thiết kế được nhận. Quản trị viên có thể cho một vai trò tùy chỉnh nhận hồ sơ trình bằng quyền **Nhận hồ sơ trình nội bộ Thiết kế**; quyền này không mở các hồ sơ khác.
 - **Trả lại nội bộ:** khi hồ sơ đang trình nội bộ hoặc sẵn sàng trình khách mà không đạt, Chủ nhiệm ghi lý do rồi chọn **Trả lại nội bộ**. Đợt trình đó không gửi khách được nữa; phần sửa làm ở phiên bản mới. Hồ sơ đã trình khách thì không trả lại được.
-- Quyết định của khách: Khách đã duyệt, Khách yêu cầu sửa, hoặc Từ chối; hai quyết định sau bắt buộc ghi lý do.
+- Quyết định của khách: Khách đã duyệt, Khách yêu cầu sửa, hoặc Từ chối; hai quyết định sau cần lý do, người nêu quyết định, kênh và ngày trao đổi.
 - Ghi **Khách đã duyệt** cần biên bản nghiệm thu khách đã ký: TK-M03 cho Thiết kế ý tưởng, **BB-02** cho Thiết kế cơ sở và Thiết kế chi tiết. Tải biên bản ở ô Biên bản của đợt trình (PDF hoặc ảnh, tách riêng khỏi tệp đã trình, gắn cùng hồ sơ nguồn), chờ đồng bộ Drive, chọn tệp, nhập người ký phía khách và ngày ký.
 - Ký BB-02 mở đợt thu tiền thiết kế (M-05): đợt thu của hợp đồng với khách thuộc cùng dự án, đã chọn **Mở khi khách nghiệm thu (BB-02)** đúng giai đoạn ở lịch thanh toán, được đánh dấu đã mở, lấy ngày ký làm hạn thu nếu chưa có, và người phụ trách hợp đồng cùng Kế toán phụ trách nhận thông báo. Trạng thái đợt vẫn Chưa yêu cầu; Kế toán lập đề nghị thanh toán như thường lệ.
 - Tải tệp từ đợt trình sẽ kiểm tra tệp còn khớp với bản đã trình. Nếu đã đổi, hệ thống chặn và giải thích; liên hệ Chủ nhiệm để kiểm tra phiên bản. Bản đã trình không bị thay tự động.

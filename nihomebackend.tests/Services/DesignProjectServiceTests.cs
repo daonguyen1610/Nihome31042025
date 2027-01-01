@@ -37,7 +37,8 @@ public class DesignProjectServiceTests : IDisposable
             _projectAccess.Object,
             new LegacyProjectTeamSyncService(_db),
             Mock.Of<IProjectHardDeletePlanService>(),
-            Mock.Of<IHardDeleteOperationService>());
+            Mock.Of<IHardDeleteOperationService>(),
+            new ProjectTeamService(_db, _projectAccess.Object));
 
         var user = new ApplicationUser
         {
@@ -82,14 +83,25 @@ public class DesignProjectServiceTests : IDisposable
         int? customerId = null,
         int? contractId = null,
         DateTime? start = null,
-        DateTime? deadline = null) => new()
+        DateTime? deadline = null)
+    {
+        var project = new OperationalProject
         {
+            Code = "OP-" + Guid.NewGuid().ToString("N")[..12],
             Name = name ?? "Nhà máy Alpha - Giai đoạn 1",
+            CustomerId = _customerId,
+        };
+        _db.OperationalProjects.Add(project);
+        _db.SaveChanges();
+        return new CreateDesignProjectRequest
+        {
+            OperationalProjectId = project.Id,
             CustomerId = customerId ?? _customerId,
             ContractId = contractId,
             StartDate = start,
             Deadline = deadline,
         };
+    }
 
     // ---------------- Create ----------------
 
@@ -158,8 +170,8 @@ public class DesignProjectServiceTests : IDisposable
         Assert.NotEqual(first.ProjectCode, second.ProjectCode);
         Assert.Equal(2, await _db.DesignProjects.CountAsync(project =>
             project.OperationalProjectId == operational.Id));
-        Assert.Equal("Thiết kế nhà xưởng", (await _sut.GetAsync(first.Id))!.Name);
-        Assert.Equal("Thiết kế khu văn phòng", (await _sut.GetAsync(second.Id))!.Name);
+        Assert.Equal(operational.Name, (await _sut.GetAsync(first.Id))!.Name);
+        Assert.Equal(operational.Name, (await _sut.GetAsync(second.Id))!.Name);
     }
 
     [Fact]
@@ -213,10 +225,10 @@ public class DesignProjectServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_MissingName_Throws()
+    public async Task CreateAsync_MissingProject_Throws()
     {
         await Assert.ThrowsAsync<DesignProjectOperationException>(() =>
-            _sut.CreateAsync(ValidCreate(name: "   "), _userId));
+            _sut.CreateAsync(new CreateDesignProjectRequest { CustomerId = _customerId }, _userId));
     }
 
     [Fact]
@@ -474,24 +486,25 @@ public class DesignProjectServiceTests : IDisposable
         var second = new OperationalProject { Code = "OP-D-TWO", Name = "Two", CustomerId = _customerId };
         _db.OperationalProjects.AddRange(first, second);
         await _db.SaveChangesAsync();
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        Assert.Null((await _db.DesignProjects.FindAsync(created.Id))!.OperationalProjectId);
+        var legacy = await SeedUnlinkedDossierAsync();
+        Assert.Null((await _db.DesignProjects.FindAsync(legacy.Id))!.OperationalProjectId);
 
-        await _sut.UpdateAsync(created.Id, new UpdateDesignProjectRequest
+        await _sut.UpdateAsync(legacy.Id, new UpdateDesignProjectRequest
         {
-            Name = created.Name,
+            Name = legacy.Name,
             CustomerId = _customerId,
             OperationalProjectId = first.Id,
         }, _userId);
 
-        Assert.Equal(first.Id, (await _db.DesignProjects.FindAsync(created.Id))!.OperationalProjectId);
+        Assert.Equal(first.Id, (await _db.DesignProjects.FindAsync(legacy.Id))!.OperationalProjectId);
         await Assert.ThrowsAsync<DesignProjectOperationException>(() =>
-            _sut.UpdateAsync(created.Id, new UpdateDesignProjectRequest
+            _sut.UpdateAsync(legacy.Id, new UpdateDesignProjectRequest
             {
-                Name = created.Name,
+                Name = legacy.Name,
                 CustomerId = _customerId,
                 OperationalProjectId = second.Id,
             }, _userId));
+        Assert.Equal(first.Id, (await _db.DesignProjects.AsNoTracking().SingleAsync(x => x.Id == legacy.Id)).OperationalProjectId);
     }
 
     [Fact]
@@ -500,18 +513,34 @@ public class DesignProjectServiceTests : IDisposable
         var project = new OperationalProject { Code = "OP-D-ARC", Name = "Archived", CustomerId = _customerId };
         _db.OperationalProjects.Add(project);
         await _db.SaveChangesAsync();
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        var legacy = await SeedUnlinkedDossierAsync();
         (await _db.Customers.FindAsync(_customerId))!.ArchivedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        await Assert.ThrowsAnyAsync<Exception>(() => _sut.UpdateAsync(created.Id, new UpdateDesignProjectRequest
+        var error = await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.UpdateAsync(legacy.Id, new UpdateDesignProjectRequest
         {
-            Name = created.Name,
+            Name = legacy.Name,
             CustomerId = _customerId,
             OperationalProjectId = project.Id,
         }, _userId));
 
-        Assert.Null((await _db.DesignProjects.AsNoTracking().SingleAsync(x => x.Id == created.Id)).OperationalProjectId);
+        Assert.Equal("CUSTOMER_ARCHIVE_PARENT", error.Code);
+        Assert.Null((await _db.DesignProjects.AsNoTracking().SingleAsync(x => x.Id == legacy.Id)).OperationalProjectId);
+    }
+
+    private async Task<DesignProject> SeedUnlinkedDossierAsync()
+    {
+        var legacy = new DesignProject
+        {
+            ProjectCode = "DP-LEGACY",
+            Name = "Legacy design dossier",
+            CustomerId = _customerId,
+            CreatedByUserId = _userId,
+            UpdatedByUserId = _userId,
+        };
+        _db.DesignProjects.Add(legacy);
+        await _db.SaveChangesAsync();
+        return legacy;
     }
 
     // ---------------- Close ----------------
@@ -569,14 +598,14 @@ public class DesignProjectServiceTests : IDisposable
         _db.Opportunities.Add(opportunity);
         await _db.SaveChangesAsync();
 
-        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, "Hồ sơ chào lại", null);
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, new StartOpportunityDesignRequest());
 
         Assert.True(result.Created);
         Assert.NotEqual(closed.Id, result.DesignProject.Id);
     }
 
     [Fact]
-    public async Task EnsureForOpportunityAsync_LinksTheSignedSaleContractOfTheOpportunity()
+    public async Task EnsureForOpportunityAsync_LinksTheSelectedSaleContractOfTheOpportunity()
     {
         var operational = new OperationalProject { Code = "OP-NICON-LINK", Name = "NICON - Nhà xưởng", CustomerId = _customerId };
         _db.OperationalProjects.Add(operational);
@@ -602,7 +631,7 @@ public class DesignProjectServiceTests : IDisposable
         _db.Contracts.Add(newest);
         await _db.SaveChangesAsync();
 
-        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, "Hồ sơ nhà xưởng", null);
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, new StartOpportunityDesignRequest { ContractId = newest.Id });
 
         Assert.True(result.Created);
         Assert.Equal(newest.Id, result.DesignProject.ContractId);
@@ -627,7 +656,7 @@ public class DesignProjectServiceTests : IDisposable
         });
         await _db.SaveChangesAsync();
 
-        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, "Hồ sơ chưa ký", null);
+        var result = await _sut.EnsureForOpportunityAsync(opportunity.Id, _userId, new StartOpportunityDesignRequest());
 
         Assert.Null(result.DesignProject.ContractId);
     }

@@ -57,8 +57,31 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var (opportunityId, projectId) = await CreateOpportunityWithProjectAsync();
 
-        (await Client.PostAsJsonAsync($"/api/opportunities/{opportunityId}/design-project", new { name = "   " }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var preview = await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{opportunityId}/design-project"));
+        preview.GetProperty("state").GetString().Should().Be("create");
+        preview.GetProperty("suggestedContract").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        var callerId = UserIdOf(Client);
+        var contractId = await WithDbAsync(async db =>
+        {
+            var item = await db.Opportunities.FindAsync(opportunityId);
+            var contract = new Contract
+            {
+                ContractNumber = UniqueSlug("HD"),
+                CustomerId = item!.CustomerId,
+                OpportunityId = opportunityId,
+                OperationalProjectId = projectId,
+                OwnerUserId = callerId,
+                Direction = ContractDirection.Upstream,
+                Status = ContractStatus.Signed,
+                SignedDate = DateTime.UtcNow.AddDays(-1),
+                Value = 1000,
+            };
+            db.Contracts.Add(contract);
+            await db.SaveChangesAsync();
+            return contract.Id;
+        });
+        var suggested = await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{opportunityId}/design-project"));
+        suggested.GetProperty("suggestedContract").GetProperty("id").GetInt32().Should().Be(contractId);
         (await Client.PostAsJsonAsync($"/api/opportunities/{opportunityId}/design-project", new
         {
             name = "Thiết kế hợp lệ",
@@ -79,8 +102,13 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         designProject.GetProperty("operationalProjectId").GetInt32().Should().Be(projectId);
         designProject.GetProperty("contractId").ValueKind.Should().Be(JsonValueKind.Null);
         designProject.GetProperty("currentStage").GetString().Should().Be("Concept");
-        designProject.GetProperty("name").GetString().Should().Be("Thiết kế Nhà máy Minh Phúc");
+        var projectName = await WithDbAsync(db => db.OperationalProjects
+            .Where(item => item.Id == projectId).Select(item => item.Name).SingleAsync());
+        designProject.GetProperty("name").GetString().Should().Be(projectName);
         var designProjectId = designProject.GetProperty("id").GetInt32();
+        var existing = await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{opportunityId}/design-project"));
+        existing.GetProperty("state").GetString().Should().Be("existing");
+        existing.GetProperty("designProject").GetProperty("id").GetInt32().Should().Be(designProjectId);
 
         var second = await Client.PostAsJsonAsync($"/api/opportunities/{opportunityId}/design-project", new
         {
@@ -104,6 +132,42 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var detail = await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{opportunityId}"));
         detail.GetProperty("designProjectId").GetInt32().Should().Be(designProjectId);
+    }
+
+    [Fact]
+    public async Task DesignPreview_HidesTheDossierAfterItsViewGrantIsRevoked()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var (opportunityId, projectId) = await CreateOpportunityWithProjectAsync();
+        var userId = UserIdOf(Client);
+        var route = $"/api/opportunities/{opportunityId}/design-project";
+        var created = await ReadJsonAsync(await Client.PostAsJsonAsync(route, new { operationalProjectId = projectId }));
+        var id = created.GetProperty("designProject").GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = projectId,
+                DesignProjectId = id,
+                UserId = userId,
+                Position = "Sales",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = userId,
+                UpdatedByUserId = userId,
+                DesignPermission = new DesignProjectMemberPermission
+                {
+                    CanView = false,
+                    CreatedByUserId = userId,
+                    UpdatedByUserId = userId,
+                },
+            });
+            await db.SaveChangesAsync();
+        });
+        var hidden = await ReadJsonAsync(await Client.GetAsync(route));
+        hidden.GetProperty("state").GetString().Should().Be("hidden");
+        hidden.GetProperty("designProject").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        hidden.GetProperty("suggestedContract").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        (await Client.PostAsJsonAsync(route, new { operationalProjectId = projectId })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

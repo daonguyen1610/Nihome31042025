@@ -1,3 +1,9 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging.Abstractions;
+using NihomeBackend.Data;
+using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
@@ -89,5 +95,230 @@ public sealed class ContractMilestoneDesignStageTests(NihomeWebApplicationFactor
         (await ReadJsonAsync(rejected)).GetProperty("code").GetString().Should().Be("MILESTONE_DESIGN_STAGE_INVALID");
         (await WithDbAsync(db => db.ContractPaymentMilestones.CountAsync(item => item.ContractId == contract.Id)))
             .Should().Be(0);
+    }
+
+    [SqlEvidenceFact]
+    public static async Task ConcurrentLegacyAndDirectApprovals_OnlyOpenOneMilestone()
+    {
+        await WithSqlFixtureAsync(async (options, fixture) =>
+        {
+            await using var legacyDb = new AppDbContext(options);
+            await using var directDb = new AppDbContext(options);
+            var legacy = ReviewService(legacyDb);
+            var direct = ReviewService(directDb);
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            async Task RecordLegacyAsync()
+            {
+                await start.Task;
+                await legacy.RecordClientDecisionAsync(fixture.LegacyProject, fixture.LegacyReview,
+                    new RecordDesignClientDecisionRequest
+                    {
+                        RowVersion = fixture.RowVersion,
+                        Decision = "ClientApproved",
+                        ClientAcceptanceDocumentId = fixture.LegacySignature,
+                        ClientAcceptanceSignedBy = "Client",
+                        ClientAcceptanceSignedAt = DateTime.UtcNow.AddDays(-1),
+                    }, fixture.UserId, default);
+            }
+            async Task RecordDirectAsync()
+            {
+                await start.Task;
+                await direct.CompleteStageAsync(fixture.DirectProject, fixture.DirectDecision(), fixture.UserId, default);
+            }
+            var both = Task.WhenAll(RecordLegacyAsync(), RecordDirectAsync());
+            start.SetResult();
+            await both;
+            await using var verify = new AppDbContext(options);
+            var approved = await verify.DesignReviews.Where(item => item.Status == DesignReviewStatus.ClientApproved)
+                .Select(item => item.Id).ToListAsync();
+            approved.Should().HaveCount(2);
+            var milestone = await verify.ContractPaymentMilestones.SingleAsync();
+            approved.Should().Contain(milestone.OpenedByDesignReviewId!.Value);
+            milestone.OpenedAt.Should().NotBeNull();
+            var directReview = await verify.DesignReviews.SingleAsync(item => item.DesignProjectId == fixture.DirectProject);
+            var repeat = fixture.DirectDecision();
+            repeat.LatestNonDraftReviewId = directReview.Id;
+            var reused = await direct.CompleteStageAsync(fixture.DirectProject, repeat, fixture.UserId, default);
+            reused!.ReusedReview.Should().BeTrue();
+            reused.Review.Id.Should().Be(directReview.Id);
+            var stillOpen = await verify.ContractPaymentMilestones.AsNoTracking().SingleAsync();
+            stillOpen.OpenedByDesignReviewId.Should().Be(milestone.OpenedByDesignReviewId);
+            stillOpen.OpenedAt.Should().Be(milestone.OpenedAt);
+        });
+    }
+
+    [SqlEvidenceFact]
+    public static async Task FailureAfterSavingMilestone_RollsBackDecisionAndOpening()
+    {
+        await WithSqlFixtureAsync(async (options, fixture) =>
+        {
+            await using var writer = new AppDbContext(options);
+            var failure = new FailAfterOpening(writer);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ReviewService(writer, failure)
+                .CompleteStageAsync(fixture.DirectProject, fixture.DirectDecision(), fixture.UserId, default));
+            await using var verify = new AppDbContext(options);
+            (await verify.DesignReviews.AnyAsync(item => item.DesignProjectId == fixture.DirectProject)).Should().BeFalse();
+            (await verify.ContractPaymentMilestones.SingleAsync()).OpenedAt.Should().BeNull();
+            failure.NotificationCalled.Should().BeFalse();
+        });
+    }
+
+    private static DesignReviewService ReviewService(AppDbContext db, IDesignAcceptanceMilestoneService? milestones = null)
+    {
+        var permissions = new PermissionService(db);
+        var access = new ProjectAccessService(db, permissions);
+        var notifications = new NotificationService(db, null!, null!, NullLogger<NotificationService>.Instance);
+        return new DesignReviewService(db, new ConceptDossierService(db, permissions, access), access, notifications,
+            NullLogger<DesignReviewService>.Instance, null!, null!, permissions,
+            milestones ?? new DesignAcceptanceMilestoneService(db, notifications, NullLogger<DesignAcceptanceMilestoneService>.Instance));
+    }
+
+    private sealed class FailAfterOpening(AppDbContext db) : IDesignAcceptanceMilestoneService
+    {
+        public bool NotificationCalled { get; private set; }
+
+        public async Task<IReadOnlyList<OpenedDesignMilestone>> OpenAsync(
+            DesignReview review, int operationalProjectId, CancellationToken ct)
+        {
+            var inner = new DesignAcceptanceMilestoneService(db, null!, NullLogger<DesignAcceptanceMilestoneService>.Instance);
+            var opened = await inner.OpenAsync(review, operationalProjectId, ct);
+            opened.Should().ContainSingle();
+            await db.SaveChangesAsync(ct);
+            throw new InvalidOperationException("Injected failure before commit.");
+        }
+
+        public Task NotifyAsync(IReadOnlyList<OpenedDesignMilestone> opened, CancellationToken ct)
+        {
+            NotificationCalled = true;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed record SqlFixture(int UserId, int LegacyProject, int LegacyReview, string RowVersion,
+        long LegacySignature, int DirectProject, long DirectFile, long DirectSignature)
+    {
+        public CompleteDesignStageRequest DirectDecision() => new()
+        {
+            Stage = "ShopDrawing",
+            Decision = "ClientApproved",
+            Files = [new CompleteDesignStageFile(DirectFile, new string('a', 64))],
+            ClientAcceptanceDocumentId = DirectSignature,
+            ClientAcceptanceSignedBy = "Client",
+            ClientAcceptanceSignedAt = DateTime.UtcNow.AddDays(-1),
+        };
+    }
+
+    private static async Task WithSqlFixtureAsync(Func<DbContextOptions<AppDbContext>, SqlFixture, Task> test)
+    {
+        var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("NICON_SQL_TEST_CONNECTION"))
+        {
+            InitialCatalog = $"NiconDesignDecision_{Guid.NewGuid():N}",
+            Pooling = false,
+        };
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connection.ConnectionString).Options;
+        await using var db = new AppDbContext(options);
+        try
+        {
+            await db.Database.EnsureCreatedAsync();
+            var role = new Role { Code = "TEST_DESIGN_APPROVER", Name = "Test design approver", IsActive = true };
+            foreach (var (module, action) in new[] { ("design.shop", "approve"), ("operations.projects", "view.all") })
+                role.RolePermissions.Add(new RolePermission
+                {
+                    Permission = new Permission { Module = module, Action = action, IsActive = true },
+                });
+            var user = new ApplicationUser { PhoneNumber = "0911000011", FullName = "Design lead", RoleEntity = role, IsActive = true };
+            var customer = new Customer { Name = "Design acceptance customer" };
+            var root = new OperationalProject { Customer = customer, Code = "DESIGN-DECISION", Name = "Design acceptance" };
+            db.AddRange(user, root);
+            await db.SaveChangesAsync();
+            var contract = new Contract
+            {
+                OperationalProjectId = root.Id,
+                CustomerId = customer.Id,
+                Direction = ContractDirection.Upstream,
+                ContractNumber = "BB02-TEST",
+                Status = ContractStatus.InProgress,
+                OwnerUserId = user.Id,
+            };
+            db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+            {
+                Contract = contract,
+                Order = 1,
+                Name = "BB-02 milestone",
+                Status = PaymentMilestoneStatus.Pending,
+                OpensOnDesignStage = DesignReviewStage.ShopDrawing,
+            });
+            async Task<(int ProjectId, ProjectDocument File, ProjectDocument Signature)> AddDossierAsync(string code)
+            {
+                var dossier = new DesignProject
+                {
+                    OperationalProjectId = root.Id,
+                    CustomerId = customer.Id,
+                    ProjectCode = code,
+                    Name = code,
+                    DesignLeadUserId = user.Id,
+                    ProjectManagerUserId = user.Id,
+                    CurrentStage = DesignProjectStage.ShopDrawing,
+                };
+                var drawing = new ShopDrawing
+                {
+                    DesignProject = dossier,
+                    DrawingCode = code,
+                    Title = code,
+                    ConstructionItem = "Structure",
+                    DisciplineCode = "structure",
+                    Status = ShopDrawingStatus.Approved,
+                };
+                db.Add(drawing);
+                await db.SaveChangesAsync();
+                ProjectDocument Document(string? slot) => new()
+                {
+                    OperationalProjectId = root.Id,
+                    SourceRecordId = drawing.Id,
+                    SourceEntityType = nameof(ShopDrawing),
+                    Category = ProjectDocumentCategory.DesignShopDrawing,
+                    SourceModule = ProjectDocumentSourceModule.Design,
+                    SourceSlot = slot,
+                    OriginalFileName = slot is null ? "Signed BB-02.pdf" : "Drawing.pdf",
+                    LocalPath = $"/files/{code}-{slot}.pdf",
+                    ContentType = "application/pdf",
+                    Sha256 = new string('a', 64),
+                    SyncStatus = ProjectDocumentSyncStatus.Synced,
+                };
+                var file = Document("file");
+                var signature = Document(null);
+                db.AddRange(file, signature);
+                await db.SaveChangesAsync();
+                return (dossier.Id, file, signature);
+            }
+
+            var legacy = await AddDossierAsync("LEGACY");
+            var direct = await AddDossierAsync("DIRECT");
+            var review = new DesignReview
+            {
+                DesignProjectId = legacy.ProjectId,
+                DesignManagerUserId = user.Id,
+                Stage = DesignReviewStage.ShopDrawing,
+                RevisionNumber = 1,
+                Title = "Existing review",
+                Status = DesignReviewStatus.SubmittedToClient,
+                CreatedByUserId = user.Id,
+                UpdatedByUserId = user.Id,
+                ClientSubmittedAt = DateTime.UtcNow,
+                Documents = [new DesignReviewDocument
+                {
+                    ProjectDocumentId = legacy.File.Id, SourceEntityTypeSnapshot = nameof(ShopDrawing),
+                    SourceRecordIdSnapshot = legacy.File.SourceRecordId!.Value, Sha256Snapshot = legacy.File.Sha256,
+                }],
+            };
+            db.Add(review);
+            await db.SaveChangesAsync();
+            await test(options, new(user.Id, legacy.ProjectId, review.Id, Convert.ToBase64String(review.RowVersion),
+                legacy.Signature.Id, direct.ProjectId, direct.File.Id, direct.Signature.Id));
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
     }
 }

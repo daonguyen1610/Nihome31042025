@@ -72,6 +72,17 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
             throw new DesignRecordCancellationException(
                 $"Lý do hủy tối đa {DesignRecordCancellation.MaxReasonLength:#,##0} ký tự.", DesignRecordCancellation.ReasonTooLong);
 
+        var designIds = resourceType switch
+        {
+            DesignProjectResourceType.BasicDesignDoc => db.BasicDesignDocs.Where(item => item.Id == resourceId).Select(item => item.DesignProjectId),
+            DesignProjectResourceType.ConceptOption => db.ConceptOptions.Where(item => item.Id == resourceId).Select(item => item.DesignProjectId),
+            DesignProjectResourceType.ShopDrawing => db.ShopDrawings.Where(item => item.Id == resourceId).Select(item => item.DesignProjectId),
+            DesignProjectResourceType.IfcRelease => db.IfcReleases.Where(item => item.Id == resourceId).Select(item => item.DesignProjectId),
+            _ => null,
+        };
+        var designProjectId = designIds is null ? null : await designIds.Select(id => (int?)id).SingleOrDefaultAsync(ct);
+        if (designProjectId is null) return false;
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, designProjectId.Value, ct);
         var target = await LoadAsync(resourceType, resourceId, ct);
         if (target is null) return false;
 
@@ -94,6 +105,7 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
         try
         {
             await db.SaveChangesAsync(ct);
+            if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {

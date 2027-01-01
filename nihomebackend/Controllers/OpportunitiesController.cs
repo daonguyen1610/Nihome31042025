@@ -259,8 +259,33 @@ public class OpportunitiesController(
         }
     }
 
+    [HttpGet("{id:int}/design-project")]
+    [RequirePermission("crm.opportunities", "manage")]
+    public async Task<ActionResult<OpportunityDesignPreviewResponse>> PreviewDesign(
+        int id, [FromQuery] int? operationalProjectId, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await permissions.HasAsync(userId.Value, "operations.projects.manage", ct)) return Forbid();
+        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.opportunities.view.all", ct);
+        try
+        {
+            var preview = await svc.PreviewDesignAsync(id, userId.Value, canSeeAll, operationalProjectId, ct);
+            return preview is null ? NotFound() : Ok(preview);
+        }
+        catch (DesignProjectOperationException ex)
+        {
+            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, field = ex.Field, details = (object?)null });
+        }
+        catch (OpportunityOperationException ex)
+        {
+            return BadRequest(new { code = "VALIDATION_FAILED", message = ex.Message, field = (string?)null, details = (object?)null });
+        }
+    }
+
     [HttpPost("{id:int}/design-project")]
     [RequirePermission("crm.opportunities", "manage")]
+    [Idempotency("crm.opportunities.design-project", typeof(DesignWriteIdempotencyGuard), atomic: true)]
     public async Task<ActionResult<OpportunityDesignStartResponse>> StartDesign(
         int id,
         [FromBody] StartOpportunityDesignRequest request,
@@ -297,7 +322,7 @@ public class OpportunitiesController(
         }
         catch (DesignProjectOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, field = ex.Field, details = (object?)null });
         }
     }
 

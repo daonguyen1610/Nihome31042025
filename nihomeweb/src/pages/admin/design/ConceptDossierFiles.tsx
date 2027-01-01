@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { newIdempotencyKey } from "@/lib/api";
+import { formatDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import {
   adminApi,
@@ -71,7 +72,7 @@ export const ConceptDossierFiles = ({
   working,
   run,
 }: Props) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const fileActions = useProjectDocumentActions(projectId, () => run(async () => undefined));
   const prefix = `concept-${optionId}`;
   const [open, setOpen] = useState<OpenForm>(null);
@@ -259,50 +260,61 @@ export const ConceptDossierFiles = ({
 
                 {artifacts.length ? (
                   <ul className="mt-2 space-y-1 pl-6">
-                    {artifacts.map((artifact) => (
-                      <li
-                        key={artifact.id}
-                        className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 py-1 pl-3 pr-1"
-                      >
-                        <div className="min-w-0 flex-1 basis-52">
-                          <p className="break-words">{artifact.fileName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {artifact.floorLabel ? `${artifact.floorLabel} · ` : ""}
-                            {t(`operationalProjects.documents.syncStatus.${artifact.syncStatus}`)}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {documentById.get(artifact.projectDocumentId) ? (
-                            <SyncedFileActions
-                              document={documentById.get(artifact.projectDocumentId)!}
-                              controller={fileActions}
-                              canManage={canManageFiles}
-                              allowDelete={false}
-                            />
-                          ) : null}
-                          {editable ? (
-                            <Button
-                              className="min-h-11"
-                              size="sm"
-                              variant="ghost"
-                              disabled={working}
-                              aria-label={`${t("concepts.dossier.detach")}: ${artifact.fileName}`}
-                              onClick={() =>
-                                void run(() =>
-                                  adminApi.removeConceptArtifact(
-                                    optionId,
-                                    revision.id,
-                                    artifact.id,
-                                  ),
-                                )
-                              }
-                            >
-                              {t("concepts.dossier.detach")}
-                            </Button>
-                          ) : null}
-                        </div>
-                      </li>
-                    ))}
+                    {artifacts.map((artifact) => {
+                      const doc = documentById.get(artifact.projectDocumentId);
+                      return (
+                        <li
+                          key={artifact.id}
+                          className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 py-1 pl-3 pr-1"
+                        >
+                          <div className="min-w-0 flex-1 basis-52">
+                            <p className="break-words">{artifact.fileName}</p>
+                            {doc && (
+                              <time
+                                dateTime={doc.updatedAt}
+                                className="text-xs text-muted-foreground"
+                              >
+                                {formatDate(doc.updatedAt, lang)}
+                              </time>
+                            )}
+                            <p className="text-xs text-muted-foreground">
+                              {artifact.floorLabel ? `${artifact.floorLabel} · ` : ""}
+                              {t(`operationalProjects.documents.syncStatus.${artifact.syncStatus}`)}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {doc ? (
+                              <SyncedFileActions
+                                document={doc}
+                                controller={fileActions}
+                                canManage={canManageFiles}
+                                allowDelete={false}
+                              />
+                            ) : null}
+                            {editable ? (
+                              <Button
+                                className="min-h-11"
+                                size="sm"
+                                variant="ghost"
+                                disabled={working}
+                                aria-label={`${t("concepts.dossier.detach")}: ${artifact.fileName}`}
+                                onClick={() =>
+                                  void run(() =>
+                                    adminApi.removeConceptArtifact(
+                                      optionId,
+                                      revision.id,
+                                      artifact.id,
+                                    ),
+                                  )
+                                }
+                              >
+                                {t("concepts.dossier.detach")}
+                              </Button>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : null}
 

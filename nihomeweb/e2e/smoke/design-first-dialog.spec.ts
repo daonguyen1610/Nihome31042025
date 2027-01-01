@@ -28,7 +28,6 @@ test("design project dialog requires an operational project when no contract is 
     if (request.method() === "POST" && new URL(request.url()).pathname === "/api/design-projects")
       posted = true;
   });
-  await dialog.locator("input").first().fill("Thiết kế ý tưởng nhà xưởng");
   await dialog
     .getByRole("button", { name: /Lưu|Save/ })
     .last()
@@ -72,4 +71,22 @@ test("Project Manager can view shared projects but cannot create the Sales root"
   ).toHaveCount(0);
   await page.goto("/admin/operational-projects?create=1", { waitUntil: "networkidle" });
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a direct create form asks for a project name through the project selector", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await loginInBrowserAs(page, TEST_USERS.salesManager);
+  await page.goto("/admin/design-projects");
+  await page
+    .getByRole("button", { name: /New design dossier|Create design dossier|Tạo hồ sơ thiết kế/i })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByTestId("design-project-operational-project").getByRole("combobox"),
+  ).toBeVisible();
+  await expect(dialog.locator("#design-project-name")).toHaveCount(0);
 });

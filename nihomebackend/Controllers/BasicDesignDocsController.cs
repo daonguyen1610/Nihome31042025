@@ -263,6 +263,7 @@ public class BasicDesignDocsController(
         if (!await projectAccess.CanManageDesignProjectAsync(userId.Value, projectId, ct) ||
             !await projectAccess.CanApproveDesignProjectAsync(userId.Value, projectId, ct))
             return NotFound();
+        if (!await permissions.HasAsync(userId.Value, "design.basic.approve", ct)) return Forbid();
         try
         {
             var response = await svc.UnlockShopDrawingAsync(projectId, userId.Value, ct);

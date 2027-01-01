@@ -1,3 +1,4 @@
+import { postDesignProject } from "../fixtures/designProjects";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
@@ -44,7 +45,10 @@ test("sales, design-first and tender flows reach a contract without dead ends", 
       Authorization: `Bearer ${await token(name)}`,
       "Idempotency-Key": randomUUID(),
     };
-    const response = await api[method](url, multipart ? { headers, multipart } : { headers, data });
+    const response =
+      method === "post" && url === "/api/design-projects"
+        ? await postDesignProject(api, { headers, data })
+        : await api[method](url, multipart ? { headers, multipart } : { headers, data });
     expect(response.ok(), `${method.toUpperCase()} ${url}: ${await response.text()}`).toBeTruthy();
     const text = await response.text();
     return (text ? JSON.parse(text) : {}) as Body;

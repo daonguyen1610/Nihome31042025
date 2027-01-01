@@ -248,19 +248,27 @@ export const ShopDrawingTab = ({ project }: Props) => {
 
   // -------- file upload --------
   const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const [failedUpload, setFailedUpload] = useState<{
+    id: number;
+    title: string;
+    file: File;
+  } | null>(null);
 
   const handleUploadFile = async (docId: number, file: File) => {
     setUploadingId(docId);
     try {
       await adminApi.uploadShopDrawingFile(docId, file);
       toast({ title: t("shopDrawing.fileUploaded") });
+      setFailedUpload((previous) => (previous?.id === docId ? null : previous));
       await fetchRows();
+      return true;
     } catch (err) {
       toast({
         title: t("common.error"),
         description: uiError(err),
         variant: "destructive",
       });
+      return false;
     } finally {
       setUploadingId(null);
     }
@@ -271,6 +279,16 @@ export const ShopDrawingTab = ({ project }: Props) => {
   const [editing, setEditing] = useState<ShopDrawingResponse | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
+  const [newFile, setNewFile] = useState<File | null>(null);
+  const [typedTitle, setTypedTitle] = useState(false);
+
+  const chooseNewFile = (file: File) => {
+    setNewFile(file);
+    if (!typedTitle) {
+      const title = file.name.replace(/\.[^.]+$/, "") || file.name;
+      setForm((previous) => ({ ...previous, title }));
+    }
+  };
   const [formError, setFormError] = useState<string | null>(null);
   // Field messages appear after the first save attempt and follow the form as it is fixed.
   const [showFieldErrors, setShowFieldErrors] = useState(false);
@@ -279,6 +297,8 @@ export const ShopDrawingTab = ({ project }: Props) => {
   const openCreate = () => {
     setEditing(null);
     setForm(emptyForm());
+    setNewFile(null);
+    setTypedTitle(false);
     setFormError(null);
     setShowFieldErrors(false);
     setDialogOpen(true);
@@ -342,8 +362,11 @@ export const ShopDrawingTab = ({ project }: Props) => {
           ownerUserId: form.ownerUserId ?? null,
           note: form.note.trim() || null,
         };
-        await adminApi.createShopDrawing(payload);
+        const { data: created } = await adminApi.createShopDrawing(payload);
         toast({ title: t("shopDrawing.created") });
+        if (newFile && !(await handleUploadFile(created.id, newFile))) {
+          setFailedUpload({ id: created.id, title: created.title, file: newFile });
+        }
       }
       setDialogOpen(false);
       setEditing(null);
@@ -566,6 +589,19 @@ export const ShopDrawingTab = ({ project }: Props) => {
       ) : null}
 
       {/* create / edit dialog */}
+      {failedUpload && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{t("shopDrawing.create.fileFailed", { title: failedUpload.title })}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={uploadingId !== null}
+            onClick={() => void handleUploadFile(failedUpload.id, failedUpload.file)}
+          >
+            {t("shopDrawing.create.retryFile")}
+          </Button>
+        </div>
+      )}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
@@ -608,7 +644,10 @@ export const ShopDrawingTab = ({ project }: Props) => {
               <Input
                 autoFocus
                 value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                onChange={(e) => {
+                  setTypedTitle(true);
+                  setForm((f) => ({ ...f, title: e.target.value }));
+                }}
                 data-testid="shop-drawing-form-title"
                 aria-invalid={fieldErrors.title ? true : undefined}
                 aria-describedby={fieldErrors.title ? "shop-drawing-title-error" : undefined}
@@ -619,6 +658,17 @@ export const ShopDrawingTab = ({ project }: Props) => {
                 </p>
               )}
             </FieldScope>
+            {!isEdit && canManage && (
+              <div className="flex flex-wrap items-center gap-2">
+                <DesignFileUploadButton
+                  label={t("shopDrawing.create.chooseFile")}
+                  busy={saving}
+                  onFile={chooseNewFile}
+                  inputTestId="shop-drawing-create-file"
+                />
+                {newFile && <span className="break-all text-sm">{newFile.name}</span>}
+              </div>
+            )}
             <FieldScope>
               <Label>{t("shopDrawing.field.description")}</Label>
               <Textarea

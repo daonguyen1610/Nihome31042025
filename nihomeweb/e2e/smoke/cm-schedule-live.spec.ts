@@ -1,3 +1,4 @@
+import { postDesignProject } from "../fixtures/designProjects";
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
@@ -19,7 +20,9 @@ test("CM baseline approval, BCH offline retry and independent recovery work on C
     return response.json();
   };
   const post = (path: string, data: unknown, headers = admin) =>
-    api.post(path, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data });
+    path === "/api/design-projects"
+      ? postDesignProject(api, { headers, data })
+      : api.post(path, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data });
   // A non-deliverable, test-owned PM address prevents live approval email from
   // reaching a real person. No seeded account email/configuration is changed.
   const pmUser = {

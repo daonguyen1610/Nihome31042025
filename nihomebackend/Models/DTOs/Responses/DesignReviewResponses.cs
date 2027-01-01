@@ -1,5 +1,23 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
+public sealed record StageFileResponse(long Id, string Sha256, string Name);
+public sealed record StageMissingResponse(string Kind, string Code, int? RecordId, int? RevisionId, string Label);
+public sealed record StageSkippedDrawingResponse(int Id, string DrawingCode, string Name, int RevisionNumber, string Reason);
+public sealed record StageOpenReviewResponse(int Id, string Stage, string Status);
+public sealed record StageReusableReviewResponse(int Id, long ClientAcceptanceDocumentId);
+public sealed record StageConceptOptionResponse(int Id, string Name, int? LatestRevisionId, int? LatestRevisionNumber);
+public sealed record StageDiscardedOptionResponse(int Id, string Name);
+public sealed record CompleteDesignStagePreview(
+    string Stage, string CurrentStage, int? SelectedConceptOptionId, int? ConceptRevisionId,
+    IReadOnlyList<StageConceptOptionResponse> ConceptOptions, IReadOnlyList<StageDiscardedOptionResponse> DiscardedOptions,
+    IReadOnlyList<StageFileResponse> Files, IReadOnlyList<StageMissingResponse> MissingItems,
+    IReadOnlyList<StageSkippedDrawingResponse> SkippedDrawings, StageOpenReviewResponse? OpenReview,
+    StageReusableReviewResponse? ReusableReview, bool CanEdit, bool CanFinalize,
+    IReadOnlyList<string> DesignLeadNames, int? LatestNonDraftReviewId);
+
+public sealed record CompletedStageReviewResponse(int Id, string Stage, string Status, int RevisionNumber);
+public sealed record CompleteDesignStageResult(CompletedStageReviewResponse Review, string CurrentStage, bool ReusedReview);
+
 public sealed class DesignReviewResponse
 {
     public int Id { get; set; }
@@ -21,6 +39,10 @@ public sealed class DesignReviewResponse
     public DateTime? InternalReturnedAt { get; set; }
     public DateTime? ClientSubmittedAt { get; set; }
     public string? ClientDecisionNote { get; set; }
+    public string? ClientDecisionSpeaker { get; set; }
+    public string? ClientDecisionChannel { get; set; }
+    public DateOnly? ClientDecisionStatedOn { get; set; }
+    public string? ClientDecisionEvidenceSource { get; set; }
     public DateTime? ClientDecidedAt { get; set; }
     public bool CanManage { get; set; }
     public bool CanComment { get; set; }

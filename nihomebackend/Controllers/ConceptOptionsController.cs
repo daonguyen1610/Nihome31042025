@@ -36,30 +36,30 @@ public class ConceptOptionsController(
 
     [HttpPost("{id:int}/revisions")]
     [RequirePermission("design.concepts", "view")]
-    [Idempotency("design.concept.revision", requireKey: true)]
+    [Idempotency("design.concept.revision", typeof(DesignWriteIdempotencyGuard), requireKey: true)]
     public Task<ActionResult<ConceptRevisionResponse>> CreateRevision(
         int id, [FromBody] CreateConceptRevisionRequest request, CancellationToken ct) =>
-        ChangeDossier(id, DesignProjectAction.Create, (userId) => dossier.CreateRevisionAsync(id, request, userId, ct), ct);
+        ChangeDossier(id, (userId) => dossier.CreateRevisionAsync(id, request, userId, ct), ct);
 
     [HttpPost("{id:int}/revisions/{revisionId:int}/artifacts")]
     [RequirePermission("design.concepts", "view")]
-    [Idempotency("design.concept.artifact", requireKey: true)]
+    [Idempotency("design.concept.artifact", typeof(DesignWriteIdempotencyGuard), requireKey: true)]
     public Task<ActionResult<ConceptRevisionResponse>> AddArtifact(
         int id, int revisionId, [FromBody] AddConceptArtifactRequest request, CancellationToken ct) =>
-        ChangeDossier(id, DesignProjectAction.Create, (userId) => dossier.AddArtifactAsync(id, revisionId, request, userId, ct), ct);
+        ChangeDossier(id, (userId) => dossier.AddArtifactAsync(id, revisionId, request, userId, ct), ct);
 
     [HttpDelete("{id:int}/revisions/{revisionId:int}/artifacts/{artifactId:int}")]
     [RequirePermission("design.concepts", "view")]
     public Task<ActionResult<ConceptRevisionResponse>> RemoveArtifact(
         int id, int revisionId, int artifactId, CancellationToken ct) =>
-        ChangeDossier(id, DesignProjectAction.Delete, (userId) => dossier.RemoveArtifactAsync(id, revisionId, artifactId, userId, ct), ct);
+        ChangeDossier(id, (userId) => dossier.RemoveArtifactAsync(id, revisionId, artifactId, userId, ct), ct);
 
     [HttpPost("{id:int}/revisions/{revisionId:int}/waivers")]
     [RequirePermission("design.concepts", "view")]
-    [Idempotency("design.concept.waiver", requireKey: true)]
+    [Idempotency("design.concept.waiver", typeof(DesignWriteIdempotencyGuard), requireKey: true)]
     public Task<ActionResult<ConceptRevisionResponse>> Waive(
         int id, int revisionId, [FromBody] WaiveConceptChecklistRequest request, CancellationToken ct) =>
-        ChangeDossier(id, DesignProjectAction.Update, (userId) => dossier.WaiveAsync(id, revisionId, request, userId, ct), ct);
+        ChangeDossier(id, (userId) => dossier.WaiveAsync(id, revisionId, request, userId, ct), ct);
 
     [HttpDelete("{id:int}/revisions/{revisionId:int}/waivers/{kind}")]
     [RequirePermission("design.concepts", "view")]
@@ -68,29 +68,44 @@ public class ConceptOptionsController(
     {
         if (!Enum.TryParse<ConceptArtifactKind>(kind, true, out var parsed) || !Enum.IsDefined(parsed))
             return Task.FromResult<ActionResult<ConceptRevisionResponse>>(BadRequest(new { message = "Hạng mục checklist không hợp lệ." }));
-        return ChangeDossier(id, DesignProjectAction.Delete, (userId) => dossier.RemoveWaiverAsync(id, revisionId, parsed, userId, ct), ct);
+        return ChangeDossier(id, (userId) => dossier.RemoveWaiverAsync(id, revisionId, parsed, userId, ct), ct);
     }
 
     [HttpPost("{id:int}/revisions/{revisionId:int}/feedback")]
     [RequirePermission("design.concepts", "view")]
-    [Idempotency("design.concept.feedback", requireKey: true)]
-    public Task<ActionResult<ConceptRevisionResponse>> Feedback(
-        int id, int revisionId, [FromBody] AddConceptFeedbackRequest request, CancellationToken ct) =>
-        ChangeDossier(id, DesignProjectAction.Update, (userId) => dossier.AddFeedbackAsync(id, revisionId, request, userId, ct), ct);
+    public async Task<IActionResult> Feedback(int id, int revisionId, CancellationToken ct)
+    {
+        if (GetUserId() is not { } userId) return Unauthorized();
+        if (!await CanAccessAsync(userId, id, DesignProjectAction.View, ct)) return NotFound();
+        try
+        {
+            if (!await dossier.CanReachFeedbackRouteAsync(id, revisionId, userId, ct)) return NotFound();
+            return DesignWriteIdempotencyGuard.Error(410, "DESIGN_CONCEPT_FEEDBACK_RETIRED",
+                "Ghi yêu cầu sửa trong mục Hoàn thành giai đoạn.");
+        }
+        catch (ConceptDossierEditForbiddenException exception)
+        {
+            return DesignWriteIdempotencyGuard.Error(403, ConceptDossierEditForbiddenException.Code, exception.Message);
+        }
+        catch (ConceptOptionOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+    }
 
     [HttpPost("{id:int}/revisions/{revisionId:int}/feedback/{feedbackId:int}/response")]
     [RequirePermission("design.concepts", "view")]
-    [Idempotency("design.concept.feedback-response", requireKey: true)]
+    [Idempotency("design.concept.feedback-response", typeof(DesignWriteIdempotencyGuard), requireKey: true)]
     public Task<ActionResult<ConceptRevisionResponse>> Respond(
         int id, int revisionId, int feedbackId, [FromBody] RespondConceptFeedbackRequest request, CancellationToken ct) =>
-        ChangeDossier(id, DesignProjectAction.Update, (userId) => dossier.RespondAsync(id, revisionId, feedbackId, request, userId, ct), ct);
+        ChangeDossier(id, (userId) => dossier.RespondAsync(id, revisionId, feedbackId, request, userId, ct), ct);
 
     private async Task<ActionResult<ConceptRevisionResponse>> ChangeDossier(
-        int id, DesignProjectAction requiredAction, Func<int, Task<ConceptRevisionResponse>> action, CancellationToken ct)
+        int id, Func<int, Task<ConceptRevisionResponse>> action, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, requiredAction, ct)) return NotFound();
+        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.View, ct)) return NotFound();
         try
         {
             var result = await action(userId.Value);
@@ -103,6 +118,14 @@ public class ConceptOptionsController(
                 NewValue = result,
             });
             return Ok(result);
+        }
+        catch (ConceptDossierEditForbiddenException exception)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                code = ConceptDossierEditForbiddenException.Code,
+                message = exception.Message,
+            });
         }
         catch (ConceptOptionOperationException exception)
         {

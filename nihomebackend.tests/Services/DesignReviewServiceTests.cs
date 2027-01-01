@@ -205,7 +205,7 @@ public sealed class DesignReviewServiceTests : IDisposable
         var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         http.Request.Scheme = "https";
         http.Request.Host = new Microsoft.AspNetCore.Http.HostString("nihome.test");
-        service = new DesignReviewService(db, new ConceptDossierService(db, new PermissionService(db)), access.Object, notifications.Object,
+        service = new DesignReviewService(db, new ConceptDossierService(db, new PermissionService(db), access.Object), access.Object, notifications.Object,
             NullLogger<DesignReviewService>.Instance,
             new ConceptOptionService(db, NullLogger<ConceptOptionService>.Instance), basicDesign.Object,
             permissions.Object,
@@ -419,6 +419,8 @@ public sealed class DesignReviewServiceTests : IDisposable
     [Fact]
     public async Task ClientApprovalOfBasicDesign_OpensDetailDesignThroughTheGuardedUnlock()
     {
+        permissions.Setup(item => item.HasAsync(managerId, "design.basic.approve", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         access.Setup(item => item.CanApproveDesignProjectAsync(managerId, projectId, It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(true);
         var (review, bb02) = BasicReviewWithAcceptance();
@@ -430,12 +432,14 @@ public sealed class DesignReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ClientApproval_StaysRecordedAndNotifiedWhenTheStageAdvanceFails()
+    public async Task ClientApproval_StaysRecordedAndNotifiedWhenTheStageGateIsUnmet()
     {
+        permissions.Setup(item => item.HasAsync(managerId, "design.basic.approve", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         access.Setup(item => item.CanApproveDesignProjectAsync(managerId, projectId, It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(true);
         basicDesign.Setup(item => item.UnlockShopDrawingAsync(projectId, managerId, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new DbUpdateException("conflict"));
+            .ThrowsAsync(new BasicDesignDocOperationException("Required disciplines have not been approved."));
         var (review, bb02) = BasicReviewWithAcceptance(recipients: [recipientId]);
 
         var approved = await service.RecordClientDecisionAsync(projectId, review.Id,

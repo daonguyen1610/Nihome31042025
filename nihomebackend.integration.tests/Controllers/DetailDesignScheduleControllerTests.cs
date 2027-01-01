@@ -826,6 +826,52 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task AssignedToMe_IsScopedToDossierAndMarksPendingApprovalOverdue()
+    {
+        await AuthenticateAsync("SUPER_ADMIN");
+        var fixture = await CreateInitializedFixtureAsync();
+        var phase = await PhaseIdAsync(fixture.ProjectId, "Concept");
+        using var mine = await CreateTaskAsync(fixture, phase, TaskPayload("MINE-001", fixture.MemberId, 0));
+        using var other = await CreateTaskAsync(fixture, phase, TaskPayload("OTHER-001", fixture.MemberId, 0));
+        mine.StatusCode.Should().Be(HttpStatusCode.Created);
+        other.StatusCode.Should().Be(HttpStatusCode.Created);
+        var mineId = (await ReadJsonAsync(mine)).GetProperty("id").GetInt32();
+        var otherId = (await ReadJsonAsync(other)).GetProperty("id").GetInt32();
+        var (dossierId, siblingId) = await WithDbAsync(async db =>
+        {
+            var myTask = await db.DesignScheduleTasks.FindAsync(mineId);
+            var otherTask = await db.DesignScheduleTasks.FindAsync(otherId);
+            myTask!.Status = DesignScheduleStatus.Completed;
+            myTask.ApprovalStatus = DesignTaskApprovalStatus.Pending;
+            myTask.PlannedEnd = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-2));
+            otherTask!.AssigneeMemberId = ApproverByAssignee[fixture.MemberId];
+            var dossier = await db.DesignProjects.FindAsync(myTask.DesignProjectId);
+            var sibling = new DesignProject
+            {
+                ProjectCode = UniqueSlug("DP"),
+                Name = "Hồ sơ cùng Dự án",
+                OperationalProjectId = fixture.ProjectId,
+                CustomerId = dossier!.CustomerId,
+                ProjectManagerUserId = dossier.ProjectManagerUserId,
+            };
+            db.Add(sibling);
+            await db.SaveChangesAsync();
+            return (dossier.Id, sibling.Id);
+        });
+
+        await AuthenticateAsync("ARCHITECT");
+        var uri = $"/api/operational-projects/{fixture.ProjectId}/design-schedule";
+        var response = await Client.GetAsync($"{uri}?designProjectId={dossierId}&assignedToMe=true");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var item = (await ReadJsonAsync(response)).GetProperty("tasks").GetProperty("items").EnumerateArray().Single();
+        item.GetProperty("id").GetInt32().Should().Be(mineId);
+        item.GetProperty("overdue").GetBoolean().Should().BeTrue();
+        var siblingResponse = await Client.GetAsync($"{uri}?designProjectId={siblingId}&assignedToMe=true");
+        siblingResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(siblingResponse)).GetProperty("tasks").GetProperty("totalCount").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
     public async Task AssigneeProgress_OnlyAssigneeStartsAndReportsOwnTask()
     {
         await AuthenticateAsync("SUPER_ADMIN");

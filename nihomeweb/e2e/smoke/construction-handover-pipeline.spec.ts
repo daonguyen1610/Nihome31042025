@@ -1,3 +1,4 @@
+import { postDesignProject } from "../fixtures/designProjects";
 import { randomUUID } from "node:crypto";
 import { type Page } from "@playwright/test";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
@@ -39,7 +40,7 @@ test("PM and Design deliver completed site works and a verified dossier to the c
   });
   expect(operational.status(), await operational.text()).toBe(201);
   const operationalProjectId = (await operational.json()).id as number;
-  const project = await api.post("/api/design-projects", {
+  const project = await postDesignProject(api, {
     headers,
     data: {
       name: projectName,

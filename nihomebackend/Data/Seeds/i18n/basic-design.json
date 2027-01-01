@@ -59,6 +59,8 @@
   { "key": "basicDesign.readiness.clientTitle", "category": "basicDesign", "vi": "Khách hàng duyệt hồ sơ trình Thiết kế cơ sở", "en": "Client approval of the Basic Design review", "zh": "客户批准基本设计审查", "ja": "基本設計審査の顧客承認" },
   { "key": "basicDesign.readiness.clientApproved", "category": "basicDesign", "vi": "Phiên trình mới nhất đã được khách duyệt và bao phủ các bộ môn bắt buộc.", "en": "The latest review is client-approved and covers every required discipline.", "zh": "最新审查已获客户批准，并涵盖所有必需专业。", "ja": "最新の審査が顧客承認済みで、必須分野をすべて含んでいます。" },
   { "key": "basicDesign.readiness.clientMissing", "category": "basicDesign", "vi": "Tạo hồ sơ trình từ các tài liệu đã duyệt nội bộ, đồng bộ Drive và ghi nhận quyết định duyệt của khách hàng.", "en": "Create a review from the internally approved documents, sync them to Drive, and record the client's approval decision.", "zh": "使用内部已批准的文档创建审查，同步到 Drive，并记录客户的批准决定。", "ja": "社内承認済み文書から審査を作成し、Drive に同期して顧客の承認決定を記録してください。" },
-  { "key": "basicDesign.readiness.openReviews", "category": "basicDesign", "vi": "Mở Trình duyệt", "en": "Open Reviews", "zh": "打开审查", "ja": "審査を開く" }
-
+  { "key": "basicDesign.readiness.openReviews", "category": "basicDesign", "vi": "Mở Trình duyệt", "en": "Open Reviews", "zh": "打开审查", "ja": "審査を開く" },
+  {"key": "basicDesign.create.chooseFile", "category": "basicDesign", "vi": "Chọn tệp (tùy chọn)", "en": "Choose a file (optional)", "zh": "选择文件（可选）", "ja": "ファイルを選択（任意）"},
+  {"key": "basicDesign.create.fileFailed", "category": "basicDesign", "vi": "Đã lưu {title}. Tệp chưa tải lên.", "en": "Saved {title}. The file was not uploaded.", "zh": "已保存 {title}。文件未上传。", "ja": "{title} を保存しました。ファイルは未アップロードです。"},
+  {"key": "basicDesign.create.retryFile", "category": "basicDesign", "vi": "Tải lại tệp", "en": "Retry file upload", "zh": "重试上传文件", "ja": "ファイルを再アップロード"}
 ]

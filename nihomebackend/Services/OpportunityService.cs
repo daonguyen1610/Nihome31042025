@@ -17,7 +17,8 @@ public class OpportunityService(
     IOpportunityClosureInvariantService closureInvariant,
     IDesignProjectService designProjects,
     IProjectAccessService projectAccess, IPermissionService? permissions = null,
-    IDesignProjectCreatedNotifier? designCreatedNotifier = null) : IOpportunityService
+    IDesignProjectCreatedNotifier? designCreatedNotifier = null,
+    IHttpContextAccessor? httpContext = null) : IOpportunityService
 {
     private const int MaxPageSize = 100;
     private const string LostReasonMasterDataCategory = "opportunity_lost_reason";
@@ -634,6 +635,55 @@ public class OpportunityService(
         return await GetAsync(op.Id, callerUserId, canSeeAll: true, ct: ct);
     }
 
+    public async Task<OpportunityDesignPreviewResponse?> PreviewDesignAsync(
+        int id, int callerUserId, bool canSeeAll, int? operationalProjectId, CancellationToken ct = default)
+    {
+        var opportunity = await db.Opportunities.AsNoTracking()
+            .Where(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId))
+            .Select(item => new { item.OperationalProjectId, item.CustomerId, item.ArchivedAt, item.Stage })
+            .SingleOrDefaultAsync(ct);
+        if (opportunity is null) return null;
+        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
+        if (opportunity.Stage == OpportunityStage.Lost)
+            throw new OpportunityOperationException("Cơ hội đã đánh dấu Thua.");
+
+        var projectId = opportunity.OperationalProjectId ?? operationalProjectId
+            ?? throw new DesignProjectOperationException("Vui lòng chọn Dự án.",
+                "DESIGN_CREATE_PROJECT_REQUIRED", "operationalProjectId");
+        if (!await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct)) return null;
+        if (operationalProjectId.HasValue && operationalProjectId.Value != projectId)
+            throw new DesignProjectOperationException("Dự án của Cơ hội đã đổi. Hãy tải lại.",
+                "DESIGN_CREATE_PROJECT_CHANGED", "operationalProjectId", 409);
+        if (!await db.OperationalProjects.AnyAsync(item => item.Id == projectId && item.CustomerId == opportunity.CustomerId, ct))
+            return null;
+
+        var existing = await db.DesignProjects.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId && item.Status != DesignProjectStatus.Cancelled)
+            .OrderBy(item => item.Id)
+            .Select(item => new OpportunityDesignDossierResponse(item.Id, item.ProjectCode, item.Name))
+            .FirstOrDefaultAsync(ct);
+        if (existing is not null)
+        {
+            var canView = await projectAccess.CanViewDesignProjectAsync(callerUserId, existing.Id, ct);
+            return new(canView ? "existing" : "hidden", projectId, opportunity.CustomerId, canView ? existing : null, null);
+        }
+
+        var canViewContracts = permissions is not null && await permissions.HasAsync(callerUserId, "crm.contracts.view", ct);
+        var canViewAll = canViewContracts && await permissions!.HasAsync(callerUserId, "crm.contracts.view.upstream.all", ct);
+        var suggested = canViewContracts
+            ? await db.Contracts.AsNoTracking()
+                .Where(contract => contract.OpportunityId == id && contract.OperationalProjectId == projectId &&
+                    contract.CustomerId == opportunity.CustomerId && contract.Direction == ContractDirection.Upstream &&
+                    contract.SignedDate != null && contract.Status != ContractStatus.Draft &&
+                    contract.Status != ContractStatus.Cancelled && (canViewAll || contract.OwnerUserId == callerUserId) &&
+                    !db.DesignProjects.Any(dossier => dossier.ContractId == contract.Id))
+                .OrderByDescending(contract => contract.SignedDate).ThenByDescending(contract => contract.Id)
+                .Select(contract => new OpportunityDesignContractResponse(contract.Id, contract.ContractNumber))
+                .FirstOrDefaultAsync(ct)
+            : null;
+        return new("create", projectId, opportunity.CustomerId, null, suggested);
+    }
+
     public async Task<OpportunityDesignStartResponse?> StartDesignAsync(
         int id,
         int callerUserId,
@@ -652,28 +702,18 @@ public class OpportunityService(
             throw new OpportunityOperationException(
                 "Không thể tạo dự án thiết kế từ Cơ hội đã đánh dấu Thua.");
         }
-        if (!opportunity.OperationalProjectId.HasValue)
-        {
-            throw new OpportunityOperationException(
-                "Cơ hội chưa gắn Dự án. Hãy liên kết Dự án trước khi tạo dự án thiết kế.");
-        }
-        if (!await projectAccess.CanViewOperationalProjectAsync(
-            callerUserId, opportunity.OperationalProjectId.Value, ct))
+        var projectId = opportunity.OperationalProjectId ?? request.OperationalProjectId
+            ?? throw new DesignProjectOperationException("Vui lòng chọn Dự án.",
+                "DESIGN_CREATE_PROJECT_REQUIRED", "operationalProjectId");
+        if (!await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct))
         {
             return null;
         }
 
-        var name = request.Name?.Trim() ?? string.Empty;
-        if (name.Length is < 1 or > 300)
-        {
-            throw new OpportunityOperationException(
-                "Tên dự án thiết kế phải có 1–300 ký tự, ví dụ: Thiết kế nhà máy Alpha.");
-        }
-
-        var result = await designProjects.EnsureForOpportunityAsync(
-            id, callerUserId, name, request.Note?.Trim(), ct);
+        var result = await designProjects.EnsureForOpportunityAsync(id, callerUserId, request, ct);
         if (result.Created && designCreatedNotifier is not null)
-            await designCreatedNotifier.NotifyAsync(result.DesignProject, callerUserId, opportunity.Name, ct);
+            await IdempotencyAttribute.AfterCommitAsync(httpContext?.HttpContext,
+                () => designCreatedNotifier.NotifyAsync(result.DesignProject, callerUserId, opportunity.Name, ct));
         return new OpportunityDesignStartResponse
         {
             Created = result.Created,

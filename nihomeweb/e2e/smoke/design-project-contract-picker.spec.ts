@@ -49,6 +49,10 @@ test("the design project contract picker lists only customer contracts and names
   await page.goto("/admin/design-projects", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Tạo hồ sơ thiết kế" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Tạo hồ sơ thiết kế" });
+  await expect(dialog.getByText("Tên dự án", { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText("Người trực tiếp thực hiện", { exact: true }).first(),
+  ).toBeVisible();
   await dialog
     .locator("label", { hasText: "Hợp đồng" })
     .locator("xpath=..")
@@ -68,6 +72,9 @@ test("the design project contract picker lists only customer contracts and names
   await dialog.getByTestId("design-project-operational-project").getByRole("combobox").click();
   await expect(options.filter({ hasText: "PJ-ACTIVE" })).toBeVisible();
   await expect(options.filter({ hasText: "PJ-ARCHIVED" })).toHaveCount(0);
+  await options.filter({ hasText: "PJ-ACTIVE" }).click();
+  await expect(dialog.getByTestId("design-project-operational-project")).toContainText("PJ-ACTIVE");
+  await expect(dialog.getByRole("textbox", { name: "Tên hồ sơ" })).toHaveCount(0);
 });
 
 // NICON feedback row 33: choosing the contract fills the dossier's start and due dates

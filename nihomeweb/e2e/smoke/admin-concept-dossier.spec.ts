@@ -33,7 +33,13 @@ test("Concept dossier preserves context and supports accessible responsive forms
   await page.goto(`${baseURL}/admin/design-projects/${projectId}?tab=concept`, {
     waitUntil: "networkidle",
   });
-  await page.getByRole("button", { name: /Hồ sơ và ý kiến|Files and feedback/i }).click();
+  await page.getByRole("button", { name: /^Hồ sơ$|^Files$/i }).click();
+
+  await page.getByRole("button", { name: /Hoàn thành giai đoạn|Complete stage/i }).click();
+  const completeStage = page.getByRole("dialog", { name: /Hoàn thành giai đoạn|Complete stage/i });
+  await expect(completeStage).toBeVisible();
+  await expect(completeStage.getByText(/Phối cảnh|Perspective/i)).toBeVisible();
+  await page.keyboard.press("Escape");
 
   const dossier = page.getByTestId(`concept-dossier-${optionId}`);
   await expect(dossier).toBeVisible();
@@ -53,13 +59,9 @@ test("Concept dossier preserves context and supports accessible responsive forms
   await expect(
     perspective.getByText(/Chưa có tài liệu hoặc lý do|Document or reason missing/),
   ).toBeVisible();
-  await dossier.getByRole("tab", { name: /Ý kiến khách hàng|Client feedback/i }).click();
-  await expect(dossier.getByText(/Chưa có ý kiến khách hàng|No client feedback/i)).toBeVisible();
-  // Each tab shows only its own content.
-  await expect(dossier.getByTestId("concept-item-Perspective")).toBeHidden();
-  await expect(dossier.getByLabel(/Tên người góp ý|Client representative name/i)).toHaveCount(0);
-  await dossier.getByRole("tab", { name: /Hồ sơ|Documents/i }).click();
-  // The half-filled form is still there after reading the feedback tab.
+  await expect(
+    dossier.getByRole("tab", { name: /Ý kiến khách hàng|Client feedback/i }),
+  ).toHaveCount(0);
   await expect(dossier.locator('input[type="file"]')).toBeVisible();
   await expect(
     dossier.getByRole("button", { name: /Tạo phiên bản sửa đổi|Create revised version/i }),
@@ -185,13 +187,19 @@ test("Concept dossier preserves context and supports accessible responsive forms
       SYSUTCDATETIME(), o.CreatedByUserId
     FROM concept_revisions r JOIN concept_options o ON o.Id = r.ConceptOptionId
     WHERE o.Id = ${optionId};
+    INSERT INTO concept_feedback
+      (ConceptRevisionId, CustomerName, Channel, EvidenceSource, OccurredAt, Comment, CreatedAt, CreatedByUserId)
+    SELECT ${revisionId}, N'Ông Nguyễn Minh - Chủ đầu tư', N'Họp Concept',
+      N'Biên bản họp Concept, mục 3', SYSUTCDATETIME(),
+      N'Giữ sân trong để lấy sáng tự nhiên.', SYSUTCDATETIME(), CreatedByUserId
+    FROM concept_options WHERE Id = ${optionId};
     `);
   } catch (error) {
     const failure = error as Error & { stdout?: Buffer };
     throw new Error(failure.stdout?.toString() || failure.message);
   }
   await page.reload({ waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Hồ sơ và ý kiến|Files and feedback/i }).click();
+  await page.getByRole("button", { name: /^Hồ sơ$|^Files$/i }).click();
   for (const [index, selector] of [
     [0, "img"],
     [1, "canvas"],
@@ -232,50 +240,14 @@ test("Concept dossier preserves context and supports accessible responsive forms
   await page.keyboard.press("Escape");
   await expect(discardDialog).toHaveCount(0);
   await expect(discard).toBeFocused();
-  await dossier.getByRole("tab", { name: /Ý kiến khách hàng|Client feedback/i }).click();
-  await dossier
-    .getByLabel(/Tên người góp ý|Client representative name/i)
-    .fill("Ông Nguyễn Minh - Chủ đầu tư");
-  await dossier.getByLabel(/Kênh nhận ý kiến|Feedback channel/i).fill("Họp Concept");
-  await dossier.getByLabel(/Nguồn bằng chứng|Evidence source/i).fill("Biên bản họp Concept, mục 3");
-  await expect(
-    page.getByRole("button", { name: /Chốt phương án|Finalize option/i }),
-  ).toBeDisabled();
-  await expect(
-    dossier.getByRole("button", { name: /Tạo phiên bản sửa đổi|Create revised version/i }),
-  ).toHaveCount(0);
-  await dossier
-    .getByLabel(/Thời điểm khách góp ý|Feedback date and time/i)
-    .fill("2026-10-20T10:00");
-  await dossier
-    .getByLabel(/Nội dung ý kiến|Feedback text/i)
-    .fill("Giữ sân trong để lấy sáng tự nhiên.");
-  await dossier.getByRole("button", { name: /Ghi nhận ý kiến|Record feedback/i }).click();
+  await page.goto(`${baseURL}/admin/design-projects/${projectId}/coordination?tab=reviews`, {
+    waitUntil: "networkidle",
+  });
+  await page.locator("#concept-feedback-option").selectOption(String(optionId));
   await expect(
     dossier.getByText("Giữ sân trong để lấy sáng tự nhiên.", { exact: true }),
   ).toBeVisible();
-  await expect(
-    dossier.getByRole("definition").filter({ hasText: "Biên bản họp Concept, mục 3" }),
-  ).toBeVisible();
-  await expect(dossier.getByRole("status")).toHaveText(/Đã lưu thay đổi|Changes saved/i);
-  await expect(dossier.getByLabel(/Tên người góp ý|Client representative name/i)).toHaveValue(
-    "Ông Nguyễn Minh - Chủ đầu tư",
-  );
-  await expect(dossier.getByLabel(/Nguồn bằng chứng|Evidence source/i)).toHaveValue(
-    "Biên bản họp Concept, mục 3",
-  );
-  await page.context().setOffline(true);
-  await dossier.getByRole("button", { name: /Tải lại|Refresh/i }).click();
-  await expect(dossier.getByRole("alert")).toBeVisible();
-  await expect(dossier.getByLabel(/Tên người góp ý|Client representative name/i)).toHaveValue(
-    "Ông Nguyễn Minh - Chủ đầu tư",
-  );
-  await page.context().setOffline(false);
-  await dossier.getByRole("button", { name: /Thử lại|Retry/i }).click();
-  await expect(dossier.getByRole("alert")).toHaveCount(0);
-  await expect(dossier.getByLabel(/Tên người góp ý|Client representative name/i)).toHaveValue(
-    "Ông Nguyễn Minh - Chủ đầu tư",
-  );
+  await expect(dossier.getByText("Biên bản họp Concept, mục 3", { exact: true })).toBeVisible();
   await dossier
     .getByLabel(/Phản hồi xử lý|^Response$/i)
     .fill("Đã kiểm tra phương án sân trong với nhóm kiến trúc.");
@@ -291,8 +263,7 @@ test("Concept dossier preserves context and supports accessible responsive forms
     dossier.locator("dd").filter({ hasText: "Giữ sân trong theo thống nhất với chủ đầu tư." }),
   ).toBeVisible();
   await page.reload({ waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Hồ sơ và ý kiến|Files and feedback/i }).click();
-  await dossier.getByRole("tab", { name: /Ý kiến khách hàng|Client feedback/i }).click();
+  await page.locator("#concept-feedback-option").selectOption(String(optionId));
   await expect(dossier.getByText(/Giữ sân trong theo thống nhất với chủ đầu tư/)).toBeVisible();
   await expect(dossier.getByLabel(/Phản hồi xử lý|^Response$/i)).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 900 });
@@ -307,25 +278,6 @@ test("Concept dossier preserves context and supports accessible responsive forms
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByRole("button", { name: /^Trình duyệt$|^Reviews$/i }).click();
-  await expect(page).toHaveURL(
-    new RegExp(`design-projects/${projectId}/coordination\\?tab=reviews`),
-  );
-  await page.reload({ waitUntil: "networkidle" });
-  await expect(page.getByRole("tab", { name: /^Trình duyệt$|^Reviews$/i })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await page.goBack();
-  await expect(page.getByRole("tab", { name: /^Thiết kế ý tưởng$|^Concept$/i })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await page.goForward();
-  await expect(page.getByRole("tab", { name: /^Trình duyệt$|^Reviews$/i })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
   const reviews = page.getByTestId("design-reviews-tab");
   await expect(reviews.getByText(/Đợt trình nội bộ|Internal submission/i)).toBeVisible();
   await expect(reviews.getByLabel(/Ngày ký biên bản|Signing date/i)).toBeVisible();
@@ -396,9 +348,7 @@ test("Concept dossier preserves context and supports accessible responsive forms
   await page.goto(`${baseURL}/admin/design-projects/${projectId}?tab=concept`, {
     waitUntil: "networkidle",
   });
-  await page
-    .getByRole("button", { name: /資料と意見|Files and feedback|Hồ sơ và ý kiến/i })
-    .click();
+  await page.getByRole("button", { name: /^資料$|^Files$|^Hồ sơ$/i }).click();
   await page.getByRole("button", { name: "破棄", exact: true }).click();
   await page
     .getByRole("alertdialog")

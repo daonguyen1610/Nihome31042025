@@ -293,6 +293,15 @@ public class BasicDesignDocServiceTests : IDisposable
         var structure = await ApproveDocAsync("structure");
         var mep = await ApproveDocAsync("mep");
         await AddClientApprovedReviewAsync(architecture, structure, mep);
+        _db.DesignReviews.Add(new DesignReview
+        {
+            DesignProjectId = _projectId,
+            DesignManagerUserId = _userId,
+            Stage = DesignReviewStage.BasicDesign,
+            Status = DesignReviewStatus.Draft,
+            RevisionNumber = 2,
+        });
+        await _db.SaveChangesAsync();
 
         var resp = await _sut.UnlockShopDrawingAsync(_projectId, _userId);
         Assert.Equal("ShopDrawing", resp.CurrentStage);

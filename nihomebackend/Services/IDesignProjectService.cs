@@ -9,8 +9,12 @@ namespace NihomeBackend.Services;
 /// Thrown for expected business-rule violations in the DesignProject
 /// workflow. Controller converts to HTTP 400.
 /// </summary>
-public class DesignProjectOperationException(string message) : Exception(message)
+public class DesignProjectOperationException(
+    string message, string code = "VALIDATION_FAILED", string? field = null, int status = 400) : Exception(message)
 {
+    public string Code { get; } = code;
+    public string? Field { get; } = field;
+    public int Status { get; } = status;
 }
 
 /// <summary>
@@ -35,8 +39,7 @@ public interface IDesignProjectService
     Task<EnsureDesignProjectResult> EnsureForOpportunityAsync(
         int opportunityId,
         int callerUserId,
-        string name,
-        string? note,
+        StartOpportunityDesignRequest request,
         CancellationToken ct = default);
 
     Task<DesignProjectResponse?> UpdateAsync(int id, UpdateDesignProjectRequest request, int callerUserId, CancellationToken ct = default);

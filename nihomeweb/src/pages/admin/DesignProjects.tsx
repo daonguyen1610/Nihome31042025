@@ -1,3 +1,5 @@
+import { DesignProjectCreateFields } from "@/components/admin/DesignProjectCreateFields";
+import { newIdempotencyKey } from "@/lib/api";
 import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
@@ -6,7 +8,7 @@ import { collectLookupPages, emptyLookup } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Archive, Pencil, Plus, RefreshCcw, Search, Trash2 } from "lucide-react";
 import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
@@ -49,6 +51,7 @@ import {
   DESIGN_PROJECT_STAGES,
   DESIGN_PROJECT_STATUSES,
   type CreateDesignProjectRequest,
+  type DesignDirectMember,
   type CustomerResponse,
   type DesignProjectListItemResponse,
   type OperationalProjectListItemResponse,
@@ -323,14 +326,19 @@ const AdminDesignProjects = () => {
           (c.id === form.contractId ||
             (c.designProjectId == null &&
               c.direction === "Upstream" &&
-              (!form.customerId || c.customerId === form.customerId))),
+              (!form.customerId || c.customerId === form.customerId) &&
+              (isEdit ||
+                !form.operationalProjectId ||
+                !c.operationalProjectId ||
+                c.operationalProjectId === form.operationalProjectId))),
       ),
-    [contracts, form.contractId, form.customerId, isEdit],
+    [contracts, form.contractId, form.customerId, form.operationalProjectId, isEdit],
   );
   // With a contract chosen the project comes from that contract; without one
   // (design first, contract later) the user picks the project directly.
   const selectedContract = contracts.find((c) => c.id === form.contractId);
-  const projectFromContract = selectedContract?.operationalProjectId ?? null;
+  const projectFromContract =
+    form.operationalProjectId == null ? (selectedContract?.operationalProjectId ?? null) : null;
   const projectOptions = useMemo(
     () =>
       projects
@@ -371,6 +379,8 @@ const AdminDesignProjects = () => {
   const openCreate = () => {
     setEditingDetail(null);
     setForm(emptyForm());
+    setDirectMembers([]);
+    createRequest.current = null;
     setFormError(null);
     setDialogOpen(true);
   };
@@ -405,7 +415,27 @@ const AdminDesignProjects = () => {
     }
   };
 
+  const [directMembers, setDirectMembers] = useState<DesignDirectMember[]>([]);
+  const createRequest = useRef<{ body: string; key: string } | null>(null);
+  const [existingCodes, setExistingCodes] = useState<string[]>([]);
+  const createProjectId = form.operationalProjectId ?? projectFromContract;
+  useEffect(() => {
+    setExistingCodes([]);
+    if (!dialogOpen || isEdit || !createProjectId) return;
+    let current = true;
+    void adminApi
+      .listDesignProjects({ operationalProjectId: createProjectId, pageSize: 100 })
+      .then(({ data }) => {
+        if (current) setExistingCodes(data.items.map((item) => item.projectCode));
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [dialogOpen, isEdit, createProjectId]);
+
   const submitForm = async () => {
+    if (saving) return;
     setFormError(null);
     if (!form.customerId) {
       setFormError(t("designProjects.form.customerRequired"));
@@ -415,12 +445,16 @@ const AdminDesignProjects = () => {
       setFormError(t("designProjects.form.projectRequired"));
       return;
     }
-    if (!form.name.trim()) {
+    if (isEdit && !form.name.trim()) {
       setFormError(t("designProjects.form.nameRequired"));
       return;
     }
     if (form.startDate && form.deadline && form.deadline < form.startDate) {
       setFormError(t("designProjects.form.deadlineBeforeStart"));
+      return;
+    }
+    if (!isEdit && directMembers.some((member) => !member.roleCode)) {
+      setFormError(t("designProjects.create.pickRole"));
       return;
     }
     setSaving(true);
@@ -443,7 +477,7 @@ const AdminDesignProjects = () => {
         toast({ title: t("designProjects.updated") });
       } else {
         const payload: CreateDesignProjectRequest = {
-          name: form.name.trim(),
+          directMembers,
           customerId: form.customerId,
           operationalProjectId: form.operationalProjectId ?? projectFromContract,
           contractId: form.contractId ?? null,
@@ -453,7 +487,11 @@ const AdminDesignProjects = () => {
           deadline: form.deadline || null,
           note: form.note?.trim() || null,
         };
-        await adminApi.createDesignProject(payload);
+        const body = JSON.stringify(payload);
+        if (createRequest.current?.body !== body)
+          createRequest.current = { body, key: newIdempotencyKey() };
+        await adminApi.createDesignProject(payload, createRequest.current.key);
+        createRequest.current = null;
         toast({ title: t("designProjects.created") });
       }
       setDialogOpen(false);
@@ -586,7 +624,7 @@ const AdminDesignProjects = () => {
               }}
               tabs={[
                 { value: "", label: t("designProjects.filter.allStages") },
-                ...DESIGN_PROJECT_STAGES.map((value) => ({
+                ...DESIGN_PROJECT_STAGES.filter((value) => value !== "Completed").map((value) => ({
                   value,
                   label: t(`designProjects.stage.${value}`),
                 })),
@@ -886,42 +924,17 @@ const AdminDesignProjects = () => {
                 placeholder={t("designProjects.field.customer")}
               />
             </FieldScope>
-            <FieldScope className="md:col-span-2">
-              <Label>{t("designProjects.field.contract")}</Label>
-              <SearchableSelect
-                className="mt-1"
-                value={form.contractId != null ? String(form.contractId) : ""}
-                onChange={(v) =>
-                  setForm((f) => {
-                    const contract = v ? contracts.find((c) => c.id === Number(v)) : undefined;
-                    const previous = contracts.find((c) => c.id === f.contractId);
-                    return {
-                      ...f,
-                      contractId: v ? Number(v) : null,
-                      // The contract decides the customer and the project.
-                      customerId: contract?.customerId ?? f.customerId,
-                      operationalProjectId: v ? null : f.operationalProjectId,
-                      // Its dates replace empty ones and those of the contract chosen before;
-                      // typed dates stay (NICON feedback row 33).
-                      ...datesFromContract(f, previous, contract),
-                    };
-                  })
-                }
-                options={[
-                  { value: "", label: t("designProjects.form.contractNone") },
-                  ...contractOptions,
-                ]}
-                searchPlaceholder={t("designProjects.form.contractSearch")}
-                placeholder={t("designProjects.form.contractNone")}
-              />
-            </FieldScope>
             {(!isEdit || needsProject) && (
               <FieldScope
                 className="md:col-span-2"
                 data-testid="design-project-operational-project"
               >
                 <Label>
-                  {t("designProjects.field.operationalProject")}
+                  {t(
+                    isEdit
+                      ? "designProjects.field.operationalProject"
+                      : "designProjects.create.projectName",
+                  )}
                   {!isEdit && " *"}
                 </Label>
                 {projectFromContract ? (
@@ -950,6 +963,11 @@ const AdminDesignProjects = () => {
                           ...f,
                           operationalProjectId: v ? Number(v) : null,
                           customerId: f.customerId || project?.customerId || 0,
+                          contractId:
+                            selectedContract?.operationalProjectId &&
+                            selectedContract.operationalProjectId !== Number(v)
+                              ? null
+                              : f.contractId,
                         }));
                       }}
                       options={projectOptions}
@@ -967,107 +985,157 @@ const AdminDesignProjects = () => {
               </FieldScope>
             )}
             <FieldScope className="md:col-span-2">
-              <Label>{t("designProjects.field.name")}</Label>
-              <Input
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              />
-            </FieldScope>
-            {canPickUser ? (
-              <>
-                <FieldScope>
-                  <Label>{t("designProjects.field.pm")}</Label>
-                  <SearchableSelect
-                    ariaLabel={t("designProjects.field.pm")}
-                    className="mt-1"
-                    value={
-                      form.projectManagerUserId != null ? String(form.projectManagerUserId) : ""
-                    }
-                    onChange={(v) =>
-                      setForm((f) => ({ ...f, projectManagerUserId: v ? Number(v) : null }))
-                    }
-                    options={[
-                      { value: "", label: t("designProjects.form.designManagerNone") },
-                      ...userOptions,
-                    ]}
-                    placeholder={t("designProjects.form.designManagerNone")}
-                  />
-                </FieldScope>
-                <FieldScope>
-                  <Label>{t("designProjects.field.designLead")}</Label>
-                  <SearchableSelect
-                    ariaLabel={t("designProjects.field.designLead")}
-                    className="mt-1"
-                    value={form.designLeadUserId != null ? String(form.designLeadUserId) : ""}
-                    onChange={(v) =>
-                      setForm((f) => ({ ...f, designLeadUserId: v ? Number(v) : null }))
-                    }
-                    options={[
-                      { value: "", label: t("designProjects.form.leadNone") },
-                      ...userOptions,
-                    ]}
-                    placeholder={t("designProjects.form.leadNone")}
-                  />
-                </FieldScope>
-              </>
-            ) : null}
-            {selectedContract && (selectedContract.startDate || selectedContract.endDate) && (
-              <p className="text-xs text-muted-foreground md:col-span-2">
-                {t("designProjects.form.datesFromContract", {
-                  code: selectedContract.contractNumber,
-                })}
-              </p>
-            )}
-            <FieldScope>
-              <Label>{t("designProjects.field.startDate")}</Label>
-              <Input
-                type="date"
-                value={toDateInputValue(form.startDate)}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, startDate: toUtcMidnight(e.target.value) || null }))
+              <Label>{t("designProjects.field.contract")}</Label>
+              <SearchableSelect
+                className="mt-1"
+                value={form.contractId != null ? String(form.contractId) : ""}
+                onChange={(v) =>
+                  setForm((f) => {
+                    const contract = v ? contracts.find((c) => c.id === Number(v)) : undefined;
+                    const previous = contracts.find((c) => c.id === f.contractId);
+                    return {
+                      ...f,
+                      contractId: v ? Number(v) : null,
+                      // The contract decides the customer and the project.
+                      customerId: contract?.customerId ?? f.customerId,
+                      operationalProjectId:
+                        f.operationalProjectId ?? contract?.operationalProjectId ?? null,
+                      // Its dates replace empty ones and those of the contract chosen before;
+                      // typed dates stay (NICON feedback row 33).
+                      ...datesFromContract(f, previous, contract),
+                    };
+                  })
                 }
-              />
-            </FieldScope>
-            <FieldScope>
-              <Label>{t("designProjects.field.deadline")}</Label>
-              <Input
-                type="date"
-                value={toDateInputValue(form.deadline)}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, deadline: toUtcMidnight(e.target.value) || null }))
-                }
+                options={[
+                  { value: "", label: t("designProjects.form.contractNone") },
+                  ...contractOptions,
+                ]}
+                searchPlaceholder={t("designProjects.form.contractSearch")}
+                placeholder={t("designProjects.form.contractNone")}
               />
             </FieldScope>
             {isEdit ? (
-              <FieldScope>
-                <Label>{t("designProjects.field.status")}</Label>
-                <Select
-                  value={form.status ?? "Active"}
-                  onValueChange={(v) =>
-                    setForm((f) => ({ ...f, status: v as DesignProjectStatus }))
-                  }
-                >
-                  <SelectTrigger className="mt-1 h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DESIGN_PROJECT_STATUSES.filter((s) => s !== "Cancelled").map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {t(`designProjects.status.${s}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FieldScope>
-            ) : null}
-            <FieldScope className="md:col-span-2">
-              <Label>{t("designProjects.field.note")}</Label>
-              <Textarea
-                rows={3}
-                value={form.note ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-              />
-            </FieldScope>
+              <>
+                <FieldScope className="md:col-span-2">
+                  <Label>{t("designProjects.field.name")}</Label>
+                  <Input
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  />
+                </FieldScope>
+                {canPickUser ? (
+                  <>
+                    <FieldScope>
+                      <Label>{t("designProjects.field.pm")}</Label>
+                      <SearchableSelect
+                        ariaLabel={t("designProjects.field.pm")}
+                        className="mt-1"
+                        value={
+                          form.projectManagerUserId != null ? String(form.projectManagerUserId) : ""
+                        }
+                        onChange={(v) =>
+                          setForm((f) => ({ ...f, projectManagerUserId: v ? Number(v) : null }))
+                        }
+                        options={[
+                          { value: "", label: t("designProjects.form.designManagerNone") },
+                          ...userOptions,
+                        ]}
+                        placeholder={t("designProjects.form.designManagerNone")}
+                      />
+                    </FieldScope>
+                    <FieldScope>
+                      <Label>{t("designProjects.field.designLead")}</Label>
+                      <SearchableSelect
+                        ariaLabel={t("designProjects.field.designLead")}
+                        className="mt-1"
+                        value={form.designLeadUserId != null ? String(form.designLeadUserId) : ""}
+                        onChange={(v) =>
+                          setForm((f) => ({ ...f, designLeadUserId: v ? Number(v) : null }))
+                        }
+                        options={[
+                          { value: "", label: t("designProjects.form.leadNone") },
+                          ...userOptions,
+                        ]}
+                        placeholder={t("designProjects.form.leadNone")}
+                      />
+                    </FieldScope>
+                  </>
+                ) : null}
+                {selectedContract && (selectedContract.startDate || selectedContract.endDate) && (
+                  <p className="text-xs text-muted-foreground md:col-span-2">
+                    {t("designProjects.form.datesFromContract", {
+                      code: selectedContract.contractNumber,
+                    })}
+                  </p>
+                )}
+                <FieldScope>
+                  <Label>{t("designProjects.field.startDate")}</Label>
+                  <Input
+                    type="date"
+                    value={toDateInputValue(form.startDate)}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, startDate: toUtcMidnight(e.target.value) || null }))
+                    }
+                  />
+                </FieldScope>
+                <FieldScope>
+                  <Label>{t("designProjects.field.deadline")}</Label>
+                  <Input
+                    type="date"
+                    value={toDateInputValue(form.deadline)}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, deadline: toUtcMidnight(e.target.value) || null }))
+                    }
+                  />
+                </FieldScope>
+                {isEdit ? (
+                  <FieldScope>
+                    <Label>{t("designProjects.field.status")}</Label>
+                    <Select
+                      value={form.status ?? "Active"}
+                      onValueChange={(v) =>
+                        setForm((f) => ({ ...f, status: v as DesignProjectStatus }))
+                      }
+                    >
+                      <SelectTrigger className="mt-1 h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DESIGN_PROJECT_STATUSES.filter((s) => s !== "Cancelled").map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {t(`designProjects.status.${s}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldScope>
+                ) : null}
+                <FieldScope className="md:col-span-2">
+                  <Label>{t("designProjects.field.note")}</Label>
+                  <Textarea
+                    rows={3}
+                    value={form.note ?? ""}
+                    onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+                  />
+                </FieldScope>
+              </>
+            ) : (
+              <>
+                {existingCodes.length > 0 && (
+                  <p className="text-sm text-muted-foreground md:col-span-2" role="status">
+                    {t("designProjects.create.existingCodes", { codes: existingCodes.join(", ") })}
+                  </p>
+                )}
+                <DesignProjectCreateFields
+                  value={{ ...form, directMembers }}
+                  people={userOptions}
+                  onChange={({ directMembers: nextMembers, ...patch }) => {
+                    if (nextMembers) setDirectMembers(nextMembers);
+                    setForm((current) => ({ ...current, ...patch }));
+                  }}
+                />
+              </>
+            )}
           </div>
           {formError ? (
             <p

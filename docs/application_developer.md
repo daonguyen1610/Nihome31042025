@@ -3591,16 +3591,18 @@ chỉnh); việc được giao từng review vẫn quyết định quyền truy 
   snapshot còn thiếu, backfill từ Project Document liên kết, dừng nếu có bằng chứng
   không xác định được; `Down` không xoá gì.
 
+#### Hoàn thành giai đoạn
+
+- `GET /api/design-projects/{projectId}/reviews/complete-stage` trả bộ tệp dự kiến gồm ID và SHA-256, ID đợt mới nhất ngoài Nháp, đợt đang mở, mục thiếu, bản vẽ bị bỏ qua, quyền ghi và đợt có thể dùng lại. Ý tưởng nhận thêm `conceptOptionId`.
+- `POST` cùng tuyến nhận giai đoạn, ID phiên bản Ý tưởng hoặc null, ID đợt mới nhất ngoài Nháp hoặc null, bộ tệp và quyết định. Tuyến này và `client-decision` yêu cầu `Idempotency-Key`. Khóa Dự án được lấy trước khóa phương án. Ghi quyết định và mở đợt thu trong cùng giao dịch. Gửi thông báo sau commit.
+- `AdvanceOnly` ở Ý tưởng hoặc Cơ sở dùng bộ tệp đã ký từ GET. Khách đồng ý ở Chi tiết vẫn ở Chi tiết. IFC giữ tuyến duyệt riêng.
+- Lỗi 409 gồm `DESIGN_STAGE_NOT_CURRENT`, `DESIGN_STAGE_FILES_CHANGED`, `DESIGN_STAGE_REVIEW_OPEN` và `DESIGN_STAGE_ACCEPTANCE_NOT_SYNCED`. Lỗi 422 gồm `DESIGN_STAGE_FILES_MISSING`, `DESIGN_STAGE_ACCEPTANCE_REQUIRED` và `DESIGN_STAGE_FEEDBACK_OPEN`. Quyết định không hợp lệ trả 400 `DESIGN_STAGE_DECISION_INVALID`. Thiếu quyền ghi trả 403 `DESIGN_STAGE_FORBIDDEN`. Hồ sơ ngoài phạm vi xem trả 404.
+- Bốn cột nullable trên `design_reviews` gồm `ClientDecisionSpeaker` (200), `ClientDecisionChannel` (80), `ClientDecisionStatedOn` (date) và `ClientDecisionEvidenceSource` (1000). Migration `AddDesignReviewClientDecisionDetails` cần giữ nguyên bản ghi cũ.
+
 ### 12.3 Hồ sơ Concept
 
-- `GET/POST /api/concept-options/{id}/revisions`, artifact và miễn checklist
-  (`POST/DELETE` dưới revision), phản hồi và phản hồi một lần (`POST`). R00 tạo cùng
-  option. Bản nháp gắn Project Document thuộc option; gỡ binding không xoá tài liệu.
-- Trình cần bộ file đã sync chính xác và checklist áp dụng, rồi đóng băng revision.
-  Phản hồi khách chỉ gắn sau khi trình khách; phản hồi mới cần `evidenceSource`
-  (1–1,000 ký tự), giữ nguyên văn bình luận; trả lời cần `outcome` (1–2,000). Cả hai bất
-  biến; dữ liệu cũ để null (`AddConceptFeedbackEvidence`, rollback bị chặn khi đã có
-  giá trị).
+- `GET/POST /api/concept-options/{id}/revisions` giữ các tuyến phiên bản, tệp và miễn checklist. R00 tạo cùng phương án. Gỡ liên kết giữ nguyên tài liệu gốc.
+- `POST .../revisions/{revisionId}/feedback` trả 410. Ý kiến đã lưu vẫn đọc được trong Trình duyệt. Người có quyền Sửa có thể trả lời với kết quả xử lý. Kiểm ý kiến còn mở trên phiên bản chọn và các phiên bản trước khi trình hoặc chốt.
 - Revision thay thế đi sau khi hồ sơ bị trả lại nội bộ, hoặc khách yêu cầu sửa hay từ
   chối. Từ R01, body `reasonCode` bắt buộc và phải là mã đang hoạt động của master data
   `drawing_revision_reason` (PRD v2, M2: bắt buộc chọn lý do Rev; có `client-request`,

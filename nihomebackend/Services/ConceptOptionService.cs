@@ -69,6 +69,7 @@ public class ConceptOptionService(
 
     public async Task<ConceptOptionResponse> CreateAsync(CreateConceptOptionRequest request, int callerUserId, CancellationToken ct = default)
     {
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, request.DesignProjectId, ct);
         var name = (request.Name ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -121,12 +122,16 @@ public class ConceptOptionService(
         await db.SaveChangesAsync(ct);
         logger.LogInformation("ConceptOption {Id} created for project {ProjectId} by user {UserId}",
             entity.Id, request.DesignProjectId, callerUserId);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return (await GetAsync(entity.Id, ct))!;
     }
 
     public async Task<ConceptOptionResponse?> UpdateAsync(int id, UpdateConceptOptionRequest request,
         int callerUserId, CancellationToken ct = default)
     {
+        var dossierId = await db.ConceptOptions.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.DesignProjectId).SingleOrDefaultAsync(ct);
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, dossierId, ct);
         var entity = await db.ConceptOptions.FirstOrDefaultAsync(c => c.Id == id, ct);
         if (entity is null) return null;
 
@@ -160,6 +165,7 @@ public class ConceptOptionService(
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
 
@@ -175,19 +181,22 @@ public class ConceptOptionService(
         var entity = await db.ConceptOptions.FirstOrDefaultAsync(c => c.Id == id, ct);
         if (entity is null) return null;
 
+        var project = await db.DesignProjects.FirstAsync(item => item.Id == entity.DesignProjectId, ct);
+        if (project.CurrentStage != DesignProjectStage.Concept || project.Status == DesignProjectStatus.Cancelled)
+            throw new ConceptOptionOperationException("Chỉ đổi trạng thái phương án ở giai đoạn Ý tưởng đang mở.");
         EnsureTransitionAllowed(entity.Status, next);
 
         var now = DateTime.UtcNow;
 
         if (next == ConceptOptionStatus.Finalized)
         {
-            var latestRevisionId = await db.ConceptRevisions.AsNoTracking()
+            var latestRevision = await db.ConceptRevisions.AsNoTracking()
                 .Where(item => item.ConceptOptionId == id)
                 .OrderByDescending(item => item.Number)
-                .Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
-            if (!latestRevisionId.HasValue || await db.ConceptFeedback.AsNoTracking().AnyAsync(item =>
-                item.ConceptRevisionId == latestRevisionId.Value && item.Response == null, ct))
+                .Select(item => new { item.Id, item.Number }).FirstOrDefaultAsync(ct);
+            if (latestRevision is null || await ConceptDossierService.HasUnansweredFeedbackAsync(db, id, latestRevision.Number, ct))
                 throw new ConceptOptionOperationException("Phải phản hồi mọi ý kiến khách trước khi chốt phương án.");
+            var latestRevisionId = latestRevision.Id;
             var clientApproved = await db.DesignReviews.AsNoTracking()
                 .Where(review => review.DesignProjectId == entity.DesignProjectId &&
                     review.Stage == DesignReviewStage.Concept &&
@@ -241,13 +250,9 @@ public class ConceptOptionService(
             }
 
             // Unlock the parent's Basic Design stage.
-            var project = await db.DesignProjects.FirstAsync(dp => dp.Id == entity.DesignProjectId, ct);
-            if (project.CurrentStage == DesignProjectStage.Concept)
-            {
-                project.CurrentStage = DesignProjectStage.BasicDesign;
-                project.UpdatedAt = now;
-                project.UpdatedByUserId = callerUserId;
-            }
+            project.CurrentStage = DesignProjectStage.BasicDesign;
+            project.UpdatedAt = now;
+            project.UpdatedByUserId = callerUserId;
         }
         else
         {

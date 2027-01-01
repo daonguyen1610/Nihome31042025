@@ -60,6 +60,7 @@ public class DesignProjectsController(
 
     [HttpPost]
     [RequirePermission("design.projects", "manage")]
+    [Idempotency("design.projects.create", typeof(DesignWriteIdempotencyGuard), requireKey: true, atomic: true)]
     public async Task<ActionResult<DesignProjectResponse>> Create([FromBody] CreateDesignProjectRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -116,7 +117,7 @@ public class DesignProjectsController(
                 Status = AuditStatus.Failure,
                 FailureReason = ex.Message,
             });
-            return BadRequest(new { message = ex.Message });
+            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, field = ex.Field, details = (object?)null });
         }
     }
 

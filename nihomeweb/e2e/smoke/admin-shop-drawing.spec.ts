@@ -122,6 +122,16 @@ test.describe("NIH-116 — Detail Design (real-user flow)", () => {
     });
     await shopTab.click({ force: true });
     await expect(page.getByTestId("shop-drawing-tab")).toBeVisible();
+    await page.getByRole("button", { name: /Hoàn thành giai đoạn|Complete stage/i }).click();
+    const completeStage = page.getByRole("dialog", {
+      name: /Hoàn thành giai đoạn|Complete stage/i,
+    });
+    await expect(completeStage).toBeVisible();
+    await expect(
+      completeStage.getByRole("button", { name: /Ghi quyết định|Record decision/i }),
+    ).toBeDisabled();
+    await page.keyboard.press("Escape");
+
     await expect(page.getByTestId("shop-drawing-new")).toBeVisible();
 
     // ---------- 3. Create a shop drawing via the dialog ----------
@@ -147,8 +157,35 @@ test.describe("NIH-116 — Detail Design (real-user flow)", () => {
     await page.getByRole("option", { name: /Ki\u1ebfn tr\u00fac|Architecture|建筑|建築/i }).click();
 
     await page.getByTestId("shop-drawing-form-item").fill("Móng cọc E2E");
-    await page.getByTestId("shop-drawing-form-title").fill(`E2E first drawing ${uid()}`);
+    const title = page.getByTestId("shop-drawing-form-title");
+    const file = page.getByTestId("shop-drawing-create-file");
+    await file.setInputFiles({
+      name: "KC-mong.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4"),
+    });
+    await expect(title).toHaveValue("KC-mong");
+    await title.fill("Móng do kỹ sư đặt tên");
+    await file.setInputFiles({
+      name: "KC-mong-moi.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4"),
+    });
+    await expect(title).toHaveValue("Móng do kỹ sư đặt tên");
+    let uploadAttempts = 0;
+    await page.route("**/api/shop-drawings/*/upload", async (route) => {
+      uploadAttempts++;
+      await route.fulfill({
+        status: uploadAttempts === 1 ? 400 : 200,
+        json: uploadAttempts === 1 ? { message: "Upload failed" } : {},
+      });
+    });
     await page.getByTestId("shop-drawing-form-save").click();
+    await expect(
+      page.getByText(/Đã lưu Móng do kỹ sư đặt tên|Saved Móng do kỹ sư đặt tên/),
+    ).toBeVisible();
+    await page.getByRole("button", { name: /Tải lại tệp|Retry file upload/ }).click();
+    await expect.poll(() => uploadAttempts).toBe(2);
 
     // The new row should appear grouped under architecture with a KT-SD- code.
     await expect(page.getByTestId("shop-drawing-discipline-architecture")).toBeVisible();
