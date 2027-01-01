@@ -146,6 +146,7 @@ export function CompleteDesignStageDialog({
       ["application/pdf", "image/jpeg", "image/png"].includes(doc.contentType ?? ""),
   );
   const selectedAcceptance = acceptance.find((doc) => doc.id === acceptanceId);
+  const noOption = stage === "Concept" && preview?.conceptOptions.length === 0;
   const approving = decision === "ClientApproved";
   const canSubmit =
     preview?.canEdit &&
@@ -232,6 +233,7 @@ export function CompleteDesignStageDialog({
     <>
       <Button
         size="sm"
+        variant="outline"
         onClick={() => {
           setPreview(null);
           setOpen(true);
@@ -256,7 +258,12 @@ export function CompleteDesignStageDialog({
             </p>
           )}
           {!preview && !error && <p>{t("common.loading")}</p>}
-          {preview && (
+          {noOption && (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t(keyPrefix + ".noOption")}
+            </p>
+          )}
+          {preview && !noOption && (
             <div className="grid gap-3 text-sm">
               {stage === "Concept" && (
                 <div className="space-y-1">
@@ -488,14 +495,16 @@ export function CompleteDesignStageDialog({
             <Button variant="outline" disabled={busy} onClick={() => void load()}>
               {t("common.refresh")}
             </Button>
-            <Button
-              disabled={
-                busy || !canSubmit || (approving && selectedAcceptance?.syncStatus !== "Synced")
-              }
-              onClick={() => void submit()}
-            >
-              {t(keyPrefix + (decision === "AdvanceOnly" ? ".advance" : ".save"))}
-            </Button>
+            {!noOption && (
+              <Button
+                disabled={
+                  busy || !canSubmit || (approving && selectedAcceptance?.syncStatus !== "Synced")
+                }
+                onClick={() => void submit()}
+              >
+                {t(keyPrefix + (decision === "AdvanceOnly" ? ".advance" : ".save"))}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
