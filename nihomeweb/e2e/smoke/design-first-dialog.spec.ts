@@ -17,7 +17,7 @@ test("design project dialog requires an operational project when no contract is 
     .first()
     .click();
 
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Tạo hồ sơ thiết kế" });
   const projectField = page.getByTestId("design-project-operational-project");
   await expect(projectField).toBeVisible();
   await expect(projectField).toContainText(/Dự án|Operational project/);
