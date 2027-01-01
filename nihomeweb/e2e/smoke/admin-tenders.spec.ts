@@ -50,13 +50,11 @@ test("SPA renders /admin/tenders without console errors for the head of Kinh doa
   expect(jsErrors, `Unexpected JS errors: ${jsErrors.join("\n")}`).toHaveLength(0);
 });
 
-test("tender form names every missing required field and takes the user to the first", async ({
+test("tender form requires only customer and name and focuses the customer first", async ({
   page,
   loginInBrowserAs,
   baseURL,
 }) => {
-  // NC-25: saving a tender without the HSMT source used to show one line at the bottom
-  // of the form, so it looked as if nothing happened.
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
   await loginInBrowserAs(page, TEST_USERS.salesManager);
   await page.goto(`${baseURL}/admin/tenders`, { waitUntil: "networkidle" });
@@ -65,11 +63,13 @@ test("tender form names every missing required field and takes the user to the f
 
   await dialog.getByRole("button", { name: "Tạo gói thầu" }).click();
 
-  await expect(dialog.locator('[data-form-field="customer"] [role="combobox"]')).toBeFocused();
-  const name = dialog.getByLabel("Tên gói thầu *");
+  const name = dialog.locator('[data-form-field="name"] input');
+  const customer = dialog.locator('[data-form-field="customer"] [role="combobox"]');
+  await expect(customer).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
-  await expect(dialog.getByText("Vui lòng nhập nguồn nhận HSMT", { exact: false })).toBeVisible();
-  await expect(dialog.getByText("Nhập deadline nộp hồ sơ thầu.")).toBeVisible();
+  await expect(customer).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.locator('[aria-invalid="true"]')).toHaveCount(2);
+  await expect(dialog.getByText(/trước khi gửi duyệt Cổng 2/)).toBeVisible();
   await name.fill("Thi công nhà xưởng Bình Dương");
   await expect(name).not.toHaveAttribute("aria-invalid", "true");
   await expect(dialog.getByText("Nhập tên gói thầu", { exact: false })).toHaveCount(0);
@@ -86,7 +86,6 @@ test("SALE can prepare a tender but cannot submit or cancel it", async ({
   const headers = { Authorization: `Bearer ${managerToken}` };
   const unique = Date.now().toString();
   let customerId = 0;
-  let projectId = 0;
   let tenderId = 0;
 
   try {
@@ -107,35 +106,23 @@ test("SALE can prepare a tender but cannot submit or cancel it", async ({
     expect(customerResponse.status(), await customerResponse.text()).toBe(201);
     customerId = (await customerResponse.json()).id as number;
 
-    const projectResponse = await api.post("/api/operational-projects", {
-      headers,
-      data: {
-        projectManagerUserId: actorId(headers),
-        name: `Tender permission project ${unique}`,
-        customerId,
-      },
-    });
-    expect(projectResponse.status(), await projectResponse.text()).toBe(201);
-    projectId = (await projectResponse.json()).id as number;
-
     const tenderResponse = await api.post("/api/tenders", {
       headers,
       data: {
-        preparerUserId: actorId(headers),
-        invitationReceivedByUserId: actorId(headers),
         name: `Tender permission boundary ${unique}`,
         customerId,
-        operationalProjectId: projectId,
-        invitationReceivedAt: new Date(Date.now() - 24 * 60 * 60 * 1_000).toISOString(),
-        invitationSource: "Cổng đấu thầu quốc gia",
-        submissionDeadline: new Date(Date.now() + 14 * 24 * 60 * 60 * 1_000).toISOString(),
       },
     });
     expect(tenderResponse.status(), await tenderResponse.text()).toBe(201);
-    tenderId = (await tenderResponse.json()).id as number;
+    const tender = await tenderResponse.json();
+    tenderId = tender.id as number;
+    expect(tender.operationalProjectId).toBeNull();
+    expect(tender.submissionDeadline).toBeNull();
+    expect(tender.invitationReceivedAt).toBeNull();
 
     await loginInBrowserAs(page, TEST_USERS.sale);
     await page.goto(`/admin/tenders/${tenderId}`, { waitUntil: "networkidle" });
+    await expect(page.getByText(/^Còn\s*ngày$|^days left$/i)).toHaveCount(0);
     await page.getByTestId("tender-estimate-tab").click();
 
     await expect(page.getByTestId("tender-lifecycle")).toBeVisible();
@@ -144,8 +131,6 @@ test("SALE can prepare a tender but cannot submit or cancel it", async ({
     await expect(page.getByText(/Nhập dự toán|Import estimate/)).toBeVisible();
   } finally {
     if (tenderId) await hardDeleteBusinessRoot(api, headers, `/api/tenders/${tenderId}`);
-    if (projectId)
-      await hardDeleteBusinessRoot(api, headers, `/api/operational-projects/${projectId}`);
     if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
   }
 });
@@ -197,13 +182,10 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     const tenderResponse = await api.post("/api/tenders", {
       headers,
       data: {
-        preparerUserId: actorId(headers),
-        invitationReceivedByUserId: actorId(headers),
         name: `Tender checklist actions ${unique}`,
         customerId,
         operationalProjectId: projectId,
         invitationReceivedAt: new Date(Date.now() - 24 * 60 * 60 * 1_000).toISOString(),
-        invitationSource: "Email khách hàng",
         submissionDeadline: new Date(Date.now() + 14 * 24 * 60 * 60 * 1_000).toISOString(),
       },
     });
@@ -252,8 +234,11 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     // Exactly one step is the one the tender waits on, and it is said in words.
     await expect(readiness.getByText(/Đang chờ bước này|Waiting on this step/)).toHaveCount(1);
     await expect(page.getByTestId("tender-next-step")).toBeVisible();
+    await expect(page.getByTestId("tender-plan-tab")).toContainText(
+      /Chưa giao nhóm việc cho phòng ban|No department work packages assigned/,
+    );
     const assignDepartmentLink = page.getByRole("link", {
-      name: /Giao hồ sơ cho phòng ban|Assign a department/,
+      name: /Giao việc cho phòng ban|Assign work to a department/,
     });
     await expect(assignDepartmentLink).toBeVisible();
     await assignDepartmentLink.click();
@@ -277,7 +262,8 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page.goBack({ waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: /Hồ sơ dự thầu|Checklist/ }).click();
+    await page.getByRole("tab", { name: /Kế hoạch đấu thầu|Tender plan/ }).click();
+    await expect(page.getByRole("columnheader", { name: /^(STT|No\.)$/ })).toBeVisible();
 
     for (const item of checklistItems) {
       const key = item.templateCode ?? item.id;
@@ -301,7 +287,12 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     );
     await page.getByTestId("tender-checklist-add").click();
     await page.getByTestId("tender-checklist-custom-title").fill("Bản vẽ phối cảnh theo HSMT");
-    await page.getByTestId("tender-checklist-custom-required").uncheck();
+    await expect(page.getByTestId("tender-checklist-custom-required")).not.toBeChecked();
+    await page
+      .getByRole("dialog")
+      .getByRole("combobox", { name: /Phần kế hoạch|Plan section/ })
+      .click();
+    await page.getByRole("option", { name: /Hồ sơ kỹ thuật|Technical documents/i }).click();
     await page.getByTestId("tender-checklist-custom-save").click();
     const createCustom = await createCustomResponse;
     expect(createCustom.status(), await createCustom.text()).toBe(200);
@@ -310,13 +301,56 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     ) as { id: number };
     const customRow = page.getByTestId(`tender-checklist-row-${customItem.id}-desktop`);
     await expect(customRow).toBeVisible();
+    await page.getByTestId("tender-checklist-add").click();
+    await expect(page.getByTestId("tender-checklist-custom-required")).not.toBeChecked();
+    await page.keyboard.press("Escape");
+
+    const checklistUrl = `**/api/tenders/${tenderId}/checklist/${customItem.id}`;
+    let releaseFirstNote = () => {};
+    const firstNoteGate = new Promise<void>((resolve) => {
+      releaseFirstNote = resolve;
+    });
+    await page.route(checklistUrl, async (route) => {
+      if (
+        route.request().method() === "PATCH" &&
+        route.request().postDataJSON().note === "First note"
+      )
+        await firstNoteGate;
+      await route.continue();
+    });
+    const note = customRow.getByRole("textbox", { name: /Ghi chú|Note/ });
+    const firstNote = page.waitForRequest(
+      (request) =>
+        request.method() === "PATCH" &&
+        request.url().endsWith(`/checklist/${customItem.id}`) &&
+        request.postDataJSON().note === "First note",
+    );
+    const updatedNote = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        response.url().endsWith(`/checklist/${customItem.id}`) &&
+        response.request().postDataJSON().note === "Second note",
+    );
+    try {
+      await note.fill("First note");
+      await note.blur();
+      await firstNote;
+      await note.fill("Second note");
+      await note.blur();
+      await expect(note).toHaveValue("Second note");
+    } finally {
+      releaseFirstNote();
+    }
+    expect((await updatedNote).status()).toBe(200);
+    await page.unroute(checklistUrl);
+    await expect(note).toHaveValue("Second note");
 
     const markNotApplicableResponse = page.waitForResponse(
       (response) =>
         response.request().method() === "PATCH" &&
         response.url().endsWith(`/api/tenders/${tenderId}/checklist/${customItem.id}`),
     );
-    await customRow.getByRole("combobox").first().click();
+    await customRow.getByRole("combobox", { name: /Trạng thái|Status/ }).click();
     await page.getByRole("option", { name: /Không áp dụng|Not applicable/ }).click();
     await page
       .getByTestId("tender-checklist-na-reason")
@@ -331,7 +365,10 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
         response.url().endsWith(`/api/tenders/${tenderId}/checklist/${customItem.id}`),
     );
     await customRow.getByRole("button", { name: /Xóa mục hồ sơ|Delete document item/ }).click();
-    expect((await deleteCustomResponse).status()).toBe(200);
+    const deletedCustom = await deleteCustomResponse;
+    expect(deletedCustom.status()).toBe(200);
+    // Every checklist write moves the tender version, so the next write sends this one.
+    const { rowVersion: latestRowVersion } = await deletedCustom.json();
     await expect(customRow).toHaveCount(0);
 
     const capabilityItem = checklistItems.find((item) => item.templateCode === "capability");
@@ -368,6 +405,8 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     await personOption(page, assignee.fullName).click();
     const ownerResponse = await ownerResponsePromise;
     expect(ownerResponse.status(), await ownerResponse.text()).toBe(200);
+    expect(ownerResponse.request().headers()["if-match"]).toBe(`"${latestRowVersion}"`);
+    expect(ownerResponse.headers().etag).toBeTruthy();
     expect(
       (await ownerResponse.json()).checklistItems.find(
         (item: { id: number }) => item.id === plannedItem.id,
@@ -465,7 +504,7 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     }
 
     await page.setViewportSize({ width: 768, height: 1024 });
-    await page.getByRole("tab", { name: /Hồ sơ dự thầu|Checklist/ }).click();
+    await page.getByRole("tab", { name: /Kế hoạch đấu thầu|Tender plan/ }).click();
     await expect(page.getByTestId(`tender-checklist-row-${plannedKey}-mobile`)).toBeVisible();
     await expect(page.getByTestId(`tender-checklist-row-${plannedKey}-desktop`)).toBeHidden();
     await expectNoPageOverflow(page, "tender checklist at 768px");
@@ -475,6 +514,56 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
         fullPage: true,
       });
     }
+    // Isolate the confirmation from the approval workflow. Earlier requests in this
+    // scenario exercise the real service. This state is supplied only to the browser.
+    const requiredItem = uploadedTender.checklistItems.find(
+      (item: { id: number; isRequired: boolean }) => item.isRequired,
+    );
+    expect(requiredItem).toBeTruthy();
+    const gateApprovedTender = {
+      ...uploadedTender,
+      stage: "Submission",
+      gateTwoCheckedAt: new Date().toISOString(),
+      gateTwoApprovedAt: new Date().toISOString(),
+    };
+    let changes = 0;
+    await page.route(`**/api/tenders/${tenderId}`, (route) =>
+      route.fulfill({ json: gateApprovedTender }),
+    );
+    await page.route(`**/api/tenders/${tenderId}/checklist/${requiredItem.id}`, (route) => {
+      changes++;
+      expect(route.request().method()).toBe("PATCH");
+      expect(route.request().headers()["if-match"]).toBe(`"${gateApprovedTender.rowVersion}"`);
+      expect(route.request().postDataJSON()).toEqual({ isRequired: false });
+      return route.fulfill({
+        headers: { etag: '"new-version"' },
+        json: {
+          ...gateApprovedTender,
+          gateTwoCheckedAt: null,
+          gateTwoApprovedAt: null,
+          checklistItems: gateApprovedTender.checklistItems.map((item: { id: number }) =>
+            item.id === requiredItem.id ? { ...item, isRequired: false } : item,
+          ),
+        },
+      });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/admin/tenders/${tenderId}`, { waitUntil: "networkidle" });
+    const requiredCheckbox = page
+      .getByTestId(`tender-checklist-row-${requiredItem.templateCode ?? requiredItem.id}-mobile`)
+      .getByRole("checkbox");
+    await expect(requiredCheckbox).toBeChecked();
+    await requiredCheckbox.click();
+    const confirmation = page.getByRole("alertdialog");
+    await expect(confirmation).toContainText(/Cổng 2|Gate 2/);
+    expect(changes).toBe(0);
+    await confirmation.getByRole("button", { name: /Huỷ|Hủy|Cancel/ }).click();
+    await expect(requiredCheckbox).toBeChecked();
+    expect(changes).toBe(0);
+    await requiredCheckbox.click();
+    await confirmation.getByRole("button", { name: /Lưu|Save/ }).click();
+    await expect(requiredCheckbox).not.toBeChecked();
+    expect(changes).toBe(1);
   } finally {
     if (tenderId) await hardDeleteBusinessRoot(api, headers, `/api/tenders/${tenderId}`);
     if (projectId)

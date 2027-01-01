@@ -1,36 +1,4 @@
 [
-  {
-    "key": "tenders.bidPlan.title",
-    "category": "tenders",
-    "vi": "Người phụ trách Kế hoạch đấu thầu của từng phòng",
-    "en": "Lead of each department's tender plan",
-    "zh": "各部门投标计划负责人",
-    "ja": "各部署の入札計画担当者"
-  },
-  {
-    "key": "tenders.bidPlan.hint",
-    "category": "tenders",
-    "vi": "Chọn một người cho mỗi phòng để giao gói chuẩn bị thầu ngay khi tạo. Chọn \"Không giao tự động\" nếu phòng đó chưa cần gói.",
-    "en": "Pick one person per department to hand the bid-preparation package over as soon as the tender is created. Pick \"Do not hand over automatically\" if the department needs no package yet.",
-    "zh": "为每个部门选择一人，创建投标时立即分配备标工作包。若该部门暂时不需要，请选“不自动分配”。",
-    "ja": "入札作成時に各部署の準備パッケージをすぐ割り当てる担当者を1名選びます。まだ不要な部署は「自動で割り当てない」を選んでください。"
-  },
-  {
-    "key": "tenders.bidPlan.none",
-    "category": "tenders",
-    "vi": "Không giao tự động",
-    "en": "Do not hand over automatically",
-    "zh": "不自动分配",
-    "ja": "自動で割り当てない"
-  },
-  {
-    "key": "tenders.bidPlan.noCandidates",
-    "category": "tenders",
-    "vi": "Chưa có ai trong phòng này giữ quyền Phụ trách gói việc của phòng. Nhờ ADMIN cấp quyền này, hoặc giao thủ công ở tab Kế hoạch.",
-    "en": "Nobody in this department holds the right to lead department work packages. Ask ADMIN to grant it, or hand the package over by hand in the Plan tab.",
-    "zh": "该部门暂无人拥有负责部门工作包的权限。请联系管理员授权，或在“计划”页签手动分配。",
-    "ja": "この部署には部署ワークパッケージを担当する権限を持つ人がいません。管理者に権限付与を依頼するか、「計画」タブで手動で割り当ててください。"
-  },
   { "key": "nav.tenders", "category": "nav", "vi": "Đấu thầu", "en": "Tenders", "zh": "投标", "ja": "入札" },
 
   { "key": "tenders.title", "category": "tenders", "vi": "Quản lý Gói thầu", "en": "Tender management", "zh": "投标管理", "ja": "入札管理" },
@@ -44,9 +12,9 @@
 
   { "key": "tenders.field.code", "category": "tenders", "vi": "Mã gói", "en": "Code", "zh": "编号", "ja": "番号" },
   { "key": "tenders.field.name", "category": "tenders", "vi": "Tên gói thầu", "en": "Tender name", "zh": "投标名称", "ja": "入札名" },
-  { "key": "tenders.field.customer", "category": "tenders", "vi": "Chủ đầu tư", "en": "Customer", "zh": "客户", "ja": "顧客" },
+  { "key": "tenders.field.customer", "category": "tenders", "vi": "Tên khách hàng", "en": "Customer name", "zh": "客户名称", "ja": "顧客名" },
   { "key": "tenders.field.openingDate", "category": "tenders", "vi": "Ngày mở thầu", "en": "Opening date", "zh": "开标日期", "ja": "開札日" },
-  { "key": "tenders.field.deadline", "category": "tenders", "vi": "Deadline nộp", "en": "Submission deadline", "zh": "提交截止日期", "ja": "提出締切" },
+  { "key": "tenders.field.deadline", "category": "tenders", "vi": "Hạn nộp", "en": "Submission deadline", "zh": "提交截止日期", "ja": "提出締切" },
   { "key": "tenders.field.preparer", "category": "tenders", "vi": "Người phụ trách", "en": "Preparer", "zh": "负责人", "ja": "担当者" },
   { "key": "tenders.field.infoSource", "category": "tenders", "vi": "Nguồn thông tin", "en": "Info source", "zh": "信息来源", "ja": "情報源" },
   { "key": "tenders.field.note", "category": "tenders", "vi": "Ghi chú", "en": "Note", "zh": "备注", "ja": "備考" },
@@ -67,14 +35,14 @@
 
   { "key": "tenders.badge.deadlineImminent", "category": "tenders", "vi": "Sát hạn", "en": "Deadline near", "zh": "临近截止", "ja": "締切間近" },
 
-  { "key": "tenders.form.customerRequired", "category": "tenders", "vi": "Vui lòng chọn Chủ đầu tư.", "en": "Please pick a Customer.", "zh": "请选择客户。", "ja": "顧客を選択してください。" },
-  { "key": "tenders.form.deadlineRequired", "category": "tenders", "vi": "Deadline nộp phải là ngày trong tương lai.", "en": "Submission deadline must be in the future.", "zh": "提交截止日期必须为未来日期。", "ja": "提出締切は未来の日付である必要があります。" },
+  { "key": "tenders.form.customerRequired", "category": "tenders", "vi": "Hãy chọn khách hàng.", "en": "Select a customer.", "zh": "请选择客户。", "ja": "顧客を選択してください。" },
+  { "key": "tenders.form.deadlineRequired", "category": "tenders", "vi": "Hạn nộp phải là ngày trong tương lai.", "en": "Submission deadline must be in the future.", "zh": "提交截止日期必须为未来日期。", "ja": "提出締切は未来の日付である必要があります。" },
   { "key": "tenders.form.nameRequired", "category": "tenders", "vi": "Nhập tên gói thầu, ví dụ: Thi công nhà xưởng Bình Dương.", "en": "Enter the tender name, e.g. Binh Duong factory construction.", "zh": "请输入招标包名称，例如：平阳工厂施工。", "ja": "入札パッケージ名を入力してください（例：ビンズオン工場施工）。" },
   { "key": "tenders.form.deadlineMissing", "category": "tenders", "vi": "Nhập deadline nộp hồ sơ thầu.", "en": "Enter the submission deadline.", "zh": "请输入投标截止时间。", "ja": "提出期限を入力してください。" },
   { "key": "tenders.form.createRequiredHint", "category": "tenders", "vi": "Điền các trường có dấu * rồi bấm Tạo gói thầu.", "en": "Fill in the fields marked * and press Create tender.", "zh": "填写带 * 的字段后点击“创建招标包”。", "ja": "* の項目を入力して「入札パッケージ作成」を押してください。" },
   { "key": "tenders.form.readOnlyAfterSubmit", "category": "tenders", "vi": "Sau khi đã nộp, chỉ có thể sửa Ghi chú.", "en": "After submission only the Note can be edited.", "zh": "提交后只能修改备注。", "ja": "提出後は備考のみ編集可能です。" },
   { "key": "tenders.form.preparerPlaceholder", "category": "tenders", "vi": "Chọn người phụ trách", "en": "Pick a preparer", "zh": "选择负责人", "ja": "担当者を選択" },
-  { "key": "tenders.form.customerPlaceholder", "category": "tenders", "vi": "Chọn chủ đầu tư", "en": "Pick a customer", "zh": "选择客户", "ja": "顧客を選択" },
+  { "key": "tenders.form.customerPlaceholder", "category": "tenders", "vi": "Chọn khách hàng", "en": "Pick a customer", "zh": "选择客户", "ja": "顧客を選択" },
 
   { "key": "tenders.delete.confirmTitle", "category": "tenders", "vi": "Xoá gói thầu?", "en": "Delete tender?", "zh": "删除投标？", "ja": "入札を削除しますか？" },
   { "key": "tenders.delete.confirmBody", "category": "tenders", "vi": "Xóa vĩnh viễn gói thầu \"{name}\" và checklist liên quan? Hành động này không thể hoàn tác.", "en": "Permanently delete \"{name}\" and its checklist? This cannot be undone.", "zh": "永久删除“{name}”及其清单？此操作无法撤销。", "ja": "「{name}」とチェックリストを完全に削除しますか？元に戻せません。" },
@@ -86,10 +54,10 @@
   { "key": "tenders.detail.header.countdown", "category": "tenders", "vi": "Còn {days} ngày", "en": "{days} days left", "zh": "剩余 {days} 天", "ja": "残り {days} 日" },
   { "key": "tenders.detail.header.overdue", "category": "tenders", "vi": "Quá hạn {days} ngày", "en": "{days} days overdue", "zh": "已过期 {days} 天", "ja": "{days} 日超過" },
   { "key": "tenders.detail.header.checklistProgress", "category": "tenders", "vi": "Tiến độ hồ sơ", "en": "Checklist progress", "zh": "清单进度", "ja": "チェックリスト進捗" },
-  { "key": "tenders.detail.alert.deadlineNear", "category": "tenders", "vi": "Deadline nộp còn {days} ngày và checklist chưa hoàn tất ({percent}%). Ưu tiên hoàn thiện hồ sơ.", "en": "Submission deadline is {days} days away and the checklist is only {percent}% complete. Prioritise finishing the paperwork.", "zh": "距离提交截止还有 {days} 天，清单完成度 {percent}%，请优先完成。", "ja": "提出まで {days} 日、チェックリスト完了率 {percent}%。書類を最優先で仕上げてください。" },
+  { "key": "tenders.detail.alert.deadlineNear", "category": "tenders", "vi": "Hạn nộp còn {days} ngày và kế hoạch đấu thầu chưa hoàn tất ({percent}%). Ưu tiên hoàn thiện hồ sơ.", "en": "Submission deadline is {days} days away and the checklist is only {percent}% complete. Prioritise finishing the paperwork.", "zh": "距离提交截止还有 {days} 天，清单完成度 {percent}%，请优先完成。", "ja": "提出まで {days} 日、チェックリスト完了率 {percent}%。書類を最優先で仕上げてください。" },
 
   { "key": "tenders.detail.tab.info", "category": "tenders", "vi": "Thông tin", "en": "Info", "zh": "信息", "ja": "情報" },
-  { "key": "tenders.detail.tab.checklist", "category": "tenders", "vi": "Checklist hồ sơ", "en": "Document checklist", "zh": "资料清单", "ja": "資料チェックリスト" },
+  { "key": "tenders.detail.tab.checklist", "category": "tenders", "vi": "Kế hoạch đấu thầu", "en": "Tender plan", "zh": "投标计划", "ja": "入札計画" },
   { "key": "tenders.detail.tab.result", "category": "tenders", "vi": "Kết quả & Lịch sử", "en": "Result & history", "zh": "结果与历史", "ja": "結果と履歴" },
   { "key": "tenders.detail.tab.planAssign", "category": "tenders", "vi": "Phân công phòng ban", "en": "Department assignments", "zh": "部门分工", "ja": "部門への割り当て" },
   { "key": "tenders.detail.tab.resultHistory", "category": "tenders", "vi": "Kết quả và lịch sử", "en": "Result and history", "zh": "结果与历史", "ja": "結果と履歴" },
@@ -107,7 +75,7 @@
   { "key": "tenders.next.planning.action", "category": "tenders", "vi": "Mở phân công phòng ban", "en": "Open department assignments", "zh": "打开部门分工", "ja": "部門への割り当てを開く" },
   { "key": "tenders.next.dossier.open", "category": "tenders", "vi": "Hoàn thiện {count} hồ sơ bắt buộc còn thiếu.", "en": "Finish the {count} required document(s) still missing.", "zh": "请完成仍缺少的 {count} 份必需资料。", "ja": "未完了の必須書類 {count} 件を仕上げてください。" },
   { "key": "tenders.next.dossier.verify", "category": "tenders", "vi": "Các hồ sơ bắt buộc đã xong. Cần đính kèm tệp và người kiểm xác nhận từng hồ sơ.", "en": "Required documents are done. Each needs its file attached and a verifier to confirm it.", "zh": "必需资料已完成。每份资料还需附上文件并经审核人确认。", "ja": "必須書類は完了しました。各書類にファイル添付と確認者の承認が必要です。" },
-  { "key": "tenders.next.dossier.action", "category": "tenders", "vi": "Mở checklist", "en": "Open the checklist", "zh": "打开清单", "ja": "チェックリストを開く" },
+  { "key": "tenders.next.dossier.action", "category": "tenders", "vi": "Mở kế hoạch đấu thầu", "en": "Open the checklist", "zh": "打开清单", "ja": "チェックリストを開く" },
   { "key": "tenders.next.finance", "category": "tenders", "vi": "Chờ phòng Tài chính rà soát hồ sơ thầu.", "en": "Waiting for the Finance department to review the bid.", "zh": "等待财务部审核投标文件。", "ja": "財務部による入札書類の確認を待っています。" },
   { "key": "tenders.next.submit", "category": "tenders", "vi": "Mọi điều kiện đã đủ. Nộp gói thầu ở tab Dự toán dự thầu.", "en": "Every condition is met. Submit the tender from the Tender estimate tab.", "zh": "所有条件已满足。请在“投标估算”页签提交投标。", "ja": "すべての条件が整いました。「入札見積」タブから提出します。" },
   { "key": "tenders.next.submit.action", "category": "tenders", "vi": "Mở dự toán", "en": "Open the estimate", "zh": "打开估算", "ja": "見積を開く" },
@@ -130,14 +98,14 @@
   { "key": "tenders.detail.checklist.assign", "category": "tenders", "vi": "Gán người phụ trách", "en": "Assign owner", "zh": "指派负责人", "ja": "担当者を指定" },
   { "key": "tenders.detail.checklist.clearOwner", "category": "tenders", "vi": "Bỏ gán", "en": "Unassign", "zh": "取消指派", "ja": "担当解除" },
   { "key": "tenders.detail.checklist.assigneeLoadFailed", "category": "tenders", "vi": "Không thể tải danh sách người có thể nhận việc. Vui lòng tải lại trang.", "en": "Eligible assignees could not be loaded. Please reload the page.", "zh": "无法加载可分配人员列表，请重新加载页面。", "ja": "割り当て可能な担当者を読み込めませんでした。ページを再読み込みしてください。" },
-  { "key": "tenders.detail.checklist.setDeadline", "category": "tenders", "vi": "Đặt deadline nội bộ", "en": "Set internal deadline", "zh": "设置内部截止", "ja": "社内締切を設定" },
-  { "key": "tenders.detail.checklist.clearDeadline", "category": "tenders", "vi": "Bỏ deadline", "en": "Clear deadline", "zh": "清除截止", "ja": "締切を消去" },
-  { "key": "tenders.detail.checklist.deadlinePast", "category": "tenders", "vi": "Deadline nội bộ không được trước ngày hiện tại.", "en": "The internal deadline cannot be before today.", "zh": "内部截止日期不得早于今天。", "ja": "社内期限は今日より前に設定できません。" },
-  { "key": "tenders.detail.checklist.deadlineAfterSubmission", "category": "tenders", "vi": "Deadline nội bộ không được sau deadline nộp thầu.", "en": "The internal deadline cannot be after the tender submission deadline.", "zh": "内部截止日期不得晚于投标截止日期。", "ja": "社内期限は入札提出期限より後に設定できません。" },
+  { "key": "tenders.detail.checklist.setDeadline", "category": "tenders", "vi": "Đặt hạn nội bộ", "en": "Set internal deadline", "zh": "设置内部截止", "ja": "社内締切を設定" },
+  { "key": "tenders.detail.checklist.clearDeadline", "category": "tenders", "vi": "Bỏ hạn", "en": "Clear deadline", "zh": "清除截止", "ja": "締切を消去" },
+  { "key": "tenders.detail.checklist.deadlinePast", "category": "tenders", "vi": "Hạn nội bộ không được trước ngày hiện tại.", "en": "The internal deadline cannot be before today.", "zh": "内部截止日期不得早于今天。", "ja": "社内期限は今日より前に設定できません。" },
+  { "key": "tenders.detail.checklist.deadlineAfterSubmission", "category": "tenders", "vi": "Hạn nội bộ không được sau hạn nộp thầu.", "en": "The internal deadline cannot be after the tender submission deadline.", "zh": "内部截止日期不得晚于投标截止日期。", "ja": "社内期限は入札提出期限より後に設定できません。" },
   { "key": "tenders.detail.checklist.header.title", "category": "tenders", "vi": "Mục", "en": "Item", "zh": "项目", "ja": "項目" },
   { "key": "tenders.detail.checklist.header.status", "category": "tenders", "vi": "Trạng thái", "en": "Status", "zh": "状态", "ja": "ステータス" },
   { "key": "tenders.detail.checklist.header.owner", "category": "tenders", "vi": "Người phụ trách", "en": "Owner", "zh": "负责人", "ja": "担当者" },
-  { "key": "tenders.detail.checklist.header.deadline", "category": "tenders", "vi": "Deadline nội bộ", "en": "Internal deadline", "zh": "内部截止", "ja": "社内締切" },
+  { "key": "tenders.detail.checklist.header.deadline", "category": "tenders", "vi": "Hạn nội bộ", "en": "Internal deadline", "zh": "内部截止", "ja": "社内締切" },
   { "key": "tenders.detail.checklist.header.file", "category": "tenders", "vi": "File", "en": "File", "zh": "文件", "ja": "ファイル" },
   { "key": "tenders.detail.checklist.header.action", "category": "tenders", "vi": "Thao tác", "en": "Action", "zh": "操作", "ja": "アクション" },
   { "key": "tenders.detail.checklist.noFile", "category": "tenders", "vi": "Chưa có file", "en": "No file yet", "zh": "暂无文件", "ja": "ファイル未添付" },
@@ -238,14 +206,16 @@
   { "key": "tenders.estimate.line.unitCost", "category": "tenders", "vi": "Đơn giá vốn", "en": "Unit cost", "zh": "单位成本", "ja": "単位原価" },
   { "key": "tenders.estimate.line.bidUnitPrice", "category": "tenders", "vi": "Đơn giá thầu", "en": "Bid unit price", "zh": "投标单价", "ja": "入札単価" },
   { "key": "tenders.estimate.line.bidAmount", "category": "tenders", "vi": "Thành tiền", "en": "Bid amount", "zh": "投标金额", "ja": "入札金額" }
-  ,{"key":"tenders.field.operationalProject","category":"tenders","vi":"Dự án dùng chung","en":"Shared project","zh":"共享项目","ja":"共有プロジェクト"}
+  ,{"key":"tenders.field.operationalProject","category":"tenders","vi":"Dự án","en":"Project","zh":"项目","ja":"プロジェクト"}
   ,{"key":"tenders.form.projectPlaceholder","category":"tenders","vi":"Chọn dự án của khách hàng","en":"Choose the customer's project","zh":"选择客户项目","ja":"顧客のプロジェクトを選択"}
   ,{"key":"tenders.form.noProject","category":"tenders","vi":"Khách hàng chưa có dự án dùng chung. Hãy tạo dự án trước khi gửi hồ sơ thầu.","en":"This customer has no shared project. Create one before tender submission.","zh":"该客户尚无共享项目，请在投标前先创建项目。","ja":"この顧客には共有プロジェクトがありません。入札前に作成してください。"}
   ,{"key":"tenders.action.requestFinanceReview","category":"tenders","vi":"Yêu cầu Tài chính rà soát","en":"Request finance review","zh":"请求财务审查","ja":"財務レビューを依頼"}
   ,{"key":"tenders.form.projectRequired","category":"tenders","vi":"Vui lòng chọn Dự án của khách hàng trước khi tạo gói thầu.","en":"Choose the customer's project before creating the tender.","zh":"创建投标前请选择客户项目。","ja":"入札を作成する前に顧客プロジェクトを選択してください。"}
   ,{"key":"tenders.plan.title","category":"tenders","vi":"Kế hoạch đấu thầu","en":"Tender plan","zh":"投标计划","ja":"入札計画"}
   ,{"key":"tenders.plan.help","category":"tenders","vi":"Giao từng nhóm hồ sơ cho phòng ban, lập ngày bắt đầu–kết thúc, người phụ trách và người duyệt độc lập.","en":"Assign each dossier group to a department with dates, an assignee, and an independent verifier.","zh":"将各资料组分配给部门，并设置日期、负责人和独立审核人。","ja":"書類グループごとに部門、日程、担当者、独立確認者を設定します。"}
-  ,{"key":"tenders.plan.assignDepartment","category":"tenders","vi":"Giao hồ sơ cho phòng ban","en":"Assign a department","zh":"分配部门","ja":"部門に割り当て"}
+  ,{"key":"tenders.plan.assignDepartment","category":"tenders","vi":"Giao việc cho phòng ban","en":"Assign work to a department","zh":"向部门分配工作","ja":"部門に作業を割り当てる"}
+  ,{"key":"tenders.plan.assigneeHint","category":"tenders","vi":"Danh sách người làm chỉ gồm người có quyền xem gói thầu và cập nhật tiến độ. Phòng khác nhận việc qua Giao việc cho phòng ban.","en":"The assignee list only has people who can view the tender and update progress. Other departments get work through Assign work to a department.","zh":"执行人列表仅包含可查看投标并更新进度的人员。其他部门通过“向部门分配工作”接收任务。","ja":"担当者の一覧には、入札を閲覧でき進捗を更新できる人のみが表示されます。他の部門は「部門に作業を割り当てる」で作業を受け取ります。"}
+  ,{"key":"tenders.detail.editInfo","category":"tenders","vi":"Sửa thông tin gói thầu","en":"Edit tender details","zh":"编辑投标信息","ja":"入札情報を編集"}
   ,{"key":"tenders.plan.required","category":"tenders","vi":"Chưa có kế hoạch. Phải tạo ít nhất một nhóm việc theo phòng ban trước khi nộp thầu.","en":"No plan yet. Create at least one department work package before submission.","zh":"尚无计划。提交投标前至少创建一个部门工作包。","ja":"計画がありません。提出前に部門作業パッケージを1件以上作成してください。"}
   ,{"key":"tenders.plan.inProgress","category":"tenders","vi":"Kế hoạch đang thực hiện. Tất cả nhóm việc phải hoàn thành và được xác nhận trước khi nộp.","en":"The plan is in progress. Every package must be completed and verified before submission.","zh":"计划进行中。所有工作包必须在提交前完成并审核。","ja":"計画は進行中です。提出前に全作業パッケージの完了と確認が必要です。"}
   ,{"key":"tenders.plan.ready","category":"tenders","vi":"Kế hoạch đã hoàn thành và sẵn sàng cho bước nộp thầu.","en":"The plan is complete and ready for tender submission.","zh":"计划已完成，可提交投标。","ja":"計画が完了し、入札提出の準備が整いました。"}
@@ -259,7 +229,7 @@
   ,{"key":"tenders.field.invitationReference","category":"tenders","vi":"Mã/tham chiếu HSMT","en":"Invitation reference","zh":"招标文件参考号","ja":"入札書類参照番号"}
   ,{"key":"tenders.field.submittedAt","category":"tenders","vi":"Thời điểm nộp thầu","en":"Submitted at","zh":"投标提交时间","ja":"入札提出日時"}
   ,{"key":"tenders.form.invitationReceivedRequired","category":"tenders","vi":"Vui lòng nhập ngày nhận hồ sơ mời thầu.","en":"Enter when the tender invitation was received.","zh":"请输入收到招标文件的时间。","ja":"入札書類の受領日時を入力してください。"}
-  ,{"key":"tenders.form.invitationReceivedBeforeDeadline","category":"tenders","vi":"Ngày nhận hồ sơ mời thầu phải trước deadline nộp thầu.","en":"Invitation receipt must be before the submission deadline.","zh":"招标文件接收时间必须早于投标截止时间。","ja":"入札書類の受領日時は提出期限より前である必要があります。"}
+  ,{"key":"tenders.form.invitationReceivedBeforeDeadline","category":"tenders","vi":"Ngày nhận hồ sơ mời thầu phải trước hạn nộp thầu.","en":"Invitation receipt must be before the submission deadline.","zh":"招标文件接收时间必须早于投标截止时间。","ja":"入札書類の受領日時は提出期限より前である必要があります。"}
   ,{"key":"tenders.detail.checklist.add","category":"tenders","vi":"Thêm hồ sơ theo gói","en":"Add tender document","zh":"添加本投标资料","ja":"案件別資料を追加"}
   ,{"key":"tenders.detail.checklist.delete","category":"tenders","vi":"Xóa mục hồ sơ","en":"Delete document item","zh":"删除资料项","ja":"資料項目を削除"}
   ,{"key":"tenders.detail.checklist.customTitle","category":"tenders","vi":"Tên hồ sơ","en":"Document name","zh":"资料名称","ja":"資料名"}
@@ -795,22 +765,6 @@
     "ja": "入札は取り消されました。プロセスは停止しました。"
   },
   {
-    "key": "tenders.autoPlan.handed",
-    "category": "tenders",
-    "vi": "Đã giao Kế hoạch đấu thầu cho {count} phòng: {departments}.",
-    "en": "Tender plan handed to {count} departments: {departments}.",
-    "zh": "已向 {count} 个部门分派投标计划：{departments}。",
-    "ja": "入札計画を {count} 部門に割り当てました：{departments}。"
-  },
-  {
-    "key": "tenders.autoPlan.skipped",
-    "category": "tenders",
-    "vi": "{department}: chưa giao tự động – {reason} Hãy giao thủ công ở tab Kế hoạch.",
-    "en": "{department}: not handed automatically – {reason} Assign it by hand in the Plan tab.",
-    "zh": "{department}：未自动分派 – {reason} 请在计划选项卡中手动分派。",
-    "ja": "{department}：自動割当されませんでした – {reason} 計画タブで手動で割り当ててください。"
-  },
-  {
     "key": "tenders.rfqs.title",
     "category": "tenders",
     "vi": "Hỏi giá NCC / thầu phụ",
@@ -858,36 +812,31 @@
     "zh": "报价",
     "ja": "見積"
   },
-  {
-    "key": "tenders.autoPlan.reason.DepartmentInactive",
-    "category": "tenders",
-    "vi": "phòng ban không còn hoạt động.",
-    "en": "the department is inactive.",
-    "zh": "该部门已停用。",
-    "ja": "部門が無効です。"
-  },
-  {
-    "key": "tenders.autoPlan.reason.AlreadyPlanned",
-    "category": "tenders",
-    "vi": "phòng đã có nhóm Kế hoạch đấu thầu cho gói thầu này.",
-    "en": "the department already has a tender-plan package.",
-    "zh": "该部门已有投标计划工作包。",
-    "ja": "部門には既に入札計画パッケージがあります。"
-  },
-  {
-    "key": "tenders.autoPlan.reason.NoLeadPicked",
-    "category": "tenders",
-    "vi": "chưa chọn người phụ trách cho phòng này.",
-    "en": "no lead was picked for this department.",
-    "zh": "未为该部门选择负责人。",
-    "ja": "この部署の担当者が選ばれていません。"
-  },
-  {
-    "key": "tenders.autoPlan.reason.Rejected",
-    "category": "tenders",
-    "vi": "hệ thống không tạo được nhóm việc (xem nhật ký).",
-    "en": "the work package could not be created (see the log).",
-    "zh": "无法创建工作包（请查看日志）。",
-    "ja": "作業パッケージを作成できませんでした（ログを参照）。"
-  }
+  {"key": "tenders.plan.section", "category": "tenders", "vi": "Phần kế hoạch", "en": "Plan section", "zh": "计划分区", "ja": "計画の区分"},
+  {"key": "tenders.plan.rowNumber", "category": "tenders", "vi": "STT", "en": "No.", "zh": "序号", "ja": "番号"},
+  {"key": "tenders.plan.sectionInvalid", "category": "tenders", "vi": "Hãy chọn một phần kế hoạch đang dùng.", "en": "Select an active plan section.", "zh": "请选择启用的计划分区。", "ja": "有効な計画区分を選択してください。"},
+  {"key": "tenders.plan.gateTwoLocked", "category": "tenders", "vi": "Hãy chờ duyệt xong hoặc yêu cầu trả lại Cổng 2 trước khi sửa hồ sơ bắt buộc.", "en": "Wait for Gate 2 approval or request a return before editing required documents.", "zh": "请等待关卡 2 审批完成，或先请求退回，再编辑必需文件。", "ja": "必須書類を編集する前に、ゲート2の承認を待つか、差し戻しを依頼してください。"},
+  {"key": "tenders.plan.versionRequired", "category": "tenders", "vi": "Hãy tải lại gói thầu rồi thực hiện lại thao tác.", "en": "Reload the tender and try again.", "zh": "请重新加载投标项目后重试。", "ja": "入札案件を再読み込みして、もう一度操作してください。"},
+  {"key": "tenders.plan.versionConflict", "category": "tenders", "vi": "Gói thầu vừa thay đổi. Hãy tải lại để xem bản mới nhất.", "en": "The tender has changed. Reload it to see the latest version.", "zh": "投标项目已更改。请重新加载以查看最新版本。", "ja": "入札案件が更新されました。再読み込みして最新版を確認してください。"},
+  {"key": "tenders.plan.dossierRequired", "category": "tenders", "vi": "Đánh dấu ít nhất một hồ sơ sẽ nộp là bắt buộc, tải tệp và nhờ người khác xác nhận.", "en": "Mark at least one submission document as required, attach its file and ask someone else to verify it.", "zh": "请将至少一份拟提交文件标为必需、上传文件并请他人核验。", "ja": "提出書類を1件以上必須にし、ファイルを添付して別の人に確認を依頼してください。"},
+  {"key": "tenders.deadline.requiredForGateTwo", "category": "tenders", "vi": "Nhập hạn nộp trước khi gửi duyệt Cổng 2 hoặc nộp thầu.", "en": "Enter a submission deadline before requesting Gate 2 approval or submitting the bid.", "zh": "请在请求关卡 2 审批或提交投标前填写提交截止时间。", "ja": "ゲート2の承認依頼や入札提出の前に提出期限を入力してください。"},
+  {"key": "tenders.deadline.cannotClear", "category": "tenders", "vi": "Hạn nộp đã có. Hãy nhập hạn mới nếu cần đổi.", "en": "A submission deadline is already set. Enter a new one to change it.", "zh": "已设置提交截止时间。如需更改，请输入新时间。", "ja": "提出期限は設定済みです。変更する場合は新しい期限を入力してください。"},
+  {"key": "tenders.form.nameInvalid", "category": "tenders", "vi": "Nhập tên gói thầu từ 1 đến 300 ký tự.", "en": "Enter a tender name of 1 to 300 characters.", "zh": "请输入 1 至 300 个字符的投标名称。", "ja": "入札名を1～300文字で入力してください。"},
+  {"key": "tenders.form.openingBeforeReceipt", "category": "tenders", "vi": "Ngày mở thầu phải từ ngày nhận HSMT trở đi.", "en": "The opening date must be on or after the invitation receipt date.", "zh": "开标日期不得早于收到招标文件的日期。", "ja": "開札日は入札書類の受領日以降にしてください。"},
+  {"key": "tenders.plan.assignRequired", "category": "tenders", "vi": "Giao người làm và đặt hạn cho mọi hồ sơ bắt buộc.", "en": "Assign an owner and a deadline to every required document.", "zh": "请为每份必需文件指定负责人和截止时间。", "ja": "すべての必須書類に担当者と期限を設定してください。"},
+  {"key": "tenders.plan.selfVerify", "category": "tenders", "vi": "Người hoàn thành hoặc người tải tệp hiện tại cần nhờ người khác xác nhận.", "en": "The person who completed the item or uploaded its current file must ask someone else to verify it.", "zh": "完成此项或上传当前文件的人员须请他人核验。", "ja": "完了した人または現行ファイルをアップロードした人は、別の人に確認を依頼してください。"},
+  {"key": "tenders.plan.duplicateItem", "category": "tenders", "vi": "Mỗi công việc chỉ nhận một tệp trong một lần chọn từ thư viện.", "en": "Choose one file per task when attaching from the library.", "zh": "从资料库附加时，每项任务请选择一个文件。", "ja": "ライブラリから添付する際は、各作業にファイルを1件選択してください。"},
+  {"key": "tenders.plan.assigneeInvalid", "category": "tenders", "vi": "Chọn người đang hoạt động, có quyền xem gói thầu và cập nhật tiến độ.", "en": "Choose an active person who can view the tender and update progress.", "zh": "请选择有权查看投标并更新进度的在职人员。", "ja": "入札を閲覧し進捗を更新できる有効な担当者を選択してください。"},
+  {"key": "tenders.plan.forbidden", "category": "tenders", "vi": "Bạn cần quyền quản lý gói hoặc quyền cập nhật tiến độ của công việc được giao.", "en": "You need permission to manage the tender or update progress on your assigned task.", "zh": "您需要管理投标的权限，或更新所分配任务进度的权限。", "ja": "入札の管理権限、または割り当てられた作業の進捗更新権限が必要です。"},
+  {"key": "tenders.plan.libraryDocumentUnavailable", "category": "tenders", "vi": "Hồ sơ năng lực không còn dùng được. Hãy chọn tệp khác trong thư viện.", "en": "The capability document is unavailable. Choose another file from the library.", "zh": "资质文件已不可用。请从资料库选择其他文件。", "ja": "実績資料を利用できません。ライブラリから別のファイルを選んでください。"},
+  {"key": "tenders.preparer.unassignedHint", "category": "tenders", "vi": "Gói chưa tính vào KPI cá nhân. Khi có hạn nộp, hệ thống nhắc người tạo gói.", "en": "The tender does not count towards an individual KPI yet. Deadline reminders go to the creator.", "zh": "此投标尚未计入个人绩效。截止提醒将发给创建人。", "ja": "この入札はまだ個人のKPIに反映されません。提出期限の通知は作成者に届きます。"},
+  {"key": "tenders.estimate.marginBelowThreshold", "category": "tenders", "vi": "Biên lợi nhuận thấp hơn ngưỡng cài đặt. Hãy điều chỉnh giá hoặc chi phí dự toán.", "en": "The margin is below the configured minimum. Adjust the bid price or estimated cost.", "zh": "利润率低于设定下限。请调整投标价格或预计成本。", "ja": "利益率が設定した下限を下回っています。入札価格または見積原価を調整してください。"},
+  {"key": "tenders.form.projectNone", "category": "tenders", "vi": "Chưa gắn dự án", "en": "No linked project", "zh": "未关联项目", "ja": "プロジェクト未関連付け"},
+  {"key": "tenders.plan.confirmGateTwoReset", "category": "tenders", "vi": "Thay đổi này sẽ hủy kết quả duyệt Cổng 2. Lưu thay đổi?", "en": "Saving this change will reset Gate 2 approval. Save the change?", "zh": "保存此更改将重置关卡 2 审批。要保存吗？", "ja": "保存するとゲート2の承認がリセットされます。保存しますか？"},
+  {"key": "tenders.plan.optionalIncomplete", "category": "tenders", "vi": "Hồ sơ không bắt buộc chưa hoàn tất", "en": "Incomplete optional documents", "zh": "未完成的可选文件", "ja": "未完了の任意書類"},
+  {"key": "tenders.plan.noDepartmentPackages", "category": "tenders", "vi": "Chưa giao nhóm việc cho phòng ban.", "en": "No department work packages assigned.", "zh": "尚未分配部门工作包。", "ja": "部門への作業パッケージの割り当てはありません。"},
+  {"key": "tenders.plan.gateTwoApprovalRequired", "category": "tenders", "vi": "Cần duyệt Cổng 2 trước khi nộp thầu.", "en": "Gate 2 approval is required before bid submission.", "zh": "提交投标前必须通过关卡 2 审批。", "ja": "入札提出前にゲート2の承認が必要です。"},
+  {"key":"tenders.detail.checklist.documentKind.Capability","category":"tenders","vi":"Hồ sơ năng lực","en":"Capability profile","zh":"能力资料","ja":"会社実績資料"},
+  {"key":"tenders.detail.checklist.noOwner","category":"tenders","vi":"Chưa gán người","en":"Unassigned","zh":"未指派","ja":"未割り当て"}
+  ,{"key":"tenders.stage.gate.approverWord","category":"tenders","vi":"người duyệt","en":"reviewer","zh":"审批人","ja":"承認者"}
 ]

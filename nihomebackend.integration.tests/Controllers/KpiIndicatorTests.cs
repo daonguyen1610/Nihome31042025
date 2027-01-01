@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -321,18 +322,84 @@ public class KpiIndicatorTests : IntegrationTestBase, IDisposable
         db.Quotes.AddRange(
             Quote("BG-1", QuoteStatus.CustomerApproved),
             Quote("BG-2", QuoteStatus.Rejected),
-            Quote("BG-3", QuoteStatus.SentToCustomer));
+            Quote("BG-3", QuoteStatus.SentToCustomer),
+            Quote("BG-4", QuoteStatus.Expired),
+            StandaloneLost());
 
-        await AssertRecordsAsync("TENDER_QS", "TENDER_WIN_RATE", "Code", ("BG-1", 1), ("BG-2", 0));
+        Quote StandaloneLost()
+        {
+            var standalone = Quote("BG-FILE-LOST", QuoteStatus.Rejected);
+            standalone.Method = QuoteMethod.File;
+            standalone.Opportunity = null;
+            return standalone;
+        }
+
+        await AssertRecordsAsync("TENDER_QS", "TENDER_WIN_RATE", "Code", ("BG-1", 1), ("BG-2", 0), ("BG-FILE-LOST", 0));
 
         Quote Quote(string code, QuoteStatus status) => new()
         {
             Code = code,
             Opportunity = opportunity,
+            CustomerId = project.CustomerId,
             OwnerUserId = UserId("TENDER_QS"),
             Status = status,
             ClosedAt = status == QuoteStatus.SentToCustomer ? null : Day(8, 9),
         };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellingLastSignedContractRemovesQuoteFromOpenKpiButKeepsLockedEvidence(bool locked)
+    {
+        var userId = UserId("TENDER_QS");
+        var quote = new Quote
+        {
+            Code = "BG-REOPEN",
+            CustomerId = project.CustomerId,
+            OwnerUserId = userId,
+            Method = QuoteMethod.File,
+            Status = QuoteStatus.CustomerApproved,
+            ClosedAt = Day(8, 9),
+            ValidUntil = DateTime.UtcNow.AddDays(10),
+        };
+        var contract = new Contract
+        {
+            ContractNumber = "KPI-CONTRACT",
+            CustomerId = project.CustomerId,
+            Quote = quote,
+            Status = ContractStatus.Signed,
+            SignedDate = Day(8, 9),
+        };
+        db.Contracts.Add(contract);
+        await AssertRecordsAsync("TENDER_QS", "TENDER_WIN_RATE", "Code", ("BG-REOPEN", 1));
+        if (locked)
+        {
+            var period = await db.KpiPeriods.SingleAsync(item => item.Year == 2026 && item.Month == 8 && item.UserId == userId);
+            period.LockedAt = Day(9, 1);
+            await db.SaveChangesAsync();
+        }
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
+        var current = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contract.Id}"));
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/contracts/{contract.Id}/cancel-signed")
+        {
+            Content = JsonContent.Create(new
+            {
+                reason = "Customer cancelled the contract.",
+                rowVersion = current.GetProperty("rowVersion").GetString(),
+            }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        (await Client.SendAsync(request)).EnsureSuccessStatusCode();
+
+        if (!locked)
+        {
+            await AssertRecordsAsync("TENDER_QS", "TENDER_WIN_RATE", "Code");
+            return;
+        }
+        var dashboard = await ReadJsonAsync(await Client.GetAsync($"/api/kpi/dashboard?year=2026&month=8&userId={userId}"));
+        Score(dashboard, "TENDER_WIN_RATE").GetProperty("evidenceJson").GetString().Should().Contain("BG-REOPEN");
     }
 
     private int UserId(string role) => db.Users

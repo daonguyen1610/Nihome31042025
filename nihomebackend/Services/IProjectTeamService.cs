@@ -57,6 +57,8 @@ public interface IProjectAccessService
     Task<bool> CanApproveDesignResourceAsync(int userId, DesignProjectResourceType resourceType, int resourceId, CancellationToken ct = default);
     Task<bool> HasAdministrativeBypassAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlySet<int>> GetAccessibleOperationalProjectIdsAsync(int userId, CancellationToken ct = default);
+    Task<IReadOnlySet<int>> GetViewableOperationalProjectIdsAsync(int userId, CancellationToken ct = default);
+    Task<IReadOnlyList<PendingApprovalService.Entry>> GetDelegatedRecordsAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlySet<int>> GetAccessibleDesignProjectIdsAsync(int userId, CancellationToken ct = default);
     /// <summary>
     /// Whether the user may see construction records of these Projects (Q-16): the same rule as

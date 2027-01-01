@@ -462,6 +462,7 @@ public class OpportunityServiceTests : IDisposable
         {
             Code = "QT-MOVE",
             OpportunityId = opportunity.Id,
+            CustomerId = opportunity.CustomerId,
             OperationalProjectId = oldProject.Id,
             OwnerUserId = user.Id,
         };
@@ -469,6 +470,7 @@ public class OpportunityServiceTests : IDisposable
         {
             Code = "QT-MOVE-OLD",
             OpportunityId = opportunity.Id,
+            CustomerId = opportunity.CustomerId,
             OperationalProjectId = oldProject.Id,
             OwnerUserId = user.Id,
             ArchivedAt = DateTime.UtcNow,
@@ -504,6 +506,73 @@ public class OpportunityServiceTests : IDisposable
                 files.Single().SourceRecordId == document.Id &&
                 files.Single().Category == ProjectDocumentCategory.CrmPreDesign),
             user.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateAsync_WhenOpportunityHasNoProjectPreservesQuoteProjectAndChecksItsCustomer(bool changeCustomer)
+    {
+        var user = await SeedUserAsync();
+        var customer = await SeedCustomerAsync(user.Id);
+        var replacement = await SeedCustomerAsync(user.Id);
+        var opportunity = await SeedOpportunityAsync(customer, user);
+        var project = new OperationalProject { Code = "OP-QUOTE-ONLY", Name = "Quote project", CustomerId = customer.Id };
+        var quote = new Quote
+        {
+            Code = "QT-QUOTE-ONLY",
+            CustomerId = customer.Id,
+            Opportunity = opportunity,
+            OperationalProject = project,
+        };
+        _db.Quotes.Add(quote);
+        await _db.SaveChangesAsync();
+        var request = new UpdateOpportunityRequest
+        {
+            Name = opportunity.Name,
+            CustomerId = changeCustomer ? replacement.Id : customer.Id,
+        };
+
+        if (changeCustomer)
+        {
+            var error = await Assert.ThrowsAsync<OpportunityOperationException>(() =>
+                _sut.UpdateAsync(opportunity.Id, request, user.Id, true, true));
+            Assert.Equal("OPPORTUNITY_QUOTE_PROJECT_CUSTOMER_MISMATCH", error.Code);
+        }
+        else
+        {
+            await _sut.UpdateAsync(opportunity.Id, request, user.Id, true, true);
+        }
+
+        Assert.Equal(project.Id, quote.OperationalProjectId);
+        Assert.Equal(customer.Id, quote.CustomerId);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_CustomerChangeWithoutProjectUpdatesArchivedQuotes()
+    {
+        var user = await SeedUserAsync();
+        var customer = await SeedCustomerAsync(user.Id);
+        var replacement = await SeedCustomerAsync(user.Id);
+        var opportunity = await SeedOpportunityAsync(customer, user);
+        var quote = new Quote
+        {
+            Code = "QT-ARCHIVED-CUSTOMER",
+            CustomerId = customer.Id,
+            Opportunity = opportunity,
+            ArchivedAt = DateTime.UtcNow,
+        };
+        _db.Quotes.Add(quote);
+        await _db.SaveChangesAsync();
+
+        await _sut.UpdateAsync(opportunity.Id, new UpdateOpportunityRequest
+        {
+            Name = opportunity.Name,
+            CustomerId = replacement.Id,
+        }, user.Id, true, true);
+
+        Assert.Equal(replacement.Id, quote.CustomerId);
+        Assert.NotNull(quote.ArchivedAt);
     }
 
     [Fact]
@@ -817,6 +886,7 @@ public class OpportunityServiceTests : IDisposable
         {
             Code = $"QT-{Guid.NewGuid():N}",
             OpportunityId = unrelatedOpportunity.Id,
+            CustomerId = unrelatedOpportunity.CustomerId,
         };
         _db.Quotes.Add(quote);
         await _db.SaveChangesAsync();
@@ -1084,6 +1154,7 @@ public class OpportunityServiceTests : IDisposable
         {
             Code = "QT-DELETE-OPPORTUNITY",
             OpportunityId = opportunity.Id,
+            CustomerId = opportunity.CustomerId,
             OwnerUserId = user.Id,
             AreaSqm = 1,
             UnitPricePerSqm = 1,
@@ -1373,6 +1444,7 @@ public class OpportunityServiceTests : IDisposable
         {
             Code = $"QT-TEST-{Guid.NewGuid():N}",
             OpportunityId = wonWithQuote.Id,
+            CustomerId = wonWithQuote.CustomerId,
             OwnerUserId = user.Id,
             ValidUntil = DateTime.UtcNow.AddDays(30),
         };

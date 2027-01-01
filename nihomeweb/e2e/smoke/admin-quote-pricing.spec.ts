@@ -42,7 +42,7 @@ test("creates a basic draft without choosing an output method", async ({
 
     await loginInBrowserAs(page, TEST_USERS.sale);
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto(`/admin/quotes?create=1&opportunityId=${opportunityId}`);
+    await page.goto(`/admin/quotes?create=1&method=calculated&opportunityId=${opportunityId}`);
     const dialog = page.getByTestId("quote-create-dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId("quote-method")).toHaveCount(0);
@@ -76,7 +76,7 @@ test("creates a basic draft without choosing an output method", async ({
     await expect(
       page.getByRole("link", { name: /Yêu cầu giá đầu vào|Request input pricing/i }),
     ).toBeVisible();
-    await expect(page.getByTestId("quote-edit")).toHaveCount(0);
+    await expect(page.getByTestId("quote-edit")).toBeVisible();
   } finally {
     if (quoteId) await hardDeleteBusinessRoot(api, headers, `/api/quotes/${quoteId}`);
     if (opportunityId) clearGate1(opportunityId);

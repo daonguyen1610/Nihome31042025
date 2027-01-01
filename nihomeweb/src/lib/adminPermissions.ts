@@ -44,6 +44,7 @@ export const ADMIN_PERMS = {
   quotes: "crm.quotes.view",
   quotesManage: "crm.quotes.manage",
   quotesApprove: "crm.quotes.approve",
+  quotesLinkProject: "crm.quotes.link-project",
   quotesSend: "crm.quotes.send",
   quotesRateOverride: "crm.quotes.rate-override",
   quotesViewAll: "crm.quotes.view.all",

@@ -1,13 +1,7 @@
 import type { QuoteStatus } from "@/services/admin/types/quotes";
 
 export type QuoteAction =
-  | "submit"
-  | "approve"
-  | "rejectInternal"
-  | "send"
-  | "customerApprove"
-  | "customerReject"
-  | "cancel";
+  "submit" | "approve" | "rejectInternal" | "send" | "customerReject" | "cancel";
 
 export interface QuoteViewer {
   canApprove: boolean;

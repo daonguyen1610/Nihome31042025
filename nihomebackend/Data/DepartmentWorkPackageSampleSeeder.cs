@@ -28,7 +28,7 @@ public static class DepartmentWorkPackageSampleSeeder
         var tender = db.Tenders.OrderBy(item => item.Id)
             .FirstOrDefault(item => item.Code == "TD-SAMPLE-001" && item.ArchivedAt == null &&
                 item.Status == TenderStatus.Preparing && item.OperationalProjectId != null);
-        if (tender is null || tender.SubmissionDeadline <= DateTime.UtcNow.AddDays(3)) return;
+        if (tender?.SubmissionDeadline is not DateTime deadline || deadline <= DateTime.UtcNow.AddDays(3)) return;
 
         var leadCandidates = db.Users
             .Where(user => user.IsActive && user.RoleEntity != null && user.RoleEntity.IsActive &&
@@ -52,8 +52,8 @@ public static class DepartmentWorkPackageSampleSeeder
             .FirstOrDefault(candidate => candidate.AssigneeId != 0);
         if (selected is null) return;
 
-        var start = tender.SubmissionDeadline.Date.AddDays(-21);
-        var end = tender.SubmissionDeadline.Date.AddDays(-3);
+        var start = deadline.Date.AddDays(-21);
+        var end = deadline.Date.AddDays(-3);
         db.DepartmentWorkPackages.Add(new DepartmentWorkPackage
         {
             Code = code,

@@ -15,8 +15,15 @@ namespace NihomeBackend.Models;
 /// </summary>
 public class MasterDataOption
 {
+    public const string TenderPlanSectionCategory = "tender_plan_section";
     public const string VietnamHolidayCategory = "vietnam_public_holiday";
     public const string HolidayDateFormat = "yyyy-MM-dd";
+
+    internal static string NormalizeCode(string category, string? code)
+    {
+        var trimmed = (code ?? string.Empty).Trim();
+        return category == TenderPlanSectionCategory ? trimmed.ToUpperInvariant() : trimmed.ToLowerInvariant();
+    }
 
     public int Id { get; set; }
 

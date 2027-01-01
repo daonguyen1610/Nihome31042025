@@ -1,3 +1,4 @@
+import { codedErrorMessage } from "@/lib/apiError";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -131,7 +132,7 @@ export default function TenderEstimatePanel({
     } finally {
       setLoading(false);
     }
-  }, [tender.id, toast, t, uiError, onApprovedChange]);
+  }, [tender.id, tender.rowVersion, toast, t, uiError, onApprovedChange]);
 
   useEffect(() => {
     void load();
@@ -238,7 +239,7 @@ export default function TenderEstimatePanel({
   };
 
   const submitTender = async () => {
-    if (busy || !submissionChannel.trim()) return;
+    if (busy || !canSubmitTender || !submissionChannel.trim()) return;
     setSubmitError(null);
     setBusy(true);
     try {
@@ -319,7 +320,9 @@ export default function TenderEstimatePanel({
             </div>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-warning-strong">
               {readiness.blockers.map((blocker) => (
-                <li key={`${blocker.code}-${blocker.message}`}>{blocker.message}</li>
+                <li key={`${blocker.code}-${blocker.message}`}>
+                  {codedErrorMessage({ code: blocker.code }, t) ?? blocker.message}
+                </li>
               ))}
             </ul>
           </div>
@@ -385,6 +388,16 @@ export default function TenderEstimatePanel({
               />
             </FieldScope>
           </div>
+          {(readiness?.warnings?.length ?? 0) > 0 && (
+            <div className="text-sm text-muted-foreground">
+              <p>{t("tenders.plan.optionalIncomplete")}</p>
+              <ul className="list-disc pl-5">
+                {readiness?.warnings?.map((warning) => (
+                  <li key={warning.checklistItemId}>{warning.title}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {submitError && (
             <p role="alert" className="text-sm text-destructive">
               {submitError}
@@ -397,7 +410,7 @@ export default function TenderEstimatePanel({
             <Button
               data-testid="tender-submit-confirm"
               onClick={() => void submitTender()}
-              disabled={busy || !submissionChannel.trim()}
+              disabled={busy || !canSubmitTender || !submissionChannel.trim()}
             >
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {t("tenders.lifecycle.submit")}

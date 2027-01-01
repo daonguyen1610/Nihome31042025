@@ -557,6 +557,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
             {
                 Code = $"QT-RPT-{suffix}",
                 OpportunityId = opportunity.Id,
+                CustomerId = opportunity.CustomerId,
                 OperationalProjectId = accessible.Id,
                 GrandTotal = 2500m,
                 Subtotal = 2500m,
@@ -567,6 +568,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
             {
                 Code = $"QT-RPT-OLD-{suffix}",
                 OpportunityId = opportunity.Id,
+                CustomerId = opportunity.CustomerId,
                 OperationalProjectId = accessible.Id,
                 GrandTotal = 900m,
                 ArchivedAt = now,

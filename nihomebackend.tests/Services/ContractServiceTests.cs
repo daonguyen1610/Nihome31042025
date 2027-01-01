@@ -33,6 +33,10 @@ public class ContractServiceTests : IDisposable
             .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) => ids.ToHashSet());
         permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "finance.payments.view", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "crm.quotes.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "crm.quotes.view.all", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         return permissions.Object;
     }
 
@@ -159,6 +163,8 @@ public class ContractServiceTests : IDisposable
             {
                 Code = $"QT-CONTRACT-{Guid.NewGuid():N}",
                 Opportunity = opportunity,
+                Customer = opportunity.Customer,
+                CustomerId = opportunity.CustomerId,
                 OperationalProjectId = selectedCustomerId == _customerB ? _projectB : _projectA,
                 Status = QuoteStatus.Approved,
             };
@@ -923,6 +929,7 @@ public class ContractServiceTests : IDisposable
         {
             Code = "QT-OTHER-OPPORTUNITY",
             OpportunityId = otherOpportunity.Id,
+            CustomerId = otherOpportunity.CustomerId,
             ValidUntil = DateTime.UtcNow.AddDays(30),
         };
         _db.Quotes.Add(quote);
@@ -2084,6 +2091,34 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SigningStandaloneFileQuoteRequiresApprovalAndScanAndThenClosesIt()
+    {
+        var request = Req();
+        var quote = (await _db.Quotes.FindAsync(request.QuoteId))!;
+        quote.Method = QuoteMethod.File;
+        quote.OpportunityId = null;
+        request.OpportunityId = null;
+        await _db.SaveChangesAsync();
+        var contract = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        await ApproveReviewAsync(contract.Id);
+        await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true));
+
+        await AddSignedScanAsync(contract.Id);
+        quote.Status = QuoteStatus.Draft;
+        await _db.SaveChangesAsync();
+        await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true));
+        quote.Status = QuoteStatus.Approved;
+        await _db.SaveChangesAsync();
+
+        var signed = await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
+        Assert.Equal(ContractStatus.Signed, signed!.Status);
+        Assert.Equal(QuoteStatus.CustomerApproved, quote.Status);
+        Assert.NotNull(quote.ClosedAt);
+    }
+
+    [Fact]
     public async Task Transition_ApprovedToSigned_RejectsFinanceReviewForOldQuoteVersion()
     {
         var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
@@ -2727,6 +2762,30 @@ public class ContractServiceTests : IDisposable
     }
 
     // ---------------- Signing a sale contract updates the CRM (M-04) ----------------
+
+    [Fact]
+    public async Task SignedContract_ClosesLinkedQuoteAndReopensItWhenRemoved()
+    {
+        var request = Req();
+        var quoteId = request.QuoteId!.Value;
+        request.QuoteId = null;
+        var contract = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        var signed = await SignSaleAsync(contract);
+
+        var linked = await _sut.LinkQuoteAsync(signed.Id, quoteId, 1, canSeeAll: true, signed.RowVersion);
+        var quote = await _db.Quotes.SingleAsync(item => item.Id == quoteId);
+        Assert.Equal(QuoteStatus.CustomerApproved, quote.Status);
+        Assert.NotNull(quote.ClosedAt);
+
+        request.Status = ContractStatus.Signed;
+        request.SignedDate = linked!.SignedDate;
+        request.OpportunityId = linked.OpportunityId;
+        request.RowVersion = linked.RowVersion;
+        var cleared = await _sut.UpdateAsync(signed.Id, request, 1, canSeeAll: true, canReassignOwner: true);
+        Assert.Null(cleared!.QuoteId);
+        Assert.Equal(QuoteStatus.Approved, quote.Status);
+        Assert.Null(quote.ClosedAt);
+    }
 
     private async Task<ContractResponse> SignSaleAsync(ContractResponse contract)
     {

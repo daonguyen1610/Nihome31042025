@@ -189,6 +189,32 @@
     },
 
     {
+      "category": "tender_plan_section",
+      "options": [
+        {
+          "code": "INTAKE_CLARIFICATION",
+          "name": "Tiếp nhận và làm rõ",
+          "sortOrder": 1
+        },
+        {
+          "code": "TECHNICAL",
+          "name": "Hồ sơ kỹ thuật",
+          "sortOrder": 2
+        },
+        {
+          "code": "FINANCIAL",
+          "name": "Hồ sơ tài chính",
+          "sortOrder": 3
+        },
+        {
+          "code": "FINAL_REVIEW_SUBMISSION",
+          "name": "Tổng hợp, kiểm tra và nộp",
+          "sortOrder": 4
+        }
+      ]
+    },
+
+    {
       "category": "tender_checklist_default",
       "options": [
         { "code": "capability",    "name": "Hồ sơ năng lực",               "sortOrder": 1 },

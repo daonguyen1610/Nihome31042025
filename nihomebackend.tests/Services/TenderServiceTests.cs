@@ -54,6 +54,15 @@ public class TenderServiceTests : IDisposable
             Role = tenderRole,
             Permission = tenderPermission,
         });
+        foreach (var code in new[] { "crm.tenders.view", "work.packages.progress" })
+        {
+            var separator = code.LastIndexOf('.');
+            tenderRole.RolePermissions.Add(new RolePermission
+            {
+                Role = tenderRole,
+                Permission = new Permission { Module = code[..separator], Action = code[(separator + 1)..] },
+            });
+        }
         var user = new ApplicationUser
         {
             PhoneNumber = "0900000000",
@@ -68,6 +77,7 @@ public class TenderServiceTests : IDisposable
         var customer = new Customer { Name = "ACME Corp", Type = CustomerType.Company, SourceCode = "referral" };
         _db.Customers.Add(customer);
         _db.MasterDataOptions.AddRange(
+            new MasterDataOption { Category = "tender_plan_section", Code = "TECHNICAL", Name = "Technical", IsActive = true },
             new MasterDataOption { Category = "tender_checklist_default", Code = "capability", Name = "Hồ sơ năng lực", IsActive = true, SortOrder = 1 },
             new MasterDataOption { Category = "tender_checklist_default", Code = "legal", Name = "Hồ sơ pháp nhân", IsActive = true, SortOrder = 2 },
             new MasterDataOption { Category = "tender_checklist_default", Code = "boq", Name = "BOQ", IsActive = true, SortOrder = 3 },
@@ -97,13 +107,31 @@ public class TenderServiceTests : IDisposable
         OperationalProjectId = _projectId,
         OpeningDate = DateTime.UtcNow.AddDays(7),
         InvitationReceivedAt = DateTime.UtcNow.AddDays(-1),
-        InvitationSource = "Cổng đấu thầu quốc gia",
-        InvitationReceivedByUserId = _userId,
         SubmissionDeadline = deadline ?? DateTime.UtcNow.AddDays(14),
-        PreparerUserId = _userId,
-        InfoSource = "Website",
         Note = "Ghi chú",
     };
+
+    [Fact]
+    public async Task Update_ChecksProjectScopeOnlyWhenProjectChanges()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        var scopeChecks = 0;
+        Task<bool> CannotSeeProject(int _)
+        {
+            scopeChecks++;
+            return Task.FromResult(false);
+        }
+
+        var updated = await _sut.UpdateAsync(created.Id,
+            new() { OperationalProjectId = _projectId, Note = "Keep existing project" },
+            _userId, canViewNewProject: CannotSeeProject);
+        Assert.Equal("Keep existing project", updated!.Note);
+        Assert.Equal(0, scopeChecks);
+
+        Assert.Null(await _sut.UpdateAsync(created.Id, new() { OperationalProjectId = _projectId + 1 },
+            _userId, canViewNewProject: CannotSeeProject));
+        Assert.Equal(1, scopeChecks);
+    }
 
     // ---------------- Create ----------------
 
@@ -160,16 +188,16 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_WithoutProject_ThrowsAndCreatesNothing()
+    public async Task CreateAsync_WithOnlyCustomerAndNameLeavesOptionalFieldsEmpty()
     {
-        var req = ValidCreate();
-        req.OperationalProjectId = null;
+        var created = await _sut.CreateAsync(new CreateTenderRequest { CustomerId = _customerId, Name = "Tender" }, _userId);
 
-        var error = await Assert.ThrowsAsync<TenderOperationException>(() =>
-            _sut.CreateAsync(req, _userId));
-
-        Assert.Contains("Dự án", error.Message);
-        Assert.Empty(await _db.Tenders.ToListAsync());
+        Assert.Null(created.OperationalProjectId);
+        Assert.Null(created.SubmissionDeadline);
+        Assert.Null(created.InvitationReceivedAt);
+        Assert.Null(created.InvitationReceivedByUserId);
+        Assert.Null(created.PreparerUserId);
+        Assert.False(created.IsDeadlineImminent);
     }
 
     [Fact]
@@ -195,11 +223,11 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_UnknownPreparer_Throws()
+    public async Task UpdateAsync_UnknownPreparer_Throws()
     {
-        var req = ValidCreate();
-        req.PreparerUserId = 9999;
-        await Assert.ThrowsAsync<TenderOperationException>(() => _sut.CreateAsync(req, _userId));
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        await Assert.ThrowsAsync<TenderOperationException>(() =>
+            _sut.UpdateAsync(created.Id, new UpdateTenderRequest { PreparerUserId = 9999 }, _userId));
     }
 
     [Fact]
@@ -229,19 +257,20 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_NotifiesAssignedPreparer()
+    public async Task CreateAsync_DoesNotNotifyAnUnassignedPreparer()
     {
-        await _sut.CreateAsync(ValidCreate(), _userId);
-        _notifications.Verify(n => n.CreateAsync(_userId, "crm.tenders.assigned",
-            It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>()), Times.Once);
+        await _sut.CreateAsync(new CreateTenderRequest { CustomerId = _customerId, Name = "Tender" }, _userId);
+        _notifications.Verify(n => n.CreateAsync(It.IsAny<int>(), "crm.tenders.assigned",
+            It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>()), Times.Never);
     }
 
     [Fact]
-    public async Task CreateAsync_NotificationGivesTheDeadlineInTheDisplayZone()
+    public async Task AssignPreparer_NotificationGivesTheDeadlineInTheDisplayZone()
     {
         var deadline = DateTime.UtcNow.Date.AddDays(14).AddHours(23);
 
-        await _sut.CreateAsync(ValidCreate(deadline: deadline), _userId);
+        var created = await _sut.CreateAsync(ValidCreate(deadline: deadline), _userId);
+        await _sut.UpdateAsync(created.Id, new UpdateTenderRequest { PreparerUserId = _userId }, _userId);
 
         // The default display zone is Vietnam, seven hours ahead of the stored instant (issue #841).
         _notifications.Verify(n => n.CreateAsync(_userId, "crm.tenders.assigned", It.IsAny<string>(),
@@ -268,17 +297,6 @@ public class TenderServiceTests : IDisposable
         Assert.False(tender!.IsDeadlineImminent);
     }
 
-    [Fact]
-    public async Task CreateAsync_WithoutPreparer_IsRefused()
-    {
-        var req = ValidCreate();
-        req.PreparerUserId = null;
-
-        var ex = await Assert.ThrowsAsync<TenderOperationException>(() => _sut.CreateAsync(req, _userId));
-
-        Assert.Contains("người phụ trách", ex.Message);
-    }
-
     // ---------------- Update ----------------
 
     [Fact]
@@ -291,7 +309,6 @@ public class TenderServiceTests : IDisposable
             Name = "Gói thầu số 1 - v2",
             OpeningDate = DateTime.UtcNow.AddDays(21),
             SubmissionDeadline = newDeadline,
-            PreparerUserId = _userId,
             InfoSource = "Referral",
             Note = "Updated note",
         }, _userId);
@@ -299,7 +316,7 @@ public class TenderServiceTests : IDisposable
         Assert.NotNull(updated);
         Assert.Equal("Gói thầu số 1 - v2", updated!.Name);
         Assert.Equal("Updated note", updated.Note);
-        Assert.Equal(newDeadline, updated.SubmissionDeadline, TimeSpan.FromSeconds(1));
+        Assert.Equal(newDeadline, updated.SubmissionDeadline!.Value, TimeSpan.FromSeconds(1));
     }
 
     [Fact]
@@ -311,7 +328,6 @@ public class TenderServiceTests : IDisposable
         {
             Name = "   ",
             SubmissionDeadline = DateTime.UtcNow.AddDays(30),
-            PreparerUserId = _userId,
         }, _userId));
 
         var saved = await _db.Tenders.AsNoTracking().SingleAsync(tender => tender.Id == created.Id);
@@ -704,9 +720,6 @@ public class TenderServiceTests : IDisposable
             CustomerId = _customerId,
             OperationalProjectId = _projectId,
             InvitationReceivedAt = DateTime.UtcNow.AddDays(-1),
-            InvitationSource = "Email khách hàng",
-            InvitationReceivedByUserId = _userId,
-            PreparerUserId = _userId,
             SubmissionDeadline = deadline,
         }, _userId);
 
@@ -832,7 +845,7 @@ public class TenderServiceTests : IDisposable
     {
         var created = await _sut.CreateAsync(ValidCreate(DateTime.UtcNow.Date.AddDays(14)), _userId);
         var itemId = created.ChecklistItems[0].Id;
-        var sameSubmissionDay = DateTime.Parse(created.SubmissionDeadline.ToString("yyyy-MM-dd"));
+        var sameSubmissionDay = DateTime.Parse(created.SubmissionDeadline!.Value.ToString("yyyy-MM-dd"));
 
         var accepted = await _sut.UpdateChecklistItemAsync(created.Id, itemId,
             new UpdateTenderChecklistItemRequest { InternalDeadline = sameSubmissionDay }, _userId);
@@ -888,7 +901,12 @@ public class TenderServiceTests : IDisposable
         await _db.SaveChangesAsync();
 
         var saved = await _sut.CreateChecklistItemAsync(created.Id,
-            new CreateTenderChecklistItemRequest { Title = "Thư bảo lãnh", InternalDeadline = day.AddDays(1) }, _userId);
+            new CreateTenderChecklistItemRequest
+            {
+                SectionCode = "TECHNICAL",
+                Title = "Thư bảo lãnh",
+                InternalDeadline = day.AddDays(1)
+            }, _userId);
 
         Assert.Contains(saved!.ChecklistItems, item => item.Title == "Thư bảo lãnh");
     }
@@ -900,6 +918,7 @@ public class TenderServiceTests : IDisposable
         var withCustom = await _sut.CreateChecklistItemAsync(created.Id,
             new CreateTenderChecklistItemRequest
             {
+                SectionCode = "TECHNICAL",
                 Title = "Bản vẽ phối cảnh theo yêu cầu HSMT",
                 IsRequired = false,
             }, _userId);
@@ -955,7 +974,7 @@ public class TenderServiceTests : IDisposable
         var selfVerify = await Assert.ThrowsAsync<TenderOperationException>(() =>
             _sut.UpdateChecklistItemAsync(created.Id, itemId,
                 new UpdateTenderChecklistItemRequest { Status = "Submitted" }, _userId));
-        Assert.Contains("không được tự xác nhận", selfVerify.Message);
+        Assert.Equal("TENDER_CHECKLIST_SELF_VERIFY", selfVerify.Code);
 
         var verifier = new ApplicationUser
         {
@@ -965,6 +984,7 @@ public class TenderServiceTests : IDisposable
             Role = UserRole.USER,
             IsActive = true,
             PasswordHash = "x",
+            RoleEntityId = _db.Users.Find(_userId)!.RoleEntityId,
         };
         _db.Users.Add(verifier);
         await _db.SaveChangesAsync();
@@ -972,9 +992,17 @@ public class TenderServiceTests : IDisposable
             new UpdateTenderChecklistItemRequest { Status = "Submitted" }, verifier.Id);
         Assert.Equal(verifier.Id, verified!.ChecklistItems.Single(item => item.Id == itemId).VerifiedByUserId);
 
+        var completedAt = verified.ChecklistItems.Single(item => item.Id == itemId).CompletedAt;
         await _sut.AttachChecklistFileAsync(created.Id, itemId,
             "/files/tenders/rev-2.pdf", "rev-2.pdf", 120, "application/pdf",
-            new string('b', 64), _userId);
+            new string('b', 64), verifier.Id);
+        foreach (var invalid in new[] { _userId, verifier.Id })
+        {
+            var rejected = await Assert.ThrowsAsync<TenderOperationException>(() =>
+                _sut.UpdateChecklistItemAsync(created.Id, itemId,
+                    new UpdateTenderChecklistItemRequest { Status = "Submitted" }, invalid));
+            Assert.Equal("TENDER_CHECKLIST_SELF_VERIFY", rejected.Code);
+        }
         var evidence = await _db.TenderChecklistEvidence.AsNoTracking()
             .Where(item => item.ChecklistItemId == itemId).OrderBy(item => item.Revision).ToListAsync();
         Assert.Equal([1, 2], evidence.Select(item => item.Revision));
@@ -982,6 +1010,7 @@ public class TenderServiceTests : IDisposable
         var current = await _db.TenderChecklistItems.AsNoTracking().SingleAsync(item => item.Id == itemId);
         Assert.Equal(TenderChecklistItemStatus.Done, current.Status);
         Assert.Null(current.VerifiedAt);
+        Assert.Equal(completedAt, current.CompletedAt);
         Assert.Equal(evidence[1].Id, current.CurrentEvidenceId);
     }
 
@@ -1209,6 +1238,96 @@ public class TenderServiceTests : IDisposable
         Assert.Null(await _sut.GetChecklistFileAsync(first.Id, 999_999));
     }
 
+    [Theory]
+    [InlineData(false, "DOSSIER_REQUIRED")]
+    [InlineData(true, "TENDER_SUBMISSION_DEADLINE_REQUIRED")]
+    public async Task GateTwoAndSubmitUseTheSameRequiredDossierAndDeadlineRules(bool missingDeadline, string code)
+    {
+        var ready = await SeedReadyTenderAsync();
+        var tender = await _db.Tenders.SingleAsync(item => item.Id == ready.Created.Id);
+        if (missingDeadline) tender.SubmissionDeadline = null;
+        else
+            foreach (var item in await _db.TenderChecklistItems.Where(item => item.TenderId == tender.Id).ToListAsync())
+                item.IsRequired = false;
+        await _db.SaveChangesAsync();
+        var approvers = await SeedGateTwoApproversAsync();
+
+        var gate = await Assert.ThrowsAsync<TenderOperationException>(() => RequestGateTwoAsync(tender.Id, approvers.DeptHeadId));
+        var submit = await Assert.ThrowsAsync<TenderOperationException>(() =>
+            _sut.SubmitAsync(tender.Id, new SubmitTenderRequest { SubmissionChannel = "Email" }, _userId));
+        Assert.Equal(code, gate.Code);
+        Assert.Equal(code, submit.Code);
+    }
+
+    [Theory]
+    [InlineData(WorkPackageStatus.Cancelled)]
+    [InlineData(WorkPackageStatus.Completed)]
+    public async Task Submit_SnapshotsOptionalUnfinishedRowsAndAllowsNoOpenDepartmentPackages(WorkPackageStatus planStatus)
+    {
+        var ready = await SeedReadyTenderAsync();
+        var tenderId = ready.Created.Id;
+        var plan = await _db.DepartmentWorkPackages.SingleAsync(item => item.SourceTenderId == tenderId &&
+            item.Purpose == WorkPackagePurpose.TenderPlanning);
+        plan.Status = planStatus;
+        var optional = await _db.TenderChecklistItems.FirstAsync(item => item.TenderId == tenderId && !item.IsRequired);
+        optional.Status = TenderChecklistItemStatus.Preparing;
+        optional.SectionCode = "TECHNICAL";
+        optional.Note = "Optional but useful";
+        optional.OwnerUserId = _userId;
+        await _db.SaveChangesAsync();
+        await PassGateTwoAsync(tenderId, await SeedGateTwoApproversAsync());
+
+        var readiness = await _sut.GetReadinessAsync(tenderId, _userId);
+        Assert.True(readiness!.CanSubmit);
+        Assert.Contains(readiness.Warnings, item => item.ChecklistItemId == optional.Id);
+        var response = await _sut.SubmitAsync(tenderId, new SubmitTenderRequest { SubmissionChannel = "Email" }, _userId);
+        var captured = Assert.Single(response!.Submissions).Items.Single(row => row.ChecklistItemId == optional.Id);
+        Assert.Equal("Preparing", captured.Status);
+        Assert.Equal(optional.SectionCode, captured.SectionCode);
+        Assert.Equal(optional.Note, captured.Note);
+        Assert.Equal("Sale Tester", captured.OwnerName);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RequiredEditIsLockedWhileWaitingOrBetweenGateSteps(bool betweenSteps)
+    {
+        var ready = await SeedReadyTenderAsync();
+        var tenderId = ready.Created.Id;
+        var itemId = ready.Created.ChecklistItems.First(item => item.IsRequired).Id;
+        var approvers = await SeedGateTwoApproversAsync();
+        await RequestGateTwoAsync(tenderId, approvers.DeptHeadId);
+        if (betweenSteps) await ApproveGateTwoAsync(tenderId, approvers.DeptHeadId);
+
+        var error = await Assert.ThrowsAsync<TenderOperationException>(() =>
+            _sut.UpdateChecklistItemAsync(tenderId, itemId, new UpdateTenderChecklistItemRequest { IsRequired = false }, _userId));
+        Assert.Equal("TENDER_GATE_TWO_CHECKLIST_LOCKED", error.Code);
+        Assert.Empty(_db.AuditLogs.Where(row => row.Action == "tender.gate-two.reset"));
+    }
+
+    [Fact]
+    public async Task RequiredEditAfterApprovalResetsBothStepsAndBlocksSubmission()
+    {
+        var ready = await SeedReadyTenderAsync();
+        var tenderId = ready.Created.Id;
+        var itemId = ready.Created.ChecklistItems.First(item => item.IsRequired).Id;
+        await PassGateTwoAsync(tenderId, await SeedGateTwoApproversAsync());
+
+        var updated = await _sut.UpdateChecklistItemAsync(tenderId, itemId,
+            new UpdateTenderChecklistItemRequest { Note = "Updated required item" }, _userId);
+
+        var tender = await _db.Tenders.SingleAsync(item => item.Id == tenderId);
+        Assert.Null(tender.GateTwoCheckedAt);
+        Assert.Null(tender.GateTwoCheckedByUserId);
+        Assert.Null(tender.GateTwoApprovedAt);
+        Assert.Null(tender.GateTwoApprovedByUserId);
+        Assert.Equal("Updated required item", updated!.ChecklistItems.Single(item => item.Id == itemId).Note);
+        Assert.Single(_db.AuditLogs.Where(row => row.Action == "tender.gate-two.reset"));
+        await Assert.ThrowsAsync<TenderOperationException>(() =>
+            _sut.SubmitAsync(tenderId, new SubmitTenderRequest { SubmissionChannel = "Email" }, _userId));
+    }
+
     private sealed record ReadyTender(
         TenderResponse Created, DepartmentWorkTask TenderTask, DepartmentWorkTask Predecessor,
         DepartmentWorkPackage Finance, ApplicationUser Verifier);
@@ -1221,6 +1340,7 @@ public class TenderServiceTests : IDisposable
             created.Id,
             new CreateTenderChecklistItemRequest
             {
+                SectionCode = "TECHNICAL",
                 Title = "Bản vẽ dự thầu kiến trúc",
                 IsRequired = false,
             },
@@ -1240,6 +1360,8 @@ public class TenderServiceTests : IDisposable
         foreach (var item in checklist)
         {
             item.Status = TenderChecklistItemStatus.Submitted;
+            item.OwnerUserId = _userId;
+            item.InternalDeadline = DateTime.UtcNow.Date.AddDays(2);
             item.FilePath = item.TemplateCode == "capability"
                 ? "/files/capability/shared.pdf"
                 : $"/files/tenders/{item.TemplateCode}.pdf";
@@ -1639,7 +1761,8 @@ public class TenderServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<TenderOperationException>(() =>
             RequestGateTwoAsync(created.Id, approvers.DeptHeadId));
 
-        Assert.Contains("Kế hoạch đấu thầu", error.Message);
+        Assert.Contains("chưa có bằng chứng hợp lệ", error.Message);
+        Assert.DoesNotContain("nhóm việc kế hoạch", error.Message);
         Assert.Null((await _sut.GetAsync(created.Id))!.StageApproverUserId);
     }
 
@@ -1736,7 +1859,7 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Submit_WithoutTenderPlan_RejectsAndPreservesState()
+    public async Task Submit_NewTender_RejectsAndPreservesState()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
 
@@ -1747,7 +1870,7 @@ public class TenderServiceTests : IDisposable
                 RowVersion = created.RowVersion,
             }, _userId));
 
-        Assert.Contains("Kế hoạch đấu thầu", error.Message);
+        Assert.Contains("cần được duyệt chuyển tới bước Nộp thầu", error.Message);
         Assert.Equal("Preparing", (await _sut.GetAsync(created.Id))!.Status);
     }
 
@@ -2229,6 +2352,25 @@ public class TenderServiceTests : IDisposable
             _sut.ApproveStageAsync(created.Id, new TenderStageDecisionRequest(), approver.Id));
 
         Assert.Equal(TenderStage.Received, (await _db.Tenders.AsNoTracking().SingleAsync(t => t.Id == created.Id)).Stage);
+    }
+
+    [Fact]
+    public async Task StageApproval_CreatorCannotBeSelectedButCanReturnOldRequest()
+    {
+        ConfigureStageFlow("DEPT_HEAD:CRM");
+        var creator = AddStageUser("Creator", "DEPT_HEAD:CRM");
+        var created = await _sut.CreateAsync(new CreateTenderRequest { CustomerId = _customerId, Name = "Tender" }, creator.Id);
+        var options = await _sut.ListStageApproverOptionsAsync(created.Id, _userId);
+        Assert.DoesNotContain(options!.Candidates, candidate => candidate.Id == creator.Id);
+
+        var tender = await _db.Tenders.SingleAsync(row => row.Id == created.Id);
+        tender.StageApproverUserId = creator.Id;
+        tender.StageRequestedByUserId = _userId;
+        await _db.SaveChangesAsync();
+        await Assert.ThrowsAsync<TenderOperationException>(() =>
+            _sut.ApproveStageAsync(tender.Id, new TenderStageDecisionRequest(), creator.Id));
+        var returned = await _sut.ReturnStageAsync(tender.Id, new TenderStageDecisionRequest { Note = "Choose another approver." }, creator.Id);
+        Assert.Null(returned!.StageApproverUserId);
     }
 
     [Fact]

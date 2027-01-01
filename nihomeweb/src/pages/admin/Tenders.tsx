@@ -1,10 +1,8 @@
 import { useUiError } from "@/hooks/useUiError";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
-import { DEFAULT_REMINDER_DAYS, ReminderDaysField } from "@/components/admin/ReminderDaysField";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages, emptyLookup } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useResponsibleOptions, withCurrentPerson } from "@/hooks/useResponsibleOptions";
 import { personOption } from "@/lib/people";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -66,7 +64,6 @@ import {
   adminApi,
   TENDER_STATUSES,
   type CreateTenderRequest,
-  type TenderBidPlanLeadOptions,
   type CustomerResponse,
   type OperationalProjectListItemResponse,
   type TenderListItemResponse,
@@ -87,34 +84,18 @@ import { TENDER_STATUS_STYLES as STATUS_BADGE_STYLES } from "@/lib/crmStatusStyl
 const ALL_VALUE = "__all__";
 type TenderView = "list" | "statistics";
 
-/** Fields the tender form requires, in the order they appear. */
-const TENDER_FIELDS = [
-  "customer",
-  "project",
-  "name",
-  "invitationReceivedAt",
-  "invitationSource",
-  "deadline",
-  "preparer",
-  "receiver",
-] as const;
+/** Fields with inline validation, in the order they appear. */
+const TENDER_FIELDS = ["customer", "name", "openingDate", "deadline"] as const;
 type TenderField = (typeof TENDER_FIELDS)[number];
 type TenderFieldErrors = Partial<Record<TenderField, string>>;
 
-const NO_BID_PLAN_LEAD = "none";
 const emptyCreate = (): CreateTenderRequest => ({
   name: "",
   customerId: 0,
   operationalProjectId: null,
   openingDate: null,
   invitationReceivedAt: "",
-  invitationReference: "",
-  invitationSource: "",
-  invitationPortalUrl: "",
   submissionDeadline: "",
-  deadlineReminderDays: DEFAULT_REMINDER_DAYS,
-  preparerUserId: null,
-  infoSource: "",
   note: "",
 });
 
@@ -154,20 +135,6 @@ const AdminTenders = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const canManage = has(ADMIN_PERMS.tendersManage);
   const canViewCustomers = has(ADMIN_PERMS.customers);
-  const personOptions = useResponsibleOptions(true);
-  useEffect(() => {
-    if (!canManage) return;
-    adminApi
-      .listBidPlanLeadOptions()
-      .then(({ data }) => setBidPlanOptions(data))
-      .catch((reason) =>
-        toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" }),
-      );
-  }, [canManage, t, toast, uiError]);
-  const [bidPlanOptions, setBidPlanOptions] = useState<TenderBidPlanLeadOptions[]>([]);
-  // Per department code: the picked lead's id, or NO_BID_PLAN_LEAD to hand that department nothing.
-  const [bidPlanLeads, setBidPlanLeads] = useState<Record<string, string>>({});
-
   // Row-click / card-click on the list opens the NIH-97 detail page. The
   // previous quick-view dialog has been removed since the detail page now
   // covers the same read-only summary + the checklist + result workflow.
@@ -322,12 +289,28 @@ const AdminTenders = () => {
 
   const openCreate = () => {
     setEditingDetail(null);
-    setBidPlanLeads({});
     setForm(emptyCreate());
     setFormError(null);
     setShowFieldErrors(false);
     setDialogOpen(true);
   };
+
+  const openEditRef = useRef<(id: number) => Promise<void>>();
+  const editId = Number(searchParams.get("edit"));
+  // The tender page that sent the user here; closing the form goes back to it.
+  const returnToRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!(editId > 0)) return;
+    returnToRef.current = editId;
+    void openEditRef.current?.(editId);
+    setSearchParams(
+      (params) => {
+        params.delete("edit");
+        return params;
+      },
+      { replace: true },
+    );
+  }, [editId, setSearchParams]);
 
   const openEdit = async (id: number) => {
     setSaving(true);
@@ -344,14 +327,7 @@ const AdminTenders = () => {
         operationalProjectId: data.operationalProjectId ?? null,
         openingDate: data.openingDate ?? null,
         invitationReceivedAt: data.invitationReceivedAt ?? "",
-        invitationReference: data.invitationReference ?? "",
-        invitationSource: data.invitationSource ?? "",
-        invitationReceivedByUserId: data.invitationReceivedByUserId,
-        invitationPortalUrl: data.invitationPortalUrl ?? "",
-        submissionDeadline: data.submissionDeadline,
-        deadlineReminderDays: data.deadlineReminderDays,
-        preparerUserId: data.preparerUserId ?? null,
-        infoSource: data.infoSource ?? "",
+        submissionDeadline: data.submissionDeadline ?? "",
         note: data.note ?? "",
       });
       setFormError(null);
@@ -367,28 +343,41 @@ const AdminTenders = () => {
       setSaving(false);
     }
   };
+  openEditRef.current = openEdit;
+
+  const closeForm = () => {
+    setDialogOpen(false);
+    setEditingDetail(null);
+    const returnTo = returnToRef.current;
+    returnToRef.current = null;
+    if (returnTo) navigate(`/admin/tenders/${returnTo}`, { replace: true });
+  };
 
   const validateForm = useCallback((): TenderFieldErrors => {
     const errors: TenderFieldErrors = {};
     if (!form.name.trim()) errors.name = t("tenders.form.nameRequired");
+    if (editLocked) return {};
     if (!form.customerId) errors.customer = t("tenders.form.customerRequired");
-    if (!form.operationalProjectId) errors.project = t("tenders.form.projectRequired");
-    const invitationReceivedAt = toDate(form.invitationReceivedAt ?? "");
-    const submissionDeadline = toDate(form.submissionDeadline);
-    if (!invitationReceivedAt)
-      errors.invitationReceivedAt = t("tenders.form.invitationReceivedRequired");
-    if (!form.invitationSource.trim())
-      errors.invitationSource = t("tenders.form.invitationSourceRequired");
-    if (!isEdit && !form.preparerUserId) errors.preparer = t("people.ownerRequired");
-    if (!isEdit && !form.invitationReceivedByUserId) errors.receiver = t("people.receiverRequired");
-    if (!submissionDeadline) errors.deadline = t("tenders.form.deadlineMissing");
-    else if (invitationReceivedAt && invitationReceivedAt >= submissionDeadline)
+    const received = toDate(form.invitationReceivedAt ?? "");
+    const deadline = toDate(form.submissionDeadline ?? "");
+    if (
+      form.openingDate &&
+      received &&
+      form.openingDate < toDateTimeLocalValue(received).slice(0, 10)
+    )
+      errors.openingDate = t("tenders.form.openingBeforeReceipt");
+    if (!deadline && editingDetail?.submissionDeadline)
+      errors.deadline = t("tenders.deadline.cannotClear");
+    else if (deadline && received && received >= deadline)
       errors.deadline = t("tenders.form.invitationReceivedBeforeDeadline");
-    // For create, deadline must be > now on the client too (server enforces).
-    else if (!isEdit && submissionDeadline.getTime() <= Date.now())
+    else if (
+      deadline &&
+      deadline.toISOString() !== toDate(editingDetail?.submissionDeadline ?? "")?.toISOString() &&
+      deadline.getTime() <= Date.now()
+    )
       errors.deadline = t("tenders.form.deadlineRequired");
     return errors;
-  }, [form, isEdit, t]);
+  }, [form, editingDetail, editLocked, t]);
   const fieldErrors = useMemo(
     () => (showFieldErrors ? validateForm() : {}),
     [showFieldErrors, validateForm],
@@ -405,73 +394,36 @@ const AdminTenders = () => {
     }
     setSaving(true);
     try {
-      if (isEdit) {
-        await adminApi.updateTender(editingDetail!.id, {
-          name: form.name.trim(),
-          operationalProjectId: form.operationalProjectId ?? null,
-          openingDate: form.openingDate || null,
-          invitationReceivedAt: form.invitationReceivedAt,
-          invitationReference: form.invitationReference?.trim() || null,
-          invitationSource: form.invitationSource.trim(),
-          invitationReceivedByUserId: form.invitationReceivedByUserId ?? null,
-          invitationPortalUrl: form.invitationPortalUrl?.trim() || null,
-          submissionDeadline: form.submissionDeadline,
-          deadlineReminderDays: form.deadlineReminderDays,
-          preparerUserId: form.preparerUserId ?? null,
-          infoSource: form.infoSource?.trim() || null,
-          note: form.note?.trim() || null,
+      const details = {
+        name: form.name.trim(),
+        operationalProjectId: form.operationalProjectId ?? null,
+        openingDate: form.openingDate || null,
+        invitationReceivedAt: form.invitationReceivedAt || null,
+        submissionDeadline: form.submissionDeadline || null,
+        note: form.note?.trim() || null,
+      };
+      if (editingDetail) {
+        await adminApi.updateTender(editingDetail.id, {
+          rowVersion: editingDetail.rowVersion,
+          note: details.note,
+          ...(!editLocked && {
+            name: details.name,
+            operationalProjectId:
+              details.operationalProjectId !== (editingDetail.operationalProjectId ?? null)
+                ? details.operationalProjectId
+                : undefined,
+            openingDate: details.openingDate,
+            invitationReceivedAt: details.invitationReceivedAt,
+            submissionDeadline: details.submissionDeadline,
+          }),
         });
         toast({ title: t("tenders.updated") });
       } else {
-        const created = await adminApi.createTender({
-          name: form.name.trim(),
-          customerId: form.customerId,
-          operationalProjectId: form.operationalProjectId ?? null,
-          openingDate: form.openingDate || null,
-          invitationReceivedAt: form.invitationReceivedAt,
-          invitationReference: form.invitationReference?.trim() || null,
-          invitationSource: form.invitationSource.trim(),
-          invitationReceivedByUserId: form.invitationReceivedByUserId,
-          bidPlanLeadUserIds: Object.fromEntries(
-            Object.entries(bidPlanLeads)
-              .filter(([, userId]) => userId !== NO_BID_PLAN_LEAD)
-              .map(([code, userId]) => [code, Number(userId)]),
-          ),
-          invitationPortalUrl: form.invitationPortalUrl?.trim() || null,
-          submissionDeadline: form.submissionDeadline,
-          deadlineReminderDays: form.deadlineReminderDays,
-          preparerUserId: form.preparerUserId ?? null,
-          infoSource: form.infoSource?.trim() || null,
-          note: form.note?.trim() || null,
-        });
-        // M-03: say which departments received their tender-plan package and which need one by hand.
-        const plan = created.data.autoPlan?.departments ?? [];
-        const department = (code: string) => t(`rbac.group.${code.toLowerCase()}`);
-        const handed = plan.filter((item) => item.workPackageId);
-        const skipped = plan.filter((item) => !item.workPackageId);
-        toast({
-          title: t("tenders.created"),
-          description: [
-            handed.length
-              ? t("tenders.autoPlan.handed", {
-                  count: handed.length,
-                  departments: handed.map((item) => department(item.departmentCode)).join(", "),
-                })
-              : null,
-            ...skipped.map((item) =>
-              t("tenders.autoPlan.skipped", {
-                department: department(item.departmentCode),
-                reason: t(`tenders.autoPlan.reason.${item.skippedReason ?? "Rejected"}`),
-              }),
-            ),
-          ]
-            .filter(Boolean)
-            .join(" "),
-        });
+        await adminApi.createTender({ customerId: form.customerId, ...details });
+        toast({ title: t("tenders.created") });
       }
-      setDialogOpen(false);
-      setEditingDetail(null);
       setStatisticsRevision((value) => value + 1);
+      closeForm();
       await fetchList();
     } catch (err) {
       setFormError(uiError(err));
@@ -482,7 +434,8 @@ const AdminTenders = () => {
 
   const statusLabel = (s: TenderStatus) => t(`tenders.status.${s}`);
   // The server flags passed deadlines too; say they are overdue instead of "near".
-  const deadlineBadge = (deadline: string) => {
+  const deadlineBadge = (deadline: string | null) => {
+    if (!deadline) return null;
     const days = daysUntil(deadline);
     return days < 0
       ? t("tenders.detail.header.overdue").replace("{days}", groupNumber(-days))
@@ -517,7 +470,7 @@ const AdminTenders = () => {
         },
         {
           header: t("tenders.field.deadline"),
-          value: (r) => formatDateInZone(toDate(r.submissionDeadline), lang),
+          value: (r) => formatDateInZone(toDate(r.submissionDeadline ?? ""), lang),
         },
         { header: t("tenders.field.status"), value: (r) => statusLabel(r.status) },
         { header: t("tenders.field.checklist"), value: (r) => `${r.checklistCompletionPercent}%` },
@@ -796,7 +749,7 @@ const AdminTenders = () => {
                                   r.isDeadlineImminent && "text-destructive",
                                 )}
                               >
-                                {formatDateInZone(toDate(r.submissionDeadline), lang)}
+                                {formatDateInZone(toDate(r.submissionDeadline ?? ""), lang)}
                               </dd>
                             </div>
                             <div>
@@ -899,7 +852,7 @@ const AdminTenders = () => {
                                     r.isDeadlineImminent && "font-semibold text-destructive",
                                   )}
                                 >
-                                  {formatDateInZone(toDate(r.submissionDeadline), lang)}
+                                  {formatDateInZone(toDate(r.submissionDeadline ?? ""), lang)}
                                 </div>
                                 {r.isDeadlineImminent && (
                                   <Badge
@@ -949,10 +902,7 @@ const AdminTenders = () => {
       </div>
 
       {/* Create / edit dialog */}
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={(v) => (setDialogOpen(v), !v && setEditingDetail(null))}
-      >
+      <Dialog open={dialogOpen} onOpenChange={(v) => (v ? setDialogOpen(true) : closeForm())}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-2xl overflow-x-hidden overflow-y-auto sm:w-full">
           <DialogHeader>
             <DialogTitle>{isEdit ? editingDetail!.name : t("tenders.new")}</DialogTitle>
@@ -988,17 +938,23 @@ const AdminTenders = () => {
               {fieldError("customer")}
             </FieldScope>
 
-            <FieldScope className="space-y-1" data-form-field="project">
-              <Label>{t("tenders.field.operationalProject")} *</Label>
+            <FieldScope className="space-y-1">
+              <Label>{t("tenders.field.operationalProject")}</Label>
               <Select
-                value={form.operationalProjectId ? String(form.operationalProjectId) : ""}
-                onValueChange={(value) => setForm({ ...form, operationalProjectId: Number(value) })}
+                value={form.operationalProjectId ? String(form.operationalProjectId) : "none"}
+                onValueChange={(value) =>
+                  setForm({
+                    ...form,
+                    operationalProjectId: value === "none" ? null : Number(value),
+                  })
+                }
                 disabled={editLocked || !form.customerId}
               >
-                <SelectTrigger {...invalid("project")}>
+                <SelectTrigger>
                   <SelectValue placeholder={t("tenders.form.projectPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent className="max-h-64">
+                  <SelectItem value="none">{t("tenders.form.projectNone")}</SelectItem>
                   {customerProjects.map((project) => (
                     <SelectItem key={project.id} value={String(project.id)}>
                       {project.code} · {project.name}
@@ -1006,10 +962,6 @@ const AdminTenders = () => {
                   ))}
                 </SelectContent>
               </Select>
-              {form.customerId > 0 && customerProjects.length === 0 && (
-                <p className="text-xs text-muted-foreground">{t("tenders.form.noProject")}</p>
-              )}
-              {fieldError("project")}
             </FieldScope>
 
             <FieldScope className="space-y-1" data-form-field="name">
@@ -1018,178 +970,51 @@ const AdminTenders = () => {
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 disabled={editLocked}
+                maxLength={300}
                 {...invalid("name")}
               />
               {fieldError("name")}
             </FieldScope>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <FieldScope className="space-y-1" data-form-field="invitationReceivedAt">
-                <Label>{t("tenders.field.invitationReceivedAt")} *</Label>
+              <FieldScope className="space-y-1">
+                <Label>{t("tenders.field.invitationReceivedAt")}</Label>
                 <Input
                   type="datetime-local"
                   value={toDateTimeLocalValue(form.invitationReceivedAt)}
                   onChange={(e) =>
-                    setForm({
-                      ...form,
-                      invitationReceivedAt: dateTimeLocalToIso(e.target.value) ?? "",
-                    })
+                    setForm({ ...form, invitationReceivedAt: dateTimeLocalToIso(e.target.value) })
                   }
                   disabled={editLocked}
                   max={toDateTimeLocalValue(new Date())}
-                  {...invalid("invitationReceivedAt")}
-                />
-                {fieldError("invitationReceivedAt")}
-              </FieldScope>
-              <FieldScope className="space-y-1">
-                <Label>{t("tenders.field.invitationReference")}</Label>
-                <Input
-                  value={form.invitationReference ?? ""}
-                  onChange={(e) => setForm({ ...form, invitationReference: e.target.value })}
-                  disabled={editLocked}
-                  maxLength={120}
                 />
               </FieldScope>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <FieldScope className="space-y-1" data-form-field="invitationSource">
-                <Label>{t("tenders.field.invitationSource")} *</Label>
-                <Input
-                  value={form.invitationSource}
-                  onChange={(e) => setForm({ ...form, invitationSource: e.target.value })}
-                  disabled={editLocked}
-                  maxLength={200}
-                  placeholder={t("tenders.form.invitationSourcePlaceholder")}
-                  {...invalid("invitationSource")}
-                />
-                {fieldError("invitationSource")}
-              </FieldScope>
-              <FieldScope className="space-y-1">
-                <Label>{t("tenders.field.invitationPortalUrl")}</Label>
-                <Input
-                  type="url"
-                  value={form.invitationPortalUrl ?? ""}
-                  onChange={(e) => setForm({ ...form, invitationPortalUrl: e.target.value })}
-                  disabled={editLocked}
-                  maxLength={1000}
-                  placeholder="https://..."
-                />
-              </FieldScope>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <FieldScope className="space-y-1">
+              <FieldScope className="space-y-1" data-form-field="openingDate">
                 <Label>{t("tenders.field.openingDate")}</Label>
                 <Input
                   type="date"
                   value={toDateInputValue(form.openingDate)}
                   onChange={(e) => setForm({ ...form, openingDate: e.target.value || null })}
                   disabled={editLocked}
+                  {...invalid("openingDate")}
                 />
+                {fieldError("openingDate")}
               </FieldScope>
               <FieldScope className="space-y-1" data-form-field="deadline">
-                <Label>{t("tenders.field.deadline")} *</Label>
+                <Label>{t("tenders.field.deadline")}</Label>
                 <Input
                   type="datetime-local"
                   value={toDateTimeLocalValue(form.submissionDeadline)}
                   onChange={(e) =>
-                    setForm({
-                      ...form,
-                      submissionDeadline: dateTimeLocalToIso(e.target.value) ?? "",
-                    })
+                    setForm({ ...form, submissionDeadline: dateTimeLocalToIso(e.target.value) })
                   }
                   disabled={editLocked}
                   {...invalid("deadline")}
                 />
+                <p className="text-xs text-muted-foreground">
+                  {t("tenders.deadline.requiredForGateTwo")}
+                </p>
                 {fieldError("deadline")}
-              </FieldScope>
-              <FieldScope>
-                <ReminderDaysField
-                  id="tender-deadline-reminder-days"
-                  value={form.deadlineReminderDays ?? DEFAULT_REMINDER_DAYS}
-                  onChange={(days) => setForm({ ...form, deadlineReminderDays: days })}
-                  disabled={editLocked}
-                />
-              </FieldScope>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <FieldScope className="space-y-1" data-form-field="preparer">
-                <Label>{t("tenders.field.preparer")} *</Label>
-                <SearchableSelect
-                  value={form.preparerUserId ? String(form.preparerUserId) : ""}
-                  onChange={(v) => setForm({ ...form, preparerUserId: v ? Number(v) : null })}
-                  disabled={editLocked}
-                  ariaLabel={t("tenders.field.preparer")}
-                  placeholder={t("people.select")}
-                  options={withCurrentPerson(
-                    personOptions,
-                    editingDetail?.preparerUserId,
-                    editingDetail?.preparerName,
-                  )}
-                />
-                {fieldError("preparer")}
-              </FieldScope>
-              <FieldScope className="space-y-1" data-form-field="receiver">
-                <Label>{t("tenders.field.invitationReceivedBy")} *</Label>
-                <SearchableSelect
-                  value={
-                    form.invitationReceivedByUserId ? String(form.invitationReceivedByUserId) : ""
-                  }
-                  onChange={(v) => setForm({ ...form, invitationReceivedByUserId: Number(v) })}
-                  disabled={editLocked}
-                  ariaLabel={t("tenders.field.invitationReceivedBy")}
-                  placeholder={t("people.select")}
-                  options={withCurrentPerson(
-                    personOptions,
-                    editingDetail?.invitationReceivedByUserId,
-                    editingDetail?.invitationReceivedByName,
-                  )}
-                />
-                {fieldError("receiver")}
-              </FieldScope>
-              {!isEdit && form.operationalProjectId ? (
-                <fieldset className="space-y-2 md:col-span-2">
-                  <legend className="text-sm font-medium">{t("tenders.bidPlan.title")}</legend>
-                  <p className="text-xs text-muted-foreground">{t("tenders.bidPlan.hint")}</p>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {bidPlanOptions.map((department) => {
-                      const label = t(`rbac.group.${department.departmentCode.toLowerCase()}`);
-                      return (
-                        <FieldScope key={department.departmentCode} className="space-y-1">
-                          <Label>{label}</Label>
-                          {department.users.length ? (
-                            <SearchableSelect
-                              value={bidPlanLeads[department.departmentCode] ?? ""}
-                              onChange={(v) =>
-                                setBidPlanLeads({ ...bidPlanLeads, [department.departmentCode]: v })
-                              }
-                              ariaLabel={label}
-                              placeholder={t("people.select")}
-                              options={[
-                                { value: NO_BID_PLAN_LEAD, label: t("tenders.bidPlan.none") },
-                                ...department.users.map((person) => personOption(person, t)),
-                              ]}
-                            />
-                          ) : (
-                            <p className="text-xs text-muted-foreground">
-                              {t("tenders.bidPlan.noCandidates")}
-                            </p>
-                          )}
-                        </FieldScope>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              ) : null}
-              <FieldScope className="space-y-1">
-                <Label>{t("tenders.field.infoSource")}</Label>
-                <Input
-                  value={form.infoSource ?? ""}
-                  onChange={(e) => setForm({ ...form, infoSource: e.target.value })}
-                  disabled={editLocked}
-                />
               </FieldScope>
             </div>
 
@@ -1208,7 +1033,7 @@ const AdminTenders = () => {
           <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
             <Button
               variant="ghost"
-              onClick={() => setDialogOpen(false)}
+              onClick={closeForm}
               disabled={saving}
               className="w-full sm:w-auto"
             >

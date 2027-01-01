@@ -63,6 +63,36 @@ public class SalesRecordArchiveTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task StandaloneFileQuoteCanArchiveAndRestoreUnlessItsCustomerIsArchived()
+    {
+        await SignInAsync("SALE");
+        var (customerId, quoteId) = await WithDbAsync(async db =>
+        {
+            var owner = UserIdOf(Client);
+            var customer = new Customer { Name = "Standalone quote customer", OwnerUserId = owner };
+            var quote = new Quote
+            {
+                Code = "QT-FILE-" + Guid.NewGuid().ToString("N")[..8],
+                Customer = customer,
+                OwnerUserId = owner,
+                Method = QuoteMethod.File,
+            };
+            db.Quotes.Add(quote);
+            await db.SaveChangesAsync();
+            return (customer.Id, quote.Id);
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
+        (await ArchiveAsync("quotes", quoteId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await SignInAsync("SALE");
+        (await ArchiveAsync("quotes", quoteId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.PostAsync($"/api/quotes/{quoteId}/restore", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ArchiveAsync("quotes", quoteId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ArchiveAsync("customers", customerId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await ShouldFailAsync(await Client.PostAsync($"/api/quotes/{quoteId}/restore", null),
+            HttpStatusCode.Conflict, "CUSTOMER_ARCHIVE_PARENT");
+    }
+
+    [Fact]
     public async Task ApprovedQuote_NeedsTheApproveRightToArchive()
     {
         await SignInAsync("SALE");
@@ -363,6 +393,8 @@ public class SalesRecordArchiveTests : IntegrationTestBase
             {
                 Code = "QT-ARC-" + Guid.NewGuid().ToString("N")[..8],
                 Opportunity = opportunity,
+                Customer = opportunity.Customer,
+                CustomerId = opportunity.CustomerId,
                 OwnerUserId = owner,
                 Status = status,
             };

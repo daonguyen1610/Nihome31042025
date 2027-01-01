@@ -171,7 +171,7 @@ Không phải dự án nào cũng đi đủ một chuỗi.
 | 1. Lead | Kinh doanh | Lead bị khóa sau khi chuyển đổi | Chuyển Lead tạo hoặc nối Khách hàng, Cơ hội và Dự án (Lập kế hoạch) |
 | 2. Cơ hội | Kinh doanh | Tiếp cận → Khảo sát → Báo giá/Đấu thầu → Thương thảo → Ký hợp đồng; hoặc Thua | Ký hợp đồng cần hợp đồng liên kết có ngày ký, không Nháp/Đã hủy |
 | 3. Dự án | Kinh doanh hoặc PM | Lập kế hoạch → Đang thực hiện / Tạm dừng / Hoàn thành / Đã hủy | Có khách hàng, mã, tên, người phụ trách. Mã đổi được sau khi tạo, có lý do và lịch sử |
-| 4a. Báo giá | Kinh doanh; Cung ứng (giá đầu vào; cả phòng xem mọi báo giá); người duyệt theo Luồng duyệt báo giá, mặc định một người có quyền "Duyệt báo giá: kiểm tra Kinh doanh" rồi một người có quyền "Duyệt báo giá: phê duyệt cấp Giám đốc" (duyệt lần lượt từng bước, nhận thông báo kèm link khi tới lượt); Tài chính (rà soát) | Nháp → Chờ duyệt nội bộ → Đã duyệt → Đã gửi khách → Khách đã duyệt | Gửi khách cần báo giá gắn Dự án và Tài chính rà soát đã duyệt đúng phiên bản |
+| 4a. Báo giá | Kinh doanh, Cung ứng, người duyệt theo luồng báo giá và Tài chính | Nháp → Chờ duyệt nội bộ → Đã duyệt → Đã chốt khi ký hợp đồng | Suất đầu tư và BOQ có thể gửi khách sau khi Tài chính rà soát đúng phiên bản |
 | 4b. Đấu thầu | Kinh doanh/QS văn phòng; các phòng theo kế hoạch thầu; Tài chính | Đang chuẩn bị → Đã nộp → Trúng/Trượt | Nộp cần kế hoạch đã xong, checklist đủ, dự toán đã duyệt, Tài chính rà soát hồ sơ thầu đã duyệt |
 | 5. Hợp đồng | Kinh doanh; Kế toán theo dõi thu/chi | Bản nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý (Tạm dừng, Đã huỷ) | Từ báo giá đã duyệt hoặc tạo trực tiếp khi khách đã đồng ý giá trị. Đã ký cần bản scan hợp đồng đã ký |
 | 6. Tiến độ tổng dự án | Kinh doanh lập; Trưởng phòng Kinh doanh (trước ký) hoặc PM (sau ký) duyệt | Nháp → chờ duyệt → phát hành | Ngày công việc phòng ban, thiết kế, thi công nằm trong mốc WBS; sau phát hành, thẻ Tiến độ tổng thể so kế hoạch với thực tế |
@@ -707,18 +707,20 @@ stateDiagram-v2
   ChoBGD --> Nhap: Người phụ trách hoặc<br/>người xem mọi báo giá<br/>rút về Nháp
   DaDuyet --> Nhap: Sửa giá sau duyệt
   DaDuyet --> DaGui: Gửi khách, cần rà soát<br/>Tài chính đúng phiên<br/>bản
-  DaGui --> KhachDuyet: Khách duyệt
-  DaGui --> TuChoi
+  DaDuyet --> DaChot: Ký hợp đồng nguồn
+  DaGui --> DaChot: Ký hợp đồng nguồn
+  DaDuyet --> KhongThanhCong: Ghi lý do
+  DaGui --> KhongThanhCong: Ghi lý do
+  HetHan --> KhongThanhCong: Ghi lý do
   DaGui --> HetHan
-  KhachDuyet --> [*]
 
   state "Nháp" as Nhap
   state "Chờ Kinh doanh kiểm tra" as ChoKD
   state "Chờ Ban Giám đốc phê duyệt" as ChoBGD
   state "Đã duyệt" as DaDuyet
   state "Đã gửi khách" as DaGui
-  state "Khách đã duyệt" as KhachDuyet
-  state "Từ chối" as TuChoi
+  state "Đã chốt" as DaChot
+  state "Không thành công" as KhongThanhCong
   state "Hết hạn" as HetHan
 ```
 
@@ -828,7 +830,7 @@ Hệ thống xếp khách theo điều kiện đầu tiên thỏa mãn trên cá
 1. **Đã ký hợp đồng** nếu có hợp đồng đầu ra Đã ký, Đang thực hiện hoặc Tạm dừng.
 2. **Hoàn thành dự án** nếu có dự án Hoàn thành.
 3. **Đã ký hợp đồng** nếu có hợp đồng đầu ra Đã quyết toán hoặc Đã thanh lý.
-4. **Có báo giá** nếu có báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn.
+4. **Có báo giá** nếu có báo giá Đã duyệt, Đã gửi khách, Đã chốt, Không thành công hoặc Hết hạn.
 5. **Có cơ hội** nếu có ít nhất một Cơ hội, kể cả đã Thua.
 6. **Chưa có cơ hội** trong các trường hợp còn lại.
 
@@ -925,14 +927,20 @@ Khi danh sách trống, mở phiếu Cổng 1 hoặc mở Cơ hội để gắn 
 |---|---|
 | Nháp | Đang soạn |
 | Chờ duyệt nội bộ | Đã gửi người duyệt |
-| Đã duyệt | Duyệt nội bộ xong; chờ Tài chính rà soát rồi gửi khách |
+| Đã duyệt | Đã duyệt nội bộ |
 | Đã gửi khách | Đã gửi email cho khách |
-| Khách đã duyệt | Khách chấp nhận (kết thúc) |
-| Từ chối | Bị từ chối nội bộ hoặc khách từ chối |
+| Đã chốt | Hợp đồng nguồn đã ký hoặc báo giá cũ đã ghi khách duyệt |
+| Không thành công | Kinh doanh ghi lý do báo giá không thành công |
 | Hết hạn | Quá ngày hiệu lực |
 | Đã huỷ | Ngừng |
 
 Luồng tạo và duyệt xem [3.0.2](#302-công-việc-phòng-ban-trước-hợp-đồng). Trang chi tiết có lịch sử phiên bản, so sánh phiên bản, duyệt nội bộ và **Tải Excel báo giá**. File Excel báo giá có bản Việt, Anh, Trung, Nhật; giữ thông tin khách hàng, Cơ hội, dòng giá (BOQ hoặc suất đầu tư), chiết khấu, VAT và tổng cuối dưới dạng số. Bấm lưu lại khi mạng lỗi không tạo báo giá trùng.
+
+**Tải báo giá lên.** Chọn khách hàng đang dùng và tải một tệp chính. Dự án có thể chọn trong danh sách, nhập tên hoặc để trống. Cơ hội là tùy chọn. Nếu chọn Cơ hội, hồ sơ đó phải qua Cổng 1 và thuộc cùng khách hàng. Chọn **Lập từ suất đầu tư hoặc BOQ** để dùng cách tính giá trong hệ thống.
+
+Trước khi gửi duyệt báo giá tệp, chọn loại báo giá, nhập giá sau chiết khấu và trước VAT, chi phí dự kiến và hạn hiệu lực. VAT mặc định là 0%. Khi gửi, chọn một người cho mỗi bước duyệt. Hệ thống khóa tệp trong lúc chờ và giữ tệp đã gửi trong lịch sử. Khi đổi giá hoặc phạm vi, tải tệp chính mới trước khi gửi lại. Tệp đính kèm bổ sung sau duyệt có nhãn riêng.
+
+Báo giá tệp duyệt nội bộ. Sau duyệt, tải tệp để gửi cho khách bên ngoài hệ thống. Muốn dùng báo giá làm nguồn hợp đồng, gắn Dự án và yêu cầu Tài chính rà soát đúng phiên bản trước khi ký. Có thể ghi **Không thành công** kèm lý do khi báo giá đã duyệt, đã gửi khách hoặc hết hạn và không còn gắn với hợp đồng chưa hủy.
 
 **Loại báo giá, chi phí dự kiến và biên lợi nhuận.** Báo giá có thêm ba thông tin cho người duyệt:
 
@@ -987,7 +995,7 @@ Báo giá không xóa thẳng được: xem [Lưu trữ hồ sơ Kinh doanh](#31
 
 #### 3.1.5 Đấu thầu
 
-**Ghi nhận thư mời thầu:** ngày nhận (trước hạn nộp), nguồn, người nhận, và nếu có thì số tham chiếu của khách và đường dẫn cổng thầu. Tệp thư mời tải lên ở trang chi tiết gói thầu.
+**Tạo gói thầu.** Chọn **Tên khách hàng** và nhập **Tên gói thầu**. Có thể chọn Dự án, nhập ngày nhận hồ sơ mời thầu (HSMT), ngày mở thầu, hạn nộp và ghi chú. Bổ sung Dự án và hạn nộp trước khi gửi duyệt Cổng 2. Vào tab **Thông tin** để xem và tải tệp HSMT, chọn người phụ trách hoặc đổi số ngày nhắc hạn. Nếu chưa có người phụ trách, hệ thống nhắc người tạo khi có hạn nộp. Dữ liệu thư mời từ gói cũ vẫn đọc được.
 
 | Trạng thái | Ý nghĩa |
 |---|---|
@@ -998,21 +1006,21 @@ Báo giá không xóa thẳng được: xem [Lưu trữ hồ sơ Kinh doanh](#31
 
 **Các bước đấu thầu.** Đầu trang chi tiết gói thầu hiện 6 bước: Nhận thông tin → Lập kế hoạch đấu thầu → Triển khai lập hồ sơ thầu → Đánh giá hồ sơ thầu → Nộp thầu → Kết quả đấu thầu. Xong một trong 4 bước đầu, người có quyền quản lý đấu thầu chọn một người duyệt có quyền cấu hình cho bước đó (xem **Luồng duyệt** "Gói thầu – duyệt chuyển bước") rồi bấm **Gửi duyệt chuyển bước**. Người duyệt phải khác người gửi và người phụ trách gói thầu, và có quyền xem gói thầu. Người duyệt nhận thông báo; **Duyệt** thì gói thầu tự chuyển sang bước kế tiếp và người phụ trách được báo, **Trả lại** bắt buộc ghi lý do và gói thầu giữ nguyên bước. Tới bước Nộp thầu, gói thầu còn phải qua **Cổng 2**: người phụ trách chọn một Trưởng bộ phận Kinh doanh kiểm tra, rồi chọn một thành viên Ban giám đốc phê duyệt (luồng **Nộp hồ sơ dự thầu** ở Cấu hình, Luồng duyệt). Chỉ gửi duyệt Cổng 2 được khi hồ sơ đã đủ các điều kiện nộp khác. Một trong hai người trả lại thì ghi lý do và Cổng 2 quay về bước kiểm tra. Qua Cổng 2 mới nộp được hồ sơ; nộp xong gói thầu sang Kết quả đấu thầu và không còn cảnh báo sát hạn hay quá hạn nộp. Trúng thầu thì khung này có nút tạo hợp đồng. Gói thầu có trước khi có các bước được xếp: đã nộp/có kết quả → Kết quả đấu thầu; đã đủ điều kiện nộp → Nộp thầu; còn lại → Triển khai lập hồ sơ thầu.
 
-**Tab và việc tiếp theo.** Dưới sáu bước là dòng **Việc tiếp theo**: bước mà gói thầu đang chờ (giao việc cho phòng ban, hoàn thiện hồ sơ bắt buộc, chờ Tài chính, duyệt dự toán, hoàn tất Cổng 2, hoặc nộp thầu), kèm nút mở đúng tab khi bạn làm được việc đó. Năm tab xếp một hàng: Thông tin, Checklist hồ sơ, **Phân công phòng ban** (trước đây là Kế hoạch đấu thầu), Dự toán dự thầu, Kết quả và lịch sử. Đầu tab Phân công phòng ban có danh sách **Điều kiện để nộp thầu** (kế hoạch, hồ sơ dự thầu, tài chính, dự toán, Cổng 2, nộp thầu), mỗi dòng ghi Xong, Đang chờ bước này hoặc Chưa tới; chỉ một dòng đang chờ.
+**Việc tiếp theo.** Dưới sáu bước, màn hình chỉ tới phần còn chờ, như hoàn thiện hồ sơ bắt buộc, duyệt dự toán hoặc hoàn tất Cổng 2. Lập từng dòng hồ sơ trong **Kế hoạch đấu thầu** và theo dõi nhóm đã giao trong **Phân công phòng ban**.
 
 **Checklist hồ sơ thầu**
 
 - Đầu tab có dòng tóm tắt **Còn N hồ sơ bắt buộc chưa xong** và hai nút lọc **Tất cả** và **Còn thiếu**; lọc Còn thiếu chỉ ẩn bớt dòng, không đổi thứ tự.
 - Mặc định có 7 dòng chuẩn; bản vẽ dự thầu là tùy chọn. Có thể thêm dòng riêng cho gói thầu, đặt dòng nào bắt buộc theo thư mời, hoặc đánh dấu dòng tùy chọn **Không áp dụng** kèm lý do. Chỉ xóa được dòng riêng còn trống; dòng chuẩn giữ lại để đối chiếu.
-- Người có quyền quản lý đấu thầu giao từng dòng cho một người dùng đang hoạt động có quyền đấu thầu, đặt hạn nội bộ từ hôm nay đến ngày nộp. Người được giao nhận thông báo (lưu lại cùng người không gửi thông báo trùng).
+- Chọn phần kế hoạch cho dòng mới. Người quản lý giao việc cho người đang hoạt động có quyền xem gói và cập nhật tiến độ. Có thể đặt hạn nội bộ, ghi chú và tải tệp cho từng dòng. Người được giao có thể cập nhật việc của mình và tải tệp.
 - Dòng **Hồ sơ năng lực** phải chọn tài liệu có sẵn trong thư viện **Hồ sơ năng lực** dùng chung. Dòng riêng của dự án (BOQ, biện pháp thi công, bản vẽ dự thầu) thì tải tệp trực tiếp.
 - Khi tạo hồ sơ năng lực, tải nhanh hoặc thay tệp, hệ thống kiểm tra giới hạn hiện hành cho từng tệp. Quản trị viên đặt mức từ 1 đến 100 MB trong **Cài đặt**. Nếu tệp quá lớn, hãy nén hoặc tách tệp rồi thử lại sau khi giảm dung lượng, hoặc nhờ quản trị viên tăng giới hạn.
-- Chỉ đánh dấu **Xong** hoặc **Đã nộp** khi đã có bằng chứng. Người đánh dấu Đã nộp phải khác người làm dòng đó. Tệp xem trước ngay trong trang; mọi lần thay tệp đều giữ trong lịch sử.
+- Dòng tùy chọn có thể hoàn thành khi chưa có tệp. Dòng bắt buộc cần tệp và xác nhận của người khác người hoàn thành và người tải tệp hiện tại. Thay tệp đưa dòng đã xác nhận về **Hoàn thành** và giữ ngày hoàn thành cùng tệp cũ.
 - Khung **Mức độ sẵn sàng** liệt kê từng điều kiện còn chặn và cách xử lý.
 
-**Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc không được sau ngày nộp thầu (được trùng ngày nộp). Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
+**Giao việc cho phòng ban.** Khi gói đang chuẩn bị và có dự án, người có quyền có thể giao từng nhóm công việc. Nhóm đã giao phải hoàn thành trước khi nộp. Gói chưa giao nhóm nào vẫn qua điều kiện này. Mốc kế hoạch sẵn sàng còn theo dõi người làm và hạn của từng dòng bắt buộc.
 
-Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi phòng có một ô chọn người phụ trách trong form tạo gói thầu: danh sách là người của phòng có quyền **Phụ trách gói việc của phòng**, không chọn sẵn ai. Chọn "Không giao tự động" nếu phòng đó chưa cần. Nhóm chạy từ hôm nay đến ngày nộp thầu. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa chọn người thì giao thủ công bằng **Giao việc cho phòng**. Người phụ trách chia công việc trong nhóm như bình thường.
+Từ khi gửi bước đầu của Cổng 2, dòng bắt buộc bị khóa cả khi chờ bước tiếp theo. Nếu sửa dòng bắt buộc sau duyệt và trước nộp, hệ thống hỏi xác nhận và đưa Cổng 2 về bước kiểm tra. Dòng tùy chọn còn dở hiện cảnh báo khi nộp.
 
 **Hỏi giá NCC / thầu phụ.** Cuối tab Kế hoạch có danh sách RFQ lập cho gói thầu. Người có quyền xem gói thầu và RFQ bấm **Tạo RFQ cho gói thầu** để mở trang RFQ đã chọn dự án và gói thầu. Cung ứng (không cần quyền xem gói thầu) chọn **Gói thầu nguồn** ngay trong form RFQ: danh sách gồm các gói thầu đang chuẩn bị của dự án. RFQ vẫn cần BOQ dự án đã duyệt, và chỉ gắn được với gói thầu cùng dự án đang chuẩn bị. Xoá gói thầu không xoá RFQ, chỉ bỏ liên kết.
 
@@ -1020,8 +1028,8 @@ Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nh
 
 **Nộp thầu (Đang chuẩn bị → Đã nộp)** cần đủ:
 
-1. Có ít nhất một nhóm Kế hoạch đấu thầu đang hoạt động, và mọi nhóm đã Hoàn thành sau khi các công việc được xác nhận độc lập.
-2. Mọi dòng checklist bắt buộc đã sẵn sàng với đúng loại bằng chứng.
+1. Có hạn nộp. Mọi nhóm Kế hoạch đấu thầu đã giao và chưa hủy đều đã **Hoàn thành**.
+2. Có ít nhất một dòng bắt buộc. Mọi dòng bắt buộc đều có tệp hợp lệ và đã xác nhận.
 3. Có dự toán đã duyệt, với biên lợi nhuận dự kiến (tổng giá dự thầu trừ tổng chi phí, chia tổng giá dự thầu) không thấp hơn ngưỡng ở Cấu hình; ngưỡng này dùng chung với báo giá và để trống thì không chặn.
 4. Gói thầu thuộc một Dự án và có **Tài chính rà soát hồ sơ thầu** đã duyệt.
 5. Người nộp có quyền nộp thầu riêng (ghi kết quả Trúng/Trượt là quyền khác).
@@ -1065,7 +1073,7 @@ Mở **CRM → Hợp đồng** để tạo, sửa, chuyển trạng thái, thêm
 4. Hợp đồng khách hàng có 7 phạm vi: Thiết kế, Xin phép, Thi công và 4 tổ hợp của chúng.
 5. Lưu. Mọi hợp đồng mới bắt đầu ở **Bản nháp**.
 
-**Gắn báo giá.** Hợp đồng đầu ra không bắt buộc báo giá khi khách đã đồng ý giá trị. Nếu dùng báo giá, báo giá phải ở **Đã duyệt**, **Đã gửi khách** (còn hiệu lực) hoặc **Khách đã duyệt**; cùng khách hàng, cùng Cơ hội (nếu có) và cùng dự án. Một báo giá chỉ dùng cho một hợp đồng đang hiệu lực. Lưu hợp đồng có báo giá nguồn mà chưa chọn Cơ hội thì hệ thống tự gắn Cơ hội của báo giá; Cơ hội khác sẽ bị từ chối. Hợp đồng đã có dùng **Gắn báo giá đã duyệt** ở mục Nguồn. Hợp đồng đầu vào không gắn báo giá khách hàng. Dự toán gói thầu không phải báo giá CRM.
+**Gắn báo giá.** Hợp đồng đầu ra có thể dùng báo giá cùng khách hàng, Cơ hội nếu có, và Dự án. Báo giá Tệp phải **Đã duyệt** và còn hạn. Suất đầu tư hoặc BOQ có thể ở **Đã duyệt**, **Đã gửi khách** còn hạn, hoặc **Đã chốt** từ hồ sơ cũ. Một báo giá chỉ dùng cho một hợp đồng chưa hủy. Hợp đồng đã có dùng **Gắn báo giá đã duyệt** ở mục Nguồn. Khi ký hợp đồng từ báo giá Tệp, cần bản scan đã ký và rà soát Tài chính đã duyệt đúng phiên bản báo giá.
 
 **Trạng thái hợp đồng**
 
@@ -1086,7 +1094,7 @@ Mở **CRM → Hợp đồng** để tạo, sửa, chuyển trạng thái, thêm
 **Khi hợp đồng bán ra được ký.** **Đánh dấu Đã ký** mở hộp xác nhận liệt kê các bản ghi sẽ đổi. Sau khi xác nhận, các thay đổi sau lưu cùng lúc với hợp đồng; một bước lỗi thì hợp đồng cũng chưa chuyển trạng thái:
 
 - **Cơ hội liên kết, đang mở** (cùng khách hàng): chuyển sang **Ký hợp đồng** từ bất kỳ giai đoạn nào, xác suất 100%, **Chốt lúc** là ngày ký của hợp đồng, có dòng trong lịch sử cơ hội và người phụ trách được báo. Cơ hội đã ở Ký hợp đồng giữ nguyên; nếu chưa có báo giá thắng thì gắn báo giá của hợp đồng. Cơ hội Thua giữ nguyên.
-- **Báo giá của hợp đồng**: thành báo giá thắng của cơ hội và chuyển sang **Khách đã duyệt**, không sửa được nữa.
+- **Báo giá của hợp đồng** chuyển sang **Đã chốt**. Nếu có Cơ hội, hệ thống ghi báo giá thắng cho Cơ hội đó.
 - **Khách hàng** Tiềm năng hoặc Đang giao dịch: chuyển sang **Đã ký**. Khách đang Ngưng giữ nguyên.
 
 Hợp đồng không có Cơ hội hoặc báo giá vẫn ký được, chỉ khách hàng đổi trạng thái. Ký hợp đồng thứ hai của cùng Cơ hội không đổi ngày chốt và báo giá thắng. Hợp đồng mua vào không đổi dữ liệu CRM. Vì Cơ hội đã ở Ký hợp đồng ngay khi ký, hệ thống không cho hủy hợp đồng hợp lệ cuối cùng của Cơ hội đó ([3.1.3](#313-cơ-hội)); hộp xác nhận nói rõ điều này. Hợp đồng tạo từ Cơ hội lấy người phụ trách của Cơ hội; người có quyền đổi người phụ trách vẫn chọn người khác được.

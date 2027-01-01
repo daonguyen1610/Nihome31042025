@@ -1,3 +1,4 @@
+import { quoteStatusLabelKey } from "@/lib/crmStatusStyles";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -25,13 +26,15 @@ import { extractApiError } from "@/lib/apiError";
 import { isContractReadyQuote } from "@/lib/contractQuotes";
 import { useI18n } from "@/lib/i18n";
 import { formatMoney } from "@/lib/displaySettings";
-import { adminApi, type ContractResponse } from "@/services/adminApi";
+import { adminApi, type ContractResponse, type QuoteMethod } from "@/services/adminApi";
 
 interface QuoteSide {
   id: number;
   code: string;
   customerId: number;
-  opportunityId: number;
+  opportunityId: number | null;
+  method: QuoteMethod;
+  operationalProjectId?: number | null;
 }
 
 type QuoteContractLinkDialogProps = {
@@ -70,6 +73,9 @@ const QuoteContractLinkDialog = (props: QuoteContractLinkDialogProps) => {
   const opportunityId =
     props.mode === "fromQuote" ? props.quote.opportunityId : (props.contract.opportunityId ?? null);
   const mode = props.mode;
+  const projectId =
+    mode === "fromQuote" ? props.quote.operationalProjectId : props.contract.operationalProjectId;
+  const fileQuote = mode === "fromQuote" && props.quote.method === "File";
 
   useEffect(() => {
     if (!open) return;
@@ -88,6 +94,8 @@ const QuoteContractLinkDialog = (props: QuoteContractLinkDialogProps) => {
           const eligible = data.items.filter(
             (contract) =>
               contract.quoteId == null &&
+              (!(fileQuote || (projectId != null && contract.operationalProjectId != null)) ||
+                contract.operationalProjectId === projectId) &&
               contract.status !== "Cancelled" &&
               contract.status !== "Settled" &&
               contract.status !== "Liquidated" &&
@@ -107,6 +115,11 @@ const QuoteContractLinkDialog = (props: QuoteContractLinkDialogProps) => {
           const eligible = data.items.filter(
             (quote) =>
               isContractReadyQuote(quote) &&
+              (!(
+                quote.method === "File" ||
+                (projectId != null && quote.operationalProjectId != null)
+              ) ||
+                quote.operationalProjectId === projectId) &&
               (opportunityId == null || quote.opportunityId === opportunityId),
           );
           if (cancelled) return;
@@ -114,7 +127,7 @@ const QuoteContractLinkDialog = (props: QuoteContractLinkDialogProps) => {
             eligible.map((quote) => ({
               id: quote.id,
               label: quote.code,
-              detail: `${t(`quotes.status.${quote.status}`)} · ${formatMoney(quote.grandTotal, quote.currency)}`,
+              detail: `${t(quoteStatusLabelKey(quote.status))} · ${formatMoney(quote.grandTotal, quote.currency)}`,
             })),
           );
         }
@@ -127,7 +140,7 @@ const QuoteContractLinkDialog = (props: QuoteContractLinkDialogProps) => {
     return () => {
       cancelled = true;
     };
-  }, [open, mode, customerId, opportunityId, t, uiError]);
+  }, [open, mode, customerId, opportunityId, projectId, fileQuote, t, uiError]);
 
   const confirm = async () => {
     if (selectedId == null) {

@@ -253,6 +253,40 @@ const CODED_ERRORS: Record<string, string> = {
   QUOTE_APPROVAL_CHAIN_CHANGED: "quotes.error.chainChanged",
   QUOTE_APPROVAL_PERSON_TWICE: "quotes.error.personTwice",
   QUOTE_RETURN_REASON_REQUIRED: "quotes.error.returnReasonRequired",
+  QUOTE_FILE_EDIT_LOCKED: "quotes.error.fileEditLocked",
+  QUOTE_FILE_LINK_FIELDS_IMMUTABLE: "quotes.error.fileLinkFieldsImmutable",
+  QUOTE_FILE_CUSTOMER_EMAIL_DISABLED: "quotes.error.fileCustomerEmailDisabled",
+  QUOTE_FILE_MAIN_REQUIRED: "quotes.error.fileMainRequired",
+  QUOTE_FILE_MAIN_UPDATE_REQUIRED: "quotes.error.fileMainUpdateRequired",
+  QUOTE_VALIDITY_REQUIRED: "quotes.error.validityRequired",
+  QUOTE_TOTAL_REQUIRED: "quotes.error.totalRequired",
+  QUOTE_TYPE_REQUIRED: "quotes.error.typeRequired",
+  QUOTE_EXPECTED_COST_REQUIRED: "quotes.error.costRequired",
+  QUOTE_FILE_FINANCE_APPROVAL_REQUIRED: "quotes.error.fileFinanceApprovalRequired",
+  QUOTE_DOCUMENT_SUBMITTED_LOCKED: "quotes.error.documentSubmittedLocked",
+  QUOTE_ACTIVE_CONTRACT_EXISTS: "quotes.error.activeContractExists",
+  QUOTE_LINK_PROJECT_INVALID: "quotes.error.linkProjectInvalid",
+  CONTRACT_QUOTE_NEEDS_PROJECT: "quotes.error.contractNeedsProject",
+  CONTRACT_QUOTE_FINANCE_REVIEW_REQUIRED: "contracts.validation.quoteFinanceReviewRequired",
+  CONTRACT_QUOTE_OUT_OF_SCOPE: "contracts.validation.quoteOutOfScope",
+  TENDER_NAME_INVALID: "tenders.form.nameInvalid",
+  TENDER_OPENING_BEFORE_RECEIPT: "tenders.form.openingBeforeReceipt",
+  TENDER_SUBMISSION_DEADLINE_CANNOT_CLEAR: "tenders.deadline.cannotClear",
+  GATE2_APPROVAL_REQUIRED: "tenders.plan.gateTwoApprovalRequired",
+  TENDER_SUBMISSION_DEADLINE_REQUIRED: "tenders.deadline.requiredForGateTwo",
+  TENDER_MARGIN_BELOW_THRESHOLD: "tenders.estimate.marginBelowThreshold",
+  TENDER_LIBRARY_DOCUMENT_UNAVAILABLE: "tenders.plan.libraryDocumentUnavailable",
+  DOSSIER_REQUIRED: "tenders.plan.dossierRequired",
+  TENDER_PLAN_SECTION_INVALID: "tenders.plan.sectionInvalid",
+  TENDER_CHECKLIST_SELF_VERIFY: "tenders.plan.selfVerify",
+  TENDER_CHECKLIST_DUPLICATE_ITEM: "tenders.plan.duplicateItem",
+  TENDER_CHECKLIST_ASSIGNEE_INVALID: "tenders.plan.assigneeInvalid",
+  TENDER_CHECKLIST_FORBIDDEN: "tenders.plan.forbidden",
+  TENDER_GATE_TWO_CHECKLIST_LOCKED: "tenders.plan.gateTwoLocked",
+  TENDER_CHECKLIST_VERSION_REQUIRED: "tenders.plan.versionRequired",
+  TENDER_CHECKLIST_VERSION_CONFLICT: "tenders.plan.versionConflict",
+  OPPORTUNITY_QUOTE_PROJECT_CUSTOMER_MISMATCH: "quotes.error.opportunityProjectCustomerMismatch",
+  QUOTE_UNSUCCESSFUL_REASON_REQUIRED: "quotes.error.unsuccessfulReasonRequired",
   QUOTE_APPROVAL_AUTHOR: "quotes.error.author",
   SHOP_REV_STAGE: "shopDrawing.rev.error.stage",
   SHOP_REV_NOT_RELEASED: "shopDrawing.rev.error.notReleased",
@@ -630,6 +664,8 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
       if (Number(params[group]) > 0)
         lines.push(`${t(`customers.archive.blocker.${group}`)} (${params[group]})`);
     }
+    if (params.hasValidStandaloneQuotes)
+      lines.push(t("customers.archive.blocker.validStandaloneQuotes"));
     if (params.warrantyEndsOn)
       lines.push(
         t("customers.archive.blocker.warranty", {

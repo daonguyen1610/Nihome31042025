@@ -257,6 +257,8 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
             {
                 Code = $"QT-CONCURRENT-{Guid.NewGuid():N}",
                 Opportunity = opportunity,
+                Customer = opportunity.Customer,
+                CustomerId = opportunity.CustomerId,
                 OperationalProjectId = operationalProjectId,
                 Status = QuoteStatus.Approved,
             };

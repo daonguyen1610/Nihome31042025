@@ -435,39 +435,43 @@ public class OpportunityService(
             !await db.Users.AsNoTracking().AnyAsync(user => user.Id == request.OwnerUserId.Value && user.IsActive, ct))
             throw new OpportunityOperationException($"Người phụ trách #{request.OwnerUserId} không tồn tại hoặc đã ngừng hoạt động.");
 
-        await using var transaction = previousProjectId != operationalProjectId && db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(ct)
-            : null;
-
-        if (previousProjectId != operationalProjectId)
+        var linksChanged = previousProjectId != operationalProjectId || op.CustomerId != request.CustomerId;
+        await using var transaction = linksChanged ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
+        if (linksChanged)
         {
-            var quotes = await db.Quotes
-                .Where(quote => quote.OpportunityId == op.Id)
-                .ToListAsync(ct);
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, request.CustomerId, ct);
+            await EnsureProjectMatchesCustomerAsync(operationalProjectId, request.CustomerId, ct);
+            var quotes = await ArchivedRecordGuard.Locked<Quote>(db)
+                .Where(quote => quote.OpportunityId == op.Id).ToListAsync(ct);
             var quoteIds = quotes.Select(quote => quote.Id).ToList();
-            var files = await db.QuoteDocuments
-                .Where(document => quoteIds.Contains(document.QuoteId))
-                .Select(document => new ProjectDocumentMoveDescriptor(
-                    ProjectDocumentCategory.CrmPreDesign,
-                    ProjectDocumentSourceModule.Crm,
-                    nameof(QuoteDocument),
-                    "file",
-                    document.Id,
-                    document.FilePath,
-                    document.OriginalFileName,
-                    request.CustomerId,
-                    null))
-                .ToListAsync(ct);
-            // An archived quote is read only, but its project always follows its opportunity.
-            using (db.AllowArchivedChanges())
+            if (!operationalProjectId.HasValue && await db.Quotes.AnyAsync(quote =>
+                    quoteIds.Contains(quote.Id) && quote.OperationalProject != null &&
+                    quote.OperationalProject.CustomerId != request.CustomerId, ct))
+                throw new OpportunityOperationException("OPPORTUNITY_QUOTE_PROJECT_CUSTOMER_MISMATCH",
+                    "OPPORTUNITY_QUOTE_PROJECT_CUSTOMER_MISMATCH");
+
+            if (operationalProjectId.HasValue)
             {
-                foreach (var quote in quotes.Where(quote => quote.ArchivedAt != null))
-                    quote.OperationalProjectId = operationalProjectId;
-                await db.SaveChangesAsync(ct);
+                foreach (var group in quotes.Where(quote => quote.OperationalProjectId != operationalProjectId)
+                             .GroupBy(quote => quote.OperationalProjectId))
+                {
+                    var movingQuoteIds = group.Select(quote => quote.Id).ToList();
+                    var files = await db.QuoteDocuments.Where(document => movingQuoteIds.Contains(document.QuoteId))
+                        .Select(document => new ProjectDocumentMoveDescriptor(
+                            ProjectDocumentCategory.CrmPreDesign, ProjectDocumentSourceModule.Crm,
+                            nameof(QuoteDocument), "file", document.Id, document.FilePath,
+                            document.OriginalFileName, request.CustomerId, null)).ToListAsync(ct);
+                    if (files.Count > 0)
+                        await projectDocuments.StageExistingManagedFilesMoveAsync(group.Key, operationalProjectId,
+                            files, callerUserId, ct);
+                }
             }
-            foreach (var quote in quotes) quote.OperationalProjectId = operationalProjectId;
-            await projectDocuments.StageExistingManagedFilesMoveAsync(
-                previousProjectId, operationalProjectId, files, callerUserId, ct);
+
+            foreach (var quote in quotes)
+            {
+                quote.CustomerId = request.CustomerId;
+                quote.OperationalProjectId = operationalProjectId ?? quote.OperationalProjectId;
+            }
         }
 
         op.Name = request.Name.Trim();
@@ -481,7 +485,8 @@ public class OpportunityService(
         op.UpdatedAt = DateTime.UtcNow;
         op.UpdatedByUserId = callerUserId;
 
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        using (db.AllowArchivedChanges())
+            await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
 
         if (op.OwnerUserId.HasValue

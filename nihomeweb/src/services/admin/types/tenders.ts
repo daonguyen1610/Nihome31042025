@@ -42,6 +42,8 @@ export interface TenderAssigneeOptionResponse extends PersonIdentity {
 }
 
 export interface TenderChecklistItemResponse {
+  sectionCode: string;
+  note?: string | null;
   id: number;
   templateCode?: string | null;
   title: string;
@@ -97,6 +99,11 @@ export interface TenderSubmissionResponse {
 }
 
 export interface TenderSubmissionItemResponse {
+  ownerName?: string | null;
+  sectionCode?: string | null;
+  ownerUserId?: number | null;
+  internalDeadline?: string | null;
+  note?: string | null;
   checklistItemId: number;
   templateCode?: string | null;
   title: string;
@@ -111,24 +118,7 @@ export interface TenderSubmissionItemResponse {
   notApplicableReason?: string | null;
 }
 
-/** Result of the automatic tender plan (M-03): one entry per department. */
-export interface TenderAutoPlan {
-  departments: {
-    departmentCode: string;
-    workPackageId?: number | null;
-    skippedReason?: string | null;
-  }[];
-}
-
-/** People who may lead one department's bid-preparation package. */
-export interface TenderBidPlanLeadOptions {
-  departmentCode: string;
-  users: OpportunityOwnerOption[];
-}
-
 export interface TenderResponse extends RecordArchiveFields {
-  /** Only on create: the tender-plan work packages handed to each department. */
-  autoPlan?: TenderAutoPlan | null;
   id: number;
   code: string;
   name: string;
@@ -142,10 +132,10 @@ export interface TenderResponse extends RecordArchiveFields {
   invitationReceivedAt?: string | null;
   invitationReference?: string | null;
   invitationSource: string;
-  invitationReceivedByUserId: number;
+  invitationReceivedByUserId: number | null;
   invitationReceivedByName?: string | null;
   invitationPortalUrl?: string | null;
-  submissionDeadline: string;
+  submissionDeadline: string | null;
   deadlineReminderDays: number;
   preparerUserId?: number | null;
   preparerName?: string | null;
@@ -205,6 +195,7 @@ export interface TenderReadinessBlockerResponse {
 }
 
 export interface TenderReadinessResponse {
+  warnings?: { code: string; checklistItemId: number; title: string }[];
   tenderId: number;
   currentStep: string;
   canSubmit: boolean;
@@ -225,7 +216,7 @@ export interface TenderListItemResponse extends RecordArchiveFields {
   invitationSource: string;
   invitationReceivedByUserId?: number | null;
   invitationPortalUrl?: string | null;
-  submissionDeadline: string;
+  submissionDeadline: string | null;
   deadlineReminderDays: number;
   preparerUserId?: number | null;
   preparerName?: string | null;
@@ -246,36 +237,21 @@ export interface CreateTenderRequest {
   name: string;
   customerId: number;
   operationalProjectId?: number | null;
-  /** Lead picked per department code; a department without a pick gets no package. */
-  bidPlanLeadUserIds?: Record<string, number>;
   openingDate?: string | null;
-  invitationReceivedAt: string;
-  invitationReference?: string | null;
-  invitationSource: string;
-  invitationReceivedByUserId?: number | null;
-  invitationPortalUrl?: string | null;
-  submissionDeadline: string;
-  /** Days before the deadline to remind (0 = on the day). */
-  deadlineReminderDays?: number;
-  preparerUserId?: number | null;
-  infoSource?: string | null;
+  invitationReceivedAt?: string | null;
+  submissionDeadline?: string | null;
   note?: string | null;
 }
 
 export interface UpdateTenderRequest {
-  name: string;
+  rowVersion?: string;
+  name?: string;
   operationalProjectId?: number | null;
   openingDate?: string | null;
   invitationReceivedAt?: string | null;
-  invitationReference?: string | null;
-  invitationSource?: string | null;
-  invitationReceivedByUserId?: number | null;
-  invitationPortalUrl?: string | null;
-  submissionDeadline: string;
-  /** Days before the deadline to remind (0 = on the day). */
+  submissionDeadline?: string | null;
   deadlineReminderDays?: number;
   preparerUserId?: number | null;
-  infoSource?: string | null;
   note?: string | null;
 }
 
@@ -309,6 +285,8 @@ export interface TenderListParams extends TenderStatisticsParams {
 }
 
 export interface UpdateTenderChecklistItemRequest {
+  sectionCode?: string;
+  note?: string | null;
   status?: TenderChecklistItemStatus;
   ownerUserId?: number | null;
   clearOwner?: boolean;
@@ -321,6 +299,8 @@ export interface UpdateTenderChecklistItemRequest {
 }
 
 export interface CreateTenderChecklistItemRequest {
+  sectionCode: string;
+  note?: string | null;
   title: string;
   isRequired: boolean;
   documentKind?: string;

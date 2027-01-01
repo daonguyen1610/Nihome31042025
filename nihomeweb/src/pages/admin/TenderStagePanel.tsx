@@ -84,7 +84,8 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const needsApproval = needsTenderStageApproval(tender);
   const pending = tender.stageApproverUserId != null;
   const readOnly = Boolean(tender.archivedAt);
-  const canRequest = !readOnly && needsApproval && !pending && canManage;
+  const missingDeadline = gateTwoOpen && !tender.submissionDeadline;
+  const canRequest = !readOnly && needsApproval && !pending && canManage && !missingDeadline;
   const onBehalfOf = useOnBehalfDecisions();
   const decideOnBehalfOf = onBehalfOf("TenderStage", tender.id);
   const isApprover =
@@ -148,6 +149,11 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
       <h2 id="tender-stage-title" className="text-sm font-semibold tracking-tight text-foreground">
         {t("tenders.stage.title")}
       </h2>
+      {missingDeadline && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t("tenders.deadline.requiredForGateTwo")}
+        </p>
+      )}
       <div className="mt-3 lg:grid lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:gap-6">
         <div className="min-w-0 lg:border-l lg:border-border/80 lg:pl-6">
           <DelegatedDecisionHistory
@@ -233,12 +239,12 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                     {gateTwoOpen
                       ? t("tenders.stage.gate.requestHint", {
                           step: t(`tenders.stage.${gateStep}`),
-                          role: roleLabel,
+                          role: t("tenders.stage.gate.approverWord"),
                         })
                       : t("tenders.stage.requestHint", {
                           stage: stageLabel(tender.stage),
                           next: stageLabel(TENDER_STAGES[currentIndex + 1]),
-                          role: roleLabel,
+                          role: t("tenders.stage.gate.approverWord"),
                         })}
                   </p>
                   <div className="space-y-1">

@@ -391,8 +391,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         var scope = await SeedScopeAsync();
         await LoginAsync("DEPT_HEAD:CRM");
 
-        // A tender cannot be created outside the shared OperationalProject
-        // aggregate because its plan and Finance review use that root.
+        // US4.1: a customer with no project yet can still have a tender; submitting it needs a project.
         using var orphanCreate = await SendAsync(HttpMethod.Post, "/api/tenders", new
         {
             preparerUserId = UserIdOf(Client),
@@ -403,8 +402,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
             invitationSource = "Cổng đấu thầu quốc gia",
             submissionDeadline = DateTime.UtcNow.AddDays(14),
         });
-        orphanCreate.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await orphanCreate.Content.ReadAsStringAsync()).Should().Contain("Dự án");
+        orphanCreate.StatusCode.Should().Be(HttpStatusCode.Created);
 
         var tender = await PostAsync("/api/tenders", new
         {

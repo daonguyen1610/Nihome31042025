@@ -138,21 +138,34 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     /// (<see cref="DelegableDecisionAttribute"/>), never other writes. QS delegation covers the batch only.
     /// </summary>
     public async Task<bool> ReachesDelegatedRecordAsync(int userId, Func<PendingApprovalService.Entry, bool> record,
+        CancellationToken ct = default) =>
+        (await GetDelegatedRecordsAsync(userId, ct)).Any(record);
+
+    public async Task<IReadOnlyList<PendingApprovalService.Entry>> GetDelegatedRecordsAsync(int userId,
         CancellationToken ct = default)
     {
-        if (pending is null || http?.HttpContext is not { } context) return false;
+        if (pending is null || http?.HttpContext is not { } context) return [];
         IReadOnlyCollection<string>? sources;
         if (context.GetEndpoint()?.Metadata.GetMetadata<DelegableDecisionAttribute>() is { } decision)
             sources = [decision.Source];
         else if (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
             sources = null;
         else
-            return false;
+            return [];
         var key = (userId, sources is null ? null : string.Join(',', sources));
         if (!delegatedRecords.TryGetValue(key, out var records))
             delegatedRecords[key] = records = (await pending.OnBehalfAsync(userId, sources, new HashSet<(string, int)>(), ct))
                 .Select(item => item.Entry).ToList();
-        return records.Any(record);
+        return records;
+    }
+
+    public async Task<IReadOnlySet<int>> GetViewableOperationalProjectIdsAsync(int userId, CancellationToken ct = default)
+    {
+        var delegated = (await GetDelegatedRecordsAsync(userId, ct))
+            .Where(entry => entry.Item.Source != PendingApprovalSources.QsBatch)
+            .Select(entry => entry.ProjectId).OfType<int>().ToArray();
+        return (await DirectlyVisibleProjects(userId, await HasAdministrativeBypassAsync(userId, ct))
+            .Select(project => project.Id).ToListAsync(ct)).Concat(delegated).ToHashSet();
     }
 
     // One request asks for access several times; the delegated records are read once per request.

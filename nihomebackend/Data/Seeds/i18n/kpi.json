@@ -378,5 +378,6 @@
     "en": "View current schedule",
     "zh": "查看当前进度",
     "ja": "現在の工程を表示"
-  }
+  },
+  {"key": "kpi.tenders.preparerMissing", "category": "kpi", "vi": "Gói thầu chưa có người phụ trách nên chưa tính KPI cho ai.", "en": "Assign a tender owner to include this tender in someone’s KPI.", "zh": "请指定投标负责人，以便将此投标纳入人员绩效指标。", "ja": "この入札を担当者のKPIに含めるには、担当者を割り当ててください。"}
 ]

@@ -308,7 +308,7 @@ public sealed partial class DepartmentWorkPackageService(
         if (opportunityId is null && quoteId is null && tenderId is null) return;
 
         var customers = await db.Opportunities.Where(x => x.Id == opportunityId).Select(x => x.CustomerId)
-            .Union(db.Quotes.Where(x => x.Id == quoteId).Select(x => x.Opportunity.CustomerId))
+            .Union(db.Quotes.Where(x => x.Id == quoteId).Select(x => x.CustomerId))
             .Union(db.Tenders.Where(x => x.Id == tenderId).Select(x => x.CustomerId)).ToArrayAsync(ct);
         await CustomerArchivePolicy.EnsureCustomersActiveAsync(db, customers, ct);
     }
@@ -471,7 +471,7 @@ public sealed partial class DepartmentWorkPackageService(
             var deadline = await db.Tenders.AsNoTracking()
                 .Where(item => item.Id == entity.SourceTenderId)
                 .Select(item => item.SubmissionDeadline).SingleAsync(ct);
-            if (AsUtcDate(request.PlannedEnd.Value) > DisplaySettings.DateIn(deadline, await DisplaySettings.ZoneAsync(db, ct)))
+            if (deadline.HasValue && AsUtcDate(request.PlannedEnd.Value) > DisplaySettings.DateIn(deadline.Value, await DisplaySettings.ZoneAsync(db, ct)))
                 throw Error("Ngày kết thúc nhóm hồ sơ không được sau hạn nộp thầu.");
             if (entity.Tasks.Any(task => task.Status is not (WorkTaskStatus.Cancelled or WorkTaskStatus.Disabled) &&
                     (task.PlannedStart < AsUtcDate(request.PlannedStart.Value) ||
@@ -1058,7 +1058,8 @@ public sealed partial class DepartmentWorkPackageService(
                 .SingleOrDefaultAsync(ct) ?? throw Error("Gói thầu nguồn không tồn tại.");
             if (tender.Status != TenderStatus.Preparing)
                 throw Error("Chỉ được lập hoặc bổ sung Kế hoạch đấu thầu khi Gói thầu đang chuẩn bị.");
-            if (AsUtcDate(request.PlannedEnd.Value) > DisplaySettings.DateIn(tender.SubmissionDeadline, await DisplaySettings.ZoneAsync(db, ct)))
+            if (tender.SubmissionDeadline is DateTime deadline &&
+                AsUtcDate(request.PlannedEnd.Value) > DisplaySettings.DateIn(deadline, await DisplaySettings.ZoneAsync(db, ct)))
                 throw Error("Ngày kết thúc nhóm hồ sơ không được sau hạn nộp thầu.");
             if (await db.DepartmentWorkPackages.AsNoTracking().AnyAsync(item =>
                     item.SourceTenderId == request.SourceTenderId &&
@@ -1114,6 +1115,10 @@ public sealed partial class DepartmentWorkPackageService(
             .Where(item => item.Id == request.OperationalProjectId)
             .Select(item => new { item.Id, item.ProjectManagerUserId })
             .SingleOrDefaultAsync(ct) ?? throw Error("Dự án không tồn tại.");
+        if (purpose == WorkPackagePurpose.TenderPlanning &&
+            (!await permissions.HasAsync(callerUserId, "crm.tenders.manage", ct) ||
+             !await projectAccess.CanViewOperationalProjectAsync(callerUserId, project.Id, ct)))
+            throw ScopeError();
         var receivingGroupCode = await db.RoleGroups.AsNoTracking()
             .Where(group => group.Id == request.DepartmentRoleGroupId && group.IsActive)
             .Select(group => group.Code)
@@ -1128,7 +1133,11 @@ public sealed partial class DepartmentWorkPackageService(
                 .Where(item => item.Id == request.SourceOpportunityId)
                 .Select(item => new { item.OperationalProjectId, item.OwnerUserId, item.Stage })
                 .SingleOrDefaultAsync(ct);
-            if (opportunity is null || opportunity.OperationalProjectId != project.Id ||
+            var quoteHasOwnProject = purpose == WorkPackagePurpose.FinanceCommercialReview &&
+                request.SourceQuoteId.HasValue && opportunity?.OperationalProjectId is null &&
+                await db.Quotes.AsNoTracking().AnyAsync(quote => quote.Id == request.SourceQuoteId &&
+                    quote.OpportunityId == request.SourceOpportunityId && quote.OperationalProjectId == project.Id, ct);
+            if (opportunity is null || (opportunity.OperationalProjectId != project.Id && !quoteHasOwnProject) ||
                 opportunity.Stage == OpportunityStage.Lost)
                 throw Error("Cơ hội phải đang hoạt động và gắn đúng Dự án.");
             isOpportunityOwner = opportunity.OwnerUserId == callerUserId;
@@ -1138,6 +1147,19 @@ public sealed partial class DepartmentWorkPackageService(
             isTenderOwner = await db.Tenders.AsNoTracking().AnyAsync(tender =>
                 tender.Id == request.SourceTenderId && tender.OperationalProjectId == project.Id &&
                 (tender.PreparerUserId == callerUserId || tender.CreatedByUserId == callerUserId), ct);
+        }
+        if (purpose == WorkPackagePurpose.FinanceCommercialReview && request.SourceQuoteId is int quoteId)
+        {
+            var source = await db.Quotes.AsNoTracking().Where(quote => quote.Id == quoteId)
+                .Select(quote => new { quote.Method, quote.Status }).SingleOrDefaultAsync(ct);
+            if (await CanManageQuoteReviewAsync(quoteId, project.Id, callerUserId, ct))
+            {
+                if (source?.Method == QuoteMethod.File && source.Status != QuoteStatus.Approved)
+                    throw Error("Hãy duyệt nội bộ báo giá tệp trước khi yêu cầu Tài chính rà soát.",
+                        "QUOTE_FILE_FINANCE_APPROVAL_REQUIRED");
+                return;
+            }
+            if (source?.Method == QuoteMethod.File) throw ScopeError();
         }
         if (!admin && project.ProjectManagerUserId != callerUserId && !isOpportunityOwner && !isTenderOwner &&
             !await CanAssignOnProjectAsync(callerUserId, project.Id, ct))
@@ -1652,6 +1674,9 @@ public sealed partial class DepartmentWorkPackageService(
         // RBAC route: who holds the manage permission in the department that owns the package.
         if (item.DepartmentRoleGroupId == await UserRoleGroupIdAsync(callerUserId, ct) &&
             await permissions.HasAsync(callerUserId, ManagePermission, ct)) return true;
+        if (item.Purpose == WorkPackagePurpose.FinanceCommercialReview && item.SourceQuoteId is int quoteId &&
+            item.OperationalProjectId is int projectId && await CanManageQuoteReviewAsync(quoteId, projectId, callerUserId, ct))
+            return true;
         if (item.Kind == WorkPackageKind.Internal) return item.CreatedByUserId == callerUserId && item.LeadUserId == callerUserId;
         if (item.Purpose == WorkPackagePurpose.LegalPermitting && item.LeadUserId == callerUserId) return true;
         if (item.OperationalProjectId.HasValue && await db.OperationalProjects.AsNoTracking().AnyAsync(project =>
@@ -1661,6 +1686,20 @@ public sealed partial class DepartmentWorkPackageService(
             (tender.PreparerUserId == callerUserId || tender.CreatedByUserId == callerUserId), ct)) return true;
         return item.SourceOpportunityId.HasValue && await db.Opportunities.AsNoTracking().AnyAsync(opportunity =>
             opportunity.Id == item.SourceOpportunityId && opportunity.OwnerUserId == callerUserId, ct);
+    }
+
+    private async Task<bool> CanManageQuoteReviewAsync(int quoteId, int projectId, int callerUserId, CancellationToken ct)
+    {
+        var quote = await db.Quotes.AsNoTracking().Where(item => item.Id == quoteId &&
+                item.OperationalProjectId == projectId && item.ArchivedAt == null)
+            .Select(item => new { item.OpportunityId, item.OwnerUserId, item.ApprovalApproverUserId }).SingleOrDefaultAsync(ct);
+        if (quote is null || !await permissions.HasAsync(callerUserId, "crm.quotes.view", ct) ||
+            !await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct))
+            return false;
+        if (quote.OpportunityId is null && quote.OwnerUserId == callerUserId) return true;
+        return await permissions.HasAsync(callerUserId, ManagePermission, ct) &&
+            (await permissions.HasAsync(callerUserId, "crm.quotes.view.all", ct) ||
+             await QuoteApprovalChain.CanReadAsync(db, quoteId, quote.OwnerUserId, quote.ApprovalApproverUserId, callerUserId, ct));
     }
 
     private async Task EnsureCanAssignAsync(DepartmentWorkPackage package, int callerUserId, CancellationToken ct)
@@ -1927,6 +1966,8 @@ public sealed partial class DepartmentWorkPackageService(
                 rights.ManagesDepartment && item.DepartmentRoleGroupId == callerGroupId ||
                 (item.Kind == WorkPackageKind.Internal && item.CreatedByUserId == callerUserId &&
                     item.LeadUserId == callerUserId) ||
+                item.Purpose == WorkPackagePurpose.FinanceCommercialReview &&
+                    item.SourceQuote is { OpportunityId: null } quote && quote.OwnerUserId == callerUserId ||
                 item.OperationalProject?.ProjectManagerUserId == callerUserId ||
                 item.SourceOpportunity?.OwnerUserId == callerUserId ||
                 item.SourceTender != null &&

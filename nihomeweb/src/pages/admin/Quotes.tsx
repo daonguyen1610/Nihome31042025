@@ -78,7 +78,7 @@ import {
   type QuoteStatus,
 } from "@/services/adminApi";
 import { todayIsoDate, formatDate, formatMoney } from "@/lib/displaySettings";
-import { QUOTE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
+import { QUOTE_STATUS_STYLES as STATUS_STYLES, quoteStatusLabelKey } from "@/lib/crmStatusStyles";
 
 // -------- Static styling --------
 
@@ -98,6 +98,10 @@ type BasicQuoteDraft = Pick<
   CreateQuoteRequest,
   "customerId" | "operationalProjectId" | "opportunityId" | "note" | "type"
 >;
+
+const workspaceQuoteStatuses = QUOTE_STATUSES.filter(
+  (status) => status !== "SentToCustomer" && status !== "CustomerApproved",
+);
 
 const emptyCreate = (): BasicQuoteDraft => ({
   opportunityId: 0,
@@ -200,6 +204,9 @@ const AdminQuotes = () => {
 
   // ---------- create dialog ----------
   const [creating, setCreating] = useState(false);
+  const [fileMode, setFileMode] = useState(true);
+  const [mainFile, setMainFile] = useState<File | null>(null);
+  const [projectNameText, setProjectNameText] = useState("");
   const [createForm, setCreateForm] = useState<BasicQuoteDraft>(emptyCreate());
   const [saving, setSaving] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -222,7 +229,8 @@ const AdminQuotes = () => {
       try {
         const { data } = await adminApi.getQuoteCreationOptions(params);
         if (pickerRequest.current !== request) return;
-        if (!params.customerId) setCustomers(data.customers);
+        if (!params.customerId)
+          setCustomers((current) => (data.customers.length ? data.customers : current));
         else if (!data.customer && data.emptyReason === "scope")
           setCustomers((current) => current.filter((item) => item.id !== params.customerId));
         setPicker(data);
@@ -235,11 +243,12 @@ const AdminQuotes = () => {
             customerId: data.customer?.id,
             operationalProjectId: data.customer
               ? params.opportunityId
-                ? retained?.projectId
+                ? (retained?.projectId ?? params.projectId)
                 : params.projectId
               : undefined,
             opportunityId:
-              retained?.id ?? (data.opportunities.length === 1 ? data.opportunities[0].id : 0),
+              retained?.id ??
+              (!params.method && data.opportunities.length === 1 ? data.opportunities[0].id : 0),
           };
         });
       } catch {
@@ -261,6 +270,7 @@ const AdminQuotes = () => {
       try {
         const { data } = await adminApi.getQuoteCreationOptions({
           search: customerSearch.trim() || undefined,
+          ...(fileMode ? { method: "File" as const } : {}),
         });
         if (!cancelled) setCustomers(data.customers);
       } catch {
@@ -271,12 +281,15 @@ const AdminQuotes = () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [creating, customerSearch]);
+  }, [creating, customerSearch, fileMode]);
 
   const openedFromQuery = useRef(false);
   const openCreate = useCallback(
-    (opportunityId?: number) => {
+    (opportunityId?: number, customerId?: number, file = true) => {
       createAttempt.current = { body: "", key: "" };
+      setFileMode(file);
+      setMainFile(null);
+      setProjectNameText("");
       setCreateForm(emptyCreate());
       setCustomers([]);
       setCustomerSearch("");
@@ -284,7 +297,7 @@ const AdminQuotes = () => {
       setPicker(null);
       setCreateError(null);
       setCreating(true);
-      void loadPicker({ opportunityId });
+      void loadPicker({ opportunityId, customerId, method: file ? "File" : undefined });
     },
     [loadPicker],
   );
@@ -296,14 +309,19 @@ const AdminQuotes = () => {
     // with an opportunityId it is preselected.
     const opportunityId = Number(searchParams.get("opportunityId"));
     openedFromQuery.current = true;
-    openCreate(Number.isInteger(opportunityId) && opportunityId > 0 ? opportunityId : undefined);
+    const customerId = Number(searchParams.get("customerId"));
+    openCreate(
+      Number.isInteger(opportunityId) && opportunityId > 0 ? opportunityId : undefined,
+      Number.isInteger(customerId) && customerId > 0 ? customerId : undefined,
+      searchParams.get("method") !== "calculated",
+    );
   }, [archived, canManage, openCreate, searchParams]);
 
   const changePickerScope = (customerId: number, projectId?: number) => {
     setCreateError(null);
     if (customerId !== createForm.customerId) setPicker(null);
     setCreateForm((current) => ({ ...current, customerId, operationalProjectId: projectId }));
-    void loadPicker({ customerId, projectId });
+    void loadPicker({ customerId, projectId, method: fileMode ? "File" : undefined });
   };
 
   const handleCreate = async () => {
@@ -311,6 +329,38 @@ const AdminQuotes = () => {
     setCreateError(null);
     if (!createForm.customerId) {
       setCreateError(t("quotes.opportunityPicker.pickCustomer"));
+      return;
+    }
+    if (fileMode) {
+      if (!mainFile) {
+        setCreateError(t("quotes.error.fileMainRequired"));
+        return;
+      }
+      setSaving(true);
+      try {
+        const payload = {
+          customerId: createForm.customerId,
+          operationalProjectId: createForm.operationalProjectId,
+          opportunityId: createForm.opportunityId || undefined,
+          projectNameText: createForm.operationalProjectId
+            ? undefined
+            : projectNameText.trim() || undefined,
+          file: mainFile,
+        };
+        const body = JSON.stringify({
+          ...payload,
+          file: [mainFile.name, mainFile.size, mainFile.lastModified],
+        });
+        if (createAttempt.current.body !== body) createAttempt.current = { body, key: randomId() };
+        const { data } = await adminApi.createFileQuote(payload, createAttempt.current.key);
+        toast({ title: t("quotes.created") });
+        setCreating(false);
+        navigate(`/admin/quotes/${data.id}`);
+      } catch (err) {
+        setCreateError(uiError(err));
+      } finally {
+        setSaving(false);
+      }
       return;
     }
     if (
@@ -396,10 +446,10 @@ const AdminQuotes = () => {
         { header: t("quotes.field.method"), value: (q) => t(`quotes.method.${q.method}`) },
         { header: t("quotes.field.grandTotal"), value: "grandTotal" },
         { header: t("common.currency"), value: "currency" },
-        { header: t("quotes.field.status"), value: (q) => t(`quotes.status.${q.status}`) },
+        { header: t("quotes.field.status"), value: (q) => t(quoteStatusLabelKey(q.status)) },
         {
           header: t("quotes.field.validUntil"),
-          value: (q) => formatDate(q.validUntil.slice(0, 10)),
+          value: (q) => formatDate(q.validUntil?.slice(0, 10)),
         },
         { header: t("quotes.field.owner"), value: (q) => q.ownerName ?? "" },
         { header: t("quotes.field.version"), value: "version" },
@@ -456,9 +506,9 @@ const AdminQuotes = () => {
                 label={exporting ? t("common.exporting") : undefined}
               />
               {canManage && !archived && (
-                <Button onClick={() => openCreate()}>
+                <Button onClick={() => openCreate(undefined, customerIdFilter)}>
                   <Plus className="mr-1.5 h-4 w-4" />
-                  {t("quotes.new")}
+                  {t("quotes.create.upload")}
                 </Button>
               )}
             </>
@@ -469,8 +519,12 @@ const AdminQuotes = () => {
           views={
             <ListTabs
               label={t("quotes.field.status")}
-              tabs={statusTabs(t("common.all"), QUOTE_STATUSES, tabCounts, statusFilter, (value) =>
-                t(`quotes.status.${value}`),
+              tabs={statusTabs(
+                t("common.all"),
+                workspaceQuoteStatuses,
+                tabCounts,
+                statusFilter,
+                (value) => t(quoteStatusLabelKey(value)),
               )}
               value={statusFilter}
               onChange={(next) => {
@@ -578,7 +632,11 @@ const AdminQuotes = () => {
                 {t(archived ? "recordArchive.empty" : "quotes.empty")}
               </p>
               {canManage && !archived && (
-                <Button variant="outline" className="mt-4" onClick={() => openCreate()}>
+                <Button
+                  variant="outline"
+                  className="mt-4"
+                  onClick={() => openCreate(undefined, customerIdFilter)}
+                >
                   <Plus className="mr-1.5 h-4 w-4" />
                   {t("quotes.emptyCta")}
                 </Button>
@@ -597,7 +655,7 @@ const AdminQuotes = () => {
                   cell: (r) => (
                     <>
                       <span className="block break-words font-semibold text-foreground">
-                        {r.opportunityName ?? "—"}
+                        {r.opportunityName ?? r.projectName ?? r.projectNameText ?? "—"}
                       </span>
                       <span className="mt-1 block break-words text-xs text-muted-foreground">
                         <Link
@@ -627,7 +685,7 @@ const AdminQuotes = () => {
                           : formatMoney(r.grandTotal, r.currency)}
                       </span>
                       <span className="mt-1 block font-mono text-xs tabular-nums text-muted-foreground">
-                        {formatDate(r.validUntil.slice(0, 10))}
+                        {formatDate(r.validUntil?.slice(0, 10))}
                       </span>
                     </span>
                   ),
@@ -699,12 +757,48 @@ const AdminQuotes = () => {
           data-testid="quote-create-dialog"
         >
           <DialogHeader className="min-w-0">
-            <DialogTitle>{t("quotes.new")}</DialogTitle>
-            <DialogDescription>{t("quotes.opportunityPicker.createHint")}</DialogDescription>
+            <DialogTitle>
+              {t(fileMode ? "quotes.create.upload" : "quotes.create.usePricing")}
+            </DialogTitle>
+            {!fileMode && (
+              <DialogDescription>{t("quotes.opportunityPicker.createHint")}</DialogDescription>
+            )}
           </DialogHeader>
           <div className="min-w-0 space-y-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const file = !fileMode;
+                setFileMode(file);
+                setMainFile(null);
+                setCreateError(null);
+                void loadPicker({
+                  customerId: createForm.customerId,
+                  opportunityId: createForm.opportunityId || undefined,
+                  method: file ? "File" : undefined,
+                });
+              }}
+            >
+              {t(fileMode ? "quotes.create.usePricing" : "quotes.create.upload")}
+            </Button>
+            {fileMode && (
+              <FieldScope className="min-w-0">
+                <Label htmlFor="quote-main-file">{t("quotes.documents.main")} *</Label>
+                <Input
+                  id="quote-main-file"
+                  type="file"
+                  required
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                  onChange={(event) => {
+                    createAttempt.current = { body: "", key: "" };
+                    setMainFile(event.target.files?.[0] ?? null);
+                  }}
+                />
+              </FieldScope>
+            )}
             <FieldScope className="min-w-0">
-              <Label>{t("quotes.field.customer")}</Label>
+              <Label>{t("quotes.field.customer")} *</Label>
               <SearchableSelect
                 required
                 data-testid="quote-create-customer"
@@ -726,7 +820,13 @@ const AdminQuotes = () => {
               />
             </FieldScope>
             <FieldScope className="min-w-0">
-              <Label>{t("quotes.opportunityPicker.projectFilter")}</Label>
+              <Label>
+                {t(
+                  fileMode
+                    ? "tenders.field.operationalProject"
+                    : "quotes.opportunityPicker.projectFilter",
+                )}
+              </Label>
               <SearchableSelect
                 data-testid="quote-create-project"
                 value={createForm.operationalProjectId?.toString() ?? "all"}
@@ -738,27 +838,53 @@ const AdminQuotes = () => {
                     );
                 }}
                 options={[
-                  { value: "all", label: t("quotes.opportunityPicker.allProjects") },
+                  {
+                    value: "all",
+                    label: t(
+                      fileMode ? "quotes.field.noProject" : "quotes.opportunityPicker.allProjects",
+                    ),
+                  },
                   ...(picker?.projects ?? []).map(pickerOption),
                 ]}
                 disabled={!createForm.customerId || !picker?.projects.length}
               />
             </FieldScope>
+            {fileMode && !createForm.operationalProjectId && (
+              <FieldScope>
+                <Label htmlFor="quote-create-project-name">
+                  {t("quotes.field.projectNameText")}
+                </Label>
+                <Input
+                  id="quote-create-project-name"
+                  value={projectNameText}
+                  maxLength={300}
+                  onChange={(event) => setProjectNameText(event.target.value)}
+                />
+              </FieldScope>
+            )}
             <FieldScope className="min-w-0">
-              <Label>{t("quotes.field.opportunity")}</Label>
+              <Label>
+                {t("quotes.field.opportunity")}
+                {!fileMode && " *"}
+              </Label>
               <SearchableSelect
-                required
+                required={!fileMode}
                 data-testid="quote-create-opportunity"
                 className="min-w-0"
                 value={!pickerLoading && !pickerFailed ? createForm.opportunityId.toString() : null}
                 onChange={(value) =>
                   setCreateForm((current) => ({ ...current, opportunityId: Number(value) }))
                 }
-                options={opportunities.map((opportunity) => ({
-                  value: String(opportunity.id),
-                  label: `#${opportunity.id} · ${opportunity.name} · ${opportunity.projectName}`,
-                  hint: opportunity.projectCode,
-                }))}
+                options={[
+                  ...(fileMode ? [{ value: "0", label: t("quotes.field.noOpportunity") }] : []),
+                  ...opportunities.map((opportunity) => ({
+                    value: String(opportunity.id),
+                    label: [`#${opportunity.id}`, opportunity.name, opportunity.projectName]
+                      .filter(Boolean)
+                      .join(" · "),
+                    hint: opportunity.projectCode ?? undefined,
+                  })),
+                ]}
                 placeholder={t("quotes.opportunityPicker.placeholder")}
                 emptyText={t("quotes.opportunityPicker.empty")}
                 disabled={!createForm.customerId || pickerLoading || pickerFailed}
@@ -771,7 +897,16 @@ const AdminQuotes = () => {
                 {t("quotes.opportunityPicker.loadError")}
               </p>
             )}
-            {!pickerLoading && !pickerFailed && picker?.emptyReason && (
+            {fileMode &&
+              !createForm.opportunityId &&
+              picker?.warnings?.some(
+                (warning) => warning.code === "QUOTE_OPEN_OPPORTUNITY_NOT_SELECTED",
+              ) && (
+                <p className="text-sm text-muted-foreground">
+                  {t("quotes.warning.openOpportunityNotSelected")}
+                </p>
+              )}
+            {!fileMode && !pickerLoading && !pickerFailed && picker?.emptyReason && (
               <div aria-live="polite" className="space-y-1 text-sm text-muted-foreground">
                 {picker.emptyReason === "scope" && <p>{t("quotes.opportunityPicker.scope")}</p>}
                 {picker.emptyReason === "noOpportunity" && (
@@ -809,35 +944,39 @@ const AdminQuotes = () => {
                 ))}
               </div>
             )}
-            <FieldScope>
-              <Label>{t("quotes.field.type")}</Label>
-              <Select
-                value={createForm.type ?? undefined}
-                onValueChange={(value) =>
-                  setCreateForm({ ...createForm, type: value as QuoteType })
-                }
-              >
-                <SelectTrigger data-testid="quote-create-type">
-                  <SelectValue placeholder={t("quotes.type.notSet")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {QUOTE_TYPES.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {t(`contracts.type.${type}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <Label>{t("quotes.field.note")}</Label>
-              <Textarea
-                rows={3}
-                maxLength={4000}
-                value={createForm.note ?? ""}
-                onChange={(event) => setCreateForm({ ...createForm, note: event.target.value })}
-              />
-            </FieldScope>
+            {!fileMode && (
+              <>
+                <FieldScope>
+                  <Label>{t("quotes.field.type")}</Label>
+                  <Select
+                    value={createForm.type ?? undefined}
+                    onValueChange={(value) =>
+                      setCreateForm({ ...createForm, type: value as QuoteType })
+                    }
+                  >
+                    <SelectTrigger data-testid="quote-create-type">
+                      <SelectValue placeholder={t("quotes.type.notSet")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {QUOTE_TYPES.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {t(`contracts.type.${type}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FieldScope>
+                <FieldScope>
+                  <Label>{t("quotes.field.note")}</Label>
+                  <Textarea
+                    rows={3}
+                    maxLength={4000}
+                    value={createForm.note ?? ""}
+                    onChange={(event) => setCreateForm({ ...createForm, note: event.target.value })}
+                  />
+                </FieldScope>
+              </>
+            )}
             {createError && <p className="text-sm text-destructive">{createError}</p>}
           </div>
           <DialogFooter>
@@ -881,8 +1020,10 @@ interface RowActionsProps {
 const CLOSED_QUOTE_STATUSES: QuoteStatus[] = ["CustomerApproved", "Rejected", "Cancelled"];
 
 /** Same rule as the server: an open quote is valid through its whole validity day. */
-const isPastValidity = (quote: { status: QuoteStatus; validUntil: string }) =>
-  !CLOSED_QUOTE_STATUSES.includes(quote.status) && quote.validUntil.slice(0, 10) < todayIsoDate();
+const isPastValidity = (quote: { status: QuoteStatus; validUntil: string | null }) =>
+  !CLOSED_QUOTE_STATUSES.includes(quote.status) &&
+  quote.validUntil != null &&
+  quote.validUntil.slice(0, 10) < todayIsoDate();
 
 const RowActions = ({
   row,
@@ -904,6 +1045,7 @@ const RowActions = ({
   const actions = ACTIONS_BY_STATUS[row.status].filter(
     (action) =>
       (action !== "submit" || row.grandTotal > 0) &&
+      (action !== "send" || row.method !== "File") &&
       !(expired && (action === "submit" || action === "send")),
   );
   const run = { submit: onSubmit, approve: onApprove, send: onSend, cancel: onCancel };
@@ -979,7 +1121,7 @@ const StatusCell = ({
 }) => (
   <div className="flex flex-wrap items-center gap-1.5">
     <Badge variant="outline" className={cn("whitespace-nowrap", STATUS_STYLES[status])}>
-      {t(`quotes.status.${status}`)}
+      {t(quoteStatusLabelKey(status))}
     </Badge>
     {expired && (
       <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">

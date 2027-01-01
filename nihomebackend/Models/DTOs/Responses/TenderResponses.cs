@@ -1,16 +1,5 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
-/// <summary>One department of the automatic tender plan: the package created, or the reason code it was skipped
-/// (DepartmentInactive, AlreadyPlanned, NoLeadPicked, Rejected).</summary>
-public sealed record TenderAutoPlanDepartment(string DepartmentCode, int? WorkPackageId, string? SkippedReason);
-
-/// <summary>Result of the automatic tender plan (M-03, QT-02).</summary>
-public sealed record TenderAutoPlanResponse(IReadOnlyList<TenderAutoPlanDepartment> Departments);
-
-/// <summary>People of one department who may lead its bid-preparation package.</summary>
-public sealed record TenderBidPlanLeadOptionsResponse(
-    string DepartmentCode, IReadOnlyList<OpportunityOwnerOptionResponse> Users);
-
 public class TenderAssigneeOptionResponse
 {
     public string RoleCode { get; set; } = string.Empty;
@@ -36,6 +25,8 @@ public class TenderChecklistItemResponse
     public int? OwnerUserId { get; set; }
     public string? OwnerName { get; set; }
     public DateTime? InternalDeadline { get; set; }
+    public string SectionCode { get; set; } = string.Empty;
+    public string? Note { get; set; }
     public string? FilePath { get; set; }
     public string? OriginalFileName { get; set; }
     public int? CapabilityDocumentId { get; set; }
@@ -83,7 +74,12 @@ public class TenderSubmissionResponse
 
 public class TenderSubmissionItemResponse
 {
+    public string? OwnerName { get; set; }
     public int ChecklistItemId { get; set; }
+    public string? SectionCode { get; set; }
+    public int? OwnerUserId { get; set; }
+    public DateTime? InternalDeadline { get; set; }
+    public string? Note { get; set; }
     public string? TemplateCode { get; set; }
     public string Title { get; set; } = string.Empty;
     public bool IsRequired { get; set; }
@@ -102,8 +98,6 @@ public class TenderResponse
     public DateTime? ArchivedAt { get; set; }
     public string? ArchiveReason { get; set; }
     public DateTime? RestoreUntil { get; set; }
-    /// <summary>Set only on create: the tender-plan packages handed to each department (M-03).</summary>
-    public TenderAutoPlanResponse? AutoPlan { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
@@ -119,10 +113,10 @@ public class TenderResponse
     public DateTime? InvitationReceivedAt { get; set; }
     public string? InvitationReference { get; set; }
     public string InvitationSource { get; set; } = string.Empty;
-    public int InvitationReceivedByUserId { get; set; }
+    public int? InvitationReceivedByUserId { get; set; }
     public string? InvitationReceivedByName { get; set; }
     public string? InvitationPortalUrl { get; set; }
-    public DateTime SubmissionDeadline { get; set; }
+    public DateTime? SubmissionDeadline { get; set; }
     public int DeadlineReminderDays { get; set; }
 
     public int? PreparerUserId { get; set; }
@@ -194,8 +188,11 @@ public class TenderReadinessResponse
     public string CurrentStep { get; set; } = string.Empty;
     public bool CanSubmit { get; set; }
     public List<TenderReadinessBlockerResponse> Blockers { get; set; } = new();
+    public List<TenderReadinessWarningResponse> Warnings { get; set; } = new();
     public List<TenderMilestoneResponse> Milestones { get; set; } = new();
 }
+
+public sealed record TenderReadinessWarningResponse(string Code, int ChecklistItemId, string Title);
 
 public class TenderReadinessBlockerResponse
 {
@@ -219,7 +216,7 @@ public class TenderListItemResponse
     public bool CustomerArchived { get; set; }
 
     public DateTime? OpeningDate { get; set; }
-    public DateTime SubmissionDeadline { get; set; }
+    public DateTime? SubmissionDeadline { get; set; }
     public int DeadlineReminderDays { get; set; }
 
     public int? PreparerUserId { get; set; }

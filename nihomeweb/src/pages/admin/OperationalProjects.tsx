@@ -1,3 +1,4 @@
+import { quoteStatusLabelKey } from "@/lib/crmStatusStyles";
 import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
@@ -1305,7 +1306,7 @@ const OperationalProjects = () => {
                               <div className="flex items-center gap-2 flex-wrap">
                                 <p className="font-medium font-mono">{item.code}</p>
                                 <Badge variant="outline" className="text-xs">
-                                  {t(`quotes.status.${item.status}`)}
+                                  {t(quoteStatusLabelKey(item.status))}
                                 </Badge>
                                 {item.isExpired && (
                                   <Badge variant="destructive" className="text-xs">
@@ -1378,7 +1379,7 @@ const OperationalProjects = () => {
                                 <dt className="text-muted-foreground text-xs">
                                   {t("quotes.field.validUntil")}
                                 </dt>
-                                <dd>{formatDate(item.validUntil.slice(0, 10))}</dd>
+                                <dd>{formatDate(item.validUntil?.slice(0, 10))}</dd>
                               </div>
                               {item.ownerName && (
                                 <div>

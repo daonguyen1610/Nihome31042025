@@ -1375,6 +1375,7 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
             {
                 Code = $"QT-NICON-{id}",
                 OperationalProjectId = seed.ProjectId,
+                CustomerId = customerId,
                 Opportunity = new Opportunity { Name = "Cung cấp vật tư công trường NICON", CustomerId = customerId, OperationalProjectId = seed.ProjectId }
             };
             var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"NCC-NICON-{id}", CompanyName = "Nhà cung cấp vật tư NICON", CreatedByUserId = seed.DepartmentStaffId };
@@ -1427,6 +1428,7 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
                     Code = $"QT-SENT-{id}",
                     Status = QuoteStatus.SentToCustomer,
                     OperationalProjectId = seed.ProjectId,
+                    CustomerId = customerId,
                     Opportunity = new Opportunity { Name = "Báo giá vật tư đã gửi", CustomerId = customerId, OperationalProjectId = seed.ProjectId }
                 };
                 db.Quotes.Add(quote); await db.SaveChangesAsync();

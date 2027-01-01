@@ -8,44 +8,16 @@ public class CreateTenderRequest
     [StringLength(300, MinimumLength = 1)]
     public string Name { get; set; } = string.Empty;
 
-    [Required]
+    [Range(1, int.MaxValue)]
     public int CustomerId { get; set; }
     public int? OperationalProjectId { get; set; }
 
-    /// <summary>Lead picked for each department's bid-preparation package, by department code. A department
-    /// without a pick gets no package.</summary>
-    public Dictionary<string, int>? BidPlanLeadUserIds { get; set; }
-
     public DateTime? OpeningDate { get; set; }
 
-    [Required]
     public DateTime? InvitationReceivedAt { get; set; }
 
-    [StringLength(120)]
-    public string? InvitationReference { get; set; }
-
-    [Required]
-    [StringLength(200, MinimumLength = 1)]
-    public string InvitationSource { get; set; } = string.Empty;
-
-    public int? InvitationReceivedByUserId { get; set; }
-
-    [Url]
-    [StringLength(1000)]
-    public string? InvitationPortalUrl { get; set; }
-
     /// <summary>Submission deadline — must be strictly &gt; now on create.</summary>
-    [Required]
-    public DateTime SubmissionDeadline { get; set; }
-
-    /// <summary>Days before the deadline to remind (0 = on the day). Omit to keep the current value.</summary>
-    [Range(0, ReminderDefaults.MaxDaysBefore)]
-    public int? DeadlineReminderDays { get; set; }
-
-    public int? PreparerUserId { get; set; }
-
-    [StringLength(200)]
-    public string? InfoSource { get; set; }
+    public DateTime? SubmissionDeadline { get; set; }
 
     [StringLength(4000)]
     public string? Note { get; set; }
@@ -58,14 +30,58 @@ public class CreateTenderRequest
 /// </summary>
 public class UpdateTenderRequest
 {
-    [Required]
+    private readonly HashSet<string> _specifiedFields = [];
+    private string? _name;
+    private int? _operationalProjectId;
+    private DateTime? _openingDate;
+    private DateTime? _invitationReceivedAt;
+    private DateTime? _submissionDeadline;
+    private int? _deadlineReminderDays;
+    private int? _preparerUserId;
+    private string? _note;
+
+    public bool IsSpecified(string propertyName) => _specifiedFields.Contains(propertyName);
+    public string? RowVersion { get; set; }
+
     [StringLength(300, MinimumLength = 1)]
-    public string Name { get; set; } = string.Empty;
-    public int? OperationalProjectId { get; set; }
+    public string? Name
+    {
+        get => _name;
+        set
+        {
+            _name = value;
+            _specifiedFields.Add(nameof(Name));
+        }
+    }
+    public int? OperationalProjectId
+    {
+        get => _operationalProjectId;
+        set
+        {
+            _operationalProjectId = value;
+            _specifiedFields.Add(nameof(OperationalProjectId));
+        }
+    }
 
-    public DateTime? OpeningDate { get; set; }
+    public DateTime? OpeningDate
+    {
+        get => _openingDate;
+        set
+        {
+            _openingDate = value;
+            _specifiedFields.Add(nameof(OpeningDate));
+        }
+    }
 
-    public DateTime? InvitationReceivedAt { get; set; }
+    public DateTime? InvitationReceivedAt
+    {
+        get => _invitationReceivedAt;
+        set
+        {
+            _invitationReceivedAt = value;
+            _specifiedFields.Add(nameof(InvitationReceivedAt));
+        }
+    }
 
     [StringLength(120)]
     public string? InvitationReference { get; set; }
@@ -79,20 +95,51 @@ public class UpdateTenderRequest
     [StringLength(1000)]
     public string? InvitationPortalUrl { get; set; }
 
-    [Required]
-    public DateTime SubmissionDeadline { get; set; }
+    public DateTime? SubmissionDeadline
+    {
+        get => _submissionDeadline;
+        set
+        {
+            _submissionDeadline = value;
+            _specifiedFields.Add(nameof(SubmissionDeadline));
+        }
+    }
 
     /// <summary>Days before the deadline to remind (0 = on the day). Omit to keep the current value.</summary>
     [Range(0, ReminderDefaults.MaxDaysBefore)]
-    public int? DeadlineReminderDays { get; set; }
+    public int? DeadlineReminderDays
+    {
+        get => _deadlineReminderDays;
+        set
+        {
+            _deadlineReminderDays = value;
+            _specifiedFields.Add(nameof(DeadlineReminderDays));
+        }
+    }
 
-    public int? PreparerUserId { get; set; }
+    public int? PreparerUserId
+    {
+        get => _preparerUserId;
+        set
+        {
+            _preparerUserId = value;
+            _specifiedFields.Add(nameof(PreparerUserId));
+        }
+    }
 
     [StringLength(200)]
     public string? InfoSource { get; set; }
 
     [StringLength(4000)]
-    public string? Note { get; set; }
+    public string? Note
+    {
+        get => _note;
+        set
+        {
+            _note = value;
+            _specifiedFields.Add(nameof(Note));
+        }
+    }
 }
 
 public class SubmitTenderRequest

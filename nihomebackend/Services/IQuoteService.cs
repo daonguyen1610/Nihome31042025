@@ -28,7 +28,12 @@ public interface IQuoteService
     Task<QuoteCreationOptions> GetCreationOptionsAsync(
         int callerUserId, bool canSeeAll, bool canViewCustomers, bool canSeeAllCustomers,
         bool canManageOpportunities, int? customerId, int? projectId, int? opportunityId,
-        Func<int, int?, Task<bool>> canOpenOpportunity, string? customerSearch, CancellationToken ct);
+        Func<int, int?, Task<bool>> canOpenOpportunity, string? customerSearch, CancellationToken ct,
+        QuoteMethod? method = null, IProjectAccessService? projectAccess = null,
+        bool canViewOpportunities = false, bool canSeeAllOpportunities = false);
+    /// <summary>A live Finance review package quotes this quote.</summary>
+    Task<bool> HasFinanceReviewPackageAsync(int quoteId, CancellationToken ct = default);
+
     Task<QuoteProjectBoqLookupResponse?> GetProjectBoqAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 
     Task<QuoteResponse> CreateAsync(
@@ -38,6 +43,13 @@ public interface IQuoteService
         CancellationToken ct = default,
         bool canSeeAll = false,
         bool canOverrideRate = false);
+
+    Task<QuoteResponse> CreateFileAsync(CreateFileQuoteRequest request, int callerUserId,
+        bool canViewCustomers, bool canSeeAllCustomers, Func<int, int?, Task<bool>> canOpenOpportunity,
+        IProjectAccessService projectAccess, IQuoteDocumentService documents, CancellationToken ct);
+
+    Task<QuoteResponse?> LinkProjectAsync(int quoteId, LinkQuoteProjectRequest request, int callerUserId,
+        bool canSeeAll, IProjectAccessService projectAccess, IQuoteDocumentService documents, CancellationToken ct);
 
     Task<QuoteResponse?> UpdateAsync(
         int id,
@@ -58,7 +70,6 @@ public interface IQuoteService
     Task<QuoteResponse?> WithdrawApprovalAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canManage, bool canSeeAll, CancellationToken ct = default);
     Task<QuoteEmailPreviewResponse?> GetEmailPreviewAsync(int id, int callerUserId, bool canSeeAll, bool canEdit, CancellationToken ct = default);
     Task<QuoteResponse?> SendToCustomerAsync(int id, SendQuoteEmailRequest request, int callerUserId, bool canSend, bool canSeeAll, bool canEdit, CancellationToken ct = default);
-    Task<QuoteResponse?> MarkCustomerApprovedAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canManage, bool canSeeAll, CancellationToken ct = default);
     Task<QuoteResponse?> MarkCustomerRejectedAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canManage, bool canSeeAll, CancellationToken ct = default);
     Task<QuoteResponse?> CancelAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canManage, bool canSeeAll, CancellationToken ct = default);
     Task<QuoteResponse?> ExtendValidityAsync(int id, ExtendQuoteValidityRequest request, int callerUserId, bool canApprove, CancellationToken ct = default);

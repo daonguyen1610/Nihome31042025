@@ -1294,7 +1294,7 @@ public class QuoteServiceTests : IDisposable
             .Cast<System.ComponentModel.DataAnnotations.StringLengthAttribute>().Single().MaximumLength);
 
     [Fact]
-    public async Task FullHappyPath_DraftToCustomerApproved()
+    public async Task FullHappyPath_DraftToUnsuccessful()
     {
         var (user, quote) = await SeedApprovedReadyQuoteAsync();
 
@@ -1313,10 +1313,10 @@ public class QuoteServiceTests : IDisposable
             Subject = preview.Subject,
             Body = preview.Body,
         }, user.Id, canSend: true, canSeeAll: true, canEdit: true);
-        var final = await _sut.MarkCustomerApprovedAsync(quote.Id, new(), user.Id, true, true);
+        var final = await _sut.MarkCustomerRejectedAsync(quote.Id, new() { Note = "Customer chose another supplier." }, user.Id, true, true);
 
         Assert.NotNull(final);
-        Assert.Equal("CustomerApproved", final!.Status);
+        Assert.Equal("Rejected", final!.Status);
         _email.Verify(email => email.SendEmailWithAttachmentAsync(
             "khachhang@example.com",
             preview.Subject,
@@ -1326,7 +1326,7 @@ public class QuoteServiceTests : IDisposable
                 System.Text.Encoding.UTF8.GetString(attachment.Content) == "xlsx-content"),
             It.IsAny<CancellationToken>()), Times.Once);
         Assert.NotNull(final.ClosedAt);
-        // Approval log has at least 5 entries: create + submit + approve + send + customer-approve.
+        // Approval log has at least 5 entries: create + submit + approve + send + customer-reject.
         Assert.True(final.ApprovalLogs.Count >= 5);
     }
 
@@ -2370,6 +2370,7 @@ public class QuoteServiceTests : IDisposable
         Quote Row(string code, QuoteStatus status) => new()
         {
             Code = code,
+            CustomerId = opp.CustomerId,
             OpportunityId = opp.Id,
             OwnerUserId = owner.Id,
             Status = status,
@@ -2541,7 +2542,7 @@ public class QuoteServiceTests : IDisposable
             MaterialRateCatalogId = sent.MaterialRateCatalogId,
             PricingEffectiveDate = sent.PricingEffectiveDate,
             VatPercent = sent.VatPercent,
-            ValidUntil = quote.ValidUntil.Date.AddDays(1).AddSeconds(-1),
+            ValidUntil = quote.ValidUntil!.Value.Date.AddDays(1).AddSeconds(-1),
         }, user.Id, canManage: true, canSeeAll: true);
 
         Assert.Equal(QuoteStatus.Approved.ToString(), updated!.Status);
@@ -2605,7 +2606,7 @@ public class QuoteServiceTests : IDisposable
     {
         var (user, quote) = await SeedApprovedReadyQuoteAsync();
         // The default validity is a day, not an instant.
-        Assert.Equal(TimeSpan.Zero, quote.ValidUntil.TimeOfDay);
+        Assert.Equal(TimeSpan.Zero, quote.ValidUntil!.Value.TimeOfDay);
         // UTC-12: the start of this zone's day is always behind the current UTC instant (issue #841).
         _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
         quote.ValidUntil = DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12"));
@@ -2617,7 +2618,7 @@ public class QuoteServiceTests : IDisposable
         var listed = Assert.Single((await _sut.ListAsync(user.Id, canSeeAll: true)).Items);
         Assert.True(listed.IsExpiringSoon);
 
-        quote.ValidUntil = quote.ValidUntil.AddDays(-1);
+        quote.ValidUntil = quote.ValidUntil!.Value.AddDays(-1);
         await _db.SaveChangesAsync();
 
         listed = Assert.Single((await _sut.ListAsync(user.Id, canSeeAll: true)).Items);
@@ -2661,6 +2662,112 @@ public class QuoteServiceTests : IDisposable
 
         await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.ExtendValidityAsync(
             quote.Id, new() { NewValidUntil = new DateTime(2099, 4, 30) }, user.Id, canApprove: true));
+    }
+
+    [Theory]
+    [InlineData("{}", 8)]
+    [InlineData("""{"VatPercent":null}""", 0)]
+    [InlineData("""{"VatPercent":10}""", 10)]
+    public async Task FileUpdate_TracksVatPresenceAndRecomputesAfterTax(string json, int expectedVat)
+    {
+        var (owner, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Method = QuoteMethod.File;
+        quote.OpportunityId = null;
+        quote.ValidUntil = null;
+        await _db.SaveChangesAsync();
+        var request = System.Text.Json.JsonSerializer.Deserialize<UpdateQuoteRequest>(json)!;
+        request.SubtotalBeforeTax = 100m;
+
+        var saved = await _sut.UpdateAsync(quote.Id, request, owner.Id, true, false);
+
+        Assert.NotNull(saved);
+        Assert.Equal(expectedVat, saved.VatPercent);
+        Assert.Equal(100m + expectedVat, saved.GrandTotal);
+        Assert.Equal(0m, saved.DiscountPercent);
+        Assert.Null(saved.ValidUntil);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"VatPercent":null}""")]
+    public async Task LegacyUnitCostCreate_DefaultsToEightPercent(string json)
+    {
+        var (owner, opportunity) = await SeedOpportunityAsync();
+        var vat = System.Text.Json.JsonSerializer.Deserialize<CreateQuoteRequest>(json)!.VatPercent;
+        var request = NewUnitCostRequest(opportunity.Id);
+        request.VatPercent = vat;
+
+        var created = await _sut.CreateAsync(request, owner.Id, canManage: true);
+
+        Assert.Equal(8m, created.VatPercent);
+    }
+
+    [Fact]
+    public async Task FileUpdate_OnApprovedQuoteOpensDraftAndRejectsLinkChanges()
+    {
+        var (owner, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Method = QuoteMethod.File;
+        quote.Status = QuoteStatus.Approved;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<QuoteOperationException>(() =>
+            _sut.UpdateAsync(quote.Id, new() { OpportunityId = null }, owner.Id, true, false));
+        Assert.Equal("QUOTE_FILE_LINK_FIELDS_IMMUTABLE", error.Code);
+        Assert.Equal(QuoteStatus.Approved, quote.Status);
+        var saved = await _sut.UpdateAsync(quote.Id, new() { SubtotalBeforeTax = 200m }, owner.Id, true, false);
+        Assert.Equal("Draft", saved!.Status);
+        Assert.Equal(2, saved.Version);
+        Assert.Single(_db.QuoteVersionSnapshots);
+    }
+
+    [Fact]
+    public async Task FileSubmit_RequiresMainAndCapturesAllDocuments()
+    {
+        var (owner, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Method = QuoteMethod.File;
+        quote.OpportunityId = null;
+        var attachment = new QuoteDocument { QuoteId = quote.Id, OriginalFileName = "appendix.pdf" };
+        _db.Add(attachment);
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<QuoteOperationException>(() =>
+            _sut.SubmitAsync(quote.Id, new(), owner.Id, true, false));
+        Assert.Equal("QUOTE_FILE_MAIN_REQUIRED", error.Code);
+        var main = new QuoteDocument { QuoteId = quote.Id, IsMain = true, OriginalFileName = "price.pdf" };
+        _db.Add(main);
+        await _db.SaveChangesAsync();
+
+        var submitted = await _sut.SubmitAsync(quote.Id, new(), owner.Id, true, false);
+        var submitLog = Assert.Single(submitted!.ApprovalLogs.Where(log => log.Action == "Submit"));
+        Assert.Equal(main.Id, submitLog.Evidence!.MainDocumentId);
+        Assert.Equal(attachment.Id, Assert.Single(submitLog.Evidence.AttachmentDocumentIds));
+        Assert.Equal(quote.GrandTotal, submitLog.Evidence.GrandTotal);
+        Assert.Equal(owner.Id, submitLog.Evidence.SubmittedByUserId);
+
+        quote.Status = QuoteStatus.Approved;
+        await _db.SaveChangesAsync();
+        await _sut.UpdateAsync(quote.Id, new() { SubtotalBeforeTax = quote.Subtotal + 1m }, owner.Id, true, false);
+
+        var repriced = await Assert.ThrowsAsync<QuoteOperationException>(() =>
+            _sut.SubmitAsync(quote.Id, new(), owner.Id, true, false));
+        Assert.Equal("QUOTE_FILE_MAIN_UPDATE_REQUIRED", repriced.Code);
+    }
+
+    [Fact]
+    public async Task ApprovalLog_DecisionJoinsPrecedingSubmitEvenAtSameTimeAndVersion()
+    {
+        var (owner, quote) = await SeedApprovedReadyQuoteAsync();
+        var at = DateTime.UtcNow;
+        foreach (var action in new[] { QuoteWorkflowAction.Submit, QuoteWorkflowAction.WithdrawApproval,
+                     QuoteWorkflowAction.Submit, QuoteWorkflowAction.Approve })
+            _db.QuoteApprovalLogs.Add(new QuoteApprovalLog { QuoteId = quote.Id, Action = action, CreatedAt = at });
+        await _db.SaveChangesAsync();
+
+        var result = await _sut.GetAsync(quote.Id, owner.Id, false);
+        var submits = result!.ApprovalLogs.Where(log => log.Action == "Submit").ToArray();
+        Assert.All(submits, log => Assert.Null(log.Evidence));
+        Assert.Equal(submits[0].Id, result.ApprovalLogs.Single(log => log.Action == "WithdrawApproval").SubmitLogId);
+        Assert.Equal(submits[1].Id, result.ApprovalLogs.Single(log => log.Action == "Approve").SubmitLogId);
     }
 
     private async Task<(ApplicationUser owner, Quote quote)> SeedApprovedReadyQuoteAsync()
@@ -2819,6 +2926,7 @@ public class QuoteServiceTests : IDisposable
         {
             Code = "QT-MIGRATED-001",
             OpportunityId = opportunity.Id,
+            CustomerId = opportunity.CustomerId,
             OwnerUserId = user.Id,
             Method = QuoteMethod.UnitCost,
             AreaSqm = 100m,

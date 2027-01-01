@@ -141,6 +141,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
             throw new QuoteOperationException("Chỉ báo giá ở trạng thái Nháp mới được gửi duyệt.");
         if (string.IsNullOrWhiteSpace(rowVersion) || rowVersion != CrmConcurrency.Encode(quote.RowVersion))
             throw new QuoteOperationException("Báo giá đã thay đổi. Vui lòng tải lại và xem trước email lần nữa.");
+        await QuoteService.EnsureReadyForApprovalAsync(db, quote, ct);
         var chain = await BuildChainAsync(callerId, quote.OwnerUserId, quote.CreatedByUserId, chosenApprovers, ct);
         var approver = await db.Users.AsNoTracking().SingleAsync(u => u.Id == chain[0].ApproverUserId, ct);
         // Every approver in the chain gets a request by email in turn, so each needs a valid address now.
@@ -174,7 +175,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
         ["quoteVersion"] = quote.Version.ToString(CultureInfo.InvariantCulture),
         ["grandTotal"] = quote.GrandTotal.ToString("N0", CultureInfo.InvariantCulture),
         ["currency"] = quote.Currency,
-        ["validUntil"] = quote.ValidUntil.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+        ["validUntil"] = quote.ValidUntil?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? string.Empty,
     };
 
     // The author, the sender and the owner never decide the quote (FR-029), so their delegates get no request.

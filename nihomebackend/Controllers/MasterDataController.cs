@@ -107,6 +107,10 @@ public class MasterDataController(IMasterDataService svc, IAuditLogger audit) : 
         {
             return DuplicateOption(ex);
         }
+        catch (MasterDataInUseException ex)
+        {
+            return Conflict(new { message = ex.Message, category = ex.Category, code = ex.Code });
+        }
         catch (DbUpdateConcurrencyException)
         {
             return Conflict(new { code = "CONCURRENCY_CONFLICT", message = "Danh mục đã thay đổi. Vui lòng tải lại." });

@@ -696,6 +696,7 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
             {
                 Code = PendingApprovalFixture.Unique("QT-HR"),
                 Opportunity = opportunity,
+                CustomerId = customer.Id,
                 Status = QuoteStatus.PendingApproval,
                 ValidUntil = DateTime.UtcNow.AddDays(30),
                 OwnerUserId = author,
@@ -730,7 +731,7 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
         var receiverDetail = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
         receiverDetail.GetProperty("openWork").GetArrayLength().Should().Be(0);
         receiverDetail.GetProperty("openWorkCounts").GetProperty("Approval").GetInt32().Should().BeGreaterThan(0);
-        receiverDetail.GetRawText().Should().NotContain(quote.Code).And.NotContain(quote.Opportunity.Name);
+        receiverDetail.GetRawText().Should().NotContain(quote.Code).And.NotContain(quote.Opportunity!.Name);
 
         // The count survives the lock, when the account no longer has approval rights.
         await RunWorkerAsync(id, (await TodayAsync()).AddDays(-1));

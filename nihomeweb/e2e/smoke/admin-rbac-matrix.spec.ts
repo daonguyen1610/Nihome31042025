@@ -509,12 +509,14 @@ const matrix: RoleExpectation[] = [
     // ACCOUNTANT: contacts.view + system.audit.view + crm.customers.view (+ view.all)
     // + scoped cross-owner access to upstream and downstream contracts.
     // construction.hse.view lets the accountant record a subcontractor's fine payment.
+    // crm.quotes.view: the accountant reads the quote under Finance review.
     user: TEST_USERS.accountant,
     allowed: [
       "/admin",
       "/admin/notifications",
       "/admin/design-approvals",
       "/admin/customers",
+      "/admin/quotes",
       "/admin/contracts",
       "/admin/finance/contracts",
       "/admin/finance/input-contracts",

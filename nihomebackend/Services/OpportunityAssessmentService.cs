@@ -48,10 +48,13 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
     {
         var stage = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
             .Select(o => (OpportunityStage?)o.Stage).FirstOrDefaultAsync(ct);
-        return stage is not OpportunityStage stageValue || !(BeforeGate(stageValue) || stageValue is OpportunityStage.Lost) ||
+        return stage is not OpportunityStage stageValue || PassesGate(stageValue, false) ||
             await db.OpportunityAssessments.AsNoTracking().AnyAsync(a =>
                 a.OpportunityId == opportunityId && a.Status == OpportunityAssessmentStatus.Approved, ct);
     }
+
+    internal static bool PassesGate(OpportunityStage stage, bool approved) =>
+        approved || !(BeforeGate(stage) || stage is OpportunityStage.Lost);
 
     public async Task<OpportunityAssessmentResponse?> GetAsync(int opportunityId, int callerId, bool canSeeAll,
         CancellationToken ct)

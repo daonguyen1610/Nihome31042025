@@ -308,7 +308,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             {
                 quote.Id,
                 quote.Code,
-                Title = quote.Opportunity.Name,
+                Title = quote.Opportunity != null ? quote.Opportunity.Name : quote.Customer.Name,
                 ProjectCode = quote.OperationalProject != null ? quote.OperationalProject.Code : null,
                 quote.OperationalProjectId,
                 quote.SubmittedAt,
@@ -448,6 +448,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 tender.StageRequestedByUserId,
                 tender.StageRequestedAt,
                 tender.PreparerUserId,
+                tender.CreatedByUserId,
             }).ToListAsync(ct);
         var entries = new List<Entry>();
         // The stage's approver rule and whether the caller matches it are the same for every tender in
@@ -457,7 +458,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         var holdsRule = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (var tender in waiting)
         {
-            if (!ApprovalDecisionRules.TenderStageApproverMayApprove(
+            if (tender.CreatedByUserId == userId || !ApprovalDecisionRules.TenderStageApproverMayApprove(
                     tender.StageApproverUserId, tender.StageRequestedByUserId, tender.PreparerUserId, userId)) continue;
             if (!ruleKeyByStage.TryGetValue((tender.Stage, tender.GateTwoChecked), out var ruleKey))
                 ruleKeyByStage[(tender.Stage, tender.GateTwoChecked)] = ruleKey =
@@ -481,7 +482,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 LinkUrl = $"/admin/tenders/{tender.Id}",
             }, tender.StageRequestedByUserId)
             {
-                OtherAuthors = [tender.PreparerUserId],
+                OtherAuthors = [tender.PreparerUserId, tender.CreatedByUserId],
                 RecordProjectIds = [tender.OperationalProjectId],
             });
         }

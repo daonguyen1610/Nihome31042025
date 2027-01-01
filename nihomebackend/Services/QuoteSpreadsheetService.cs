@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
@@ -113,7 +114,12 @@ public sealed class QuoteSpreadsheetService(TranslationService translations) : I
             text($"quotes.method.{quote.Method}", quote.Method));
         SetLabelValue(sheet, 7, 1, text("quotes.field.owner", "Sales phụ trách"), quote.OwnerName ?? "-");
         SetLabelValue(sheet, 7, 4, text("quotes.field.status", "Trạng thái"),
-            text($"quotes.status.{quote.Status}", quote.Status));
+            quote.Status switch
+            {
+                nameof(QuoteStatus.CustomerApproved) => text("quotes.status.Closed", "Đã chốt"),
+                nameof(QuoteStatus.Rejected) => text("quotes.status.Unsuccessful", "Không thành công"),
+                _ => text($"quotes.status.{quote.Status}", quote.Status),
+            });
 
         sheet.Range("A3:F7").Style.Font.SetFontName("Arial").Font.SetFontSize(10);
         sheet.Cell(6, 2).Style.DateFormat.Format = "dd/mm/yyyy";

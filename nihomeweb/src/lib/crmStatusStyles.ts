@@ -47,6 +47,12 @@ export const OPPORTUNITY_STAGE_DOT: Record<OpportunityStage, string> = {
   Lost: "bg-danger",
 };
 
+export function quoteStatusLabelKey(status: string): string {
+  if (status === "CustomerApproved") return "quotes.status.Closed";
+  if (status === "Rejected") return "quotes.status.Unsuccessful";
+  return `quotes.status.${status}`;
+}
+
 export const QUOTE_STATUS_STYLES: Record<QuoteStatus, string> = {
   Draft: STATUS_TONE_CLASSES.neutral,
   PendingApproval: STATUS_TONE_CLASSES.warning,

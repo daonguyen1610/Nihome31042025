@@ -57,6 +57,7 @@ export const calculateQuoteTotals = (
   values: {
     // BOQ quotes take their subtotal from the approved project BOQ revision.
     boqSubtotal?: number | null;
+    subtotalBeforeTax?: number | null;
     areaSqm?: number | null;
     unitPricePerSqm?: number | null;
     discountPercent: number;
@@ -64,13 +65,16 @@ export const calculateQuoteTotals = (
   },
 ): QuoteTotals => {
   const subtotalCents =
-    method === "Boq"
-      ? toScaledInteger(values.boqSubtotal ?? 0, 2)
-      : divideRoundHalfAwayFromZero(
-          toScaledInteger(values.areaSqm ?? 0, 2) * toScaledInteger(values.unitPricePerSqm ?? 0, 2),
-          100n,
-        );
-  const discountBasisPoints = toScaledInteger(values.discountPercent, 2);
+    method === "File"
+      ? toScaledInteger(values.subtotalBeforeTax ?? 0, 2)
+      : method === "Boq"
+        ? toScaledInteger(values.boqSubtotal ?? 0, 2)
+        : divideRoundHalfAwayFromZero(
+            toScaledInteger(values.areaSqm ?? 0, 2) *
+              toScaledInteger(values.unitPricePerSqm ?? 0, 2),
+            100n,
+          );
+  const discountBasisPoints = toScaledInteger(method === "File" ? 0 : values.discountPercent, 2);
   const vatBasisPoints = toScaledInteger(values.vatPercent, 2);
   const discountAmountCents = divideRoundHalfAwayFromZero(
     subtotalCents * discountBasisPoints,
@@ -97,6 +101,7 @@ export const validateQuoteValues = (
   method: QuoteMethod,
   values: {
     boqSubtotal?: number | null;
+    subtotalBeforeTax?: number | null;
     areaSqm?: number | null;
     unitPricePerSqm?: number | null;
     discountPercent: number;

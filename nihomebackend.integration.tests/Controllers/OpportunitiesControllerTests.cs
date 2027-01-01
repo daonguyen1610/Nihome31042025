@@ -632,6 +632,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
             {
                 Code = UniqueSlug("QT-OP-BLOCK"),
                 OpportunityId = opportunityId,
+                CustomerId = await db.Opportunities.Where(item => item.Id == opportunityId).Select(item => item.CustomerId).SingleAsync(),
                 AreaSqm = 1,
                 UnitPricePerSqm = 1,
                 Subtotal = 1,
@@ -893,6 +894,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
             {
                 Code = "QT-PICKER-" + Guid.NewGuid().ToString("N")[..12],
                 OpportunityId = wonId,
+                CustomerId = won.CustomerId,
                 ValidUntil = DateTime.UtcNow.AddDays(30),
             };
             db.Quotes.Add(quote);

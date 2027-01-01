@@ -685,7 +685,7 @@ public class ContractService(
         var customerOwnerUserId = await ValidateReferencesAsync(req, ct);
         if (req.QuoteId.HasValue)
         {
-            var quote = await EnsureQuoteReadyForContractAsync(req.QuoteId.Value, ct);
+            var quote = await EnsureQuoteReadyForContractAsync(req.QuoteId.Value, ct, callerUserId);
             await EnsureQuoteAvailableForContractAsync(quote, null, ct);
             if (req.Direction == ContractDirection.Upstream && RequiresSignedCustomer(req.Status))
                 await EnsureSourceQuoteFinanceReviewAsync(req.QuoteId.Value, ct);
@@ -928,20 +928,21 @@ public class ContractService(
             x.SourceContractId != null && (x.SourceContractId != entity.SourceContractId || x.ContinuationKind != entity.ContinuationKind), ct))
             throw new ContractValidationException("Hợp đồng tái ký hoặc phát triển phải thuộc đúng Cơ hội gốc đã chọn.");
         if (req.QuoteId.HasValue && await db.Quotes.AnyAsync(x => x.Id == req.QuoteId &&
-            x.Opportunity.SourceContractId != null && (x.Opportunity.SourceContractId != entity.SourceContractId || x.Opportunity.ContinuationKind != entity.ContinuationKind), ct))
+            x.Opportunity != null && x.Opportunity.SourceContractId != null && (x.Opportunity.SourceContractId != entity.SourceContractId || x.Opportunity.ContinuationKind != entity.ContinuationKind), ct))
             throw new ContractValidationException("Báo giá của hợp đồng tái ký hoặc phát triển phải thuộc đúng Cơ hội gốc.");
         if (req.OpportunityId.HasValue && req.OpportunityId != entity.OpportunityId)
             await ValidateContinuationAssociationAsync(req.OpportunityId.Value, entity, callerUserId, ct);
         if (req.QuoteId.HasValue && req.QuoteId != entity.QuoteId)
         {
             var sourceOpportunityId = await db.Quotes.Where(x => x.Id == req.QuoteId).Select(x => x.OpportunityId).SingleAsync(ct);
-            await ValidateContinuationAssociationAsync(sourceOpportunityId, entity, callerUserId, ct);
+            if (sourceOpportunityId is int linkedOpportunityId)
+                await ValidateContinuationAssociationAsync(linkedOpportunityId, entity, callerUserId, ct);
         }
         // Only a newly attached quote must be approved; one linked earlier may
         // have expired since, and that must not block editing other terms.
         if (req.QuoteId.HasValue && req.QuoteId != entity.QuoteId)
         {
-            var quote = await EnsureQuoteReadyForContractAsync(req.QuoteId.Value, ct);
+            var quote = await EnsureQuoteReadyForContractAsync(req.QuoteId.Value, ct, callerUserId);
             await EnsureQuoteAvailableForContractAsync(quote, id, ct);
         }
         if (req.QuoteId.HasValue && req.Direction == ContractDirection.Upstream &&
@@ -1023,6 +1024,13 @@ public class ContractService(
         {
             await DiscardUnsentDemandsAsync(db, id, ct);
         }
+        var previousQuoteId = entity.QuoteId;
+        var changesSignedQuote = previousQuoteId != req.QuoteId &&
+            entity.Direction == ContractDirection.Upstream && RequiresSignedCustomer(entity.Status);
+        if (changesSignedQuote)
+            await closureInvariant.ReopenQuoteWithoutContractAsync(entity,
+                $"Đổi báo giá nguồn của hợp đồng {entity.ContractNumber}.", callerUserId, DateTime.UtcNow, ct);
+
         entity.ContractNumber = newNumber;
         entity.CustomerId = req.CustomerId;
         entity.Direction = req.Direction;
@@ -1052,6 +1060,9 @@ public class ContractService(
         entity.WarrantyMonths = req.WarrantyMonths;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
+
+        var wonOpportunity = changesSignedQuote
+            ? await ApplySignedSaleAsync(entity, callerUserId, ct, previousQuoteId) : null;
 
         if (previousProjectId != operationalProjectId)
         {
@@ -1085,7 +1096,8 @@ public class ContractService(
                 previousProjectId, operationalProjectId, [.. attachments, .. appendices], callerUserId, ct);
         }
 
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        using (changesSignedQuote ? db.AllowArchivedChanges() : null)
+            await CrmConcurrency.SaveChangesAsync(db, ct);
 
         // Milestone list is only synchronized when the caller sent a value.
         // Null == leave alone, empty == wipe the schedule.
@@ -1107,6 +1119,7 @@ public class ContractService(
             await transaction.CommitAsync(ct);
         }
 
+        if (wonOpportunity is not null) await AnnounceWonOpportunityAsync(wonOpportunity, ct);
         logger.LogInformation("Updated contract {Id} ({Number})", entity.Id, entity.ContractNumber);
         return await GetAsync(entity.Id, callerUserId, canSeeAll: true, ct);
     }
@@ -1203,10 +1216,11 @@ public class ContractService(
             throw new ContractValidationException("Không thể gắn báo giá vào hợp đồng đã huỷ, đã quyết toán hoặc đã thanh lý.");
         }
 
-        var quote = await EnsureQuoteReadyForContractAsync(quoteId, ct);
+        var quote = await EnsureQuoteReadyForContractAsync(quoteId, ct, callerUserId);
         if (RequiresSignedCustomer(entity.Status))
             await EnsureSourceQuoteFinanceReviewAsync(quoteId, ct);
-        await ValidateContinuationAssociationAsync(quote.OpportunityId, entity, callerUserId, ct);
+        if (quote.OpportunityId is int opportunityId)
+            await ValidateContinuationAssociationAsync(opportunityId, entity, callerUserId, ct);
         if (await db.Opportunities.AnyAsync(x => x.Id == quote.OpportunityId && x.SourceContractId != null &&
             (x.SourceContractId != entity.SourceContractId || x.ContinuationKind != entity.ContinuationKind), ct))
             throw new ContractValidationException("Báo giá của hợp đồng tái ký hoặc phát triển phải thuộc đúng Cơ hội gốc.");
@@ -1227,7 +1241,7 @@ public class ContractService(
         {
             throw new ContractValidationException($"Báo giá {quote.Code} không thuộc cơ hội của hợp đồng.");
         }
-        if (quote.OperationalProjectId.HasValue && entity.OperationalProjectId.HasValue &&
+        if ((quote.Method == QuoteMethod.File || quote.OperationalProjectId.HasValue && entity.OperationalProjectId.HasValue) &&
             quote.OperationalProjectId != entity.OperationalProjectId)
         {
             throw new ContractValidationException($"Báo giá {quote.Code} và hợp đồng đang thuộc hai dự án khác nhau.");
@@ -1243,10 +1257,13 @@ public class ContractService(
 
         entity.QuoteId = quoteId;
         entity.OpportunityId ??= quote.OpportunityId;
+        var wonOpportunity = RequiresSignedCustomer(entity.Status)
+            ? await ApplySignedSaleAsync(entity, callerUserId, ct) : null;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        if (wonOpportunity is not null) await AnnounceWonOpportunityAsync(wonOpportunity, ct);
         return await GetAsync(id, callerUserId, canSeeAll: true, ct);
     }
 
@@ -1266,7 +1283,7 @@ public class ContractService(
         [QuoteStatus.Approved, QuoteStatus.SentToCustomer, QuoteStatus.CustomerApproved];
 
     private sealed record ContractQuoteReference(
-        int Id, string Code, int OpportunityId, int CustomerId, int? OperationalProjectId);
+        int Id, string Code, int? OpportunityId, int CustomerId, int? OperationalProjectId, QuoteMethod Method);
 
     private async Task EnsureQuoteAvailableForContractAsync(
         ContractQuoteReference quote, int? excludeContractId, CancellationToken ct)
@@ -1284,7 +1301,7 @@ public class ContractService(
         }
     }
 
-    private async Task<ContractQuoteReference> EnsureQuoteReadyForContractAsync(int quoteId, CancellationToken ct)
+    private async Task<ContractQuoteReference> EnsureQuoteReadyForContractAsync(int quoteId, CancellationToken ct, int? linkingUserId = null)
     {
         var quote = await db.Quotes.AsNoTracking()
             .Where(item => item.Id == quoteId)
@@ -1293,26 +1310,41 @@ public class ContractService(
                 item.Id,
                 item.Code,
                 item.Status,
+                item.Method,
+                item.OwnerUserId,
+                item.ApprovalApproverUserId,
+                item.ArchivedAt,
                 item.ValidUntil,
                 item.OpportunityId,
-                item.Opportunity.CustomerId,
+                item.CustomerId,
                 item.OperationalProjectId,
             })
             .SingleOrDefaultAsync(ct)
             ?? throw new ContractValidationException($"Báo giá #{quoteId} không tồn tại.");
-        if (!ContractReadyQuoteStatuses.Contains(quote.Status))
+        if (linkingUserId is int caller &&
+            (permissions is null || !await permissions.HasAsync(caller, "crm.quotes.view", ct) ||
+             !await permissions.HasAsync(caller, "crm.quotes.view.all", ct) &&
+             !await QuoteApprovalChain.CanReadAsync(db, quote.Id, quote.OwnerUserId, quote.ApprovalApproverUserId, caller, ct)))
+            throw new ContractValidationException("CONTRACT_QUOTE_OUT_OF_SCOPE", "CONTRACT_QUOTE_OUT_OF_SCOPE");
+
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
+        if (quote.Method == QuoteMethod.File && !quote.OperationalProjectId.HasValue)
+            throw new ContractValidationException("CONTRACT_QUOTE_NEEDS_PROJECT", "CONTRACT_QUOTE_NEEDS_PROJECT");
+        if (quote.Method == QuoteMethod.File ? quote.Status != QuoteStatus.Approved : !ContractReadyQuoteStatuses.Contains(quote.Status))
         {
             throw new ContractValidationException(
-                $"Báo giá {quote.Code} chưa được duyệt. Chỉ gắn báo giá ở trạng thái Đã duyệt, Đã gửi khách hoặc Khách đã đồng ý vào hợp đồng.");
+                quote.Method == QuoteMethod.File
+                    ? $"Báo giá {quote.Code} chưa được duyệt. Chỉ gắn báo giá tệp ở trạng thái Đã duyệt vào hợp đồng."
+                    : $"Báo giá {quote.Code} chưa được duyệt. Chỉ gắn báo giá ở trạng thái Đã duyệt, Đã gửi khách hoặc Đã chốt vào hợp đồng.");
         }
         if (quote.Status != QuoteStatus.CustomerApproved
-            && quote.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
+            && (!quote.ValidUntil.HasValue || quote.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct))))
         {
             throw new ContractValidationException(
                 $"Báo giá {quote.Code} đã hết hạn. Hãy gia hạn hoặc duyệt báo giá còn hiệu lực trước khi lập hợp đồng.");
         }
         return new ContractQuoteReference(
-            quote.Id, quote.Code, quote.OpportunityId, quote.CustomerId, quote.OperationalProjectId);
+            quote.Id, quote.Code, quote.OpportunityId, quote.CustomerId, quote.OperationalProjectId, quote.Method);
     }
 
     private async Task EnsureSourceQuoteFinanceReviewAsync(int quoteId, CancellationToken ct)
@@ -1322,8 +1354,7 @@ public class ContractService(
             .Select(item => new { item.Code, item.Version, item.OperationalProjectId })
             .SingleAsync(ct);
         if (!quote.OperationalProjectId.HasValue)
-            throw new ContractValidationException(
-                $"Báo giá {quote.Code} chưa gắn Dự án để Tài chính rà soát trước khi ký Hợp đồng.");
+            throw new ContractValidationException("CONTRACT_QUOTE_FINANCE_REVIEW_REQUIRED", "CONTRACT_QUOTE_FINANCE_REVIEW_REQUIRED");
         var review = await db.DepartmentWorkPackages.AsNoTracking()
             .Where(package => package.SourceQuoteId == quoteId &&
                 package.OperationalProjectId == quote.OperationalProjectId &&
@@ -1340,8 +1371,7 @@ public class ContractService(
         if (review is null || review.Status == WorkPackageStatus.Cancelled ||
             review.ReviewStatus != FinanceReviewStatus.Approved ||
             review.ReviewedQuoteVersion != quote.Version)
-            throw new ContractValidationException(
-                $"Báo giá {quote.Code} cần hồ sơ Tài chính đã duyệt cho đúng phiên bản {quote.Version} trước khi ký Hợp đồng.");
+            throw new ContractValidationException("CONTRACT_QUOTE_FINANCE_REVIEW_REQUIRED", "CONTRACT_QUOTE_FINANCE_REVIEW_REQUIRED");
     }
 
     /// <summary>A purchase contract not yet signed needs its supplier to still be approved and active.</summary>
@@ -1402,8 +1432,18 @@ public class ContractService(
         if (newStatus == ContractStatus.Signed)
             await EnsureVendorApprovedAsync(db, entity, ct);
         if (newStatus == ContractStatus.Signed && entity.Direction == ContractDirection.Upstream &&
-            entity.QuoteId.HasValue)
-            await EnsureSourceQuoteFinanceReviewAsync(entity.QuoteId.Value, ct);
+            entity.QuoteId is int quoteId)
+        {
+            if (await db.Quotes.AnyAsync(item => item.Id == quoteId && item.Method == QuoteMethod.File, ct))
+            {
+                var sourceQuote = await EnsureQuoteReadyForContractAsync(quoteId, ct);
+                if (sourceQuote.CustomerId != entity.CustomerId || sourceQuote.OpportunityId != entity.OpportunityId ||
+                    sourceQuote.OperationalProjectId != entity.OperationalProjectId)
+                    throw new ContractValidationException("QUOTE_LINK_PROJECT_INVALID", "QUOTE_LINK_PROJECT_INVALID");
+                await EnsureQuoteAvailableForContractAsync(sourceQuote, entity.Id, ct);
+            }
+            await EnsureSourceQuoteFinanceReviewAsync(quoteId, ct);
+        }
         if (RequiresSignedCustomer(newStatus))
         {
             await EnsureCustomerReadyForSignatureAsync(entity.CustomerId, ct);
@@ -1438,13 +1478,22 @@ public class ContractService(
         var releasedBoqs = new List<ProjectBoqRevision>();
         if (newStatus == ContractStatus.Cancelled)
         {
-            AddCancellationNote(entity, CleanCancelReason(reason, required: false), DateTime.UtcNow);
+            var cancelReason = CleanCancelReason(reason, required: false);
+            // FR-045: the ordinary cancel of a signed contract reopens its quote too.
+            await closureInvariant.ReopenQuoteWithoutContractAsync(entity,
+                string.IsNullOrEmpty(cancelReason)
+                    ? $"Hợp đồng {entity.ContractNumber} đã huỷ."
+                    : $"Hợp đồng {entity.ContractNumber}: {cancelReason}",
+                callerUserId, DateTime.UtcNow, ct);
+            AddCancellationNote(entity, cancelReason, DateTime.UtcNow);
             releasedBoqs = await ReleaseContractBoqAsync(entity, ct);
         }
         entity.Status = newStatus;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        // A cancel may reopen an archived quote, as the signed-contract cancel does.
+        using (newStatus == ContractStatus.Cancelled ? db.AllowArchivedChanges() : null)
+            await CrmConcurrency.SaveChangesAsync(db, ct);
 
         // M-04: the project dates follow the signed sale contracts, also after a cancel.
         if (entity.Direction == ContractDirection.Upstream)
@@ -1491,14 +1540,16 @@ public class ContractService(
                 "Chỉ huỷ theo cách này với hợp đồng đã ký, đang thực hiện hoặc tạm dừng. Hợp đồng khác huỷ bằng chuyển trạng thái thường.",
                 "CONTRACT_NOT_SIGNED");
         var now = DateTime.UtcNow;
-        var reopened = await closureInvariant.ReopenWonWithoutContractAsync(
-            entity, $"hợp đồng {entity.ContractNumber} bị huỷ sau khi ký: {cleanReason}", callerUserId, now, ct);
+        var historyNote = $"Hợp đồng {entity.ContractNumber}: {cleanReason}";
+        await closureInvariant.ReopenQuoteWithoutContractAsync(entity, historyNote, callerUserId, now, ct);
+        var reopened = await closureInvariant.ReopenWonWithoutContractAsync(entity, historyNote, callerUserId, now, ct);
         AddCancellationNote(entity, cleanReason, now);
         var releasedBoqs = await ReleaseContractBoqAsync(entity, ct);
         entity.Status = ContractStatus.Cancelled;
         entity.UpdatedAt = now;
         entity.UpdatedByUserId = callerUserId;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        using (db.AllowArchivedChanges())
+            await CrmConcurrency.SaveChangesAsync(db, ct);
         // M-04: the project dates follow the signed sale contracts, also after a cancel.
         if (entity.Direction == ContractDirection.Upstream)
             await OperationalProjectService.ApplyContractFrameAsync(db, entity.OperationalProjectId, ct);
@@ -1603,7 +1654,8 @@ public class ContractService(
     /// makes the customer a signed customer. Edits tracked entities only; the caller's single save
     /// commits them with the contract. Returns the opportunity when this call moved it to Won.
     /// </summary>
-    private async Task<Opportunity?> ApplySignedSaleAsync(Contract entity, int callerUserId, CancellationToken ct)
+    private async Task<Opportunity?> ApplySignedSaleAsync(Contract entity, int callerUserId, CancellationToken ct,
+        int? previousQuoteId = null)
     {
         var now = DateTime.UtcNow;
         Opportunity? won = null;
@@ -1615,7 +1667,10 @@ public class ContractService(
             {
                 if (opportunity.Stage == OpportunityStage.Won)
                 {
-                    opportunity.WonQuoteId ??= entity.QuoteId;
+                    if (opportunity.WonQuoteId is null || opportunity.WonQuoteId == previousQuoteId &&
+                        !await db.Contracts.AnyAsync(other => other.Id != entity.Id &&
+                            other.QuoteId == previousQuoteId && ContractStatuses.Signed.Contains(other.Status), ct))
+                        opportunity.WonQuoteId = entity.QuoteId;
                     FillEmptyOpportunityValue(opportunity, entity, callerUserId, now);
                 }
                 else if (opportunity.Stage != OpportunityStage.Lost)
@@ -2039,7 +2094,7 @@ public class ContractService(
         {
             var quoteOpportunity = await db.Quotes.AsNoTracking()
                 .Where(quote => quote.Id == req.QuoteId.Value)
-                .Select(quote => new { quote.OpportunityId, quote.Opportunity.CustomerId })
+                .Select(quote => new { quote.OpportunityId, quote.CustomerId })
                 .SingleOrDefaultAsync(ct);
             if (quoteOpportunity is null)
             {

@@ -204,6 +204,7 @@ public static class KpiSampleSeeder
                     TenderId = tender.Id,
                     Title = title,
                     DocumentKind = kind,
+                    SectionCode = TenderChecklistItem.DefaultSection(kind),
                     Status = TenderChecklistItemStatus.Done,
                     OwnerUserId = tenderQs,
                     InternalDeadline = Utc(due),

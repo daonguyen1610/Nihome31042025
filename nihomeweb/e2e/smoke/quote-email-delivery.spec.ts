@@ -361,14 +361,6 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     expect(sentResponse.status()).toBe(200);
     quote = await sentResponse.json();
     expect(quote.status).toBe("SentToCustomer");
-    await page.getByRole("button", { name: "Khách duyệt" }).click();
-    await expect
-      .poll(async () => {
-        const response = await api.get(`/api/quotes/${quoteId}`, { headers });
-        return ((await response.json()) as { status: string }).status;
-      })
-      .toBe("CustomerApproved");
-
     await page.goto(`/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
     await page.getByTestId("opportunity-create-contract").click();
     await expect(page).toHaveURL(new RegExp(`fromQuote=${quoteId}`));

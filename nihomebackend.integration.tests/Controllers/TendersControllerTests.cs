@@ -20,6 +20,14 @@ public class TendersControllerTests : IntegrationTestBase
     public TendersControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
+    public async Task PlanSections_AsTenderViewer_ReturnsSeededSections()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var sections = await Client.GetFromJsonAsync<JsonElement>("/api/tenders/plan-sections?lang=en");
+        sections.EnumerateArray().Select(section => section.GetProperty("code").GetString()).Should().Contain("TECHNICAL");
+    }
+
+    [Fact]
     public async Task List_WithoutAuth_ReturnsUnauthorized()
     {
         (await Client.GetAsync("/api/tenders")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -53,20 +61,65 @@ public class TendersControllerTests : IntegrationTestBase
         {
             (await Client.PutAsJsonAsync(settingsPath, new { maxFileSizeMb = 1 })).EnsureSuccessStatusCode();
             using var tooLarge = TwoMegabytePdf();
-            var refused = await Client.PostAsync($"/api/tenders/{tenderId}/checklist/{itemId}/upload", tooLarge);
+            var refused = await UploadChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}/upload", tooLarge);
             refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await refused.Content.ReadAsStringAsync()).Should()
                 .Contain("boq-du-thau.pdf").And.Contain("vượt giới hạn 1 MB");
 
             (await Client.PutAsJsonAsync(settingsPath, new { maxFileSizeMb = 3 })).EnsureSuccessStatusCode();
             using var allowed = TwoMegabytePdf();
-            (await Client.PostAsync($"/api/tenders/{tenderId}/checklist/{itemId}/upload", allowed))
+            (await UploadChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}/upload", allowed))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
         }
         finally
         {
             (await Client.PutAsJsonAsync(settingsPath, new { maxFileSizeMb = original })).EnsureSuccessStatusCode();
         }
+    }
+
+    [Fact]
+    public async Task TwoFieldTender_KeepsAbsentFieldsAndLegacyMetadataAndCanClearPreparer()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var customerId = await CreateCustomerAsync();
+        var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/tenders", new { customerId, name = "Minimal tender" }));
+        var id = created.GetProperty("id").GetInt32();
+        created.GetProperty("submissionDeadline").ValueKind.Should().Be(JsonValueKind.Null);
+        created.GetProperty("preparerUserId").ValueKind.Should().Be(JsonValueKind.Null);
+        created.GetProperty("invitationReceivedByUserId").ValueKind.Should().Be(JsonValueKind.Null);
+        var readiness = await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{id}/readiness"));
+        var blockers = readiness.GetProperty("blockers").EnumerateArray().Select(item => item.GetProperty("code").GetString());
+        blockers.Should().Contain("TENDER_SUBMISSION_DEADLINE_REQUIRED");
+        blockers.Should().NotContain("INVITATION_METADATA_REQUIRED");
+        await WithDbAsync(async db =>
+        {
+            var row = await db.Tenders.SingleAsync(item => item.Id == id);
+            row.InfoSource = "Legacy source";
+            row.InvitationReference = "Legacy reference";
+            await db.SaveChangesAsync();
+        });
+
+        var deadline = DateTime.UtcNow.AddDays(9);
+        var preparer = UserIdOf(Client);
+        (await Client.PutAsJsonAsync($"/api/tenders/{id}", new
+        {
+            submissionDeadline = deadline,
+            preparerUserId = preparer,
+        })).EnsureSuccessStatusCode();
+        var edited = await ReadJsonAsync(await Client.PutAsJsonAsync($"/api/tenders/{id}", new
+        {
+            note = "Updated note",
+            invitationReference = "Replacement",
+            infoSource = (string?)null,
+        }));
+        edited.GetProperty("preparerUserId").GetInt32().Should().Be(preparer);
+        edited.GetProperty("infoSource").GetString().Should().Be("Legacy source");
+        edited.GetProperty("invitationReference").GetString().Should().Be("Legacy reference");
+        var unassigned = await ReadJsonAsync(await Client.PutAsJsonAsync($"/api/tenders/{id}", new { preparerUserId = (int?)null }));
+        unassigned.GetProperty("preparerUserId").ValueKind.Should().Be(JsonValueKind.Null);
+        var cannotClear = await Client.PutAsJsonAsync($"/api/tenders/{id}", new { submissionDeadline = (string?)null });
+        cannotClear.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(cannotClear)).GetProperty("code").GetString().Should().Be("TENDER_SUBMISSION_DEADLINE_CANNOT_CLEAR");
     }
 
     [Fact]
@@ -346,14 +399,12 @@ public class TendersControllerTests : IntegrationTestBase
         {
             using var form = new MultipartFormDataContent();
             form.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("owned tender file")), "file", "owned.pdf");
-            var upload = await Client.PostAsync(
-                $"/api/tenders/{tenderId}/checklist/{ownedItemId}/upload", form);
+            var upload = await UploadChecklistAsync($"/api/tenders/{tenderId}/checklist/{ownedItemId}/upload", form);
             upload.StatusCode.Should().Be(HttpStatusCode.OK);
             ownedPath = (await ReadJsonAsync(upload)).GetProperty("checklistItems").EnumerateArray()
                 .Single(item => item.GetProperty("id").GetInt32() == ownedItemId)
                 .GetProperty("filePath").GetString();
-            (await Client.PostAsJsonAsync(
-                $"/api/tenders/{tenderId}/checklist/attach-from-library",
+            (await PostChecklistAsync($"/api/tenders/{tenderId}/checklist/attach-from-library",
                 new { items = new[] { new { checklistItemId = capabilityItemId, capabilityDocumentId = capabilityId } } }))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -589,49 +640,47 @@ public class TendersControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Create_WithProject_HandsTenderPlanPackagesToDepartmentHeads()
+    public async Task Create_WithProjectLeavesDepartmentAssignmentManual()
     {
-        // M-03 / QT-02: nobody has to remember to hand out the bid preparation.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var projectId = await CreateOperationalProjectAsync(customerId);
-        var options = await Client.GetFromJsonAsync<JsonElement>("/api/tenders/bid-plan-lead-options");
-        options.GetArrayLength().Should().Be(4);
-        // Nobody is picked for the requester: the lead of each department is chosen from its list.
-        var picks = options.EnumerateArray()
-            .Where(item => item.GetProperty("users").GetArrayLength() > 0)
-            .ToDictionary(
-                item => item.GetProperty("departmentCode").GetString()!,
-                item => item.GetProperty("users")[0].GetProperty("id").GetInt32());
-        var res = await Client.PostAsJsonAsync("/api/tenders", new
+        var response = await Client.PostAsJsonAsync("/api/tenders", new
         {
-            preparerUserId = UserIdOf(Client),
-            invitationReceivedByUserId = UserIdOf(Client),
-            bidPlanLeadUserIds = picks,
-            name = "Gói thầu tự giao kế hoạch",
+            name = "Manual tender plan",
             customerId,
             operationalProjectId = projectId,
-            invitationReceivedAt = DateTime.UtcNow.AddDays(-1),
-            invitationSource = "Cổng đấu thầu quốc gia",
-            submissionDeadline = DateTime.UtcNow.AddDays(14),
         });
-        res.EnsureSuccessStatusCode();
-        var body = await ReadJsonAsync(res);
-        var tenderId = body.GetProperty("id").GetInt32();
-        var plan = body.GetProperty("autoPlan").GetProperty("departments").EnumerateArray()
-            .Select(item => (Code: item.GetProperty("departmentCode").GetString(),
-                PackageId: item.GetProperty("workPackageId").ValueKind == JsonValueKind.Number
-                    ? item.GetProperty("workPackageId").GetInt32() : (int?)null))
-            .ToList();
+        response.EnsureSuccessStatusCode();
+        var tender = await ReadJsonAsync(response);
+        var tenderId = tender.GetProperty("id").GetInt32();
+        (await WithDbAsync(db => db.DepartmentWorkPackages.AnyAsync(item => item.SourceTenderId == tenderId)))
+            .Should().BeFalse();
+        (await Client.GetAsync("/api/tenders/bid-plan-lead-options")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var assignee = await WithDbAsync(async db =>
+        {
+            var leadId = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:CRM");
+            var groupId = await db.Users.Where(item => item.Id == leadId).Select(item => item.DepartmentRoleGroupId).SingleAsync();
+            return (Lead: leadId, Group: groupId);
+        });
+        Client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var manual = await Client.PostAsJsonAsync("/api/work-packages", new
+        {
+            kind = "Project",
+            purpose = "TenderPlanning",
+            name = "Prepare technical documents",
+            operationalProjectId = projectId,
+            sourceTenderId = tenderId,
+            departmentRoleGroupId = assignee.Group,
+            leadUserId = assignee.Lead,
+            plannedStart = DateTime.UtcNow.Date,
+            plannedEnd = DateTime.UtcNow.Date.AddDays(7),
+        });
+        manual.StatusCode.Should().Be(HttpStatusCode.Created, await manual.Content.ReadAsStringAsync());
+        (await WithDbAsync(db => db.DepartmentWorkPackages.CountAsync(item => item.SourceTenderId == tenderId)))
+            .Should().Be(1);
 
-        plan.Select(item => item.Code).Should().Equal("CRM", "DESIGN", "CONSTRUCTION", "PROCUREMENT");
-        var created = plan.Where(item => item.PackageId.HasValue).Select(item => item.PackageId!.Value).ToList();
-        created.Count.Should().Be(picks.Count);
-        var packages = await WithDbAsync(db => db.DepartmentWorkPackages.AsNoTracking()
-            .Where(item => item.SourceTenderId == tenderId).ToListAsync());
-        packages.Select(item => item.Id).Should().BeEquivalentTo(created);
-        packages.Should().OnlyContain(item => item.Purpose == WorkPackagePurpose.TenderPlanning &&
-            item.OperationalProjectId == projectId);
     }
 
     private async Task<int> CreateTenderAsync(string? name = null)
@@ -660,6 +709,7 @@ public class TendersControllerTests : IntegrationTestBase
             Code = UniqueSlug("PJ-TENDER").ToUpperInvariant(),
             Name = "Dự án đấu thầu tích hợp",
             CustomerId = customerId,
+            CreatedByUserId = UserIdOf(Client),
             Status = OperationalProjectStatus.Planning,
         };
         db.OperationalProjects.Add(project);
@@ -698,6 +748,89 @@ public class TendersControllerTests : IntegrationTestBase
             "wwwroot",
             hostRelativePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
 
+    [Fact]
+    public async Task ChecklistWritesRejectStaleTokensOnAllRoutesAndReturnTheCurrentEtagOnWrite()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var tenderId = await CreateTenderAsync();
+        var itemId = await FirstChecklistItemIdAsync(tenderId, "boq");
+        var prefix = $"/api/tenders/{tenderId}/checklist";
+        var original = (await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{tenderId}")))
+            .GetProperty("rowVersion").GetString();
+        var success = await PatchChecklistAsync($"{prefix}/{itemId}", new { note = "Current note" });
+        success.StatusCode.Should().Be(HttpStatusCode.OK);
+        success.Headers.ETag.Should().NotBeNull();
+        (await PostChecklistAsync(prefix, new { title = "Missing section" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var upload = new MultipartFormDataContent();
+        upload.Add(new ByteArrayContent("file"u8.ToArray()), "file", "current.pdf");
+        var attempts = new (HttpMethod Method, string Url, HttpContent? Content)[]
+        {
+            (HttpMethod.Post, prefix, JsonContent.Create(new { title = "New row", sectionCode = "TECHNICAL" })),
+            (HttpMethod.Patch, $"{prefix}/{itemId}", JsonContent.Create(new { note = "Stale note" })),
+            (HttpMethod.Delete, $"{prefix}/{itemId}", null),
+            (HttpMethod.Post, $"{prefix}/{itemId}/upload", upload),
+            (HttpMethod.Post, $"{prefix}/attach-from-library", JsonContent.Create(new
+            {
+                items = new[] { new { checklistItemId = itemId, capabilityDocumentId = 1 } },
+            })),
+        };
+        foreach (var attempt in attempts)
+        {
+            using var response = await SendChecklistAsync(attempt.Method, attempt.Url, attempt.Content, original);
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("TENDER_CHECKLIST_VERSION_CONFLICT");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GateTwoLocksEveryRequiredChecklistWriteWhileWaitingAndBetweenSteps(bool betweenSteps)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var id = await CreateTenderAsync();
+        var itemId = await FirstChecklistItemIdAsync(id, "boq");
+        var capabilityId = await FirstChecklistItemIdAsync(id, "capability");
+        var prefix = $"/api/tenders/{id}/checklist";
+        var optional = await ReadJsonAsync(await PostChecklistAsync(prefix,
+            new { title = "Optional file", sectionCode = "TECHNICAL" }));
+        var optionalId = optional.GetProperty("checklistItems").EnumerateArray()
+            .Single(item => item.GetProperty("title").GetString() == "Optional file").GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            var row = await db.Tenders.SingleAsync(item => item.Id == id);
+            row.Stage = TenderStage.Submission;
+            if (betweenSteps) row.GateTwoCheckedAt = DateTime.UtcNow;
+            else row.StageApproverUserId = UserIdOf(Client);
+            await db.SaveChangesAsync();
+        });
+        var before = await WithDbAsync(db => db.TenderChecklistEvidence.CountAsync(item => item.ChecklistItemId == itemId));
+        using var upload = new MultipartFormDataContent();
+        upload.Add(new ByteArrayContent("file"u8.ToArray()), "file", "evidence.pdf");
+        var attempts = new (HttpMethod Method, string Url, HttpContent? Content)[]
+        {
+            (HttpMethod.Post, prefix, JsonContent.Create(new { title = "New required", sectionCode = "TECHNICAL", isRequired = true })),
+            (HttpMethod.Patch, $"{prefix}/{itemId}", JsonContent.Create(new { isRequired = false })),
+            (HttpMethod.Patch, $"{prefix}/{optionalId}", JsonContent.Create(new { isRequired = true })),
+            (HttpMethod.Patch, $"{prefix}/{itemId}", JsonContent.Create(new { status = "Preparing" })),
+            (HttpMethod.Delete, $"{prefix}/{itemId}", null),
+            (HttpMethod.Post, $"{prefix}/{itemId}/upload", upload),
+            (HttpMethod.Post, $"{prefix}/attach-from-library", JsonContent.Create(new
+            {
+                items = new[] { new { checklistItemId = capabilityId, capabilityDocumentId = 1 } },
+            })),
+        };
+        foreach (var attempt in attempts)
+        {
+            using var response = await SendChecklistAsync(attempt.Method, attempt.Url, attempt.Content);
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict, "{0} {1} is locked at Gate 2, body {2}",
+                attempt.Method, attempt.Url, await response.Content.ReadAsStringAsync());
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("TENDER_GATE_TWO_CHECKLIST_LOCKED");
+        }
+        (await WithDbAsync(db => db.TenderChecklistEvidence.CountAsync(item => item.ChecklistItemId == itemId))).Should().Be(before);
+        (await PatchChecklistAsync($"{prefix}/{optionalId}", new { status = "Done" })).EnsureSuccessStatusCode();
+    }
+
     // ---------- NIH-97 checklist inline-edit ----------
 
     [Fact]
@@ -714,7 +847,7 @@ public class TendersControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
         });
 
-        var res = await Client.PatchAsJsonAsync($"/api/tenders/{id}/checklist/{itemId}", new
+        var res = await PatchChecklistAsync($"/api/tenders/{id}/checklist/{itemId}", new
         {
             status = "Done",
         });
@@ -730,8 +863,7 @@ public class TendersControllerTests : IntegrationTestBase
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId, "boq");
 
-        var response = await Client.PatchAsJsonAsync(
-            $"/api/tenders/{tenderId}/checklist/{itemId}", new { status = "Done" });
+        var response = await PatchChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}", new { status = "Done" });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var item = await WithDbAsync(db => db.TenderChecklistItems.AsNoTracking()
@@ -747,7 +879,7 @@ public class TendersControllerTests : IntegrationTestBase
         var id = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(id);
 
-        var res = await Client.PatchAsJsonAsync($"/api/tenders/{id}/checklist/{itemId}", new
+        var res = await PatchChecklistAsync($"/api/tenders/{id}/checklist/{itemId}", new
         {
             status = "Not-A-Status",
         });
@@ -759,7 +891,7 @@ public class TendersControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateTenderAsync();
-        var res = await Client.PatchAsJsonAsync($"/api/tenders/{id}/checklist/9999", new { status = "Done" });
+        var res = await PatchChecklistAsync($"/api/tenders/{id}/checklist/9999", new { status = "Done" });
         res.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
@@ -768,8 +900,9 @@ public class TendersControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
-        var created = await Client.PostAsJsonAsync($"/api/tenders/{tenderId}/checklist", new
+        var created = await PostChecklistAsync($"/api/tenders/{tenderId}/checklist", new
         {
+            sectionCode = "TECHNICAL",
             title = "Bản vẽ phối cảnh theo HSMT",
             isRequired = false,
         });
@@ -779,16 +912,16 @@ public class TendersControllerTests : IntegrationTestBase
         var itemId = item.GetProperty("id").GetInt32();
         item.GetProperty("isRequired").GetBoolean().Should().BeFalse();
 
-        (await Client.PatchAsJsonAsync($"/api/tenders/{tenderId}/checklist/{itemId}",
+        (await PatchChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}",
             new { status = "NotApplicable" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var excluded = await Client.PatchAsJsonAsync($"/api/tenders/{tenderId}/checklist/{itemId}", new
+        var excluded = await PatchChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}", new
         {
             status = "NotApplicable",
             notApplicableReason = "HSMT không yêu cầu bản vẽ phối cảnh.",
         });
         excluded.StatusCode.Should().Be(HttpStatusCode.OK, await excluded.Content.ReadAsStringAsync());
 
-        var deleted = await Client.DeleteAsync($"/api/tenders/{tenderId}/checklist/{itemId}");
+        var deleted = await DeleteChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}");
         deleted.StatusCode.Should().Be(HttpStatusCode.OK, await deleted.Content.ReadAsStringAsync());
         (await ReadJsonAsync(deleted)).GetProperty("checklistItems").EnumerateArray()
             .Should().NotContain(value => value.GetProperty("id").GetInt32() == itemId);
@@ -841,8 +974,7 @@ public class TendersControllerTests : IntegrationTestBase
         var assigneeId = assignee.GetProperty("id").GetInt32();
         var deadline = DateTime.UtcNow.Date.AddDays(2);
 
-        var response = await Client.PatchAsJsonAsync(
-            $"/api/tenders/{tenderId}/checklist/{itemId}",
+        var response = await PatchChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}",
             new { ownerUserId = assigneeId, internalDeadline = deadline });
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         var item = (await ReadJsonAsync(response)).GetProperty("checklistItems").EnumerateArray()
@@ -850,8 +982,7 @@ public class TendersControllerTests : IntegrationTestBase
         item.GetProperty("ownerUserId").GetInt32().Should().Be(assigneeId);
         item.GetProperty("ownerName").GetString().Should().NotBeNullOrWhiteSpace();
 
-        (await Client.PatchAsJsonAsync(
-            $"/api/tenders/{tenderId}/checklist/{itemId}", new { ownerUserId = assigneeId }))
+        (await PatchChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}", new { ownerUserId = assigneeId }))
             .EnsureSuccessStatusCode();
 
         var notifications = await WithDbAsync(db => db.Notifications.AsNoTracking()
@@ -875,10 +1006,9 @@ public class TendersControllerTests : IntegrationTestBase
             .Select(tender => tender.SubmissionDeadline)
             .SingleAsync());
 
-        var response = await Client.PatchAsJsonAsync(
-            $"/api/tenders/{tenderId}/checklist/{itemId}",
+        var response = await PatchChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}",
             // The day after the submission day in Vietnam (issue #841).
-            new { internalDeadline = submissionDeadline.AddHours(7).Date.AddDays(1) });
+            new { internalDeadline = submissionDeadline!.Value.AddHours(7).Date.AddDays(1) });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var unchanged = await WithDbAsync(db => db.TenderChecklistItems.AsNoTracking()
@@ -902,8 +1032,7 @@ public class TendersControllerTests : IntegrationTestBase
             file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
             form.Add(file, "file", "checklist.pdf");
 
-            var upload = await Client.PostAsync(
-                $"/api/tenders/{tenderId}/checklist/{itemId}/upload", form);
+            var upload = await UploadChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}/upload", form);
             upload.StatusCode.Should().Be(HttpStatusCode.OK);
             var body = await ReadJsonAsync(upload);
             var item = body.GetProperty("checklistItems").EnumerateArray()
@@ -969,21 +1098,18 @@ public class TendersControllerTests : IntegrationTestBase
         HttpResponseMessage response;
         if (operation == "patch")
         {
-            response = await Client.PatchAsJsonAsync(
-                $"/api/tenders/{tenderId}/checklist/{itemId}", new { status = "Done" });
+            response = await PatchChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}", new { status = "Done" });
         }
         else if (operation == "library")
         {
-            response = await Client.PostAsJsonAsync(
-                $"/api/tenders/{tenderId}/checklist/attach-from-library",
+            response = await PostChecklistAsync($"/api/tenders/{tenderId}/checklist/attach-from-library",
                 new { items = new[] { new { checklistItemId = itemId, capabilityDocumentId = docId } } });
         }
         else
         {
             using var form = new MultipartFormDataContent();
             form.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("blocked")), "file", "blocked.pdf");
-            response = await Client.PostAsync(
-                $"/api/tenders/{tenderId}/checklist/{itemId}/upload", form);
+            response = await UploadChecklistAsync($"/api/tenders/{tenderId}/checklist/{itemId}/upload", form);
         }
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -1012,7 +1138,7 @@ public class TendersControllerTests : IntegrationTestBase
         var itemId = await FirstChecklistItemIdAsync(tenderId);
         var docId = await CreateCapabilityDocumentAsync();
 
-        var res = await Client.PostAsJsonAsync($"/api/tenders/{tenderId}/checklist/attach-from-library", new
+        var res = await PostChecklistAsync($"/api/tenders/{tenderId}/checklist/attach-from-library", new
         {
             items = new[]
             {
@@ -1049,8 +1175,7 @@ public class TendersControllerTests : IntegrationTestBase
 
         try
         {
-            var attach = await Client.PostAsJsonAsync(
-                $"/api/tenders/{tenderId}/checklist/attach-from-library",
+            var attach = await PostChecklistAsync($"/api/tenders/{tenderId}/checklist/attach-from-library",
                 new { items = new[] { new { checklistItemId = itemId, capabilityDocumentId = documentId } } });
             attach.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -1097,7 +1222,7 @@ public class TendersControllerTests : IntegrationTestBase
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId, "capability");
 
-        var res = await Client.PostAsJsonAsync($"/api/tenders/{tenderId}/checklist/attach-from-library", new
+        var res = await PostChecklistAsync($"/api/tenders/{tenderId}/checklist/attach-from-library", new
         {
             items = new[] { new { checklistItemId = itemId, capabilityDocumentId = 9_999_999 } },
         });
@@ -1112,8 +1237,7 @@ public class TendersControllerTests : IntegrationTestBase
         var itemId = await FirstChecklistItemIdAsync(tenderId, "boq");
         var documentId = await CreateCapabilityDocumentAsync();
 
-        var response = await Client.PostAsJsonAsync(
-            $"/api/tenders/{tenderId}/checklist/attach-from-library",
+        var response = await PostChecklistAsync($"/api/tenders/{tenderId}/checklist/attach-from-library",
             new { items = new[] { new { checklistItemId = itemId, capabilityDocumentId = documentId } } });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -1276,9 +1400,12 @@ public class TendersControllerTests : IntegrationTestBase
         {
             Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf") },
         }, "file", "boq-supplement.pdf");
-        var uploaded = await Client.PostAsync($"/api/tenders/{tenderId}/checklist/{boqItemId}/upload", upload);
+        // Someone else uploads, so the head's confirmation is independent.
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        var uploaded = await UploadChecklistAsync($"/api/tenders/{tenderId}/checklist/{boqItemId}/upload", upload);
         uploaded.StatusCode.Should().Be(HttpStatusCode.OK, await uploaded.Content.ReadAsStringAsync());
-        var verified = await Client.PatchAsJsonAsync($"/api/tenders/{tenderId}/checklist/{boqItemId}",
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var verified = await PatchChecklistAsync($"/api/tenders/{tenderId}/checklist/{boqItemId}",
             new { status = "Submitted" });
         verified.StatusCode.Should().Be(HttpStatusCode.OK, await verified.Content.ReadAsStringAsync());
         var verifiedJson = await ReadJsonAsync(verified);
@@ -1609,6 +1736,22 @@ public class TendersControllerTests : IntegrationTestBase
     }
 
     // ---------- helpers ----------
+
+    private Task<HttpResponseMessage> PatchChecklistAsync(string url, object body) => SendChecklistAsync(HttpMethod.Patch, url, JsonContent.Create(body));
+    private Task<HttpResponseMessage> PostChecklistAsync(string url, object body) => SendChecklistAsync(HttpMethod.Post, url, JsonContent.Create(body));
+    private Task<HttpResponseMessage> DeleteChecklistAsync(string url) => SendChecklistAsync(HttpMethod.Delete, url);
+    private Task<HttpResponseMessage> UploadChecklistAsync(string url, HttpContent content) => SendChecklistAsync(HttpMethod.Post, url, content);
+
+    private async Task<HttpResponseMessage> SendChecklistAsync(HttpMethod method, string url, HttpContent? content = null,
+        string? version = null)
+    {
+        var id = int.Parse(url.Split('/')[3], System.Globalization.CultureInfo.InvariantCulture);
+        version ??= Convert.ToBase64String(await WithDbAsync(db => db.Tenders.Where(item => item.Id == id)
+            .Select(item => item.RowVersion).SingleAsync()));
+        using var request = new HttpRequestMessage(method, url) { Content = content };
+        request.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
+        return await Client.SendAsync(request);
+    }
 
     private async Task<int> FirstChecklistItemIdAsync(int tenderId, string? templateCode = null)
     {

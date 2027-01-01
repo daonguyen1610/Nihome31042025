@@ -101,7 +101,7 @@ public class QuoteApprovalChainTests
     };
 
     [Fact]
-    public async Task WithCandidates_ListsEveryActivePersonOfTheStepRolesExceptTheSenderAndOwner()
+    public async Task WithCandidates_ExcludesCreatorSenderAndOwnerFromEveryStep()
     {
         using var db = DbContextFactory.Create();
         var sale = new Role { Code = "SALE", Name = "Kinh doanh" };
@@ -117,8 +117,9 @@ public class QuoteApprovalChainTests
         var holder = User("nv-co-quyen", sale);
         var sender = User("nguoi-gui", sale);
         var owner = User("nguoi-phu-trach", sale);
+        var creator = User("nguoi-lap", board);
         var director = User("bgd", board);
-        db.Users.AddRange(holder, sender, owner, director, User("nv-khong-quyen", viewer),
+        db.Users.AddRange(holder, sender, owner, creator, director, User("nv-khong-quyen", viewer),
             User("nv-da-nghi", sale, active: false), User("nv-vai-tro-cu", retired));
         await db.SaveChangesAsync();
         var steps = new QuoteWorkflowStep[]
@@ -128,7 +129,7 @@ public class QuoteApprovalChainTests
         };
 
         var chain = await QuoteApprovalChain.WithCandidatesAsync(db, new PermissionService(db), steps,
-            [sender.Id, owner.Id], open, CancellationToken.None);
+            [sender.Id, owner.Id, creator.Id], open, CancellationToken.None);
 
         Assert.Equal(holder.Id, Assert.Single(chain[0].Candidates).Id);
         Assert.Equal(director.Id, Assert.Single(chain[1].Candidates).Id);

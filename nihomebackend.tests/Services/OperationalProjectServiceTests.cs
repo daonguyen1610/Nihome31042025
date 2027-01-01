@@ -876,6 +876,7 @@ public class OperationalProjectServiceTests : IDisposable
         {
             Code = "QT-OP-1",
             OpportunityId = opportunity.Id,
+            CustomerId = opportunity.CustomerId,
             OperationalProjectId = created.Id,
         });
         _db.Contracts.Add(new Contract

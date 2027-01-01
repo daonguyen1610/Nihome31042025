@@ -41,6 +41,7 @@ public class QuoteItemSheetMigrationTests
             db.Quotes.Add(new Quote
             {
                 Code = "BG-QIS-OK",
+                Customer = customer,
                 Opportunity = new Opportunity { Name = "Gói khớp đủ", Customer = customer, Owner = user },
                 Owner = user,
                 ProjectBoqRevisionId = revision.Id,
@@ -53,6 +54,7 @@ public class QuoteItemSheetMigrationTests
             db.Quotes.Add(new Quote
             {
                 Code = "BG-QIS",
+                Customer = customer,
                 Opportunity = new Opportunity { Name = "Gói thầu", Customer = customer, Owner = user },
                 Owner = user,
                 ProjectBoqRevisionId = revision.Id,

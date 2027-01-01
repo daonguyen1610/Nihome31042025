@@ -97,7 +97,12 @@ export const contractsApi = {
     newStatus: ContractStatus,
     rowVersion?: string,
     reason?: string,
-  ) => api.post<ContractResponse>(`/contracts/${id}/transition`, { newStatus, rowVersion, reason }),
+  ) =>
+    postIdempotent<ContractResponse>(`/contracts/${id}/transition`, {
+      newStatus,
+      rowVersion,
+      reason,
+    }),
   /** Quyết toán: needs the HD-04 minutes uploaded first. */
   settleContract: (
     id: number,

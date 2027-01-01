@@ -75,7 +75,7 @@ function renderPicker(
   read: (
     params: Parameters<typeof adminApi.getQuoteCreationOptions>[0],
   ) => Partial<QuoteCreationOptions>,
-  url = "/admin/quotes?create=1",
+  url = "/admin/quotes?create=1&method=calculated",
 ) {
   permissions.add(ADMIN_PERMS.quotesManage);
   vi.spyOn(adminApi, "listQuotes").mockResolvedValue({
@@ -105,6 +105,36 @@ async function choosePickerOption(field: string, name: string) {
   await userEvent.click(screen.getByTestId(field));
   await userEvent.click(await screen.findByRole("option", { name: new RegExp(name) }));
 }
+
+it("opens file upload first and submits a file without an opportunity or project", async () => {
+  const create = vi.spyOn(adminApi, "createFileQuote").mockRejectedValue(new Error("Offline"));
+  renderPicker(() => ({ opportunities: [] }), "/admin/quotes");
+  await userEvent.click(
+    (await screen.findAllByRole("button", { name: "quotes.create.upload" }))[0],
+  );
+  const dialog = within(screen.getByTestId("quote-create-dialog"));
+  expect(dialog.getByRole("heading", { name: "quotes.create.upload" })).toBeTruthy();
+  await choosePickerOption("quote-create-customer", "Customer A");
+  const file = new File(["quote"], "quote.pdf", { type: "application/pdf" });
+  await userEvent.upload(dialog.getByLabelText("quotes.documents.main *"), file);
+  await userEvent.type(dialog.getByLabelText("quotes.field.projectNameText"), "Workshop");
+  await userEvent.click(dialog.getByTestId("quote-create-save"));
+  await waitFor(() =>
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: 1,
+        file,
+        projectNameText: "Workshop",
+        opportunityId: undefined,
+      }),
+      expect.any(String),
+    ),
+  );
+  expect(screen.queryByRole("tab", { name: "quotes.status.SentToCustomer" })).toBeNull();
+  expect(screen.queryByRole("tab", { name: "quotes.status.Closed" })).toBeNull();
+  await userEvent.click(dialog.getByRole("button", { name: "quotes.create.usePricing" }));
+  expect(await dialog.findByTestId("quote-create-type")).toBeTruthy();
+});
 
 it("fills a sole eligible opportunity, then clears it when the project or customer changes", async () => {
   renderPicker(({ customerId, projectId }) => {

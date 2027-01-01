@@ -142,7 +142,7 @@ public sealed class ProjectReportService(
         var permits = await db.PermitChecklistItems.AsNoTracking()
             .Where(permit => projectIds.Contains(permit.OperationalProjectId))
             .ToListAsync(ct);
-        var canReadQuotes = await permissions.HasAsync(callerUserId, "crm.quotes.view", ct);
+        var canReadQuotes = await QuoteListVisibility.CanListProjectQuotesAsync(permissions, callerUserId, ct);
         var canReadContracts = await permissions.HasAsync(callerUserId, "crm.contracts.view", ct);
         var quotes = !canReadQuotes ? null : await db.Quotes.AsNoTracking()
             .Where(quote => quote.ArchivedAt == null && quote.OperationalProjectId.HasValue &&
