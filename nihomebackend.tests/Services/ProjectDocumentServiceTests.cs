@@ -40,6 +40,38 @@ public sealed class ProjectDocumentServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(nameof(BasicDesignDoc), DesignReviewStage.BasicDesign)]
+    [InlineData(nameof(ShopDrawing), DesignReviewStage.ShopDrawing)]
+    public async Task StageManagedFileDeletion_ProtectsSubmittedDesignEvidenceUntilClientDecision(
+        string sourceType, DesignReviewStage stage)
+    {
+        var document = AddDocument(ProjectDocumentCategory.DesignBasic);
+        document.SourceModule = ProjectDocumentSourceModule.Design;
+        document.SourceEntityType = sourceType;
+        document.SourceSlot = "file";
+        document.SourceRecordId = 41;
+        var review = new DesignReview
+        {
+            Stage = stage,
+            Status = DesignReviewStatus.SubmittedToClient,
+            Documents = [new DesignReviewDocument { ProjectDocumentId = document.Id }],
+        };
+        db.DesignReviews.Add(review);
+        await db.SaveChangesAsync();
+
+        Task<bool> StageDeletion() => service.StageExistingManagedFileDeleteAsync(
+            project.Id, document.SourceModule, sourceType, "file", 41, document.LocalPath, 7);
+        var blocked = await Assert.ThrowsAsync<ProjectDocumentValidationException>(StageDeletion);
+        Assert.Equal("DESIGN_REVIEW_DOCUMENT_SUBMITTED", blocked.Code);
+        Assert.Null(document.DeletedAt);
+
+        review.Status = DesignReviewStatus.ClientChangesRequested;
+        await db.SaveChangesAsync();
+        Assert.True(await StageDeletion());
+        Assert.NotNull(document.DeletedAt);
+    }
+
+    [Theory]
     [InlineData(7, null, null)]
     [InlineData(50, "construction.qs.view", nameof(ConstructionQsBatch))]
     [InlineData(50, "construction.hse.view", nameof(HseViolation))]

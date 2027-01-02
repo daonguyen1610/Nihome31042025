@@ -1319,7 +1319,9 @@ flowchart LR
   A["Hồ sơ đang làm"] -->|"Trưởng bộ phận Thiết<br/>kế hoặc quản trị viên,<br/>kèm lý do"| B["Đã đóng: chỉ xem, không mở<br/>lại"]
 ```
 
-Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi thi công. Menu **Thiết kế → Hồ Sơ Thiết Kế**. Hồ sơ nằm trên hai trang, mỗi trang không quá sáu tab. Trang **Giai đoạn thiết kế** có các tab Tổng quan, Thiết kế ý tưởng, Thiết kế cơ sở, Thiết kế chi tiết và Phát hành IFC. Trang **Phối hợp và hồ sơ** có các tab Đội ngũ, Tiến độ, Tài liệu và Trình duyệt. Nút ở đầu hồ sơ chuyển giữa hai trang, và liên kết cũ có `?tab=` tự chuyển sang đúng trang. Tab đang mở được giữ trên URL, nên tải lại trang hay bấm quay lại vẫn đúng tab.
+Mở **Thiết kế → Hồ sơ thiết kế** để xem hồ sơ kỹ thuật trước khi thi công. Trang **Giai đoạn thiết kế** có các tab Tổng quan, Lập kế hoạch công việc, Thiết kế ý tưởng, Thiết kế cơ sở, Thiết kế chi tiết và Phát hành IFC. Trang **Phối hợp và hồ sơ** có các tab Đội ngũ, Trình duyệt và Tài liệu. Nút ở đầu hồ sơ chuyển giữa hai trang. URL giữ tab đang mở khi tải lại trang hay bấm quay lại.
+
+Mở **Thiết kế → Bản vẽ hoàn công** để xem danh sách bản vẽ hoàn công của các dự án bạn được xem. Mục này cần quyền Xem bản vẽ hoàn công (`construction.asbuilt.view`).
 
 #### 3.2.1 Hồ sơ thiết kế, đội ngũ và tiến độ
 
@@ -1327,7 +1329,9 @@ Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi 
 
 **Cảnh báo hạn hoàn thành.** Nếu Hạn hoàn thành của hồ sơ nằm sau ngày kết thúc muộn nhất của các hợp đồng đã ký trong dự án (xem [3.0](#30-dự-án)), trang hồ sơ hiện cảnh báo kèm số ngày vượt. Ngày bắt đầu không bị cảnh báo vì thiết kế được làm trước khi ký hợp đồng. Cảnh báo không chặn việc lưu.
 
-**Nhiều luồng thiết kế trong một dự án.** Một Dự án có thể có nhiều Hồ sơ thiết kế. Mở đúng hồ sơ trước khi sửa Đội ngũ hoặc Tiến độ: thành viên, quan hệ báo cáo, người thực hiện, người duyệt, CC thuộc riêng hồ sơ đó. Là thành viên một hồ sơ không có quyền vào hồ sơ khác.
+**Nhiều luồng thiết kế trong một dự án.** Một Dự án có thể có nhiều Hồ sơ thiết kế. Mở đúng hồ sơ trước khi sửa Đội ngũ hoặc Lập kế hoạch công việc. Thành viên, quan hệ báo cáo, người thực hiện, người duyệt và CC thuộc riêng hồ sơ đó. Là thành viên một hồ sơ không có quyền vào hồ sơ khác.
+
+**Tổng quan.** Mục **Việc của tôi trong hồ sơ** hiện việc giao cho bạn trong hồ sơ đang mở, kèm hạn và trạng thái. Việc chưa xong đứng trước theo hạn gần nhất. Việc quá hạn có nhãn Quá hạn, và việc chờ duyệt hiện ở nhóm Đang làm. Mục Tiến trình hồ sơ hiện phần trăm theo trọng số trong kế hoạch của hồ sơ. Khi thiếu trọng số, mục này hiện Chưa tính được và dẫn tới **Lập kế hoạch công việc**.
 
 **Vai trò**
 
@@ -1349,7 +1353,7 @@ Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi 
 - **Quyền trên hồ sơ:** thành viên mới thêm vào hồ sơ tự có quyền Xem, Tạo, Sửa, nên tạo được phương án, đăng hồ sơ và trình duyệt ngay; vai trò Quan sát chỉ có Xem. Người phụ trách hồ sơ mở hộp quyền của thành viên để cấp hoặc thu Xem, Tạo, Sửa, Xóa riêng từng quyền. Cấp quyền ghi thì giữ quyền Xem. Thành viên lưu xong phải tải lại trang hồ sơ để dùng quyền mới. Chủ nhiệm và Chủ trì chính luôn đủ quyền (khóa, có giải thích). Quyền Xóa không cho xóa vĩnh viễn hồ sơ lỗi, không cho duyệt hay phát hành IFC. Lịch sử quyền ghi quyền đã lưu tại thời điểm đó, không phải so sánh cũ/mới.
 - Bình luận phân công giữ nội dung chưa gửi khi gửi lỗi. Xóa bình luận có hộp xác nhận.
 
-**Tab Tiến độ**
+**Tab Lập kế hoạch công việc**
 
 - Mỗi công việc có một người thực hiện nội bộ NICON, một người duyệt độc lập và CC. Người duyệt phải là Chủ trì (Design Lead) của dự án, của mô-đun Thiết kế hoặc của bộ môn, hoặc người được gán Design Lead của hồ sơ; danh sách chọn chỉ hiện những người này. Chưa có ai thì thêm Design Lead ở tab Đội ngũ. CC chỉ được biết, không quyết định.
 - Việc thuê ngoài: chọn cả nhà cung cấp và hợp đồng đầu vào loại Thiết kế/Thầu phụ của nhà cung cấp đó, cùng dự án. Thiếu một trong hai sẽ bị từ chối.
@@ -1363,6 +1367,8 @@ Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi 
 2. Mở **Hoàn thành giai đoạn**. Chọn phương án, kiểm tra phiên bản mới nhất và các phương án sẽ bị loại. Khi khách đồng ý, chọn TK-M03 đã ký và đồng bộ, rồi nhập người ký và ngày ký.
 3. Nếu khách yêu cầu sửa hoặc từ chối, ghi lý do, người nêu quyết định, kênh và ngày trao đổi. Có thể ghi thêm nguồn bằng chứng. Lập phiên bản mới trước khi trình lại.
 4. Mở **Trình duyệt** để xem và trả lời ý kiến đã lưu. Ý kiến chưa được trả lời sẽ chặn việc trình hoặc chốt.
+
+Nếu hồ sơ vẫn ở Ý tưởng và TK-M03 của phiên bản đã khóa không còn dùng được, lập phiên bản mới để trình lại.
 
 Kinh doanh trình khách theo ISO; Chủ nhiệm ghi nhận việc trình và quyết định. Biên bản TK-M02 không thay TK-M03. Khách không cần đăng nhập hay ký qua cổng, và không cần trình xem 3D chuyên dụng để chốt. Chốt một phương án thì các phương án còn lại bị loại. Bỏ một phương án cần xác nhận; tài liệu đã trình và lịch sử vẫn giữ. Số lần trình nội bộ được ghi riêng với số revision của phương án.
 
@@ -1382,9 +1388,9 @@ Bản vẽ thi công chi tiết theo bộ môn (Kiến trúc, Kết cấu, MEP, 
 
 #### 3.2.5 Trình duyệt và quyết định của khách
 
-Dùng **Trình duyệt** khi cần lấy góp ý nội bộ. Đợt đã mở cần được xử lý trước khi dùng **Hoàn thành giai đoạn**.
+Dùng **Trình duyệt** khi cần lấy góp ý nội bộ. Đợt đã mở cần được xử lý trước khi dùng **Hoàn thành giai đoạn**. Nếu tệp chính của Cơ sở hoặc Chi tiết đã trình khách qua đợt này, ghi quyết định của khách trước khi thay tệp.
 
-1. **Tiến độ**: người thực hiện hoàn thành, người duyệt duy nhất của công việc (một Chủ trì) duyệt hoặc trả lại.
+1. Trong **Lập kế hoạch công việc**, người thực hiện hoàn thành việc. Người duyệt của công việc (một Chủ trì) duyệt hoặc trả lại.
 2. **Trình duyệt**: thành viên đội ngũ thiết kế có quyền cập nhật (Chủ nhiệm và Chủ trì luôn có) tạo đợt trình nội bộ, trình nội bộ, tổng hợp ý kiến, trình khách và ghi quyết định khách; không cần chờ các đầu việc của giai đoạn được duyệt. Người nhận được chỉ định xem bằng chứng và góp ý, không duyệt.
 3. Chủ nhiệm ghi nhận đã trình khách và quyết định của khách. Đây không phải duyệt lại từng công việc.
 

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { OpportunityDesignCreateDialog } from "@/components/admin/OpportunityDesignCreateDialog";
 import api from "@/lib/api";
 import { adminApi, type DesignProjectResponse } from "@/services/adminApi";
@@ -30,6 +30,7 @@ afterEach(() => {
   cleanup();
   grants.clear();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function Location() {
@@ -42,19 +43,43 @@ function Location() {
   );
 }
 
-it("shows the contract that Opportunity creation will save when the lookup omits it", async () => {
+it("submits the selected Opportunity design manager and the suggested contract", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  if (!Element.prototype.scrollIntoView) {
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+  }
   grants.add("crm.contracts.view");
   const lookup = vi.spyOn(api, "get").mockImplementation(async (url) => {
     if (url === "/opportunities/3")
       return { data: { id: 3, customerId: 5, operationalProjectId: 9, stage: "Discovery" } };
     if (url === "/opportunities/3/design-project")
       return {
-        data: { state: "create", suggestedContract: { id: 11, contractNumber: "HD-NICON-11" } },
+        data: {
+          state: "create",
+          canAssignTeam: true,
+          suggestedContract: { id: 11, contractNumber: "HD-NICON-11" },
+        },
       };
     if (url === "/operational-projects")
       return { data: { items: [{ id: 9, code: "PJ-9", name: "Factory" }], total: 1 } };
     return { data: { items: [], total: 0 } };
   });
+  vi.spyOn(adminApi, "getPeopleDirectory").mockResolvedValue({
+    data: { items: [{ id: 42, fullName: "Design manager Nguyen" }] },
+  } as Awaited<ReturnType<typeof adminApi.getPeopleDirectory>>);
   const save = vi.spyOn(api, "post").mockResolvedValue({ data: { created: true } });
   render(
     <MemoryRouter>
@@ -80,11 +105,13 @@ it("shows the contract that Opportunity creation will save when the lookup omits
       }),
     ),
   );
+  fireEvent.click(screen.getByText("designProjects.form.designManagerNone"));
+  fireEvent.click(await screen.findByText("Design manager Nguyen"));
   fireEvent.click(screen.getByTestId("opportunity-design-submit"));
   await waitFor(() =>
     expect(save).toHaveBeenCalledWith(
       "/opportunities/3/design-project",
-      expect.objectContaining({ contractId: 11, operationalProjectId: 9 }),
+      expect.objectContaining({ contractId: 11, operationalProjectId: 9, designManagerUserId: 42 }),
       expect.anything(),
     ),
   );

@@ -182,6 +182,11 @@ public sealed class ProjectDocumentService(
             throw new ProjectDocumentConflictException("Tệp đang được đồng bộ. Vui lòng chờ lần xử lý hiện tại hoàn tất trước khi xoá.");
         if (document is null || document.DesiredOperation == ProjectDocumentDesiredOperation.Delete ||
             document.SyncStatus == ProjectDocumentSyncStatus.Deleted) return document is not null;
+        if (sourceModule == ProjectDocumentSourceModule.Design && normalizedSlot == "file" &&
+            normalizedEntityType is nameof(BasicDesignDoc) or nameof(ShopDrawing) &&
+            await db.DesignReviews.AnyAsync(review => review.Status == DesignReviewStatus.SubmittedToClient &&
+                review.Documents.Any(item => item.ProjectDocumentId == document.Id), ct))
+            throw await LinkedEvidenceErrorAsync("DESIGN_REVIEW_DOCUMENT_SUBMITTED", ct);
         await EnsureConstructionEvidenceIsUnlinkedAsync(projectId, document.Id, ct);
         if (await db.ConstructionResourceRequests.AnyAsync(x => x.SupplyDocumentId == document.Id, ct))
             throw new ProjectDocumentValidationException("This document is supply evidence for a construction resource request and cannot be deleted.");

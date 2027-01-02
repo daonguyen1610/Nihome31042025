@@ -355,7 +355,11 @@ public sealed partial class DesignReviewService(
         EnsureManager(review, project, callerUserId);
         if (review.Status != DesignReviewStatus.SubmittedToClient)
             throw new DesignReviewOperationException("Chỉ ghi nhận quyết định khi hồ sơ đã trình khách hàng.");
-        await EnsureEvidenceUnchangedAsync(review, ct);
+        // A negative decision can close the historical review after a primary file was replaced.
+        if (review.Stage == DesignReviewStage.Concept ||
+            !Enum.TryParse<DesignReviewStatus>(request.Decision, true, out var decision) ||
+            decision is not (DesignReviewStatus.ClientChangesRequested or DesignReviewStatus.Rejected))
+            await EnsureEvidenceUnchangedAsync(review, ct);
         await ApplySigningDateAsync(request, ct);
         ApplyVersion(review, request.RowVersion!);
         var opened = await PersistDecisionAsync(review, project, request, callerUserId, ct);
