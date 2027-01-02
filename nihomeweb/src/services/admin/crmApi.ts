@@ -244,8 +244,14 @@ export const crmApi = {
     api.get<OpportunityDesignPreview>(`/opportunities/${id}/design-project`, {
       params: { operationalProjectId },
     }),
-  startOpportunityDesign: (id: number, body: Omit<CreateDesignProjectRequest, "customerId">) =>
-    postIdempotent<OpportunityDesignStartResponse>(`/opportunities/${id}/design-project`, body),
+  startOpportunityDesign: (
+    id: number,
+    { projectManagerUserId, ...body }: Omit<CreateDesignProjectRequest, "customerId">,
+  ) =>
+    postIdempotent<OpportunityDesignStartResponse>(`/opportunities/${id}/design-project`, {
+      ...body,
+      designManagerUserId: projectManagerUserId,
+    }),
   addOpportunityActivity: (id: number, body: AddOpportunityActivityRequest) =>
     api.post<OpportunityActivityResponse>(`/opportunities/${id}/activities`, body),
 };

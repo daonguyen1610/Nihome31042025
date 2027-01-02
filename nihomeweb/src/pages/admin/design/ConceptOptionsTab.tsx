@@ -669,7 +669,9 @@ const RowActions = ({
         </>
       )}
       {s === "ClientRequestedChanges" && (
-        <p className="w-full text-sm text-warning-strong">{t("concepts.dossier.reviseHint")}</p>
+        <p className="w-full text-sm text-warning-strong">
+          {t("concepts.dossier.reviseInFilesHint")}
+        </p>
       )}
       {s === "Finalized" && (
         <Badge variant="outline" className={STATUS_TONE_CLASSES.success}>

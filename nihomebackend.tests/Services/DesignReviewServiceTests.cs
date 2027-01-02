@@ -416,6 +416,83 @@ public sealed class DesignReviewServiceTests : IDisposable
         Assert.Equal(DesignReviewStatus.SubmittedToClient, db.DesignReviews.Single(item => item.Id == review.Id).Status);
     }
 
+    [Theory]
+    [InlineData("Rejected")]
+    [InlineData("ClientChangesRequested")]
+    public async Task ReplacedBasicFile_ReviewCanRecordNegativeDecisionButCannotApprove(string decision)
+    {
+        var (review, bb02) = BasicReviewWithAcceptance();
+        var project = await db.DesignProjects.SingleAsync(item => item.Id == projectId);
+        project.CurrentStage = DesignProjectStage.BasicDesign;
+        var snapshot = review.Documents.Single();
+        var file = db.ProjectDocuments.Single(item => item.Id == snapshot.ProjectDocumentId);
+        file.DeletedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<DesignReviewOperationException>(() =>
+            service.RecordClientDecisionAsync(projectId, review.Id, Bb02Approval(bb02), managerId, default));
+        var recorded = await service.RecordClientDecisionAsync(projectId, review.Id,
+            new RecordDesignClientDecisionRequest
+            {
+                Decision = decision,
+                RowVersion = "",
+                Note = "Revise the submitted layout.",
+                ClientDecisionSpeaker = "Customer",
+                ClientDecisionChannel = "Meeting",
+                ClientDecisionStatedOn = "2026-01-01",
+            }, managerId, default);
+
+        Assert.Equal(decision, recorded!.Status);
+        db.ChangeTracker.Clear();
+        var saved = await db.DesignReviews.Include(item => item.Documents).SingleAsync(item => item.Id == review.Id);
+        Assert.Equal(snapshot.ProjectDocumentId, Assert.Single(saved.Documents).ProjectDocumentId);
+        Assert.Null(saved.ClientAcceptanceDocumentId);
+    }
+
+    [Theory]
+    [InlineData(ProjectDocumentSyncStatus.Synced, false)]
+    [InlineData(ProjectDocumentSyncStatus.Missing, true)]
+    public async Task FrozenConcept_CanCreateRevisionOnlyWhenSignedAcceptanceIsUnavailable(
+        ProjectDocumentSyncStatus syncStatus, bool canRevise)
+    {
+        var revision = await db.ConceptRevisions.SingleAsync(item => item.Id == conceptRevisionId);
+        revision.FrozenAt = DateTime.UtcNow;
+        var acceptance = await db.ProjectDocuments.SingleAsync(item => item.Id == acceptanceDocumentId);
+        acceptance.SyncStatus = syncStatus;
+        db.DesignReviews.Add(new DesignReview
+        {
+            DesignProjectId = projectId,
+            ConceptRevisionId = revision.Id,
+            Stage = DesignReviewStage.Concept,
+            Status = DesignReviewStatus.ClientApproved,
+            RevisionNumber = 1,
+            DesignManagerUserId = managerId,
+            ClientAcceptanceDocumentId = acceptance.Id,
+            ClientAcceptanceSignedBy = "Customer",
+            ClientAcceptanceSignedAt = DateTime.UtcNow.AddDays(-1),
+        });
+        db.MasterDataOptions.Add(new MasterDataOption
+        {
+            Category = "drawing_revision_reason", Code = "client-request", Name = "Customer request", IsActive = true,
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var dossier = new ConceptDossierService(db, new PermissionService(db), access.Object);
+        var request = new CreateConceptRevisionRequest { ReasonCode = "client-request" };
+        if (canRevise)
+        {
+            var next = await dossier.CreateRevisionAsync(revision.ConceptOptionId, request, managerId, default);
+            Assert.Equal(1, next.Number);
+            Assert.Equal(acceptance.Id, (await db.DesignReviews.SingleAsync()).ClientAcceptanceDocumentId);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<ConceptOptionOperationException>(() =>
+                dossier.CreateRevisionAsync(revision.ConceptOptionId, request, managerId, default));
+        }
+    }
+
     [Fact]
     public async Task ClientApprovalOfBasicDesign_NeedsASeparateSignedBb02()
     {

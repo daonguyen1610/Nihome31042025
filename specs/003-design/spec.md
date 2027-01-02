@@ -93,7 +93,7 @@ stateDiagram-v2
   Draft --> PendingApproval: Gửi duyệt, luồng chỉ<br/>có một bước
   PendingCheck --> PendingCheck: Duyệt một bước, còn<br/>bước sau
   PendingCheck --> PendingApproval: Duyệt bước trước bước<br/>cuối
-  PendingApproval --> Released: Người bước cuối duyệt,<br/>kiểm lại điều kiện
+  PendingApproval --> Released: Người bước cuối duyệt,<br/>quyết định khách mới nhất<br/>vẫn đủ điều kiện
   PendingCheck --> Draft: Trả lại kèm lý do hoặc<br/>người lập rút
   PendingApproval --> Draft: Trả lại kèm lý do hoặc<br/>người lập rút
   Draft --> Cancelled: Hủy kèm lý do
@@ -127,8 +127,8 @@ flowchart TD
   C --> H
   B -->|"Chưa trình khách"| H["Trả lại nội bộ kèm lý do"]
   K --> D{"Quyết định của khách"}
-  D -->|"Đồng ý"| E["Ghi biên bản đã ký và đồng bộ"]
-  D -->|"Yêu cầu sửa hoặc từ chối"| F["Ghi lý do và thông tin khách"]
+  D -->|"Đồng ý, bộ tệp còn khớp"| E["Ghi biên bản đã ký và đồng bộ"]
+  D -->|"Yêu cầu sửa hoặc từ chối"| F["Ghi lý do và thông tin khách,<br/>giữ bộ tệp đã trình"]
   E --> G["Mở đợt thu đủ điều kiện"]
   E --> I["Chuyển giai đoạn nếu đủ điều kiện"]
   F --> J["Giữ giai đoạn, lập Rev mới ở Ý tưởng"]
@@ -442,7 +442,7 @@ Nhân viên có quyền xem hoàn công mở danh sách Bản vẽ hoàn công t
 - **FR-004** (Implemented): Công việc thiết kế MUST có một người thực hiện nội bộ, một người duyệt độc lập (người thực hiện không tự duyệt, `DetailDesignScheduleService`), CC. Người duyệt MUST là Design Lead của dự án, của mô-đun Thiết kế hoặc của bộ môn đang hiệu lực, hoặc người được gán làm Design Lead của hồ sơ; server từ chối người khác. Danh sách chọn người duyệt MUST chỉ hiện những người server chấp nhận (issue #610), và khi chưa có ai thì giải thích cần thêm Design Lead ở tab Đội ngũ. Công việc thuê ngoài MUST có cả nhà cung cấp và hợp đồng đầu vào cùng dự án.
 - **FR-005** (Implemented): Công việc thiết kế MUST chọn được mốc WBS của tiến độ tổng đã phát hành. Ngày bắt đầu và kết thúc so với mốc theo FR-019 và FR-073 của `001-projects`: kết thúc sau mốc thì phải giải trình.
 - **FR-006** (Implemented): Giai đoạn Ý tưởng MUST yêu cầu mô hình 3D hoặc phối cảnh thật, tệp thuộc đúng phương án và revision và đã đồng bộ. Phiên bản đã trình MUST bị khóa. Số lần trình nội bộ MUST ghi riêng với số revision. **Implemented (#956).** Kiểm phối cảnh, mặt bằng tổng thể hoặc mái, mặt bằng tầng, mặt cắt và tài liệu thuyết trình. Mục thiếu cần lý do Không áp dụng từ 10 ký tự. Miễn phối cảnh thì phải có mô hình 3D. Tệp thuộc đúng phương án và Rev, đã đồng bộ. Khóa Rev khi ghi quyết định qua FR-058. Ý kiến cũ xử lý theo FR-060.
-- **FR-007** (Implemented): Phiên bản mới R01 trở đi MUST chỉ tạo sau khi bị trả lại nội bộ hoặc khách yêu cầu sửa hay từ chối, và MUST có lý do từ danh mục.
+- **FR-007** (Implemented): Để tạo phiên bản mới từ R01, chọn lý do từ danh mục. Chỉ tạo sau khi đợt trình bị trả lại nội bộ hoặc khách yêu cầu sửa hay từ chối. Nếu khách đã đồng ý nhưng biên bản TK-M03 không còn hợp lệ và hồ sơ vẫn ở Ý tưởng, có thể lập phiên bản mới theo FR-058.
 - **FR-008** (Implemented): Chốt phương án MUST cần khách đã duyệt và biên bản TK-M03 đã ký, đã đồng bộ, tách riêng. Chốt một phương án MUST loại các phương án còn lại. **Implemented (#956).** Thao tác Hoàn thành giai đoạn ghi quyết định và chốt trong cùng giao dịch theo FR-058. Có thể dùng biên bản hợp lệ của đợt gần nhất để chuyển giai đoạn.
 - **FR-009** (Implemented): Thiết kế chi tiết MUST khóa đến khi lần trình Cơ sở gần nhất phủ Kiến trúc, Kết cấu, MEP. **Implemented (#956).** Cổng mở Chi tiết áp dụng bộ hồ sơ và biên bản khách đồng ý theo FR-058.
 - **FR-010** (Implemented): Thành viên đội ngũ thiết kế có quyền cập nhật trên hồ sơ (Chủ nhiệm và Chủ trì luôn có; Admin và Super Admin) MUST tạo đợt trình nội bộ, trình nội bộ, tổng hợp ý kiến, trả lại nội bộ, trình khách và ghi quyết định khách. Người chỉ có quyền xem mọi dự án MUST NOT. Trình nội bộ MUST NOT chờ đầu việc của giai đoạn (cổng đầu việc bỏ ngày 12/12/2026). Người nhận MUST chỉ góp ý. Quyền nhận hồ sơ trình MUST cấu hình được bằng quyền **Nhận hồ sơ trình nội bộ Thiết kế**. **Implemented (#956).** Trình nội bộ là lựa chọn theo FR-059. Hoàn thành giai đoạn theo FR-058 là lối ghi quyết định riêng.
@@ -497,6 +497,7 @@ Nhân viên có quyền xem hoàn công mở danh sách Bản vẽ hoàn công t
 3. **Yêu cầu sửa** và **Từ chối (B5)** dùng cùng ô nhập ở cả ba giai đoạn. Bắt buộc: lý do (tối đa 4.000 ký tự), người nói (200), kênh (80), ngày nói (không ở tương lai theo múi giờ ADMIN đặt). Không bắt buộc: nguồn bằng chứng (1.000), vì lời nói qua điện thoại không có tài liệu. Thiếu hoặc sai ô nào thì trả 400 `DESIGN_STAGE_DECISION_INVALID` kèm tên ô.
    - Lưu vào bốn cột mới, cho phép trống, trên `DesignReview`: `ClientDecisionSpeaker`, `ClientDecisionChannel`, `ClientDecisionStatedOn`, `ClientDecisionEvidenceSource`. `ClientDecisionNote` chỉ chứa lý do. `ClientDecidedAt` vẫn là lúc ghi.
    - Đường cũ `client-decision` MUST dùng cùng ô và cùng kiểm tra, vì đợt đang mở cũng mất chỗ ghi người nói khi FR-060 có hiệu lực.
+   - Tệp chính trong đợt Cơ sở hoặc Chi tiết đang chờ quyết định khách được giữ đến khi ghi quyết định. Nếu tệp đã bị thay từ trước, vẫn ghi được Yêu cầu sửa hoặc Từ chối trên đợt đó và giữ thông tin bộ tệp đã trình. Khách đồng ý vẫn cần bộ tệp còn khớp.
    - Hồ sơ giữ giai đoạn. Rev Ý tưởng đã trình bị khóa và lập được Rev mới theo FR-007.
    - **Cơ sở và Chi tiết sau khi khách yêu cầu sửa hoặc từ chối (B6):** server không đổi trạng thái và không khóa bản ghi. Bản đã trình khách vẫn không hủy được (FR-019); bản không dùng nữa thì chuyển Từ chối bằng thao tác sẵn có. Muốn sửa thì thay tệp hoặc trả về bước đang làm, rồi duyệt nội bộ lại. Trình lại Cơ sở hoặc Chi tiết cần đủ điều kiện ở mục 5 và có thể dùng tệp cũ. Ý tưởng phải lập Rev mới theo FR-007 trước lần trình tiếp theo vì Rev đã trình bị khóa. Trả lại nội bộ giữ quy tắc lập Rev hiện có.
 4. Server MUST ghi trong một giao dịch: một đợt trình với bộ tệp và mã băm, thời điểm trình khách, quyết định, người ghi, biên bản; mở đợt thu theo FR-012; rồi chuyển giai đoạn. Lỗi ở bất kỳ phần nào thì không ghi gì. Đợt này không có người nhận nội bộ và để trống thời điểm trình nội bộ.
@@ -504,12 +505,14 @@ Nhân viên có quyền xem hoàn công mở danh sách Bản vẽ hoàn công t
    - Ý tưởng: phiên bản mới nhất của phương án được chọn, đủ checklist theo FR-006, không còn ý kiến khách chưa trả lời. Chốt một phương án thì loại các phương án khác (FR-008) và mở Cơ sở.
    - Cơ sở: mọi hồ sơ ở Đã duyệt nội bộ, Đang xin phép hoặc Đã được cấp phép, có tệp chính đồng bộ ở slot `file`. Khách đồng ý thì phải phủ Kiến trúc, Kết cấu, MEP (FR-009), rồi mở Chi tiết. Hai kết quả kia cần ít nhất một hồ sơ.
    - Chi tiết: mọi bản vẽ ở Đã duyệt hoặc Chờ IFC có tệp chính đồng bộ ở slot `file`, ít nhất một bản. Hộp thoại nêu bản vẽ chưa đưa vào. Bỏ qua bản đã hủy, bị từ chối hoặc đã phát hành khi lập danh sách. Không đổi giai đoạn và không phát hành IFC; gói IFC vẫn qua FR-014 và FR-018. Có Rev mới thì làm lại được. Bản đủ trạng thái mà thiếu tệp chính đồng bộ bị bỏ khỏi bộ tệp và nêu trong hộp thoại. Chặn nếu không còn bản vẽ đủ điều kiện. Biên bản tách riêng khỏi bộ tệp.
+   - Khi duyệt IFC ở bước cuối, server dùng cùng khóa Dự án với hai lối ghi quyết định khách. Giữ khóa từ lúc kiểm quyết định mới nhất đến khi lưu phát hành.
    - **Duyệt nội bộ không cần đợt trình (B1):** hai giai đoạn này vẫn chỉ nhận bản đã duyệt. Người duyệt bấm Gửi duyệt rồi Duyệt ngay trên dòng bản ghi (`POST .../{id}/status`, có sẵn), cần quyền Sửa, là Chủ trì của hồ sơ, và có `design.basic.approve` hoặc `design.shop.approve`. Hộp thoại liệt kê bản chưa duyệt và dẫn tới dòng đó. FR-059 chỉ làm cho đợt lấy góp ý thành tùy chọn.
    - **Tải tệp cho bản đã duyệt (B1, B6):** Tải tệp cho bản ở Đã duyệt nội bộ, Đã duyệt hoặc Chờ IFC MUST đưa bản đó về Đang thiết kế trong cùng giao dịch, và báo cần duyệt lại. Lần duyệt sau ghi ngày duyệt mới. Hai trạng thái xin phép giữ nguyên khi thay tệp. Bản Đã phát hành không nhận tệp thay thế.
 6. Đang có đợt ở Trình nội bộ, Sẵn sàng trình khách hoặc Đã trình khách của giai đoạn đó thì từ chối và dẫn tới đợt ấy để đi hết đường cũ. Đợt Nháp không chặn.
    - **Dùng lại lần khách đã đồng ý (B4):** Chỉ ở Ý tưởng và Cơ sở. Ở Ý tưởng, xét đợt ngoài Nháp mới nhất của Rev mới nhất thuộc phương án đang chọn. Ở Cơ sở, xét đợt ngoài Nháp mới nhất của giai đoạn. Đợt đó MUST ở trạng thái Khách đồng ý, có biên bản hợp lệ và mã băm mọi tệp còn khớp. Bộ tệp Cơ sở đã ký MUST phủ đủ ba bộ môn.
    - Khi khớp, nút chỉ còn "Chuyển giai đoạn", cần đủ quyền như Khách đồng ý, không đòi biên bản, không tạo đợt và không mở đợt thu lần nữa. Server từ chối Yêu cầu sửa và Từ chối cho bộ đã ký này (`DESIGN_STAGE_DECISION_INVALID`), và chỉ lối đi: chọn phương án khác ở Ý tưởng, thay tệp ở Cơ sở, hoặc chuyển tiếp rồi ghi yêu cầu ở giai đoạn sau.
    - Không khớp thì ba kết quả hoạt động bình thường và cần biên bản mới.
+   - Nếu phiên bản Ý tưởng đã khóa và không dùng lại được TK-M03, lập phiên bản mới để trình lại.
 7. Client gửi danh sách tệp đang hiện. Khác danh sách server tính lại thì trả 409. Gửi lại cùng khóa trả kết quả cũ. Hai lần gửi cùng lượt xem trước không tạo hai đợt. Ở Chi tiết, lặp bộ tệp đã ký trả kết quả hiện có nếu biên bản còn hợp lệ. Nếu biên bản cũ mất đồng bộ, người có quyền chốt có thể ghi lần mới với BB-02 đã đồng bộ và giữ nguyên bộ bản vẽ. Sau yêu cầu sửa hoặc từ chối, Cơ sở và Chi tiết có thể dùng tệp cũ ở lần trình lại có chủ ý. Ý tưởng phải dùng Rev mới. Rev hoặc bộ tệp mới có thể tạo đợt mới.
 8. Mã lỗi: `DESIGN_STAGE_NOT_CURRENT`, `DESIGN_STAGE_FILES_MISSING`, `DESIGN_STAGE_FILES_CHANGED`, `DESIGN_STAGE_REVIEW_OPEN`, `DESIGN_STAGE_ACCEPTANCE_REQUIRED`, `DESIGN_STAGE_ACCEPTANCE_NOT_SYNCED`, `DESIGN_STAGE_FEEDBACK_OPEN`, `DESIGN_STAGE_DECISION_INVALID`, `DESIGN_STAGE_FORBIDDEN`. Thông báo nêu đúng phần thiếu và bước kế tiếp.
 

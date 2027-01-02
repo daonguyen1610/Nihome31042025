@@ -300,17 +300,18 @@ public sealed class ConceptDossierService(
         // Legacy shared submissions have no selected revision. Use their source
         // snapshots only to permit reissue, never as approval for finalization.
         var lastReview = await db.DesignReviews.AsNoTracking()
+            .Include(item => item.ClientAcceptanceDocument)
             .Where(item => item.Stage == DesignReviewStage.Concept && item.Status != DesignReviewStatus.Draft &&
                 (item.ConceptRevisionId == revision.Id ||
                  revision.Number == 0 && item.ConceptRevisionId == null && item.Documents.Any(document =>
                      document.SourceEntityTypeSnapshot == nameof(ConceptOption) &&
                      document.SourceRecordIdSnapshot == revision.ConceptOptionId)))
             .OrderByDescending(item => item.ConceptRevisionId != null).ThenByDescending(item => item.RevisionNumber)
-            .Select(item => new { item.Status, item.ClientAcceptanceDocumentId }).FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(ct);
         return lastReview is not null &&
             (lastReview.Status is DesignReviewStatus.ClientChangesRequested or DesignReviewStatus.Rejected
                  or DesignReviewStatus.ReturnedInternally ||
-             lastReview.Status == DesignReviewStatus.ClientApproved && lastReview.ClientAcceptanceDocumentId == null);
+             lastReview.Status == DesignReviewStatus.ClientApproved && !DesignReviewService.HasCurrentClientAcceptance(lastReview));
     }
 
     private async Task<ConceptOption> RequireEditorAsync(int optionId, int userId, CancellationToken ct)

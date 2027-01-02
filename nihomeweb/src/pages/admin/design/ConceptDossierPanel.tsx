@@ -182,7 +182,7 @@ export const ConceptDossierPanel = ({
     return {
       key: hasDraftReview
         ? "concepts.dossier.state.draftReviewOpen"
-        : "concepts.dossier.state.draftComplete",
+        : "concepts.dossier.state.draftReadyForStageCompletion",
       count: 0,
     };
   };
