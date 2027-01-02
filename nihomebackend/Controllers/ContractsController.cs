@@ -225,7 +225,7 @@ public partial class ContractsController(
     }
 
     [HttpGet("next-number")]
-    [RequirePermission("crm.contracts", "manage")]
+    [RequirePermission("crm.contracts", "manage", AlternativeCode = ContractDraftAccess.DownstreamPermission)]
     public async Task<ActionResult<object>> PreviewNextNumber(CancellationToken ct)
     {
         var contractNumber = await svc.PreviewNextNumberAsync(ct);
@@ -256,13 +256,16 @@ public partial class ContractsController(
     }
 
     [HttpPost]
-    [RequirePermission("crm.contracts", "manage")]
+    [RequirePermission("crm.contracts", "manage", AlternativeCode = ContractDraftAccess.DownstreamPermission)]
     [Idempotency("crm.contracts.create", typeof(ContinuationCreateIdempotencyGuard))]
     public async Task<ActionResult<ContractResponse>> Create(
         [FromBody] UpsertContractRequest req, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        var downstreamOnly = !await permissions.HasAsync(userId.Value, ContractDraftAccess.ManagePermission, ct);
+
+        if (downstreamOnly && !ContractDraftAccess.CanUseDirection(req.Direction)) return Forbid();
 
         if ((req.SourceContractId.HasValue || req.OpportunityId.HasValue && await db.Opportunities.AnyAsync(x => x.Id == req.OpportunityId && x.SourceContractId != null, ct) ||
             req.QuoteId.HasValue && await db.Quotes.AnyAsync(x => x.Id == req.QuoteId && x.Opportunity != null && x.Opportunity.SourceContractId != null, ct)) &&
@@ -274,7 +277,7 @@ public partial class ContractsController(
         var canReassignOwner = await permissions.HasAsync(userId.Value, "crm.contracts.view.all", ct);
         try
         {
-            var created = await svc.CreateAsync(req, userId.Value, canReassignOwner, ct);
+            var created = await svc.CreateAsync(req, userId.Value, canReassignOwner, ct, downstreamOnly);
             audit.Log(new AuditEvent
             {
                 Action = "contract.create",
@@ -285,6 +288,14 @@ public partial class ContractsController(
             });
             CrmConcurrency.SetResponseEntityTag(Response, created.RowVersion);
             return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+        }
+        catch (ContractLinkAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { code = ex.Code, message = ex.Message });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
         }
         catch (ContractDuplicateNumberException ex)
         {
@@ -297,21 +308,23 @@ public partial class ContractsController(
     }
 
     [HttpPut("{id:int}")]
-    [RequirePermission("crm.contracts", "manage")]
-    [Idempotency("crm.contracts.update")]
+    [RequirePermission("crm.contracts", "manage", AlternativeCode = ContractDraftAccess.DownstreamPermission)]
+    [Idempotency("crm.contracts.update", typeof(ContractDraftIdempotencyGuard))]
     public async Task<ActionResult<ContractResponse>> Update(
         int id, [FromBody] UpsertContractRequest req, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        var downstreamOnly = !await permissions.HasAsync(userId.Value, ContractDraftAccess.ManagePermission, ct);
 
+        if (downstreamOnly && !ContractDraftAccess.CanUseDirection(req.Direction)) return Forbid();
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.contracts.view.all", ct);
         req.RowVersion = CrmConcurrency.ResolveRequestToken(Request, req.RowVersion);
         // Sales cannot reassign owner — only manager-tier callers can.
         var canReassignOwner = canSeeAll;
         try
         {
-            var updated = await svc.UpdateAsync(id, req, userId.Value, canSeeAll, canReassignOwner, ct);
+            var updated = await svc.UpdateAsync(id, req, userId.Value, canSeeAll, canReassignOwner, ct, downstreamOnly);
             if (updated == null) return NotFound();
 
             audit.Log(new AuditEvent
@@ -324,6 +337,14 @@ public partial class ContractsController(
             });
             CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);
+        }
+        catch (ContractLinkAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { code = ex.Code, message = ex.Message });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
         }
         catch (ContractDuplicateNumberException ex)
         {
@@ -421,19 +442,21 @@ public partial class ContractsController(
     }
 
     [HttpPost("{id:int}/transition")]
-    [RequirePermission("crm.contracts", "manage")]
-    [Idempotency("crm.contracts.transition")]
+    [RequirePermission("crm.contracts", "manage", AlternativeCode = ContractDraftAccess.DownstreamPermission)]
+    [Idempotency("crm.contracts.transition", typeof(ContractDraftIdempotencyGuard))]
     public async Task<ActionResult<ContractResponse>> Transition(
         int id, [FromBody] ContractStatusTransitionRequest req, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        var downstreamOnly = !await permissions.HasAsync(userId.Value, ContractDraftAccess.ManagePermission, ct);
 
+        if (downstreamOnly && !ContractDraftAccess.CanTransitionTo(req.NewStatus)) return Forbid();
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.contracts.view.all", ct);
         req.RowVersion = CrmConcurrency.ResolveRequestToken(Request, req.RowVersion);
         try
         {
-            var updated = await svc.TransitionStatusAsync(id, req.NewStatus, userId.Value, canSeeAll, ct, req.RowVersion, req.Reason);
+            var updated = await svc.TransitionStatusAsync(id, req.NewStatus, userId.Value, canSeeAll, ct, req.RowVersion, req.Reason, downstreamOnly);
             if (updated == null) return NotFound();
 
             audit.Log(new AuditEvent
@@ -536,21 +559,27 @@ public partial class ContractsController(
 
     /// <summary>The review steps from Cấu hình → Luồng duyệt and who may be chosen or tagged.</summary>
     [HttpGet("{id:int}/review-chain")]
-    [RequirePermission("crm.contracts", "manage")]
+    [RequirePermission("crm.contracts", "manage", AlternativeCode = ContractDraftAccess.DownstreamPermission)]
     public async Task<ActionResult<ContractReviewChainResponse>> ReviewChain(int id, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        var downstreamOnly = !await permissions.HasAsync(userId.Value, ContractDraftAccess.ManagePermission, ct);
+        if (downstreamOnly && !await OwnsDownstreamContractAsync(id, userId.Value, ct)) return NotFound();
         return Ok(await review.ChainAsync(id, userId.Value, ct));
     }
 
     [HttpPost("{id:int}/review/submit")]
-    [RequirePermission("crm.contracts", "manage")]
-    [Idempotency("crm.contracts.review-submit")]
+    [RequirePermission("crm.contracts", "manage", AlternativeCode = ContractDraftAccess.DownstreamPermission)]
+    [Idempotency("crm.contracts.review-submit", typeof(ContractDraftIdempotencyGuard))]
     public Task<ActionResult<ContractResponse>> SubmitReview(int id, [FromBody] SubmitContractReviewRequest req,
         CancellationToken ct) =>
-        ReviewActionAsync(id, req, "submit", async userId => await review.SubmitAsync(id, req, userId,
-            await permissions.HasAsync(userId, "crm.contracts.view.all", ct), ct));
+        ReviewActionAsync(id, req, "submit", async userId =>
+        {
+            var downstreamOnly = !await permissions.HasAsync(userId, ContractDraftAccess.ManagePermission, ct);
+            return await review.SubmitAsync(id, req, userId,
+                await permissions.HasAsync(userId, "crm.contracts.view.all", ct), ct, downstreamOnly);
+        });
 
     [HttpPost("{id:int}/review/approve")]
     [RequirePermission("crm.contracts", "view")]
@@ -1094,7 +1123,7 @@ public partial class ContractsController(
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectDocumentStorageService.ContractMultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.ContractMaxFileSize)]
-    [RequirePermission("crm.contracts", "manage")]
+    [RequirePermission("crm.contracts", "manage", AlternativeCode = ContractDraftAccess.DownstreamPermission)]
     public async Task<ActionResult<ContractAttachmentResponse>> UploadAttachment(
         int id,
         [FromForm] IFormFile? file,
@@ -1104,9 +1133,12 @@ public partial class ContractsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        var downstreamOnly = !await permissions.HasAsync(userId.Value, ContractDraftAccess.ManagePermission, ct);
 
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.contracts.view.all", ct);
-        var owns = await ContractExistsForCallerAsync(id, userId.Value, canSeeAll, ct);
+        var owns = downstreamOnly
+            ? await OwnsDownstreamContractAsync(id, userId.Value, ct)
+            : await ContractExistsForCallerAsync(id, userId.Value, canSeeAll, ct);
         if (!owns) return NotFound();
 
         var stored = await StoreUploadedFileAsync(file, "att", ct);
@@ -1124,7 +1156,7 @@ public partial class ContractsController(
                 FileSize = stored.Payload.fileSize,
                 ContentType = stored.Payload.contentType,
                 Label = label,
-            }, userId.Value, canSeeAll, ct);
+            }, userId.Value, canSeeAll, ct, downstreamOnly);
         }
         catch
         {
@@ -1430,6 +1462,10 @@ public partial class ContractsController(
         CancellationToken ct,
         bool includeReviewers = true) =>
         projectAccess.CanReadContractAcrossOwnersAsync(userId, contractId, ct, includeReviewers);
+
+    private Task<bool> OwnsDownstreamContractAsync(int id, int userId, CancellationToken ct) =>
+        db.Contracts.AnyAsync(contract => contract.Id == id && contract.OwnerUserId == userId &&
+            contract.Direction == ContractDirection.Downstream, ct);
 
     private async Task<bool> ContractExistsForCallerAsync(int contractId, int callerUserId, bool canSeeAll, CancellationToken ct)
     {

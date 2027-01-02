@@ -26,12 +26,19 @@ async function registerTotal(
   area: "procurement" | "construction",
   register: string,
   status: string,
+  projectId?: number,
 ) {
   const { data } = await api.get<{ total: number }>(`/${area}/registers/${register}`, {
-    params: { status, pageSize: 1 },
+    params: { status, pageSize: 1, projectId },
   });
   return data;
 }
+
+const procurementQueueRequests = {
+  resourcesAwaitingContract: ["resources", "AwaitingContract"],
+  openAlerts: ["alerts", "Open"],
+  pendingIfc: ["ifc", "pending"],
+} as const;
 
 const requests: Record<RequestName, () => Promise<WorkCounts>> = {
   activeProjects: async () =>
@@ -69,7 +76,10 @@ const requests: Record<RequestName, () => Promise<WorkCounts>> = {
       .overdueCount,
   }),
   pendingRequests: () => registerTotal("procurement", "requests", "Submitted"),
-  openAlerts: () => registerTotal("procurement", "alerts", "Open"),
+  openAlerts: () => registerTotal("procurement", ...procurementQueueRequests.openAlerts),
+  resourcesAwaitingContract: () =>
+    registerTotal("procurement", ...procurementQueueRequests.resourcesAwaitingContract),
+  pendingIfc: () => registerTotal("procurement", ...procurementQueueRequests.pendingIfc),
   rfqsUnderEvaluation: () => registerTotal("procurement", "rfqs", "UnderEvaluation"),
   hseToFix: () => registerTotal("construction", "hse", "Confirmed"),
   rfisOpen: () => registerTotal("construction", "rfis", "Open"),
@@ -153,7 +163,15 @@ export function WorkTileError({
   );
 }
 
-export function WorkBlock({ block, children }: { block: CountBlock; children?: ReactNode }) {
+export function WorkBlock({
+  block,
+  children,
+  projectId,
+}: {
+  block: CountBlock;
+  children?: ReactNode;
+  projectId?: number;
+}) {
   const { t } = useI18n();
   const names = [...new Set(block.tiles.map((tile) => tile.request))];
   // Each visit has its own cache entry, so neither an old count nor a request still running from
@@ -161,8 +179,15 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
   const [visit] = useState(() => Math.random());
   const queries = useQueries({
     queries: names.map((name) => ({
-      queryKey: ["dashboard", name, visit],
-      queryFn: requests[name],
+      queryKey: ["dashboard", name, visit, projectId],
+      queryFn: () => {
+        if (projectId && Object.hasOwn(procurementQueueRequests, name)) {
+          const [register, status] =
+            procurementQueueRequests[name as keyof typeof procurementQueueRequests];
+          return registerTotal("procurement", register, status, projectId);
+        }
+        return requests[name]();
+      },
       // The tile has its own retry button; do not count again on every window focus.
       retry: false,
       refetchOnWindowFocus: false,
@@ -171,7 +196,10 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
   });
 
   return (
-    <WorkBlockCard title={t(`dash.work.${block.id}`)} compact={!block.showPanel}>
+    <WorkBlockCard
+      title={t(projectId ? "procurement.queue.title" : `dash.work.${block.id}`)}
+      compact={!block.showPanel}
+    >
       {block.tiles.length > 0 && (
         <WorkTileGrid>
           {block.tiles.map((tile) => {
@@ -191,7 +219,7 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
                 key={tile.labelKey}
                 label={label}
                 value={count ?? "…"}
-                to={tile.to}
+                to={projectId ? `${tile.to}&scope=${projectId}` : tile.to}
                 tone={tile.alert && Number(count) > 0 ? "coral" : "sky"}
                 icon={icons[block.id]}
                 variant="strip"

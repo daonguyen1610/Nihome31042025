@@ -48,11 +48,14 @@ public sealed class ProcurementIfcService(AppDbContext db, IPermissionService pe
         .Where(x => x.RecipientUserId == userId && x.IfcRelease.Status == IfcReleaseStatus.Released &&
             x.IfcRelease.ReleaseDate != null && x.IfcRelease.DesignProject.OperationalProjectId == projectId);
 
-    public async Task<object> ListAsync(int projectId, int userId, int page, CancellationToken ct)
+    public async Task<object> ListAsync(int projectId, int userId, int page, CancellationToken ct, string? status = null)
     {
         page = Math.Max(1, page);
         var query = Addressed(projectId, userId);
+        if (status == "pending") query = query.Where(item => item.AcknowledgedAt == null);
+        if (status == "received") query = query.Where(item => item.AcknowledgedAt != null);
         var total = await query.CountAsync(ct);
+        page = Math.Min(page, Math.Max(1, (total + 19) / 20));
         var rows = await query.AsNoTracking().Include(x => x.IfcRelease).ThenInclude(x => x.DesignProject)
             .Include(x => x.IfcRelease).ThenInclude(x => x.Items).ThenInclude(x => x.ShopDrawing)
             .OrderByDescending(x => x.IfcRelease.ReleaseDate).ThenByDescending(x => x.Id)

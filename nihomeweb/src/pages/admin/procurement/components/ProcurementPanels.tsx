@@ -187,6 +187,35 @@ export const BoqPanel = ({
   </>
 );
 
+export function RequestSource({
+  row,
+  t,
+}: {
+  row: Pick<
+    MaterialRequestResponse,
+    "operationalProjectId" | "fromSiteProposal" | "siteProposalId" | "siteProposalCode"
+  >;
+  t: Translate;
+}) {
+  return (
+    <>
+      {t(
+        row.fromSiteProposal
+          ? "procurement.request.sourceProposal"
+          : "procurement.request.sourceDirect",
+      )}
+      {row.siteProposalId && row.siteProposalCode && (
+        <Link
+          className="ml-1 underline"
+          to={`/admin/construction/bch/resource-requests?projectId=${row.operationalProjectId}&resourceId=${row.siteProposalId}`}
+        >
+          {row.siteProposalCode}
+        </Link>
+      )}
+    </>
+  );
+}
+
 export const RequestPanel = ({
   rows,
   canManage,
@@ -243,6 +272,9 @@ export const RequestPanel = ({
                     <p className="mt-1 text-xs font-normal text-muted-foreground">
                       {t("procurement.field.requester")}:{" "}
                       {row.siteRequesterName ?? `#${row.siteRequesterUserId}`}
+                    </p>
+                    <p className="mt-1 text-xs font-normal text-muted-foreground">
+                      <RequestSource row={row} t={t} />
                     </p>
                   </td>
                   <td className="px-3 py-3">
@@ -349,6 +381,9 @@ export const RequestPanel = ({
                 </>
               }
             >
+              <Datum label={t("procurement.request.source")}>
+                <RequestSource row={row} t={t} />
+              </Datum>
               <Datum label={t("procurement.field.requiredAt")}>{formatDate(row.requiredAt)}</Datum>
               <Datum label={t("procurement.field.requester")}>
                 {row.siteRequesterName ?? `#${row.siteRequesterUserId}`}

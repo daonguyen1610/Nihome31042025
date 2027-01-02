@@ -10,6 +10,8 @@ import { WorkBlock, WorkBlockCard } from "@/components/admin/dashboard/WorkBlock
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useVisibleNav } from "@/components/layout/visibleNav";
 import { ListSkeleton, PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { SupplyPlanLink } from "./procurement/ProcurementProjectOverview";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
@@ -134,7 +136,19 @@ function OverviewBody({ area }: { area: DepartmentAreaId }) {
   const blocks = overviewBlocks(area, has);
   return (
     <div className="space-y-4">
-      <PageHeader title={t(`departmentOverview.title.${area}`)} />
+      <PageHeader
+        title={t(`departmentOverview.title.${area}`)}
+        actions={
+          area === "procurement" && has(ADMIN_PERMS.workPackages) ? (
+            <>
+              <Button asChild variant="outline">
+                <Link to="/admin/my-work">{t("nav.myWork")}</Link>
+              </Button>
+              <SupplyPlanLink />
+            </>
+          ) : undefined
+        }
+      />
       {blocks.length > 0 && (
         // As on the home page: blocks of counts share a row when there is room.
         <div className="flex flex-wrap items-start gap-4 [&>*]:min-w-0 [&>*]:basis-96 [&>*]:grow">

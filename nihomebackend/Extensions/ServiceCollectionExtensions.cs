@@ -184,6 +184,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProjectClosureEmails>();
         services.AddScoped<ContractCareIdempotencyGuard>();
         services.AddScoped<ContinuationCreateIdempotencyGuard>();
+        services.AddScoped<ContractDraftIdempotencyGuard>();
         services.AddScoped<ContractMilestoneNotificationService>();
         services.AddScoped<WarrantyReminderService>();
         services.AddScoped<ComplaintOverdueReminderService>();

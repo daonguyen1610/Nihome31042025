@@ -1,6 +1,9 @@
 import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { addProjectMember, endAddedProjectMembers } from "../fixtures/seededUsers";
+
+test.afterEach(endAddedProjectMembers);
 
 test("creating from the project supplier registry keeps Downstream direction", async ({
   api,
@@ -26,20 +29,25 @@ test("creating from the project supplier registry keeps Downstream direction", a
     });
     expect(response.status(), await response.text()).toBe(201);
     projectId = (await response.json()).id;
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
-    await page.goto("/");
-    await page.evaluate(() => localStorage.setItem("nicon_lang", "en"));
-    await page.goto(`/admin/contracts?direction=Downstream&operationalProjectId=${projectId}`);
-    await page.getByRole("button", { name: "New contract", exact: true }).click();
-    // The direction select shows the localized direction name; the seeded
-    // English label and the legacy one both identify the Downstream option.
-    await expect(page.locator("#c-direction-form")).toContainText(
-      /Downstream|Purchase – supplier\/subcontractor/,
+    await addProjectMember(api, headers, projectId!, TEST_USERS.procurement, "Observer", "Buyer");
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+    await loginInBrowserAs(page, TEST_USERS.procurement);
+    await page.goto(`/admin/procurement-control/purchasing?projectId=${projectId}&tab=contracts`);
+    await page.getByRole("link", { name: "Create supplier contract", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(/Downstream|Purchase/);
+    await expect(dialog.locator("#c-project-form")).toContainText(
+      "NICON – Lập hợp đồng cung ứng từ dự án",
     );
-    await expect(page.getByRole("dialog")).toContainText("NICON – Lập hợp đồng cung ứng từ dự án");
+    await expect(dialog.locator("#c-customer-form")).toHaveValue(
+      /NICON – Hợp đồng cung cấp thép Long Thành/,
+    );
+    await expect(dialog.locator("#c-customer-form")).toHaveAttribute("readonly", "");
   } finally {
-    if (projectId)
+    if (projectId) {
+      await endAddedProjectMembers();
       await hardDeleteBusinessRoot(api, headers, `/api/operational-projects/${projectId}`);
+    }
     await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
   }
 });

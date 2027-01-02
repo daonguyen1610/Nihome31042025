@@ -1,0 +1,21 @@
+[
+  {"key":"procurement.catalog.title","category":"procurement","vi":"Quản lý nguồn lực","en":"Resource management","zh":"资源管理","ja":"リソース管理"},
+  {"key":"procurement.tabs.rfqs","category":"procurement","vi":"RFQ và so sánh giá","en":"RFQs & bid comparison","zh":"询价与比价","ja":"見積依頼・比較"},
+  {"key":"procurement.tabs.resourceControl","category":"procurement","vi":"Kiểm soát nguồn lực","en":"Resource control","zh":"资源管控","ja":"リソース管理状況"},
+  {"key":"procurement.plan.title","category":"procurement","vi":"Kế hoạch cung ứng","en":"Supply plan","zh":"供应计划","ja":"調達計画"},
+  {"key":"procurement.plan.overdue","category":"procurement","vi":"Quá hạn","en":"Overdue","zh":"逾期","ja":"期限超過"},
+  {"key":"procurement.plan.deliveries","category":"procurement","vi":"Yêu cầu vật tư cần giao","en":"Material requests awaiting delivery","zh":"待交付的物料申请","ja":"納品待ちの資材申請"},
+  {"key":"procurement.plan.assignedToMe","category":"procurement","vi":"Giao cho tôi","en":"Assigned to me","zh":"分配给我","ja":"自分の担当"},
+  {"key":"procurement.queue.title","category":"procurement","vi":"Việc cần xử lý","en":"Work to handle","zh":"待处理事项","ja":"対応が必要な作業"},
+  {"key":"procurement.queue.resources","category":"procurement","vi":"Máy và nhân công chờ gắn hợp đồng","en":"Equipment and labor awaiting contracts","zh":"待关联合同的设备和劳务","ja":"契約の紐付け待ちの機材・人員"},
+  {"key":"procurement.queue.ifc","category":"procurement","vi":"Hồ sơ IFC chờ tôi xác nhận","en":"IFC packages awaiting my acknowledgement","zh":"待我确认的 IFC 文件包","ja":"自分の受領確認待ちのIFC書類"},
+  {"key":"procurement.request.source","category":"procurement","vi":"Nguồn","en":"Source","zh":"来源","ja":"作成元"},
+  {"key":"procurement.request.sourceProposal","category":"procurement","vi":"Từ đề xuất công trường","en":"From a site proposal","zh":"来自现场提案","ja":"現場の提案から作成"},
+  {"key":"procurement.request.sourceDirect","category":"procurement","vi":"Lập trực tiếp","en":"Created directly","zh":"直接创建","ja":"直接作成"},
+  {"key":"procurement.request.intakeHint","category":"procurement","vi":"Phiếu thường đến từ công trường và Phòng CM.","en":"Requests usually come from the site team or CM.","zh":"申请通常来自施工现场或施工管理部门。","ja":"資材申請は主に現場チームまたは施工管理部門から届きます。"},
+  {"key":"rfq.bid.linePricesHelp","category":"procurement","vi":"Nếu báo giá chỉ có tổng tiền, lưu tệp và xin đơn giá từng dòng. Hệ thống không chia tổng tiền. Phải nhập đơn giá trước khi so sánh và chọn báo giá.","en":"If a quote gives one total, keep the file and ask for unit prices by line. The system does not split the total. Enter unit prices before comparing or selecting the quote.","zh":"如果报价只有总金额，请保留文件并索取逐项单价。系统不会拆分总金额。录入单价后才能比较或选择报价。","ja":"合計額のみの見積書は保管し、明細ごとの単価を依頼してください。合計額の自動配分は行いません。比較や選定の前に単価を入力してください。"},
+  {"key":"procurement.contractRegistry.createSupplier","category":"procurement","vi":"Tạo hợp đồng nhà cung cấp","en":"Create supplier contract","zh":"创建供应商合同","ja":"仕入先契約を作成"},
+  {"key":"procurement.contractRegistry.directSource","category":"procurement","vi":"Lập trực tiếp, không qua RFQ","en":"Created directly, without an RFQ","zh":"直接创建，未经过询价","ja":"RFQを経由せず直接作成"},
+  {"key":"rbac.perm.crm.contracts.manage.downstream.label","category":"rbac","vi":"Lập và sửa hợp đồng mua vào","en":"Create and edit purchase contracts","zh":"创建和编辑采购合同","ja":"仕入契約の作成・編集"},
+  {"key":"rbac.perm.crm.contracts.manage.downstream.description","category":"rbac","vi":"Lập hợp đồng mua vào. Sửa, tải tài liệu, gửi xem xét và chuyển đến Đã ký với hợp đồng do mình phụ trách.","en":"Create purchase contracts. Edit, upload files, submit for review and record signing on your own purchase contracts.","zh":"创建采购合同。可编辑本人负责的采购合同、上传文件、提交审核并登记签署。","ja":"仕入契約を作成します。自分が担当する仕入契約の編集、書類のアップロード、レビュー依頼、署名済みへの変更ができます。"}
+]

@@ -70,6 +70,30 @@ public sealed class ProjectCancellationConcurrencyTests
             .Be("crm_concurrency_conflict");
     });
 
+    [SqlEvidenceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task PurchaseLineEditAndReviewSubmit_SerializeBeforeCheckingTheBoq(bool editFirst) => RunAsync(async race =>
+    {
+        var (edit, submit) = await race.PurchaseLineAndReviewAsync();
+        Task<HttpResponseMessage> first, second;
+        await using (await race.HoldProjectLockAsync())
+        {
+            first = editFirst ? edit() : submit();
+            await race.WaitForWaitersAsync(1);
+            second = editFirst ? submit() : edit();
+            await race.WaitForWaitersAsync(2);
+        }
+
+        using var accepted = await first;
+        using var blocked = await second;
+        accepted.StatusCode.Should().Be(HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
+        blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest, await blocked.Content.ReadAsStringAsync());
+        if (editFirst)
+            (await blocked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should()
+                .Be("CONTRACT_BOQ_CEILING_EXCEEDED");
+    });
+
     [SqlEvidenceFact]
     public Task Cancel_WhileTheProjectStaysLocked_IsAConflict() => RunAsync(async race =>
     {
@@ -176,6 +200,75 @@ public sealed class ProjectCancellationConcurrencyTests
                 approverUserIds = approvers
             });
             return await buyer.SendAsync(request);
+        }
+
+        public async Task<(Func<Task<HttpResponseMessage>> Edit, Func<Task<HttpResponseMessage>> Submit)>
+            PurchaseLineAndReviewAsync()
+        {
+            await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlServer(connection).Options);
+            var buyerId = draft.AssignedProcurementUserId;
+            var headId = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:PROCUREMENT");
+            var settings = await db.SiteSettings.SingleAsync();
+            settings.ContractBoqCeilingMode = BoqCeilingMode.Block;
+            (await db.Customers.SingleAsync(item => item.Id == customerId)).Type = CustomerType.Individual;
+            var vendor = new Vendor
+            {
+                VendorCode = "RACE-SUPPLIER",
+                CompanyName = "Approved supplier",
+                VendorType = VendorType.Supplier,
+                ApprovedAt = DateTime.UtcNow,
+                IsActive = true,
+                CreatedByUserId = buyerId,
+            };
+            var contract = new Contract
+            {
+                ContractNumber = "HD-RACE",
+                CustomerId = customerId,
+                Vendor = vendor,
+                OperationalProjectId = draft.OperationalProjectId,
+                OwnerUserId = buyerId,
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Supply,
+                Value = 4_000m,
+            };
+            var line = new ContractLine
+            {
+                Contract = contract,
+                ProjectBoqLineId = draft.Lines.Single().ProjectBoqLineId,
+                ProcurementOwnerUserId = buyerId,
+                Quantity = 4,
+                NegotiatedUnitPrice = 1000,
+            };
+            db.ContractLines.Add(line);
+            await db.SaveChangesAsync();
+
+            async Task<HttpResponseMessage> Edit()
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Put,
+                    $"/api/operational-projects/{draft.OperationalProjectId}/procurement/contract-lines/{line.Id}");
+                request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                request.Content = JsonContent.Create(new
+                {
+                    contractId = contract.Id,
+                    projectBoqLineId = line.ProjectBoqLineId,
+                    procurementOwnerUserId = buyerId,
+                    quantity = 11,
+                    negotiatedUnitPrice = 1000,
+                    rowVersion = Convert.ToBase64String(line.RowVersion),
+                });
+                return await buyer.SendAsync(request);
+            }
+
+            Task<HttpResponseMessage> Submit() => buyer.PostAsJsonAsync($"/api/contracts/{contract.Id}/review/submit",
+                new
+                {
+                    rowVersion = Convert.ToBase64String(contract.RowVersion),
+                    reviewerUserIds = Array.Empty<int>(),
+                    approverUserIds = new[] { headId, approvers[1] },
+                });
+
+            return (Edit, Submit);
         }
 
         public Task<HttpResponseMessage> CreateContractAsync(bool inferProject = false) =>

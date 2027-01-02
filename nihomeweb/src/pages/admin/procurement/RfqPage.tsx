@@ -1,8 +1,12 @@
+import { useNavigate } from "react-router-dom";
+import { Tabs } from "@/components/ui/tabs";
+import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { codedErrorMessage, getUiError, RFQ_FEW_QUOTES_ERRORS } from "@/lib/apiError";
-import { ProcurementRegister } from "./ProcurementRegister";
+import { purchasingTabHref, purchasingTabs } from "./procurementNavigation";
+import { ProcurementRegister, ProcurementTabList } from "./ProcurementRegister";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { personOption } from "@/lib/people";
@@ -36,6 +40,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { extractApiError } from "@/lib/apiError";
 import { adminApi, type OperationalProjectListItemResponse } from "@/services/adminApi";
@@ -101,6 +106,9 @@ export default function RfqPage() {
 }
 
 function RfqProjectPage() {
+  const navigate = useNavigate();
+  const { has } = usePermissions();
+  const canReadProjects = has(ADMIN_PERMS.operationalProjects);
   const uiError = useUiError();
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -113,6 +121,7 @@ function RfqProjectPage() {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
+    if (!canReadProjects) return;
     let cancelled = false;
     setLoading(true);
     setError("");
@@ -130,13 +139,14 @@ function RfqProjectPage() {
     return () => {
       cancelled = true;
     };
-  }, [projectId, retry, uiError]);
-  const project = projects.find((x) => x.id === projectId);
+  }, [canReadProjects, projectId, retry, uiError]);
+  const project =
+    projects.find((x) => x.id === projectId) ?? (!canReadProjects ? { id: projectId } : null);
   return (
     <AdminLayout>
       <div className="space-y-6">
         <PageHeader
-          title={t("rfq.title")}
+          title={t("procurement.execution.title")}
           description={t("rfq.subtitle")}
           actions={
             <Button asChild variant="outline">
@@ -146,21 +156,26 @@ function RfqProjectPage() {
             </Button>
           }
         />
-        {loading ? (
+        <Tabs value="rfqs" onValueChange={(tab) => navigate(purchasingTabHref(tab, params))}>
+          <ProcurementTabList tabs={purchasingTabs(has)} title={t("procurement.execution.title")} />
+        </Tabs>
+        {canReadProjects && loading ? (
           <PageLoading />
         ) : error ? (
           <PageError message={error} onRetry={() => setRetry((x) => x + 1)} />
         ) : (
           <>
-            <ProcurementProjectBar
-              id="rfq-project"
-              label={t("procurement.project.label")}
-              placeholder={t("procurement.project.placeholder")}
-              projects={projects}
-              selectedProjectId={projectId || null}
-              onChange={(value) => setParams(value ? { projectId: value } : {})}
-              disabled={projects.length === 0}
-            />
+            {canReadProjects && (
+              <ProcurementProjectBar
+                id="rfq-project"
+                label={t("procurement.project.label")}
+                placeholder={t("procurement.project.placeholder")}
+                projects={projects}
+                selectedProjectId={projectId || null}
+                onChange={(value) => setParams(value ? { projectId: value } : {})}
+                disabled={projects.length === 0}
+              />
+            )}
             {!projectId ? (
               <PageEmpty message={t("procurement.project.emptySelection")} />
             ) : !project ? (
@@ -195,7 +210,8 @@ function RfqWorkspace({
   onClearTender,
   onSelect,
 }: {
-  project: OperationalProjectListItemResponse;
+  project: Pick<OperationalProjectListItemResponse, "id"> &
+    Partial<OperationalProjectListItemResponse>;
   rfqId: number;
   /** When set, the list shows and new RFQs ask prices for this tender (M-03). */
   sourceTenderId: number;
@@ -528,7 +544,9 @@ function RfqWorkspace({
                 rfqId
                   ? rfqApi.exportDetail(projectId, rfqId)
                   : rfqApi.exportList(projectId, scopedFilter),
-              rfqId ? `${detail?.header.code}-comparison.json` : `rfqs-${project.code}.csv`,
+              rfqId
+                ? `${detail?.header.code}-comparison.json`
+                : `rfqs-${project.code ?? projectId}.csv`,
             )
           }
         >
@@ -545,10 +563,10 @@ function RfqWorkspace({
           aria-label={t("rfq.context")}
           className="flex flex-wrap gap-2 text-sm text-muted-foreground [overflow-wrap:anywhere]"
         >
-          <span>{project.customerName}</span>
+          {project.customerName && <span>{project.customerName}</span>}
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center" />
           <Link to={`/admin/operational-projects/${projectId}`}>
-            {project.code} · {project.name}
+            {[project.code, project.name].filter(Boolean).join(" · ") || t("rfq.title")}
           </Link>
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center" />
           <span className="break-all">{detail.header.code}</span>
@@ -1130,25 +1148,51 @@ function RfqWorkspace({
                       <th scope="col" className="min-w-52 px-3.5 py-3">
                         {t("rfq.field.boq")}
                       </th>
-                      {detail.vendors.map((v) => (
-                        <th key={v.id} scope="col" className="min-w-52 px-3.5 py-3">
-                          <span className="text-xs font-semibold normal-case text-foreground [overflow-wrap:anywhere]">
-                            {v.name}
-                          </span>
-                          {!isUsableVendor(v) && (
-                            <small className="mt-0.5 block font-medium normal-case text-warning-strong">
-                              {t(unusableVendorKey(v))}
+                      {detail.vendors.map((v) => {
+                        const currentBid = detail.bids.find(
+                          (bid) =>
+                            bid.vendorId === v.id &&
+                            bid.isCurrent &&
+                            !bid.withdrawnAt &&
+                            bid.lines.length > 0,
+                        );
+                        const files = currentBid
+                          ? detail.documents.filter((file) => file.bidId === currentBid.id)
+                          : [];
+                        return (
+                          <th key={v.id} scope="col" className="min-w-52 px-3.5 py-3">
+                            <span className="text-xs font-semibold normal-case text-foreground [overflow-wrap:anywhere]">
+                              {v.name}
+                            </span>
+                            {!isUsableVendor(v) && (
+                              <small className="mt-0.5 block font-medium normal-case text-warning-strong">
+                                {t(unusableVendorKey(v))}
+                              </small>
+                            )}
+                            <small className="mt-0.5 block font-normal normal-case text-muted-foreground">
+                              {v.invitationDeliveryError
+                                ? t("rfq.portal.deliveryFailed")
+                                : v.invitationSentAt
+                                  ? t("rfq.portal.sent")
+                                  : ""}
                             </small>
-                          )}
-                          <small className="mt-0.5 block font-normal normal-case text-muted-foreground">
-                            {v.invitationDeliveryError
-                              ? t("rfq.portal.deliveryFailed")
-                              : v.invitationSentAt
-                                ? t("rfq.portal.sent")
-                                : ""}
-                          </small>
-                        </th>
-                      ))}
+                            {files.map((file) => (
+                              <AdminFilePreview
+                                key={file.id}
+                                fileName={file.name}
+                                label={file.name}
+                                showLabel
+                                variant="link"
+                                size="sm"
+                                className="h-auto max-w-48 whitespace-normal break-all px-0 text-left"
+                                fetchFile={async () =>
+                                  (await rfqApi.download(projectId, rfqId, file.id)).data
+                                }
+                              />
+                            ))}
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70">
@@ -1167,7 +1211,11 @@ function RfqWorkspace({
                         </th>
                         {detail.vendors.map((v) => {
                           const bid = detail.bids.find(
-                            (b) => b.vendorId === v.id && b.isCurrent && !b.withdrawnAt,
+                            (b) =>
+                              b.vendorId === v.id &&
+                              b.isCurrent &&
+                              !b.withdrawnAt &&
+                              b.lines.length > 0,
                           );
                           const cell = bid?.lines.find((l) => l.rfqLineId === line.id);
                           return (
@@ -1201,7 +1249,11 @@ function RfqWorkspace({
                       </th>
                       {detail.vendors.map((v) => {
                         const bid = detail.bids.find(
-                          (b) => b.vendorId === v.id && b.isCurrent && !b.withdrawnAt,
+                          (b) =>
+                            b.vendorId === v.id &&
+                            b.isCurrent &&
+                            !b.withdrawnAt &&
+                            b.lines.length > 0,
                         );
                         return (
                           <td
@@ -1518,7 +1570,9 @@ function RfqWorkspace({
               )}
             </DialogTitle>
             <DialogDescription>
-              {project.customerName} → {project.code} · {project.name}
+              {project.name
+                ? `${project.customerName} → ${project.code} · ${project.name}`
+                : t("rfq.title")}
               {dialog === "create" && <span className="mt-2 block">{t("rfq.createHelp")}</span>}
             </DialogDescription>
           </DialogHeader>

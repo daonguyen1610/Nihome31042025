@@ -52,10 +52,10 @@ public interface IContractService
     Task<string> PreviewNextNumberAsync(CancellationToken ct = default);
 
     Task<ContractResponse> CreateAsync(
-        UpsertContractRequest req, int callerUserId, bool canReassignOwner, CancellationToken ct = default);
+        UpsertContractRequest req, int callerUserId, bool canReassignOwner, CancellationToken ct = default, bool downstreamOnly = false);
 
     Task<ContractResponse?> UpdateAsync(
-        int id, UpsertContractRequest req, int callerUserId, bool canSeeAll, bool canReassignOwner, CancellationToken ct = default);
+        int id, UpsertContractRequest req, int callerUserId, bool canSeeAll, bool canReassignOwner, CancellationToken ct = default, bool downstreamOnly = false);
 
     Task<bool> DeleteAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null);
 
@@ -70,7 +70,7 @@ public interface IContractService
 
     Task<ContractResponse?> TransitionStatusAsync(
         int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null,
-        string? reason = null);
+        string? reason = null, bool downstreamOnly = false);
 
     /// <summary>Cancel a signed sale or purchase contract with a reason; a won opportunity that rests only on it goes back to Negotiation.</summary>
     Task<ContractResponse?> CancelSignedAsync(
@@ -112,4 +112,15 @@ public class ContractValidationException(string message, string? code = null, ob
     public string? Code { get; } = code;
     /// <summary>Values the localized message of the code needs.</summary>
     public object? Details { get; } = details;
+}
+
+public sealed class ContractLinkAccessException(string code, string message) : UnauthorizedAccessException(message)
+{
+    public string Code { get; } = code;
+
+    public static ContractLinkAccessException Opportunity() => new("CONTRACT_OPPORTUNITY_ACCESS_DENIED",
+        "Bạn không có quyền xem cơ hội đã chọn. Hãy chọn cơ hội khác hoặc yêu cầu cấp quyền xem.");
+
+    public static ContractLinkAccessException Project() => new("CONTRACT_PROJECT_ACCESS_DENIED",
+        "Hãy chọn dự án bạn có quyền xem hoặc yêu cầu cấp quyền xem dự án.");
 }

@@ -648,6 +648,7 @@ export function RfqBidForm({
         </RfqField>
         <RfqDocumentPicker
           id="rfq-form-files"
+          uploadHint={t("rfq.bid.linePricesHelp")}
           legend={t("rfq.documents")}
           documents={references.documents}
           selected={documentIds}
@@ -674,6 +675,7 @@ function RfqDocumentPicker({
   onSelect,
   busy,
   onUpload,
+  uploadHint,
 }: {
   id: string;
   legend: string;
@@ -683,6 +685,7 @@ function RfqDocumentPicker({
   busy: boolean;
   /** Left out for users who may pick documents but not upload them. */
   onUpload?: (files: File[]) => Promise<File[]>;
+  uploadHint?: string;
 }) {
   const uiError = useUiError();
   const { t } = useI18n();
@@ -753,7 +756,7 @@ function RfqDocumentPicker({
               </Button>
             )}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">{t("rfq.uploadHelp")}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{uploadHint ?? t("rfq.uploadHelp")}</p>
         </>
       )}
     </fieldset>

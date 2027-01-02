@@ -286,6 +286,9 @@ export interface MaterialRequestLineResponse {
 }
 
 export interface MaterialRequestResponse {
+  fromSiteProposal?: boolean;
+  siteProposalId?: number | null;
+  siteProposalCode?: string | null;
   approvalHistory?: ResourceApprovalHistoryItem[];
   waitingForVariation: boolean;
   waitingSourceCode: string | null;
@@ -393,6 +396,7 @@ export interface MaterialRequestListResponse {
 }
 
 export interface MaterialRequestListParams {
+  pendingDelivery?: boolean;
   search?: string;
   status?: string;
   siteRequesterUserId?: number;

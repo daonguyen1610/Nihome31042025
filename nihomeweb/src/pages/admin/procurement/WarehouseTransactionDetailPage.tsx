@@ -346,7 +346,7 @@ const WarehouseTransactionDetailPage = () => {
           <div>
             <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
               <Link
-                to={`/admin/procurement-control/execution?projectId=${projectId}&tab=warehouse`}
+                to={`/admin/procurement-control/purchasing?projectId=${projectId}&tab=warehouse`}
               >
                 <ArrowLeft className="mr-1.5 h-4 w-4" />
                 {t("common.back")}

@@ -7,6 +7,7 @@ namespace NihomeBackend.Models.DTOs.Requests;
 /// create (server auto-generates) but must round-trip on update.</summary>
 public class UpsertContractRequest : IConcurrencyRequest
 {
+    public bool FromPurchasing { get; set; }
     [Range(1, int.MaxValue)]
     public int? SourceContractId { get; set; }
     [RegularExpression("^(Renewal|Expansion)$")]

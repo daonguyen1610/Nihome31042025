@@ -1,3 +1,4 @@
+import { procurementControlPath, purchasingPath } from "../procurementNavigation";
 import { toDateTimeLocalValue } from "@/lib/displaySettings";
 import {
   SEVERITY_CLASSES,
@@ -38,6 +39,9 @@ export type ReceiptLineDraft = {
 export type IssueLineDraft = { projectBoqLineId: number; issuedQuantity: number };
 
 export const procurementTabs = [
+  "overview",
+  "resourceControl",
+  "rfqs",
   "boq",
   "alerts",
   "requests",
@@ -51,12 +55,12 @@ export const procurementTabs = [
 /** One page holds at most six tabs, so planning and control sit apart from buying and receiving. */
 export const procurementTabGroups = {
   control: ["boq", "requests", "resources", "alerts", "ifc"],
-  execution: ["contracts", "warehouse", "ratings"],
+  execution: ["rfqs", "contracts", "warehouse", "ratings"],
 } as const;
 export type ProcurementGroup = keyof typeof procurementTabGroups;
 export const procurementGroupPath: Record<ProcurementGroup, string> = {
-  control: "/admin/procurement-control",
-  execution: "/admin/procurement-control/execution",
+  control: procurementControlPath,
+  execution: purchasingPath,
 };
 
 export const emptyBoqLine = (): BoqLineDraft => ({

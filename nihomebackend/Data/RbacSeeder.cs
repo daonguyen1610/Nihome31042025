@@ -815,6 +815,7 @@ public static class RbacSeeder
         code.StartsWith(LoansModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(HseModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(QsManageCode, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals(ContractDraftAccess.DownstreamPermission, StringComparison.OrdinalIgnoreCase) ||
         code.Equals("crm.quotes.link-project", StringComparison.OrdinalIgnoreCase) ||
         // construction.qa-qc.plan and plan-approve (005 FR-024): an ADMIN revoke sticks.
         code.StartsWith("construction.qa-qc.plan", StringComparison.OrdinalIgnoreCase) ||

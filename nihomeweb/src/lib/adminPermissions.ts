@@ -74,6 +74,7 @@ export const ADMIN_PERMS = {
   surveysPurge: "crm.surveys.purge",
   contracts: "crm.contracts.view",
   contractsManage: "crm.contracts.manage",
+  contractsManageDownstream: "crm.contracts.manage.downstream",
   contractAppendixArchive: "crm.contracts.appendix-archive",
   contractAppendixRestore: "crm.contracts.appendix-restore",
   contractAppendixPurge: "crm.contracts.appendix-purge",

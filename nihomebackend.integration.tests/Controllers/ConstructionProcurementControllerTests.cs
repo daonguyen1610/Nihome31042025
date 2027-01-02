@@ -7,6 +7,37 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 public sealed class ConstructionProcurementControllerTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
     [Fact]
+    public async Task AwaitingContract_ExcludesEquipmentAlreadySupplied()
+    {
+        var fixture = await SeedAsync();
+        await Login("PROCUREMENT");
+        var path = $"{Path(fixture.ProjectId)}?state=AwaitingContract";
+        var register = $"/api/procurement/registers/resources?projectId={fixture.ProjectId}&status=AwaitingContract";
+        var before = await Client.GetAsync(path);
+        before.EnsureSuccessStatusCode();
+        var awaiting = await ReadJsonAsync(before);
+        awaiting.EnumerateArray().Should().Contain(row =>
+            row.GetProperty("id").GetInt32() == fixture.RequestId);
+        var registerBefore = await Client.GetAsync(register);
+        registerBefore.EnsureSuccessStatusCode();
+        (await ReadJsonAsync(registerBefore)).GetProperty("total").GetInt32().Should().Be(awaiting.GetArrayLength());
+
+        await WithDbAsync(async db =>
+        {
+            var request = await db.ConstructionResourceRequests.SingleAsync(item => item.Id == fixture.RequestId);
+            request.SuppliedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        var after = await Client.GetAsync(path);
+        after.EnsureSuccessStatusCode();
+        (await ReadJsonAsync(after)).EnumerateArray().Should().NotContain(row =>
+            row.GetProperty("id").GetInt32() == fixture.RequestId);
+        var registerAfter = await Client.GetAsync(register);
+        registerAfter.EnsureSuccessStatusCode();
+        (await ReadJsonAsync(registerAfter)).GetProperty("total").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
     public async Task MultipleRequests_CanUseSameContractAndMissingTokenDoesNotMutate()
     {
         var f = await SeedAsync();

@@ -180,7 +180,13 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
   );
 }
 
-export default function ConstructionResourcesWorkspace({ projectId }: { projectId: number }) {
+export default function ConstructionResourcesWorkspace({
+  projectId,
+  initialState,
+}: {
+  projectId: number;
+  initialState?: string;
+}) {
   const uiError = useUiError();
   const { t } = useI18n();
   const { has } = usePermissions();
@@ -190,7 +196,11 @@ export default function ConstructionResourcesWorkspace({ projectId }: { projectI
   const [documents, setDocuments] = useState<SupplyDocument[]>([]);
   const [creating, setCreating] = useState(false);
   const [type, setType] = useState("all");
-  const [state, setState] = useState("all");
+  const [state, setState] = useState(
+    initialState && ["AwaitingContract", "ContractLinked", "Supplied"].includes(initialState)
+      ? initialState
+      : "all",
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);

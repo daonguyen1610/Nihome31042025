@@ -16,7 +16,12 @@ internal sealed class ProcurementRegisterRow
 }
 
 public sealed record ProcurementRegisterItem(int Id, int ProjectId, string ProjectCode, string ProjectName,
-    string Code, string? Title, string Status, DateTime UpdatedAt, string? Kind);
+    string Code, string? Title, string Status, DateTime UpdatedAt, string? Kind)
+{
+    public bool FromSiteProposal { get; init; }
+    public int? SiteProposalId { get; init; }
+    public string? SiteProposalCode { get; init; }
+}
 
 public sealed record ProcurementRegisterPage(List<ProcurementRegisterItem> Items, int Total, int Page,
     int PageSize, string[] StatusOptions);
@@ -92,10 +97,21 @@ public sealed class ProcurementRegisterService(AppDbContext db, IPermissionServi
         var ordered = rows.OrderByDescending(item => item.Row.UpdatedAt).ThenByDescending(item => item.Row.Id);
         if (register == "warehouse") ordered = ordered.ThenBy(item => item.Row.Kind);
         var items = await ordered.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-        return new(items.Select(item => new ProcurementRegisterItem(item.Row.Id, item.Row.ProjectId, item.Code, item.Name,
+        var result = items.Select(item => new ProcurementRegisterItem(item.Row.Id, item.Row.ProjectId, item.Code, item.Name,
             item.Row.Code, item.Row.Title, item.Row.Status,
-            DateTime.SpecifyKind(item.Row.UpdatedAt, DateTimeKind.Utc), item.Row.Kind)).ToList(),
-            total, page, pageSize, Enum.GetNames(entry.Status));
+            DateTime.SpecifyKind(item.Row.UpdatedAt, DateTimeKind.Utc), item.Row.Kind)).ToList();
+        if (register == "requests" && result.Count > 0)
+        {
+            var sources = await MaterialRequestSources.FindAsync(db, result.Select(item => item.Id).ToArray(), ct);
+            var canReadSource = await permissions.HasAsync(userId, MaterialRequestSources.ViewPermission, ct);
+            result = result.Select(item => sources[item.Id].FirstOrDefault() is { } source ? item with
+            {
+                FromSiteProposal = true,
+                SiteProposalId = canReadSource ? source.Id : null,
+                SiteProposalCode = canReadSource ? source.Code : null,
+            } : item).ToList();
+        }
+        return new(result, total, page, pageSize, Enum.GetNames(entry.Status));
     }
 
     private IQueryable<ProcurementRegisterRow> Rows(string register, int userId, object? status) => register switch

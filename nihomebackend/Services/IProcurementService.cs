@@ -11,7 +11,7 @@ public interface IProcurementService
     Task LockBoqReservationsAsync(int projectId, CancellationToken ct = default);
     /// <summary>Active members of the project who hold the buyer permission, for the assigned-buyer picker.</summary>
     Task<IReadOnlyList<ProcurementBuyerResponse>> ListBuyersAsync(int projectId, CancellationToken ct = default);
-    Task<MaterialRequestListResponse> ListMaterialRequestsAsync(int projectId, MaterialRequestListParams parameters, CancellationToken ct = default);
+    Task<MaterialRequestListResponse> ListMaterialRequestsAsync(int projectId, MaterialRequestListParams parameters, CancellationToken ct = default, bool canReadSource = false);
     Task<MaterialRequestDetailResponse?> GetMaterialRequestAsync(int projectId, int id, int userId, CancellationToken ct = default);
     Task<ProjectBoqRevisionListResponse> ListBoqRevisionsAsync(int projectId, ProjectBoqRevisionListQuery query, int userId, CancellationToken ct = default);
     Task<IReadOnlyList<ProjectBoqRevisionListItemResponse>> ExportBoqRevisionsAsync(int projectId, ProjectBoqRevisionListQuery query, CancellationToken ct = default);

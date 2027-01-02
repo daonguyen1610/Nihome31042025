@@ -20,6 +20,7 @@ public class ContractSourceLeadResponse
 
 public class ContractResponse
 {
+    public bool CreatedDirectlyWithoutRfq { get; set; }
     public ContractPhase? Phase { get; set; }
     public DateOnly? WarrantyEndsOn { get; set; }
     public bool GateSixNotApplicable { get; set; }

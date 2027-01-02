@@ -31,11 +31,8 @@ public sealed class PermissionAuthorizationFilter : IAsyncAuthorizationFilter
             .GetCustomAttributes(typeof(RequirePermissionAttribute), inherit: true)
             .Cast<RequirePermissionAttribute>();
 
-        var requiredCodes = classAttrs.Concat(methodAttrs)
-            .Select(a => a.Code)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        if (requiredCodes.Count == 0) return;
+        var requirements = classAttrs.Concat(methodAttrs).ToList();
+        if (requirements.Count == 0) return;
 
         var user = context.HttpContext.User;
         if (user?.Identity is not { IsAuthenticated: true })
@@ -55,9 +52,10 @@ public sealed class PermissionAuthorizationFilter : IAsyncAuthorizationFilter
             .GetRequiredService<IPermissionService>();
         var granted = await permissions.GetForUserAsync(userId, context.HttpContext.RequestAborted);
 
-        foreach (var code in requiredCodes)
+        foreach (var requirement in requirements)
         {
-            if (!granted.Contains(code))
+            if (!granted.Contains(requirement.Code) &&
+                (requirement.AlternativeCode is null || !granted.Contains(requirement.AlternativeCode)))
             {
                 context.Result = new ForbidResult();
                 return;

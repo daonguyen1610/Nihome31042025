@@ -27,9 +27,7 @@ test("Procurement can create an RFQ through the browser", async ({
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`/admin/procurement-control/rfqs?projectId=${project.id}`);
-  await expect(
-    page.getByRole("heading", { name: "RFQs & bid comparison", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Purchasing", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Create RFQ", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Create RFQ", exact: true });
   const title = `Browser RFQ ${Date.now()}`;
@@ -88,9 +86,7 @@ for (const viewport of [
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`/admin/procurement-control/rfqs?projectId=${project.id}`);
-    await expect(
-      page.getByRole("heading", { name: "RFQs & bid comparison", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Purchasing", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Create RFQ", exact: true })).toHaveCount(0);
     await page.getByLabel("Search code, title or vendor", { exact: true }).fill("RFQ-SAMPLE-002");
     await page.getByRole("button", { name: rfq.title, exact: true }).click();
@@ -112,9 +108,9 @@ for (const viewport of [
 }
 
 for (const [language, title, matrixTitle] of [
-  ["vi", "RFQ & so sánh giá", "Ma trận so sánh báo giá"],
-  ["zh", "询价与比价", "报价比较矩阵"],
-  ["ja", "見積依頼・比較", "見積比較表"],
+  ["vi", "Mua hàng", "Ma trận so sánh báo giá"],
+  ["zh", "采购", "报价比较矩阵"],
+  ["ja", "購買", "見積比較表"],
 ]) {
   test(`RFQ detail renders translated content in ${language}`, async ({
     page,
@@ -140,9 +136,9 @@ for (const [language, title, matrixTitle] of [
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: matrixTitle })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText(/rfq\.[a-z]/);
-    await expect(page.getByRole("link", { name: title, exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    // The breadcrumb also links to the purchasing page, so look in the sidebar.
+    await expect(
+      page.locator("aside").getByRole("link", { name: title, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 }

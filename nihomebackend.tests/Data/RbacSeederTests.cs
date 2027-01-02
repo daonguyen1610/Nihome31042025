@@ -394,6 +394,27 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void DownstreamContractGrant_SeedsForSupplyAndSupplyHeadOnce()
+    {
+        RbacSeeder.Seed(_db);
+        var permission = _db.Permissions.Single(p => p.Module == "crm.contracts" && p.Action == "manage.downstream");
+        var supply = _db.Roles.Single(role => role.Code == "PROCUREMENT");
+        var head = _db.Roles.Single(role => role.Code == "DEPT_HEAD");
+        var supplyGroup = _db.RoleGroups.Single(group => group.Code == "PROCUREMENT");
+        var supplyGrants = _db.RolePermissions.Where(grant => grant.PermissionId == permission.Id &&
+            !grant.Role.IsSystem).ToArray();
+        Assert.Equal(2, supplyGrants.Length);
+        Assert.Contains(supplyGrants, grant => grant.RoleId == supply.Id && grant.RoleGroupId == null);
+        Assert.Contains(supplyGrants, grant => grant.RoleId == head.Id && grant.RoleGroupId == supplyGroup.Id);
+
+        _db.RolePermissions.RemoveRange(supplyGrants);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.False(_db.RolePermissions.Any(grant => grant.PermissionId == permission.Id && !grant.Role.IsSystem));
+    }
+
+    [Fact]
     public void HseView_ReachesAccountantOnceWhenFineApprovalIsDiscovered()
     {
         RbacSeeder.Seed(_db);

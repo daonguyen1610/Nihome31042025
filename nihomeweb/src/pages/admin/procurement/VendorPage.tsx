@@ -1,3 +1,4 @@
+import { ProcurementCatalogTabs } from "./ProcurementCatalogTabs";
 import { useUiError } from "@/hooks/useUiError";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
@@ -268,6 +269,7 @@ export default function VendorPage() {
           }
         />
 
+        <ProcurementCatalogTabs />
         <ListPanel
           search={
             <div className="relative">
