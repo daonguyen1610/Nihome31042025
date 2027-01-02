@@ -3,6 +3,7 @@ import {
   canSeeCashOverview,
   canSeeContractOverview,
 } from "@/components/admin/finance/financeSections";
+import { baseControlPermissions } from "./procurement/procurementNavigation";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 
 export type DepartmentAreaId =
@@ -35,14 +36,7 @@ export const departmentAreas: Record<DepartmentAreaId, DepartmentArea> = {
     blocks: ["supply"],
     target: {
       to: (id) => `/admin/procurement-control?projectId=${id}`,
-      codes: [
-        ADMIN_PERMS.procurement,
-        ADMIN_PERMS.procurementMaterialRequests,
-        ADMIN_PERMS.procurementResources,
-        ADMIN_PERMS.procurementIfc,
-        ADMIN_PERMS.procurementWarehouse,
-        ADMIN_PERMS.procurementMaterialAlerts,
-      ],
+      codes: baseControlPermissions,
     },
   },
   finance: {
@@ -103,6 +97,7 @@ export const overviewBlocks = (area: DepartmentAreaId, has: Has) =>
 export const hasOverviewContent = (area: DepartmentAreaId, has: Has) =>
   has(ADMIN_PERMS.operationalProjects) ||
   overviewBlocks(area, has).length > 0 ||
+  (area === "procurement" && has(ADMIN_PERMS.workPackages)) ||
   (area === "finance" &&
     (canSeeContractOverview(has) || canSeeCashOverview(has) || has(ADMIN_PERMS.financeLoans)));
 

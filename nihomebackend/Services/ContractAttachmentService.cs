@@ -39,10 +39,13 @@ public class ContractAttachmentService(
     }
 
     public async Task<ContractAttachmentResponse?> CreateAsync(
-        int contractId, CreateContractAttachmentRequest req, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+        int contractId, CreateContractAttachmentRequest req, int callerUserId, bool canSeeAll, CancellationToken ct = default, bool downstreamOnly = false)
     {
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(downstreamOnly ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted, ct)
+            : null;
         var contract = await FetchContractAsync(contractId, callerUserId, canSeeAll, ct);
-        if (contract == null) return null;
+        if (contract is null || downstreamOnly && !ContractDraftAccess.CanManage(contract, callerUserId)) return null;
 
         var entity = new ContractAttachment
         {
@@ -55,9 +58,6 @@ public class ContractAttachmentService(
             Label = string.IsNullOrWhiteSpace(req.Label) ? null : req.Label.Trim(),
             UploadedByUserId = callerUserId,
         };
-        await using var transaction = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(ct)
-            : null;
         var shared = await IsSharedAsync(entity.FilePath, exceptId: 0, ct);
         try
         {

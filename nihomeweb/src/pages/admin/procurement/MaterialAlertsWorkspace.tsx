@@ -42,6 +42,7 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
 
 interface MaterialAlertsWorkspaceProps {
   projectId: number;
+  initialStatus?: string;
   users: UserOption[];
   t: Translate;
   formatDate: (value?: string | null) => string;
@@ -52,6 +53,7 @@ interface MaterialAlertsWorkspaceProps {
 
 const MaterialAlertsWorkspace = ({
   projectId,
+  initialStatus,
   users,
   t,
   formatDate,
@@ -66,7 +68,11 @@ const MaterialAlertsWorkspace = ({
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [type, setType] = useState("all");
-  const [status, setStatus] = useState("Open");
+  const [status, setStatus] = useState(
+    initialStatus && ["Open", "Acknowledged", "Resolved", "all"].includes(initialStatus)
+      ? initialStatus
+      : "Open",
+  );
   const [severity, setSeverity] = useState("all");
   const [assignee, setAssignee] = useState("all");
   const [sortBy, setSortBy] = useState<MaterialAlertListParams["sortBy"]>("severity");

@@ -1,3 +1,11 @@
+import {
+  baseControlPermissions,
+  catalogTabs,
+  procurementControlPath,
+  purchasingPath,
+  purchasingTabs,
+  rfqPath,
+} from "@/pages/admin/procurement/procurementNavigation";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { UploadTray } from "@/components/admin/UploadTray";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -30,7 +38,6 @@ import {
   Info,
   Cog,
   Truck,
-  Wrench,
   Workflow,
   Mail,
   Send,
@@ -121,8 +128,6 @@ type NavItem = {
 };
 type NavGroup = { id: string; label: string; icon: LucideIcon; items: NavItem[] };
 const overviewAreas = Object.keys(departmentAreas) as DepartmentAreaId[];
-
-const PROCUREMENT_EXECUTION_PATH = "/admin/procurement-control/execution";
 
 function matchesNavRoute(to: string, pathname: string, search: string, end = false) {
   const [routePath, routeSearch] = to.split("?");
@@ -374,40 +379,22 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         icon: Truck,
         items: [
           {
-            to: "/admin/procurement-control/rfqs",
-            label: t("rfq.title"),
-            icon: ShoppingCart,
-            permission: ADMIN_PERMS.procurementRfqs,
-          },
-          {
-            to: "/admin/procurement-control",
+            to: procurementControlPath,
             label: t("nav.procurementControl"),
             icon: ShoppingCart,
-            permission: [
-              ADMIN_PERMS.procurement,
-              ADMIN_PERMS.procurementMaterialRequests,
-              ADMIN_PERMS.procurementResources,
-              ADMIN_PERMS.procurementIfc,
-              ADMIN_PERMS.procurementMaterialAlerts,
-            ],
+            permission: baseControlPermissions,
+            end: true,
+            also: [`${procurementControlPath}/projects`],
           },
           {
-            to: PROCUREMENT_EXECUTION_PATH,
+            to: purchasingPath,
             label: t("procurement.execution.title"),
             icon: FileText,
-            permission: [ADMIN_PERMS.procurementContractLines, ADMIN_PERMS.procurementWarehouse],
           },
           {
             to: "/admin/vendors",
-            label: t("nav.vendors"),
+            label: t("procurement.catalog.title"),
             icon: Truck,
-            permission: ADMIN_PERMS.vendors,
-          },
-          {
-            to: "/admin/equipment",
-            label: t("nav.equipment"),
-            icon: Wrench,
-            permission: ADMIN_PERMS.equipment,
           },
         ],
       },
@@ -798,6 +785,19 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       rawGroups
         .map((g) => {
           const resolved = g.items.flatMap((it) => {
+            if (g.id === "procurement" && it.to === purchasingPath) {
+              const tabs = purchasingTabs((code) => permissions.has(code));
+              // Contract lines or ratings alone open nothing: they also need the cost plan.
+              const opens =
+                tabs.includes("rfqs") ||
+                permissions.has(ADMIN_PERMS.procurementWarehouse) ||
+                (tabs.length > 0 && permissions.has(ADMIN_PERMS.procurement));
+              return opens ? [{ ...it, to: purchasingPath, also: [rfqPath] }] : [];
+            }
+            if (g.id === "procurement" && it.to === "/admin/vendors") {
+              const [first, ...rest] = catalogTabs.filter((tab) => permissions.has(tab.permission));
+              return first ? [{ ...it, to: first.to, also: rest.map((tab) => tab.to) }] : [];
+            }
             if (!it.section) return [it];
             const [first, ...rest] = permittedTabs(it.section, (code) => permissions.has(code));
             return first
@@ -811,12 +811,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               !permissions.has(ADMIN_PERMS.contractsViewAll) &&
               !permissions.has(ADMIN_PERMS.contractsManage);
             if (it.to === "/admin/contracts" && scopedFinanceReader) return false;
-            if (
-              it.to === PROCUREMENT_EXECUTION_PATH &&
-              !permissions.has(ADMIN_PERMS.procurement) &&
-              !permissions.has(ADMIN_PERMS.procurementWarehouse)
-            )
-              return false;
             if (it.hideWhen?.some((permission) => permissions.has(permission))) return false;
             return (
               !it.permission ||

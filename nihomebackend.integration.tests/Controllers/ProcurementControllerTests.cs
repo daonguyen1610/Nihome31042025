@@ -13,6 +13,60 @@ public class ProcurementControllerTests : IntegrationTestBase
     public ProcurementControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
+    public async Task MaterialRequests_FilterPendingDeliveryAndShowSourceOnlyWithProposalAccess()
+    {
+        var fixture = await CreateMaterialRequestProjectAsync(100m);
+        var (approvedId, directId, proposalId) = await WithDbAsync(async db =>
+        {
+            var now = DateTime.UtcNow;
+            var approved = NewMaterialRequest(fixture.ProjectId, "MR-FROM-SITE", MaterialRequestStatus.Approved,
+                fixture.ProjectManagerUserId, fixture.ProcurementUserId, now.AddDays(1));
+            var partial = NewMaterialRequest(fixture.ProjectId, "MR-DIRECT", MaterialRequestStatus.PartiallyFulfilled,
+                fixture.ProjectManagerUserId, fixture.ProcurementUserId, now.AddDays(2));
+            var fulfilled = NewMaterialRequest(fixture.ProjectId, "MR-FULFILLED", MaterialRequestStatus.Fulfilled,
+                fixture.ProjectManagerUserId, fixture.ProcurementUserId, now);
+            db.MaterialRequests.AddRange(approved, partial, fulfilled);
+            await db.SaveChangesAsync();
+            var proposal = new ConstructionResourceRequest
+            {
+                OperationalProjectId = fixture.ProjectId,
+                Code = "RR-MR-SOURCE",
+                Type = ConstructionResourceType.Material,
+                Status = ConstructionReviewStatus.MaterialRequestSubmitted,
+                HandoffEntityType = "MaterialRequest",
+                HandoffEntityId = approved.Id,
+                WbsCode = "Materials",
+                Quantity = 1,
+                Unit = "item",
+                Reason = "Site request",
+                NeedByDate = approved.RequiredAt,
+                CreatedByUserId = fixture.ProjectManagerUserId,
+            };
+            db.ConstructionResourceRequests.Add(proposal);
+            await db.SaveChangesAsync();
+            return (approved.Id, partial.Id, proposal.Id);
+        });
+        var path = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests?pendingDelivery=true&sortBy=requiredAt";
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
+        var response = await Client.GetAsync(path);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var rows = (await ReadJsonAsync(response)).GetProperty("items").EnumerateArray().ToArray();
+        rows.Select(row => row.GetProperty("id").GetInt32()).Should().Equal(approvedId, directId);
+        rows[0].GetProperty("fromSiteProposal").GetBoolean().Should().BeTrue();
+        rows[0].GetProperty("siteProposalId").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        rows[1].GetProperty("fromSiteProposal").GetBoolean().Should().BeFalse();
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        foreach (var endpoint in new[] { path, $"/api/procurement/registers/requests?projectId={fixture.ProjectId}&status=Approved" })
+        {
+            var visible = (await ReadJsonAsync(await Client.GetAsync(endpoint))).GetProperty("items").EnumerateArray()
+                .Single(row => row.GetProperty("id").GetInt32() == approvedId);
+            visible.GetProperty("siteProposalId").GetInt32().Should().Be(proposalId);
+            visible.GetProperty("siteProposalCode").GetString().Should().Be("RR-MR-SOURCE");
+        }
+    }
+
+    [Fact]
     public async Task BoqLifecycle_ApprovesImmutableRevision()
     {
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));

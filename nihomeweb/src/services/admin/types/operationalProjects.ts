@@ -1911,6 +1911,7 @@ export interface ContractExecutionProgressResponse {
 }
 
 export interface ContractResponse {
+  createdDirectlyWithoutRfq?: boolean;
   phase?: ContractPhase | null;
   warrantyEndsOn?: string | null;
   gateSixNotApplicable?: boolean;
@@ -2091,6 +2092,7 @@ export interface ContractListParams {
 }
 
 export interface UpsertContractRequest {
+  fromPurchasing?: boolean;
   warrantyMonths?: number | null;
   sourceContractId?: number | null;
   continuationKind?: string | null;

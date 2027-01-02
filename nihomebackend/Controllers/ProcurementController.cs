@@ -130,7 +130,8 @@ public sealed class ProcurementController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        try { return Ok(await service.ListMaterialRequestsAsync(projectId, parameters, ct)); }
+        var canReadSource = await permissions.HasAsync(userId.Value, MaterialRequestSources.ViewPermission, ct);
+        try { return Ok(await service.ListMaterialRequestsAsync(projectId, parameters, ct, canReadSource)); }
         catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
     }
 

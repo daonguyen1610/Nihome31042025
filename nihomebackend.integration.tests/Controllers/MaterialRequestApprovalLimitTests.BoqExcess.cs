@@ -73,6 +73,92 @@ public sealed partial class MaterialRequestApprovalLimitTests
     }
 
     [Fact]
+    public async Task ReturnedSiteMaterialRequest_KeepsItsProposalWhenResubmittedAndSplit()
+    {
+        (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);
+        try
+        {
+            var fixture = await SeedProjectAsync();
+            var draft = await DraftRequestAsync(fixture, 900m);
+            using var submitted = await SubmitAsync(fixture, draft);
+            submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+            var pending = await ReadJsonAsync(submitted);
+            var proposalId = await WithDbAsync(async db =>
+            {
+                var proposal = new ConstructionResourceRequest
+                {
+                    OperationalProjectId = fixture.ProjectId,
+                    Code = "RR-SPLIT-SOURCE",
+                    Type = ConstructionResourceType.Material,
+                    Status = ConstructionReviewStatus.MaterialRequestSubmitted,
+                    HandoffEntityType = "MaterialRequest",
+                    HandoffEntityId = Id(draft),
+                    WbsCode = "Materials",
+                    Quantity = 900m,
+                    Unit = "tấn",
+                    Reason = "Site request",
+                    NeedByDate = DateTime.UtcNow.AddDays(30),
+                    CreatedByUserId = fixture.ProcurementUserId,
+                };
+                db.ConstructionResourceRequests.Add(proposal);
+                await db.SaveChangesAsync();
+                return proposal.Id;
+            });
+            var path = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{Id(draft)}";
+            await LoginAsync("SITE_COMMANDER");
+            using var returned = await PostAsync($"{path}/site-check",
+                new { approved = false, reason = "Recheck the quantity", rowVersion = Version(pending) });
+            returned.StatusCode.Should().Be(HttpStatusCode.OK, await returned.Content.ReadAsStringAsync());
+
+            await LoginAsync("PROCUREMENT");
+            using var update = new HttpRequestMessage(HttpMethod.Put, path)
+            {
+                Content = JsonContent.Create(new
+                {
+                    responsibleSiteUserId = fixture.ProcurementUserId,
+                    assignedProcurementUserId = fixture.ProcurementUserId,
+                    requiredAt = DateTime.UtcNow.AddDays(30),
+                    rowVersion = Version(await ReadJsonAsync(returned)),
+                    lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 1_200m } },
+                }),
+            };
+            update.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            using var updated = await Client.SendAsync(update);
+            updated.StatusCode.Should().Be(HttpStatusCode.OK, await updated.Content.ReadAsStringAsync());
+            using var resubmitted = await SubmitExcessAsync(fixture, await ReadJsonAsync(updated), 1_000m);
+            resubmitted.StatusCode.Should().Be(HttpStatusCode.OK, await resubmitted.Content.ReadAsStringAsync());
+            var waiting = (await ProjectRequestsAsync(fixture)).Single(request => request.Id != Id(draft));
+            waiting.Lines.Single().RequestedQuantity.Should().Be(200m);
+
+            var hidden = await DetailAsync("PROCUREMENT", fixture, waiting.Id);
+            hidden.GetProperty("fromSiteProposal").GetBoolean().Should().BeTrue();
+            hidden.GetProperty("siteProposalId").ValueKind.Should().Be(JsonValueKind.Null);
+            var visible = await DetailAsync("SUPER_ADMIN", fixture, waiting.Id);
+            visible.GetProperty("siteProposalId").GetInt32().Should().Be(proposalId);
+            visible.GetProperty("siteProposalCode").GetString().Should().Be("RR-SPLIT-SOURCE");
+
+            await WithDbAsync(async db =>
+            {
+                var line = await db.ProjectBoqLines.SingleAsync(x => x.Id == fixture.BoqLineId);
+                line.ApprovedQuantity = 1_200m;
+                await db.SaveChangesAsync();
+            });
+            await LoginAsync("PROCUREMENT");
+            using var submittedSplit = await SubmitExcessAsync(fixture, hidden, confirmedSent: null);
+            submittedSplit.StatusCode.Should().Be(HttpStatusCode.OK, await submittedSplit.Content.ReadAsStringAsync());
+            var split = await ReadJsonAsync(submittedSplit);
+            split.GetProperty("status").GetString().Should().Be("PendingSiteCheck");
+            split.GetProperty("waitingForVariation").GetBoolean().Should().BeFalse();
+            (await DetailAsync("SUPER_ADMIN", fixture, waiting.Id))
+                .GetProperty("siteProposalId").GetInt32().Should().Be(proposalId);
+        }
+        finally
+        {
+            await AdminSetsLimitAsync(null);
+        }
+    }
+
+    [Fact]
     public async Task OnlyTheLineOverTheBoq_IsSplit()
     {
         (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);

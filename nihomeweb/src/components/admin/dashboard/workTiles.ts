@@ -16,6 +16,8 @@ type WorkRequest =
   | "acceptance"
   | "pendingRequests"
   | "openAlerts"
+  | "resourcesAwaitingContract"
+  | "pendingIfc"
   | "rfqsUnderEvaluation"
   | "hseToFix"
   | "rfisOpen"
@@ -50,6 +52,27 @@ type WorkBlockDefinition =
       tiles: readonly WorkTile[];
       panelPermission?: string;
     };
+
+export const procurementQueueTiles = [
+  {
+    labelKey: "procurement.queue.resources",
+    to: "/admin/procurement-control?tab=resources&status=AwaitingContract",
+    permission: ADMIN_PERMS.procurementResources,
+    request: "resourcesAwaitingContract",
+  },
+  {
+    labelKey: "dash.work.openAlerts",
+    to: "/admin/procurement-control?tab=alerts&status=Open",
+    permission: ADMIN_PERMS.procurementMaterialAlerts,
+    request: "openAlerts",
+  },
+  {
+    labelKey: "procurement.queue.ifc",
+    to: "/admin/procurement-control?tab=ifc&status=pending",
+    permission: ADMIN_PERMS.procurementIfc,
+    request: "pendingIfc",
+  },
+] as const satisfies readonly WorkTile[];
 
 const blocks: readonly WorkBlockDefinition[] = [
   { id: "approvals", panelPermission: ADMIN_PERMS.dashboard },
@@ -176,12 +199,7 @@ const blocks: readonly WorkBlockDefinition[] = [
         permission: ADMIN_PERMS.procurementMaterialRequests,
         request: "pendingRequests",
       },
-      {
-        labelKey: "dash.work.openAlerts",
-        to: "/admin/procurement-control?tab=alerts&status=Open",
-        permission: ADMIN_PERMS.procurementMaterialAlerts,
-        request: "openAlerts",
-      },
+      ...procurementQueueTiles,
       {
         labelKey: "dash.work.rfqsUnderEvaluation",
         to: "/admin/procurement-control/rfqs?status=UnderEvaluation",

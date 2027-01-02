@@ -133,9 +133,9 @@ public sealed class TranslationSeederTests : IDisposable
         var expected = new Dictionary<string, string>
         {
             ["nav.procurement"] = "Cung ứng",
-            ["nav.procurementControl"] = "Kiểm soát cung ứng",
-            ["procurement.title"] = "Kiểm soát cung ứng",
-            ["procurement.project.emptySelection"] = "Chọn một dự án để mở không gian kiểm soát cung ứng.",
+            ["nav.procurementControl"] = "Quản lý cung ứng",
+            ["procurement.title"] = "Quản lý cung ứng",
+            ["procurement.project.emptySelection"] = "Chọn một dự án để mở không gian quản lý cung ứng.",
             ["rbac.role.PROCUREMENT.label"] = "Cung ứng",
             ["adminRbac.module.proc"] = "Cung ứng",
         };

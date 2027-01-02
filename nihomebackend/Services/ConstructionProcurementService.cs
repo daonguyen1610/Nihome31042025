@@ -53,7 +53,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
             throw new ConstructionOperationException("State must be AwaitingContract, ContractLinked or Supplied.");
         var query = Requests(projectId).AsNoTracking().Where(x => x.ArchivedAt == null);
         if (type.HasValue) query = query.Where(x => x.Type == type);
-        if (state == "AwaitingContract") query = query.Where(x => x.ProcurementContractId == null);
+        if (state == "AwaitingContract") query = query.Where(x => x.ProcurementContractId == null && x.SuppliedAt == null);
         if (state == "ContractLinked") query = query.Where(x => x.ProcurementContractId != null && x.SuppliedAt == null);
         if (state == "Supplied") query = query.Where(x => x.SuppliedAt != null);
         return (await query.OrderBy(x => x.NeedByDate).ThenBy(x => x.Id).ToListAsync(ct)).Select(Map).ToList();

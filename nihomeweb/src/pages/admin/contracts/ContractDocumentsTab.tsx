@@ -41,6 +41,7 @@ export interface DocumentsTabProps {
   appendices: ContractAppendixResponse[];
   appendixUrl: (id: number) => string;
   canManage: boolean;
+  canUpload?: boolean;
   error: string | null;
   uploadKind: ContractAttachmentKind;
   onUploadKindChange: (kind: ContractAttachmentKind) => void;
@@ -60,6 +61,7 @@ export const DocumentsTab = ({
   appendices,
   appendixUrl,
   canManage,
+  canUpload = canManage,
   error,
   uploadKind,
   onUploadKindChange,
@@ -134,7 +136,7 @@ export const DocumentsTab = ({
 
   return (
     <div className="space-y-4">
-      {canManage ? (
+      {canUpload ? (
         <div className="erp-surface rounded-xl border border-border bg-card p-5">
           <div className="grid gap-3 md:grid-cols-3">
             <FieldScope>

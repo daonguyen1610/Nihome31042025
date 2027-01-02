@@ -135,7 +135,8 @@ public sealed partial class ProcurementService(
     public async Task<MaterialRequestListResponse> ListMaterialRequestsAsync(
         int projectId,
         MaterialRequestListParams parameters,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool canReadSource = false)
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
         if (parameters.RequiredFrom > parameters.RequiredTo)
@@ -145,6 +146,9 @@ public sealed partial class ProcurementService(
         var query = RequestQuery().Where(item => item.OperationalProjectId == projectId);
         if (parameters.Status.HasValue)
             query = query.Where(item => item.Status == parameters.Status.Value);
+        if (parameters.PendingDelivery)
+            query = query.Where(item => item.Status == MaterialRequestStatus.Approved ||
+                item.Status == MaterialRequestStatus.PartiallyFulfilled);
         if (parameters.SiteRequesterUserId.HasValue)
             query = query.Where(item => item.SiteRequesterUserId == parameters.SiteRequesterUserId.Value);
         if (parameters.ResponsibleSiteUserId.HasValue)
@@ -196,6 +200,7 @@ public sealed partial class ProcurementService(
             .ToListAsync(ct);
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct);
         var mapped = await MapRequestsAsync(items, currentBoq, ct);
+        await ApplySiteProposalsAsync(mapped, canReadSource, ct);
         // A reduction to zero can still warn on a saved MR but cannot be selected for a new one.
         currentBoq?.Lines.RemoveAll(line => !BoqLimitRules.IsSelectable(line.ApprovedQuantity));
         return new MaterialRequestListResponse
@@ -208,6 +213,21 @@ public sealed partial class ProcurementService(
         };
     }
 
+    private async Task ApplySiteProposalsAsync(
+        IReadOnlyCollection<MaterialRequestResponse> requests, bool canReadSource, CancellationToken ct)
+    {
+        var proposals = await MaterialRequestSources.FindAsync(db, requests.Select(item => item.Id).ToArray(), ct);
+        foreach (var item in requests)
+        {
+            var proposal = proposals[item.Id].FirstOrDefault();
+            if (proposal is null) continue;
+            item.FromSiteProposal = true;
+            if (!canReadSource) continue;
+            item.SiteProposalId = proposal.Id;
+            item.SiteProposalCode = proposal.Code;
+        }
+    }
+
     public async Task<MaterialRequestDetailResponse?> GetMaterialRequestAsync(
         int projectId, int id, int userId, CancellationToken ct = default)
     {
@@ -216,6 +236,8 @@ public sealed partial class ProcurementService(
         if (request is null) return null;
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct, request);
         var response = MapRequestDetail(request, (await MapRequestsAsync([request], currentBoq, ct)).Single());
+        await ApplySiteProposalsAsync(
+            [response], await permissions.HasAsync(userId, MaterialRequestSources.ViewPermission, ct), ct);
         var context = await GetProjectContextAsync(projectId, await CanReadContractsAsync(userId, ct), ct);
         response.OperationalProjectCode = context.ProjectCode;
         response.OperationalProjectName = context.ProjectName;
@@ -1178,18 +1200,21 @@ public sealed partial class ProcurementService(
     public async Task<ContractLineResponse> CreateContractLineAsync(
         int projectId, ContractLineUpsertRequest request, CancellationToken ct = default)
     {
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
         await EnsureProjectAsync(projectId, mutable: true, ct);
         await ValidateContractLineAsync(projectId, request, null, ct);
         var entity = new ContractLine { CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
         ApplyContractLine(entity, request);
         db.ContractLines.Add(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return (await GetContractLineAsync(projectId, entity.Id, ct))!;
     }
 
     public async Task<ContractLineResponse?> UpdateContractLineAsync(
         int projectId, int id, ContractLineUpsertRequest request, CancellationToken ct = default)
     {
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
         await EnsureProjectAsync(projectId, mutable: true, ct);
         var entity = await db.ContractLines.Include(item => item.Contract)
             .SingleOrDefaultAsync(item => item.Id == id && item.Contract.OperationalProjectId == projectId, ct);
@@ -1204,6 +1229,7 @@ public sealed partial class ProcurementService(
         ApplyContractLine(entity, request);
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetContractLineAsync(projectId, id, ct);
     }
 

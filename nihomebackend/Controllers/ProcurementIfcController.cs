@@ -18,8 +18,8 @@ public sealed class ProcurementIfcController(ProcurementIfcService service, ISho
     private int UserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
 
     [HttpGet, RequirePermission("proc.ifc", "view")]
-    public async Task<IActionResult> List(int projectId, [FromQuery, Range(1, int.MaxValue / 20)] int page = 1, CancellationToken ct = default) =>
-        !await service.IsMemberAsync(projectId, UserId, ct) ? NotFound() : Ok(await service.ListAsync(projectId, UserId, page, ct));
+    public async Task<IActionResult> List(int projectId, [FromQuery, Range(1, int.MaxValue / 20)] int page = 1, CancellationToken ct = default, [FromQuery, RegularExpression("^(pending|received)$")] string? status = null) =>
+        !await service.IsMemberAsync(projectId, UserId, ct) ? NotFound() : Ok(await service.ListAsync(projectId, UserId, page, ct, status));
 
     [HttpPost("{recipientId:int}/acknowledge"), RequirePermission("proc.ifc", "acknowledge"), RequirePermission("proc.ifc", "view")]
     public async Task<IActionResult> Acknowledge(int projectId, int recipientId,

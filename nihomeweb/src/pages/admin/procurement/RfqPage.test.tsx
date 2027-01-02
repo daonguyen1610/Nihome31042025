@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { adminApi } from "@/services/adminApi";
 import { rfqApi } from "@/services/rfqApi";
 import RfqPage from "./RfqPage";
@@ -21,8 +21,19 @@ vi.mock("@/lib/i18n", () => {
   return { useI18n: () => ({ t, lang: "en" }) };
 });
 
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 

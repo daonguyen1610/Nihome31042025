@@ -570,7 +570,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 5. Khi đủ đơn giá, chọn **Gửi duyệt**, chọn người duyệt, xem trước email rồi xác nhận. Bản còn thiếu đơn giá chỉ ở trạng thái Nháp.
 6. Người được chọn (hoặc quản trị viên), khác người upload, chọn **Duyệt** hoặc **Từ chối** kèm lý do.
 
-BOQ được duyệt hiển thị **Đã duyệt (dự thầu)**: các phòng xem được, là nguồn dòng cho báo giá BOQ và cũng tính là giá đầu vào đã duyệt. BOQ dự thầu không phải hạn mức vật tư. Không sửa dòng BOQ trên web; muốn đổi thì sửa file và upload phiên bản mới. BOQ upload ở đây không gửi duyệt hay duyệt được từ **Kiểm soát cung ứng**. Nhân viên thấy nhóm công việc khi được giao việc trong nhóm hoặc là thành viên dự án.
+BOQ được duyệt hiển thị **Đã duyệt (dự thầu)**: các phòng xem được, là nguồn dòng cho báo giá BOQ và cũng tính là giá đầu vào đã duyệt. BOQ dự thầu không phải hạn mức vật tư. Không sửa dòng BOQ trên web; muốn đổi thì sửa file và upload phiên bản mới. BOQ upload ở đây không gửi duyệt hay duyệt được từ **Quản lý cung ứng**. Nhân viên thấy nhóm công việc khi được giao việc trong nhóm hoặc là thành viên dự án.
 
 **Xem BOQ dài theo từng sheet.** Khi các dòng của một BOQ (dự thầu, hợp đồng hoặc dự án) thuộc từ hai sheet trở lên, trang chi tiết chia thành các tab, mỗi sheet một tab theo thứ tự trong file, rồi tab **Khác** (dòng không ghi sheet, nếu có) và tab **Tất cả** ở cuối. Trang mở sẵn ở sheet đầu tiên có dòng. Nhãn mỗi tab ghi số dòng và số dòng thiếu đơn giá; phía trên bảng có số hạng mục, số dòng thiếu đơn giá và tổng tiền của tab đó. Bảng dài cuộn trong khung riêng, tiêu đề cột đứng yên. Dòng do VO thêm vào BOQ hợp đồng nằm ở tab mang mã VO. Tên file gốc và nút tải file vẫn ở phần đầu. BOQ chỉ có một sheet hoặc không ghi sheet hiển thị như một bảng duy nhất. Ô **Tìm kiếm** phía trên lọc dòng của tab đang mở theo mã vật tư hoặc mô tả. Dòng chưa có đơn giá ghi "Chưa có đơn giá" và tổng tiền hiện dấu gạch. Trên trang dự án, mục **BOQ dự án** có nút **Các dòng** ở mỗi phiên bản để mở cùng bảng này ngay tại chỗ. Trong **Nhóm công việc** giá đầu vào, phiên bản BOQ mới nhất mở sẵn các dòng; bấm **Các dòng** để đóng hoặc mở phiên bản khác. Trang **Báo giá** và mục **Báo giá** của trang dự án cũng chia bảng khối lượng theo sheet. Phiên bản chỉ lưu file không có dòng, nên chỉ tải được file. Ở các màn xem BOQ, sheet chưa có hạng mục vẫn có tab riêng ghi 0 dòng; báo giá chỉ có tab cho sheet có dòng. Báo giá lập trước đây chỉ chia tab khi mọi dòng còn khớp BOQ. Khi báo giá còn dòng chưa có đơn giá, trang hiện cảnh báo nêu số dòng, file Excel và email gửi khách ghi "chưa có đơn giá". Việc thiếu đơn giá không chặn thao tác nào; quy tắc tổng báo giá phải lớn hơn 0 khi gửi duyệt vẫn áp dụng.
 
@@ -1925,7 +1925,7 @@ Ký hợp đồng mới chỉ bắt đầu giai đoạn chuẩn bị, chưa cho 
 **Mẫu nghiệm thu bắt buộc.** Khi lập kế hoạch chất lượng (BB-03), PM hoặc Chỉ huy trưởng mở tab QA/QC, khung **Mẫu nghiệm thu bắt buộc**, bấm **Thêm mẫu bắt buộc** và đánh dấu các mẫu đã phát hành. Danh sách được duyệt cùng bản chuẩn bị khi dự án khởi công. Mẫu thêm sau khởi công chờ PM bấm **Duyệt mẫu**. Mẫu chưa duyệt bỏ khỏi danh sách được. Mẫu đã duyệt mà không áp dụng thì bấm **Ghi không áp dụng**, nhập lý do, rồi PM bấm **Duyệt không áp dụng**; PM không đồng ý thì bấm **Yêu cầu lại**. Khung này cảnh báo mẫu chưa có hồ sơ QA/QC đạt nội bộ. Khi còn mẫu thiếu, biên bản bàn giao không chuyển sang **Sẵn sàng bàn giao** được. Dự án không có danh sách đã duyệt chỉ nhận cảnh báo. Trước khi khởi công, mục chuẩn bị liệt kê các mẫu chờ duyệt. Sau khi bàn giao hoặc đã trình cổng 6, 7, danh sách không đổi được. Người chọn cần quyền **Chọn mẫu nghiệm thu bắt buộc**, người duyệt cần quyền **Duyệt mẫu nghiệm thu bắt buộc**.
 
 **Nghiệm thu nội bộ rồi mời chủ đầu tư (hồ sơ QA/QC).** Hồ sơ đi qua sáu trạng thái: Nháp, Chờ CHT kiểm tra, Chờ Phòng CM, Đạt nội bộ, Chờ chủ đầu tư, chủ đầu tư đã nghiệm thu. KS QA/QC lập và gửi. Chỉ huy trưởng (CHT) của dự án, tức người quản lý công trường trong tiến độ kế hoạch mới nhất mà Phòng CM đã phát hành, kiểm tra đạt hoặc trả lại. Phòng CM duyệt hoặc trả lại. Dự án chưa có tiến độ kế hoạch phát hành thì chưa gửi được hồ sơ; hệ thống báo nhờ Phòng CM chọn CHT trước. Hồ sơ do chính CHT lập đi thẳng tới Phòng CM. Người lập hoặc người sửa gần nhất không tự kiểm tra hay duyệt hồ sơ của mình, và người đã kiểm tra hồ sơ ở vòng này không duyệt tiếp ở Phòng CM. Trả lại ở bước nào cũng phải ghi lý do, và hồ sơ lùi một bước: CHT trả thì về Nháp, Phòng CM trả thì về Chờ CHT kiểm tra (hồ sơ CHT lập thì về Nháp). Khi hồ sơ Đạt nội bộ, CHT bấm **Ghi ngày mời chủ đầu tư** và chọn ngày, không trước ngày Đạt nội bộ và không sau hôm nay. Khi chủ đầu tư trả lời, CHT bấm **Ghi kết quả chủ đầu tư**, chọn ngày và kết quả. Chủ đầu tư đạt cần bản scan biên bản đã ký, chọn từ Tài liệu dự án nên phải tải lên trước. Chủ đầu tư không đạt cần lý do, hồ sơ về Nháp để làm lại, và lịch sử giữ kết quả lần trước. Chủ đầu tư đã nghiệm thu thì hồ sơ khóa. Người đến lượt thấy hồ sơ ở tab **Chờ tôi duyệt**. Hồ sơ đã được Phòng CM duyệt trước đây nay là Đạt nội bộ; hồ sơ bị từ chối nay là Nháp, lý do cũ nằm trong lịch sử. Chỉ xóa được hồ sơ Nháp chưa từng gửi duyệt; hồ sơ đã có lịch sử xử lý thì giữ lại.
-**Chuyển Cung ứng (một phần).** Mở **Kiểm soát cung ứng**, chọn dự án và **Máy và nhân công đã duyệt**, lọc theo loại nguồn lực hoặc trạng thái cung ứng.
+**Chuyển Cung ứng (một phần).** Mở ô **Máy và nhân công chờ gắn hợp đồng** từ Tổng quan. Chọn hồ sơ hoặc đổi bộ lọc trạng thái.
 
 1. Ở **Dòng hợp đồng**, người có quyền xem hợp đồng mở **Sổ hợp đồng** của dự án (lối tắt này không cấp thêm quyền).
 2. Cung ứng soạn hợp đồng đầu vào: chọn nhà cung cấp, loại, giá trị. Bản nháp không tự gắn hay tự ký.
@@ -2442,11 +2442,24 @@ flowchart TD
   F --> H["Người duyệt thấy đúng bản<br/>đã ghi lúc gửi"]
 ```
 
-Trong **Cung ứng**, RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mở danh sách của mọi dự án bạn có quyền xem. Chọn dự án ngay cạnh ô tìm kiếm hoặc mở bộ lọc để chọn trạng thái. Chọn mã hồ sơ để xem chi tiết. Sau khi lọc một dự án, nút **Mở nghiệp vụ dự án** đưa bạn tới các thao tác tạo, sửa hoặc xử lý theo quyền. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Dự chi và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
+Nhóm **Cung ứng** có bốn mục. Mỗi người chỉ thấy các mục và tab mình có quyền mở.
+
+- **Tổng quan** liệt kê dự án bạn được xem và việc đang chờ xử lý. **Việc của tôi** mở mọi việc của bạn. **Kế hoạch cung ứng** mở danh sách nhóm công việc với bộ lọc Cung ứng. Bạn có thể bỏ bộ lọc.
+- **Quản lý cung ứng** mở Tổng quan khi chọn dự án. Kế hoạch lấy hạn và phần trăm từ nhóm công việc. Danh sách vật tư cần giao có ngày cần riêng và bộ lọc **Giao cho tôi**. Mở máy và nhân công, cảnh báo hoặc IFC từ các ô việc. Đổi trạng thái trong danh sách để xem hồ sơ đã xử lý. Tab Kiểm soát nguồn lực xem số lượng, tỷ lệ và cảnh báo vượt. Tab Dự chi có thêm số tiền, Excel và lịch sử BOQ.
+- **Mua hàng** có RFQ và so sánh giá, Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Dự án đang chọn được giữ khi chuyển sang RFQ.
+- **Quản lý nguồn lực** có danh mục Nhà cung cấp / Thầu phụ và Máy móc, thiết bị. Hai danh mục dùng chung cho mọi dự án.
+
+Mỗi yêu cầu vật tư ghi nguồn. Phiếu từ đề xuất công trường có liên kết cho người được xem đề xuất. Phiếu lập trực tiếp và đề xuất từ công trường hoặc Phòng CM đều qua Chỉ huy trưởng kiểm tra và người duyệt chi.
+
+Khi báo giá chỉ có tổng tiền, lưu tệp và xin đơn giá từng dòng. Nhập đơn giá để so sánh và chọn. Mở tệp của báo giá hiện hành ở cột nhà cung cấp.
+
+Trong **Mua hàng**, chọn dự án và mở Dòng hợp đồng. Bấm **Tạo hợp đồng nhà cung cấp** trên thẻ hợp đồng. Biểu mẫu điền dự án, khách hàng và loại Cung ứng. Chọn nhà cung cấp đã duyệt. Gửi bản nháp để chọn người xem xét. Chi tiết ghi nguồn lập trực tiếp. Khi được duyệt, người phụ trách có quyền ghi hợp đồng đã ký.
+
+Bạn sửa được hợp đồng mua vào khi nó còn Nháp. Khi đang xem xét hoặc đã duyệt, chuyển về Nháp để sửa rồi gửi xem xét lại. Sau khi ký, giá trị và nhà cung cấp không đổi trực tiếp được: người có quyền quản lý hợp đồng lập phụ lục để đổi giá trị, còn đổi nhà cung cấp thì lập hợp đồng mới.
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
 
-Mở **Cung ứng → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm theo mã, tên công ty, mã số thuế, người liên hệ, điện thoại, email, ngành nghề; lọc theo loại và trạng thái hoạt động; xuất toàn bộ kết quả đã lọc. Người có quyền quản lý tạo, xem, sửa, xóa.
+Mở **Cung ứng → Quản lý nguồn lực → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm theo mã, tên công ty, mã số thuế, người liên hệ, điện thoại, email hoặc ngành nghề. Lọc theo loại và trạng thái hoạt động. Bạn có thể xuất toàn bộ kết quả đã lọc. Người có quyền quản lý tạo, sửa và xóa hồ sơ.
 
 - Cần ít nhất một số điện thoại hoặc email hợp lệ. Mã và tên công ty không trùng.
 - Trang chi tiết hiện thông tin công ty, liên hệ, tài liệu, trạng thái, người tạo/sửa cuối, hợp đồng và dự án liên kết, đánh giá nhà cung cấp, lịch sử thay đổi. Hồ sơ năng lực tải lên và xem trước được; hủy form thì bỏ tệp vừa tải, tệp bỏ dở tự hết hạn sau 24 giờ.
@@ -2456,7 +2469,7 @@ Mở **Cung ứng → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm 
 
 #### 3.5.2 RFQ và so sánh giá
 
-Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng** của dự án có **Mở RFQ và so sánh báo giá** và **Sổ hợp đồng** (lọc hợp đồng đầu vào của dự án); các lối tắt này không cấp thêm quyền.
+Mở **Cung ứng → Mua hàng → RFQ và so sánh giá**. Trong **Dòng hợp đồng** của dự án, bấm **Mở RFQ và so sánh báo giá** hoặc **Sổ hợp đồng**. Sổ hợp đồng mở với bộ lọc hợp đồng mua vào của dự án. Mỗi lối tắt yêu cầu quyền của màn hình đích.
 
 Người có quyền quản lý cài đặt mở **Cài đặt → Giới hạn và duyệt → Số báo giá tối thiểu cho RFQ**. Mặc định là 3, có thể nhập số nguyên từ 1 đến 20. Đặt 1 để bỏ yêu cầu giải trình thiếu báo giá. Chi tiết RFQ hiển thị số tối thiểu đang áp dụng.
 
@@ -2476,7 +2489,7 @@ Người có quyền quản lý cài đặt mở **Cài đặt → Giới hạn 
 
 #### 3.5.3 BOQ dự án
 
-Từ 13/11/2026, Cung ứng upload BOQ trong nhóm công việc yêu cầu giá đầu vào và trưởng nhóm duyệt ở đó (các bước ở [3.0.2](#302-công-việc-phòng-ban-trước-hợp-đồng)). Mục **BOQ dự án** dưới tiến độ tổng của trang Dự án chỉ liệt kê các phiên bản và trạng thái; phòng có quyền mở được từng phiên bản. **Kiểm soát cung ứng** không có nút upload.
+Từ 13/11/2026, Cung ứng upload BOQ trong nhóm công việc yêu cầu giá đầu vào và trưởng nhóm duyệt ở đó (các bước ở [3.0.2](#302-công-việc-phòng-ban-trước-hợp-đồng)). Mục **BOQ dự án** dưới tiến độ tổng của trang Dự án chỉ liệt kê các phiên bản và trạng thái; phòng có quyền mở được từng phiên bản. **Quản lý cung ứng** không có nút upload.
 
 - Trang phiên bản liệt kê các sheet và tổng; **Tải file BOQ** để xem chi tiết.
 - BOQ dự thầu đã duyệt (**Đã duyệt (dự thầu)**) chỉ để đọc, không phải hạn mức vật tư. Chỉ BOQ gắn với hợp đồng đã ký mới là hạn mức cho yêu cầu vật tư, RFQ và kho (xem BOQ hợp đồng ở 3.0.2).
@@ -2488,7 +2501,7 @@ Từ 13/11/2026, Cung ứng upload BOQ trong nhóm công việc yêu cầu giá 
 
 Dự chi là khối lượng và đơn giá trước VAT của BOQ hợp đồng, cộng mọi VO đã duyệt. Cung ứng và Phòng CM dùng màn này để xem mỗi mã đã mua được bao nhiêu.
 
-Mở **Kiểm soát cung ứng**, chọn dự án, tab **Dự chi**. Phòng CM mở cùng màn này bằng liên kết **Dự chi** ở khu vực **Khối lượng và chi phí**. Lịch sử phiên bản BOQ nằm dưới bảng.
+Mở **Quản lý cung ứng**, chọn dự án, tab **Dự chi**. Phòng CM mở cùng màn này bằng liên kết **Dự chi** ở khu vực **Khối lượng và chi phí**. Lịch sử phiên bản BOQ nằm dưới bảng.
 
 - Mỗi dòng có Dự chi gốc, Dự chi hiện hành, phần VO chủ đầu tư chưa xác nhận, khối lượng đã mua và đang làm hợp đồng. Bấm một dòng để xem hợp đồng mua vào.
 - Mã chỉ do VO thêm nằm ở nhóm **Phát sinh**. Mã đã mua mà Dự chi không có nằm ở nhóm **Ngoài Dự chi**.
@@ -2505,7 +2518,7 @@ Khi chưa có hợp đồng bán ra đã ký, BOQ hợp đồng chưa duyệt, h
 
 Kỹ sư công trường lập yêu cầu theo BOQ, ghi khối lượng và ngày cần; văn phòng duyệt.
 
-Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**. Danh sách luôn giới hạn trong dự án đã chọn. Tìm theo mã, ghi chú, người được giao, hạng mục BOQ; lọc trạng thái, người phụ trách cung ứng, ngày cần (bấm để đổi chiều sắp xếp); xuất CSV theo cùng bộ lọc. Mỗi dòng hiện người yêu cầu, người phụ trách công trường, người phụ trách cung ứng, ngày cần, khối lượng yêu cầu, khối lượng đã nhận qua phiếu nhập đã ghi sổ, hạn mức BOQ còn lại.
+Mở **Quản lý cung ứng**, chọn dự án, tab **Yêu cầu vật tư**. Danh sách luôn giới hạn trong dự án đã chọn. Tìm theo mã, ghi chú, người được giao, hạng mục BOQ; lọc trạng thái, người phụ trách cung ứng, ngày cần (bấm để đổi chiều sắp xếp); xuất CSV theo cùng bộ lọc. Mỗi dòng hiện người yêu cầu, người phụ trách công trường, người phụ trách cung ứng, ngày cần, khối lượng yêu cầu, khối lượng đã nhận qua phiếu nhập đã ghi sổ, hạn mức BOQ còn lại.
 
 Xem cảnh báo trên danh sách và chi tiết yêu cầu vật tư, trong ô chọn vật tư khi tạo hoặc sửa phiếu và trên từng dòng BOQ hiện hành. Cảnh báo tính cả yêu cầu chờ Chỉ huy trưởng kiểm tra, yêu cầu chờ duyệt và khối lượng máy hoặc nhân công đã giữ chỗ trên cùng dòng BOQ. Số còn lại chỉ trừ khối lượng đã duyệt. Ví dụ, nếu BOQ là 100, đã duyệt 50 và đang chờ 45, danh sách hiển thị còn 50 và mức dùng từ 95%. Bản nháp chưa tính vào mức dùng.
 
@@ -2542,7 +2555,7 @@ Khi tạo: chọn người trong dự án, ngày cần từ hôm nay trở đi, 
 
 #### 3.5.5 Kho và cấp phát vật tư
 
-Mở **Thực hiện mua hàng**, chọn dự án, tab **Nhập / xuất kho**. Phần tồn kho hiện số đã nhập, đã xuất, tồn sau khi trừ các giao dịch đảo. Lọc theo mã, vật tư, người phụ trách, hạng mục, loại, trạng thái, ngày; xuất CSV.
+Mở **Mua hàng**, chọn dự án, tab **Nhập / xuất kho**. Phần tồn kho hiện số đã nhập, đã xuất, tồn sau khi trừ các giao dịch đảo. Lọc theo mã, vật tư, người phụ trách, hạng mục, loại, trạng thái, ngày; xuất CSV.
 
 - Thủ kho tạo phiếu nhập và phiếu xuất ở trạng thái Nháp. Chỉ người tạo sửa được bản nháp.
 - **Ghi sổ** cập nhật tồn kho và khóa phiếu (**Đã ghi sổ**). Sai thì dùng **Đảo giao dịch** kèm lý do (**Đã đảo**).
@@ -2551,7 +2564,7 @@ Mở **Thực hiện mua hàng**, chọn dự án, tab **Nhập / xuất kho**. 
 
 #### 3.5.5a Máy móc, thiết bị
 
-Mở **Cung ứng**, **Máy móc, thiết bị**. Trang hiện mọi máy thi công, thiết bị trắc đạc và công cụ dụng cụ của công ty: máy ở kho công ty hay công trường nào, ai giữ và hạn bảo trì hoặc hiệu chuẩn kế tiếp. Dùng ô tìm kiếm theo mã, tên hoặc số máy; **Bộ lọc** lọc theo nơi giữ, loại và trạng thái; tab **Quá hạn** gom máy đã quá hạn. Khi có thiết bị trắc đạc quá hạn hiệu chuẩn, đầu trang hiện thông báo kèm nút **Xem danh sách**. Bấm một máy để mở lý lịch, phiếu và lịch sử.
+Mở **Cung ứng → Quản lý nguồn lực → Máy móc, thiết bị**. Trang liệt kê máy thi công, thiết bị trắc đạc và công cụ của công ty cùng nơi giữ, người giữ và hạn bảo trì hoặc hiệu chuẩn kế tiếp. Tìm theo mã, tên hoặc số máy. Dùng **Bộ lọc** để chọn nơi giữ, loại và trạng thái, hoặc mở **Quá hạn** để xem máy đã quá hạn. Khi có thiết bị trắc đạc quá hạn hiệu chuẩn, đầu trang hiện thông báo kèm nút **Xem danh sách**. Bấm một máy để mở lý lịch, phiếu và lịch sử.
 
 - **Đăng ký máy** (quyền quản lý máy móc): nhập mã máy (không trùng), tên, loại, số máy, ngày mua, nơi đang giữ (kho công ty hoặc một dự án), người giữ và tình trạng. Chu kỳ (số tháng) và hạn kế tiếp nhập cùng nhau, hoặc để trống cả hai.
 - **Điều chuyển máy** (quyền lập phiếu điều chuyển): chọn nơi nhận và người xác nhận nhận máy (không phải chính bạn). Máy vẫn ở nơi cũ cho tới khi người đó mở máy, bấm **Xác nhận đã nhận máy** và ghi tình trạng khi nhận; lúc đó máy sang nơi mới và người được chọn thành người giữ. Khi người được chọn đã **Ủy quyền duyệt**, người được ủy quyền mở máy đó và xác nhận thay; phiếu cũng hiện ở **Chờ tôi duyệt** nếu người đó mở được **Việc của tôi**. Người giữ máy vẫn là người được chọn. Người nhận ủy quyền phải có quyền xác nhận nhận máy. Ai không mở được trang **Ủy quyền duyệt** thì nhờ quản trị viên tạo ủy quyền. Mỗi máy chỉ có một phiếu chờ; người lập phiếu hoặc người quản lý có thể **Hủy phiếu** (màn hình hỏi lại trước khi hủy, phiếu sửa chữa cũng vậy). Máy đang sửa, đã ngừng dùng hoặc còn phiếu sửa chữa chưa xong thì không điều chuyển được.
@@ -2563,7 +2576,7 @@ Mở **Cung ứng**, **Máy móc, thiết bị**. Trang hiện mọi máy thi c�
 
 #### 3.5.6 Cảnh báo vật tư
 
-Mở **Kiểm soát cung ứng**, chọn dự án, tab **Cảnh báo vật tư** (số trên tab là cảnh báo chưa xử lý). Mặc định hiện cảnh báo chưa xử lý; bấm một trạng thái ở đầu danh sách (kèm số cảnh báo) hoặc **Tất cả trạng thái** để xem lịch sử. Tìm theo mã cảnh báo, mã vật tư, mô tả, người được giao; bấm **Bộ lọc** để lọc theo loại, mức độ, người được giao và chọn cách sắp xếp; xuất CSV.
+Mở ô **Cảnh báo vật tư đang mở** trên trang chủ, Tổng quan Cung ứng hoặc Tổng quan dự án. Chọn hồ sơ để xử lý. Đổi bộ lọc trạng thái để xem lịch sử. Trong dự án, bạn có thể lọc theo loại, mức độ hoặc người được giao và xuất CSV.
 
 | Loại | Nghĩa |
 |---|---|

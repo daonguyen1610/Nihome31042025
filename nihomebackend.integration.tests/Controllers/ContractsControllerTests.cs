@@ -1162,8 +1162,7 @@ public class ContractsControllerTests : IntegrationTestBase
             var contractId = await DraftPurchaseContractAsync(value);
             var tbpId = await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT");
             var lastId = await SeededUserIdAsync(lastRole);
-            // Procurement owns the contract; sending it and signing it stay with the contract manager.
-            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
             await AddSignedScanAsync(contractId);
 
             // Signing from Draft is refused: the approval comes first.
@@ -1198,7 +1197,7 @@ public class ContractsControllerTests : IntegrationTestBase
                 approved.StatusCode.Should().Be(HttpStatusCode.OK, $"{role}: {await approved.Content.ReadAsStringAsync()}");
             }
 
-            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
             var signed = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new
             {
                 newStatus = "Signed",
@@ -1211,6 +1210,284 @@ public class ContractsControllerTests : IntegrationTestBase
         {
             await SetProcurementLimitAsync(null);
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProcurementDraft_CreateReplayRequiresCurrentContractAndSiteAccess(bool reassignContract)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        var adminId = UserIdOf(Client);
+        var buyerId = await SeededUserIdAsync("PROCUREMENT");
+        var (projectId, vendorId) = await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(item => item.CustomerId == customerId);
+            project.SiteAddress = "Supplier contract test site";
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = project.Id,
+                UserId = buyerId,
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+                Position = "Buyer",
+            });
+            var vendor = new Vendor
+            {
+                VendorCode = $"BUY-{Guid.NewGuid():N}"[..20],
+                CompanyName = "Approved supplier",
+                VendorType = VendorType.Supplier,
+                ApprovedAt = DateTime.UtcNow,
+                CreatedByUserId = adminId,
+            };
+            db.Vendors.Add(vendor);
+            await db.SaveChangesAsync();
+            return (project.Id, vendor.Id);
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
+        var key = Guid.NewGuid().ToString();
+        async Task<HttpResponseMessage> CreateAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/contracts");
+            request.Headers.Add("Idempotency-Key", key);
+            request.Content = JsonContent.Create(new
+            {
+                customerId,
+                operationalProjectId = projectId,
+                vendorId,
+                direction = "Downstream",
+                type = "Supply",
+                status = "Draft",
+                value = 12_000m,
+            });
+            return await Client.SendAsync(request);
+        }
+
+        using var created = await CreateAsync();
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(created);
+        var id = body.GetProperty("id").GetInt32();
+        body.GetProperty("projectSite").GetProperty("siteAddress").GetString().Should().Be("Supplier contract test site");
+        using var sameOwner = await CreateAsync();
+        sameOwner.StatusCode.Should().Be(HttpStatusCode.Created);
+        sameOwner.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle("true");
+        await WithDbAsync(async db =>
+        {
+            if (reassignContract)
+            {
+                var contract = await db.Contracts.SingleAsync(item => item.Id == id);
+                contract.OwnerUserId = adminId;
+            }
+            else
+            {
+                var member = await db.OperationalProjectMembers
+                    .SingleAsync(item => item.OperationalProjectId == projectId && item.UserId == buyerId);
+                member.EndedAt = DateTime.UtcNow;
+            }
+            await db.SaveChangesAsync();
+        });
+
+        using var refused = await CreateAsync();
+        refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task CreateReplay_ReturnsTheOriginalResultForTheCreatorOfAColleaguesContract()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var customerId = await CreateCustomerAsync();
+        var quoteId = _approvedQuoteIds[customerId];
+        var colleagueId = await SeededUserIdAsync("DEPT_HEAD:CRM");
+        var opportunityId = await WithDbAsync(async db =>
+        {
+            var opportunity = await db.Quotes.Where(quote => quote.Id == quoteId)
+                .Select(quote => quote.Opportunity!).SingleAsync();
+            opportunity.OwnerUserId = colleagueId;
+            await db.SaveChangesAsync();
+            return opportunity.Id;
+        });
+        var key = Guid.NewGuid().ToString();
+        async Task<HttpResponseMessage> CreateAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/contracts");
+            request.Headers.Add("Idempotency-Key", key);
+            request.Content = JsonContent.Create(new
+            {
+                customerId,
+                quoteId,
+                opportunityId,
+                direction = "Upstream",
+                type = "Construction",
+                status = "Draft",
+                value = 12_000m,
+            });
+            return await Client.SendAsync(request);
+        }
+
+        using var created = await CreateAsync();
+        var original = await created.Content.ReadAsStringAsync();
+        created.StatusCode.Should().Be(HttpStatusCode.Created, original);
+        (await ReadJsonAsync(created)).GetProperty("ownerUserId").GetInt32().Should().Be(colleagueId);
+
+        using var replay = await CreateAsync();
+        replay.StatusCode.Should().Be(HttpStatusCode.Created);
+        replay.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle("true");
+        (await ReadJsonAsync(replay)).GetProperty("id").GetInt32()
+            .Should().Be((await ReadJsonAsync(created)).GetProperty("id").GetInt32());
+        (await WithDbAsync(db => db.Contracts.CountAsync(contract => contract.OpportunityId == opportunityId))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ProcurementDraft_UsesProjectCustomerAndRejectsOtherDirectionsAndOwners()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        var adminId = UserIdOf(Client);
+        var buyerId = await SeededUserIdAsync("PROCUREMENT");
+        var (projectId, vendorId, upstreamId) = await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(x => x.CustomerId == customerId);
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = project.Id,
+                UserId = buyerId,
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+                Position = "Buyer",
+            });
+            var vendor = new Vendor
+            {
+                VendorCode = $"BUY-{Guid.NewGuid():N}"[..20],
+                CompanyName = "Approved supplier",
+                VendorType = VendorType.Supplier,
+                ApprovedAt = DateTime.UtcNow,
+                CreatedByUserId = adminId,
+            };
+            db.Vendors.Add(vendor);
+            var upstream = new Contract
+            {
+                ContractNumber = $"SALE-{Guid.NewGuid():N}"[..20],
+                CustomerId = customerId,
+                OperationalProjectId = project.Id,
+                Direction = ContractDirection.Upstream,
+                Type = ContractType.Construction,
+                OwnerUserId = buyerId,
+            };
+            db.Contracts.Add(upstream);
+            await db.SaveChangesAsync();
+            return (project.Id, vendor.Id, upstream.Id);
+        });
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
+        var draft = new
+        {
+            customerId,
+            operationalProjectId = projectId,
+            vendorId,
+            ownerUserId = adminId,
+            direction = "Downstream",
+            type = "Supply",
+            status = "Draft",
+            value = 12_000m,
+            fromPurchasing = true,
+        };
+        (await Client.GetAsync("/api/customers")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var upstreamDraft = new { customerId, operationalProjectId = projectId, direction = "Upstream", type = "Construction" };
+        (await Client.PostAsJsonAsync("/api/contracts", upstreamDraft)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var created = await Client.PostAsJsonAsync("/api/contracts", draft);
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(created);
+        var id = body.GetProperty("id").GetInt32();
+        var path = $"/api/contracts/{id}";
+        body.GetProperty("ownerUserId").GetInt32().Should().Be(buyerId);
+        body.GetProperty("createdDirectlyWithoutRfq").GetBoolean().Should().BeTrue();
+
+        var (restrictedProjectId, restrictedOpportunityId) = await WithDbAsync(async db =>
+        {
+            var restrictedProject = new OperationalProject
+            {
+                Code = $"PJ-LOCK-{Guid.NewGuid():N}"[..20],
+                Name = "Project outside the buyer's scope",
+                CustomerId = customerId,
+            };
+            var restrictedOpportunity = new Opportunity
+            {
+                Name = "Opportunity outside the buyer's scope",
+                CustomerId = customerId,
+                OwnerUserId = adminId,
+                Stage = OpportunityStage.Proposal,
+            };
+            db.AddRange(restrictedProject, restrictedOpportunity);
+            await db.SaveChangesAsync();
+            return (restrictedProject.Id, restrictedOpportunity.Id);
+        });
+        using var refusedCreate = await Client.PostAsJsonAsync("/api/contracts",
+            draft with { operationalProjectId = restrictedProjectId });
+        refusedCreate.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(refusedCreate)).GetProperty("code").GetString().Should().Be("CONTRACT_PROJECT_ACCESS_DENIED");
+        using var refusedUpdate = await Client.PutAsJsonAsync(path, new
+        {
+            customerId,
+            operationalProjectId = projectId,
+            vendorId,
+            opportunityId = restrictedOpportunityId,
+            direction = "Downstream",
+            type = "Supply",
+            value = 12_000m,
+            contractNumber = body.GetProperty("contractNumber").GetString(),
+            rowVersion = body.GetProperty("rowVersion").GetString(),
+        });
+        refusedUpdate.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(refusedUpdate)).GetProperty("code").GetString().Should().Be("CONTRACT_OPPORTUNITY_ACCESS_DENIED");
+
+        using var supportingFile = CreateFileForm("%PDF-1.4\nSupplier draft", "supplier-draft.pdf");
+        var attachment = await Client.PostAsync($"{path}/attachments", supportingFile);
+        attachment.StatusCode.Should().Be(HttpStatusCode.Created, await attachment.Content.ReadAsStringAsync());
+        var attachmentId = (await ReadJsonAsync(attachment)).GetProperty("id").GetInt32();
+        (await Client.DeleteAsync($"{path}/attachments/{attachmentId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.PutAsJsonAsync($"/api/contracts/{upstreamId}", draft)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.PutAsJsonAsync(path, upstreamDraft)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.PostAsJsonAsync($"{path}/transition", new { newStatus = "InProgress" }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.DeleteAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var update = await Client.PutAsJsonAsync(path, new
+        {
+            customerId,
+            operationalProjectId = projectId,
+            vendorId,
+            ownerUserId = adminId,
+            direction = "Downstream",
+            type = "Supply",
+            value = 15_000m,
+            contractNumber = body.GetProperty("contractNumber").GetString(),
+            rowVersion = body.GetProperty("rowVersion").GetString(),
+        });
+        update.StatusCode.Should().Be(HttpStatusCode.OK, await update.Content.ReadAsStringAsync());
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
+        (await Client.PutAsJsonAsync(path, draft)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.GetAsync($"{path}/review-chain")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.PostAsJsonAsync($"{path}/review/submit", new { })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var otherFile = CreateFileForm("%PDF-1.4\nOther draft", "other-draft.pdf");
+        (await Client.PostAsync($"{path}/attachments", otherFile)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var stored = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(x => x.Id == id));
+        stored.OwnerUserId.Should().Be(buyerId);
+        stored.Direction.Should().Be(ContractDirection.Downstream);
+        stored.Status.Should().Be(ContractStatus.Draft);
+        stored.Value.Should().Be(15_000m);
+
+        var headId = await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT");
+        var boardId = await SeededUserIdAsync("BGD");
+        await SetProcurementLimitAsync(null);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
+        var updated = await ReadJsonAsync(update);
+        var submitted = await Client.PostAsJsonAsync($"{path}/review/submit", new
+        {
+            reviewerUserIds = Array.Empty<int>(),
+            approverUserIds = new[] { headId, boardId },
+            rowVersion = updated.GetProperty("rowVersion").GetString(),
+        });
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(submitted)).GetProperty("status").GetString().Should().Be("UnderReview");
     }
 
     [Fact]

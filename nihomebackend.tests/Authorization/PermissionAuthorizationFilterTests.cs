@@ -109,6 +109,24 @@ public class PermissionAuthorizationFilterTests
         Assert.Null(ctx.Result);
     }
 
+    [Theory]
+    [InlineData("content.news.manage", true)]
+    [InlineData("content.news.manage.local", true)]
+    [InlineData("content.news.view", false)]
+    public async Task AlternativePermission_SatisfiesOnlyItsOwnRequirement(string permission, bool allowed)
+    {
+        var perms = new Mock<IPermissionService>();
+        perms.Setup(p => p.GetForUserAsync(42, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SetOf("content.news.view", permission));
+        var context = MakeContext(typeof(GuardedController), nameof(GuardedController.WriteLocal),
+            authenticated: true, userId: 42, perms: perms.Object);
+
+        await new PermissionAuthorizationFilter().OnAuthorizationAsync(context);
+
+        if (allowed) Assert.Null(context.Result);
+        else Assert.IsType<ForbidResult>(context.Result);
+    }
+
     // ---- helpers ----
 
     private static IReadOnlySet<string> EmptySet =
@@ -167,5 +185,8 @@ public class PermissionAuthorizationFilterTests
 
         [RequirePermission("content.news", "manage")]
         public void Write() { }
+
+        [RequirePermission("content.news", "manage", AlternativeCode = "content.news.manage.local")]
+        public void WriteLocal() { }
     }
 }

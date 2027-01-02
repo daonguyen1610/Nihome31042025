@@ -500,7 +500,7 @@ test("MR-only user creates from limited BOQ context without BOQ access", async (
       }),
   );
 
-  await page.goto(`${appUrl}/admin/procurement-control?projectId=${projectId}`, {
+  await page.goto(`${appUrl}/admin/procurement-control?projectId=${projectId}&tab=requests`, {
     waitUntil: "networkidle",
   });
 
@@ -957,11 +957,7 @@ test("material request detail edits safely and completes its workflow", async ({
   await expect(page).toHaveURL(
     new RegExp(`/admin/procurement-control\\?projectId=${projectId}&tab=requests$`),
   );
-  await expect(
-    page.getByRole("combobox", {
-      name: /Dự án|Operational Project|运营项目|運用プロジェクト/i,
-    }),
-  ).toContainText("PJ-0180");
+  await expect(page.getByRole("main")).toContainText("PJ-0180");
   await expect(page.getByRole("tab", { selected: true })).toContainText(
     /Yêu cầu vật tư|Material requests|材料申请|資材依頼/i,
   );

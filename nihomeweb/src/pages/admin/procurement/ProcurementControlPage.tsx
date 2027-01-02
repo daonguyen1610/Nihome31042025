@@ -1,3 +1,5 @@
+import { ProcurementProjectOverview } from "./ProcurementProjectOverview";
+import { procurementWorkQueues, purchasingTabHref, purchasingTabs } from "./procurementNavigation";
 import { CostPlanPanel } from "./CostPlanPanel";
 import { ProcurementIfcInbox } from "./ProcurementIfcInbox";
 import { useUiError } from "@/hooks/useUiError";
@@ -60,7 +62,7 @@ import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
 import { InfoTip } from "@/components/ui/info-tip";
 import { ProcurementProjectBar } from "./ProcurementProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageError, PageLoading } from "@/components/PageState";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -128,6 +130,13 @@ import { getActiveCurrency } from "@/lib/numberFormat";
 
 const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGroup }) => {
   const [params] = useSearchParams();
+  const { has } = usePermissions();
+  const requested = params.get("tab");
+  if (
+    group === "execution" &&
+    (purchasingTabs(has).find((tab) => tab === requested) ?? purchasingTabs(has)[0]) === "rfqs"
+  )
+    return <Navigate replace to={purchasingTabHref("rfqs", params)} />;
   const projectId = Number(params.get("projectId"));
   if (Number.isSafeInteger(projectId) && projectId > 0)
     return <ProcurementWorkspace key={projectId} group={group} projectId={projectId} />;
@@ -150,6 +159,7 @@ function ProcurementWorkspace({
   const { has } = usePermissions();
   const { toast } = useToast();
   const currentUser = useAppSelector((state) => state.auth.user);
+  const canReadProjects = has(ADMIN_PERMS.operationalProjects);
   const canViewIfc = has(ADMIN_PERMS.procurementIfc);
   const canViewBoq = has(ADMIN_PERMS.procurement);
   const canViewResources = has(ADMIN_PERMS.procurementResources);
@@ -171,32 +181,53 @@ function ProcurementWorkspace({
   const canReadKpiUsers = has(ADMIN_PERMS.kpi);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const canViewPlan = has(ADMIN_PERMS.workPackages);
+  const queueCount = [canViewResources, canViewAlerts, canViewIfc].filter(Boolean).length;
+  const canViewOverview = canViewPlan || canViewBoq || canViewRequests || queueCount > 1;
   const permittedTabs = procurementTabs.filter(
     (tab) =>
+      (tab === "overview" && canViewOverview) ||
+      (tab === "resourceControl" && canViewBoq) ||
+      purchasingTabs(has).some((view) => view === tab) ||
       (tab === "ifc" && canViewIfc) ||
       (tab === "alerts" && canViewAlerts) ||
       (tab === "resources" && canViewResources) ||
       (tab === "boq" && canViewBoq) ||
-      (tab === "requests" && canViewRequests) ||
-      (tab === "contracts" && canViewContracts) ||
-      (tab === "warehouse" && canViewWarehouse) ||
-      (tab === "ratings" && canViewRatings),
+      (tab === "requests" && canViewRequests),
   );
-  const availableTabs = procurementTabGroups[group].filter((tab) => permittedTabs.includes(tab));
+  const availableTabs =
+    group === "execution"
+      ? purchasingTabs(has)
+      : (["overview", "resourceControl", "boq", "requests"] as const).filter((tab) =>
+          permittedTabs.includes(tab),
+        );
   const requestedTab = searchParams.get("tab");
+  const queueTabs = Object.keys(procurementWorkQueues) as (keyof typeof procurementWorkQueues)[];
+  const requestedQueue =
+    group === "control" ? queueTabs.find((tab) => tab === requestedTab) : undefined;
+  const standalone =
+    requestedQueue ??
+    (group === "control" && !availableTabs.length
+      ? queueTabs.find((tab) => permittedTabs.includes(tab))
+      : undefined);
   const activeTab =
-    requestedTab && availableTabs.includes(requestedTab as (typeof procurementTabs)[number])
-      ? requestedTab
-      : (availableTabs[0] ?? "boq");
+    standalone ?? availableTabs.find((tab) => tab === requestedTab) ?? availableTabs[0] ?? "boq";
+  const queueTitle =
+    standalone === "resources"
+      ? "construction.handoff.title"
+      : standalone === "alerts"
+        ? "procurement.tabs.alerts"
+        : "procurement.ifc.title";
   // Older links and bookmarks name a tab that now lives on the other page.
   const otherGroup: ProcurementGroup = group === "control" ? "execution" : "control";
   const requestedElsewhere =
     requestedTab != null &&
-    !availableTabs.includes(requestedTab as (typeof procurementTabs)[number]) &&
+    !availableTabs.some((tab) => tab === requestedTab) &&
     permittedTabs.some(
       (tab) => tab === requestedTab && procurementTabGroups[otherGroup].some((x) => x === tab),
     );
   const nothingHere =
+    !standalone &&
     availableTabs.length === 0 &&
     permittedTabs.some((tab) => procurementTabGroups[otherGroup].some((x) => x === tab));
 
@@ -313,6 +344,10 @@ function ProcurementWorkspace({
   const money = useMemo(() => numberFormatter({ maximumFractionDigits: 0 }), [lang]);
 
   useEffect(() => {
+    if (!canReadProjects) {
+      setProjectsLoading(false);
+      return;
+    }
     let cancelled = false;
     setProjectsLoading(true);
     const loadProjects = async () =>
@@ -330,7 +365,7 @@ function ProcurementWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [projectId, uiError]);
+  }, [canReadProjects, projectId, uiError]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -381,7 +416,7 @@ function ProcurementWorkspace({
                   vendorRatings: [],
                 } as ProcurementWorkspaceResponse,
               }),
-          needsPeople
+          needsPeople && canReadProjects
             ? adminApi.getOperationalProjectTeam(projectId).catch(() => ({ data: null }))
             : Promise.resolve({ data: null }),
           needsPeople && canReadKpiUsers
@@ -434,6 +469,7 @@ function ProcurementWorkspace({
     canManageRequests,
     canReadContracts,
     canReadKpiUsers,
+    canReadProjects,
     canViewBoq,
     currentUser,
     projectId,
@@ -1031,6 +1067,12 @@ function ProcurementWorkspace({
         to={{ pathname: procurementGroupPath[otherGroup], search: searchParams.toString() }}
       />
     );
+  if (standalone && !permittedTabs.includes(standalone))
+    return (
+      <AdminLayout>
+        <PageEmpty message={t("forbidden.title")} />
+      </AdminLayout>
+    );
   if (projectsLoading)
     return (
       <AdminLayout>
@@ -1041,53 +1083,79 @@ function ProcurementWorkspace({
     <AdminLayout>
       <div className="space-y-5">
         <PageHeader
-          title={t(group === "control" ? "procurement.title" : "procurement.execution.title")}
-          description={t(
-            group === "control" ? "procurement.control.subtitle" : "procurement.execution.subtitle",
+          title={t(
+            standalone
+              ? queueTitle
+              : group === "control"
+                ? "procurement.title"
+                : "procurement.execution.title",
           )}
+          description={
+            standalone
+              ? undefined
+              : t(
+                  group === "control"
+                    ? "procurement.control.subtitle"
+                    : "procurement.execution.subtitle",
+                )
+          }
           actions={
             <Button asChild variant="outline">
-              <Link to={`${procurementGroupPath[group]}?tab=${activeTab}&scope=${projectId}`}>
-                {t("procurement.register.back")}
+              <Link
+                to={
+                  standalone
+                    ? canViewOverview
+                      ? `${procurementGroupPath.control}?projectId=${projectId}`
+                      : "/admin/overview/procurement"
+                    : `${procurementGroupPath[group]}?tab=${activeTab}&scope=${projectId}`
+                }
+              >
+                {t(standalone ? "nav.overview" : "procurement.register.back")}
               </Link>
             </Button>
           }
         />
-        <ProcurementProjectBar
-          id="procurement-project"
-          label={t("procurement.project.label")}
-          placeholder={t("procurement.project.placeholder")}
-          projects={projects}
-          selectedProjectId={projectId || null}
-          onChange={(value) => {
-            setSearchParams(
-              (current) => {
-                const next = new URLSearchParams(current);
-                next.set("projectId", value);
-                next.set("tab", activeTab);
-                return next;
-              },
-              { replace: true },
-            );
-          }}
-          actions={
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-11 w-11"
-              title={t("procurement.refresh")}
-              aria-label={t("procurement.refresh")}
-              disabled={loading || (activeTab === "requests" && requestListLoading)}
-              onClick={refreshData}
-            >
-              <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-            </Button>
-          }
-        />
+        {canReadProjects && (
+          <ProcurementProjectBar
+            id="procurement-project"
+            label={t("procurement.project.label")}
+            placeholder={t("procurement.project.placeholder")}
+            projects={projects}
+            selectedProjectId={projectId || null}
+            onChange={(value) => {
+              setSearchParams(
+                (current) => {
+                  const next = new URLSearchParams(current);
+                  next.set("projectId", value);
+                  next.set("tab", activeTab);
+                  return next;
+                },
+                { replace: true },
+              );
+            }}
+            actions={
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-11 w-11"
+                title={t("procurement.refresh")}
+                aria-label={t("procurement.refresh")}
+                disabled={loading || (activeTab === "requests" && requestListLoading)}
+                onClick={refreshData}
+              >
+                <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+              </Button>
+            }
+          />
+        )}
 
         <Tabs
           value={activeTab}
           onValueChange={(value) => {
+            if (group === "execution") {
+              navigate(purchasingTabHref(value, searchParams));
+              return;
+            }
             setSearchParams(
               (current) => {
                 const next = new URLSearchParams(current);
@@ -1099,11 +1167,21 @@ function ProcurementWorkspace({
           }}
           className="space-y-4"
         >
-          <ProcurementTabList
-            tabs={availableTabs}
-            title={t(group === "control" ? "procurement.title" : "procurement.execution.title")}
-          />
-          {loading ? (
+          {!standalone && (
+            <ProcurementTabList
+              tabs={availableTabs}
+              title={t(group === "control" ? "procurement.title" : "procurement.execution.title")}
+            />
+          )}
+          {activeTab === "overview" ? (
+            <TabsContent value="overview">
+              <ProcurementProjectOverview projectId={projectId} />
+            </TabsContent>
+          ) : activeTab === "resourceControl" ? (
+            <TabsContent value="resourceControl">
+              <CostPlanPanel projectId={projectId} quantitiesOnly />
+            </TabsContent>
+          ) : loading ? (
             <PageLoading />
           ) : error ? (
             <PageError message={error} onRetry={() => void loadWorkspace()} />
@@ -1111,7 +1189,11 @@ function ProcurementWorkspace({
             <>
               {canViewResources && (
                 <TabsContent value="resources">
-                  <ConstructionResourcesWorkspace key={projectId} projectId={projectId} />
+                  <ConstructionResourcesWorkspace
+                    key={`${projectId}:${searchParams.get("status")}`}
+                    projectId={projectId}
+                    initialState={searchParams.get("status") ?? undefined}
+                  />
                 </TabsContent>
               )}
               {canViewAlerts && (
@@ -1123,6 +1205,7 @@ function ProcurementWorkspace({
                     formatDate={formatDate}
                     formatNumber={(value) => number.format(value)}
                     refreshToken={refreshToken}
+                    initialStatus={searchParams.get("status") ?? undefined}
                     canManage={canManageAlerts}
                   />
                 </TabsContent>
@@ -1327,6 +1410,9 @@ function ProcurementWorkspace({
               {canViewRequests && (
                 <TabsContent value="requests">
                   <h2 className="sr-only">{t("procurement.request.title")}</h2>
+                  <p className="mb-3 text-sm text-muted-foreground">
+                    {t("procurement.request.intakeHint")}
+                  </p>
                   <MaterialRequestListToolbar
                     filtersOpen={requestFiltersOpen}
                     onFiltersOpenChange={setRequestFiltersOpen}
@@ -1378,7 +1464,7 @@ function ProcurementWorkspace({
                     action={
                       canManageRequests &&
                       requestBoqContext != null && (
-                        <Button onClick={() => openDialog("request")}>
+                        <Button variant="outline" onClick={() => openDialog("request")}>
                           <Plus className="mr-2 h-4 w-4" />
                           {t("procurement.request.create")}
                         </Button>
@@ -1423,7 +1509,11 @@ function ProcurementWorkspace({
               )}
               {canViewIfc && (
                 <TabsContent value="ifc">
-                  <ProcurementIfcInbox key={projectId} projectId={projectId} />
+                  <ProcurementIfcInbox
+                    key={`${projectId}:${searchParams.get("status")}`}
+                    projectId={projectId}
+                    initialStatus={searchParams.get("status") ?? undefined}
+                  />
                 </TabsContent>
               )}
               {canViewContracts && (

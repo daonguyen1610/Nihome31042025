@@ -8,12 +8,15 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 
 import DepartmentOverview from "./DepartmentOverview";
 import { projectHref, type DepartmentAreaId } from "./departmentAreas";
+import { ProcurementProjectOverview } from "./procurement/ProcurementProjectOverview";
 
 const { adminApi } = vi.hoisted(() => ({
   adminApi: {
     listOperationalProjects: vi.fn(),
     listContracts: vi.fn(),
     listDesignProjects: vi.fn(),
+    getWorkPackageDepartments: vi.fn(),
+    listWorkPackages: vi.fn(),
   },
 }));
 vi.mock("@/services/adminApi", () => ({ adminApi }));
@@ -22,6 +25,18 @@ vi.mock("@/lib/auth", () => ({ logout: vi.fn(), getCurrentUser: () => null }));
 vi.mock("@/lib/i18n", () => {
   const t = (key: string) => key;
   return { useI18n: () => ({ t, lang: "en" }) };
+});
+
+it("opens all My Work and prefilters the Supply plan by its configured group", async () => {
+  adminApi.getWorkPackageDepartments.mockResolvedValue({ data: [{ id: 27, code: "PROCUREMENT" }] });
+  open("procurement", ADMIN_PERMS.procurement, ADMIN_PERMS.workPackages);
+
+  expect(main().getByRole("link", { name: "nav.myWork" })).toHaveProperty(
+    "pathname",
+    "/admin/my-work",
+  );
+  const plan = await main().findByRole("link", { name: "procurement.plan.title" });
+  await vi.waitFor(() => expect(plan).toHaveProperty("search", "?departmentId=27"));
 });
 vi.mock("@/hooks/useUiError", () => {
   const message = () => "Request failed";
@@ -79,6 +94,52 @@ function open(area: DepartmentAreaId, ...grants: string[]) {
 }
 
 const main = () => within(screen.getByRole("main"));
+
+it("shows project supply tasks assigned to the viewer, including completed tasks", async () => {
+  permissions.add(ADMIN_PERMS.workPackages);
+  adminApi.getWorkPackageDepartments.mockResolvedValue({ data: [{ id: 27, code: "PROCUREMENT" }] });
+  adminApi.listWorkPackages.mockResolvedValue({
+    data: {
+      items: [
+        {
+          id: 5,
+          name: "Steel plan",
+          code: "WP-5",
+          progressPercent: 40,
+          tasks: [
+            {
+              id: 8,
+              assigneeUserId: 7,
+              status: "Completed",
+              title: "Confirm delivery",
+              wbsCode: "1.1",
+              progressPercent: 100,
+            },
+            { id: 9, assigneeUserId: 8, title: "Someone else's task", wbsCode: "1.2" },
+          ],
+        },
+      ],
+      totalCount: 1,
+    },
+  });
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <ProcurementProjectOverview projectId={3} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+
+  const assigned = await screen.findByRole("link", { name: /Confirm delivery/ });
+  expect(assigned).toHaveProperty("search", "?taskId=8");
+  expect(screen.queryByText("Someone else's task")).toBeNull();
+  expect(adminApi.listWorkPackages).toHaveBeenCalledWith(
+    expect.objectContaining({
+      operationalProjectId: 3,
+      departmentRoleGroupId: 27,
+    }),
+  );
+});
 
 it.each<[string, DepartmentAreaId, string[]]>([
   ["a count right without a page of the group", "finance", [ADMIN_PERMS.contracts]],

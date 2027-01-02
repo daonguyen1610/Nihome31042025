@@ -175,6 +175,20 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   // The header draws these greyed, with the reason, for a holder the record shuts out.
   const offersMaster = has(ADMIN_PERMS.contractsManage) && !isFinanceWorkspace;
   const canManageMaster = offersMaster && reachesContract;
+  const canManageDownstream =
+    !isFinanceWorkspace &&
+    !offersMaster &&
+    has(ADMIN_PERMS.contractsManageDownstream) &&
+    contract?.direction === "Downstream" &&
+    contract.ownerUserId === currentUserId;
+  const canDraft = canManageMaster || canManageDownstream;
+  const canEditInfo =
+    contract != null &&
+    (canManageDownstream
+      ? contract.status === "Draft"
+      : offersMaster && !["UnderReview", "Approved", "Liquidated"].includes(contract.status));
+  const lockProjectCustomer =
+    contract?.direction === "Downstream" && (canManageDownstream || !has(ADMIN_PERMS.customers));
   const canChangeAppendices = reachesContract && !isFinanceWorkspace;
   const canCancelSigned = has(ADMIN_PERMS.contractsCancelSigned);
   // Milestones also open to people on the project (server rule), so the owner check stays out.
@@ -467,7 +481,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
     setForm(toEditForm(contract));
     setFormError(null);
     setTab("info");
-    if (customers.length === 0 || projects.length === 0) {
+    if (!lockProjectCustomer && (customers.length === 0 || projects.length === 0)) {
       try {
         const [customersResponse, projectsResponse] = await Promise.all([
           customers.length === 0
@@ -489,15 +503,15 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
       }
     }
     setEditing(true);
-  }, [contract, customers.length, projects.length, setTab, t, toast]);
+  }, [contract, customers.length, projects.length, lockProjectCustomer, setTab, toast, uiError]);
 
   useEffect(() => {
-    if (searchParams.get("edit") !== "true" || !contract || !canManageMaster || editing) return;
+    if (searchParams.get("edit") !== "true" || !contract || editing) return;
     const next = new URLSearchParams(searchParams);
     next.delete("edit");
     setSearchParams(next, { replace: true });
-    void beginEdit();
-  }, [beginEdit, canManageMaster, contract, editing, searchParams, setSearchParams]);
+    if (canEditInfo && reachesContract) void beginEdit();
+  }, [beginEdit, canEditInfo, contract, editing, reachesContract, searchParams, setSearchParams]);
 
   const cancelEdit = useCallback(() => {
     if (contract) setForm(toEditForm(contract));
@@ -699,13 +713,9 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         <ContractHeader
           contract={contract}
           returnTo={returnTo}
-          canEdit={
-            offersMaster &&
-            contract.status !== "UnderReview" &&
-            contract.status !== "Approved" &&
-            contract.status !== "Liquidated"
-          }
-          canTransition={offersMaster}
+          canEdit={canEditInfo}
+          canTransition={offersMaster || canManageDownstream}
+          downstreamOnly={canManageDownstream}
           blocked={!reachesContract}
           editing={editing}
           saving={saving}
@@ -715,6 +725,15 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           onTransition={handleTransition}
           transitionBusy={transitionBusy}
         />
+        {canManageDownstream && contract.status !== "Draft" && (
+          <p className="text-sm text-muted-foreground">
+            {t(
+              contract.status === "UnderReview" || contract.status === "Approved"
+                ? "contracts.edit.downstreamBackToDraftHint"
+                : "contracts.edit.downstreamAppendixHint",
+            )}
+          </p>
+        )}
         {contract.direction === "Upstream" &&
           LEGAL_ATTACH_STATUSES.includes(contract.status) &&
           classification?.legalActivationTypes.includes(contract.type) && (
@@ -764,7 +783,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
             <ContractReviewPanel
               contract={contract}
               currentUserId={currentUserId}
-              canSubmit={canManageMaster}
+              canSubmit={canDraft}
               onChanged={setContract}
             />
             {contract.direction === "Upstream" && (
@@ -838,7 +857,23 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                       )}
                       projects={projects}
                       classification={classification}
-                      lockDirection={scopedDirection !== undefined}
+                      projectCustomer={
+                        lockProjectCustomer
+                          ? {
+                              customer: contract.customerName ?? "",
+                              project: [
+                                contract.operationalProjectCode,
+                                contract.operationalProjectName,
+                              ]
+                                .filter(Boolean)
+                                .join(" · "),
+                            }
+                          : undefined
+                      }
+                      lockDirection={canManageDownstream || scopedDirection !== undefined}
+                      lockReviewedTerms={
+                        contract.direction === "Downstream" && contract.status !== "Draft"
+                      }
                       error={formError}
                       currency={contract.currency}
                       onChange={setForm}
@@ -969,6 +1004,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                     return `?${next.toString()}`;
                   }}
                   canManage={canManageMaster}
+                  canUpload={canDraft}
                   error={attachmentsError}
                   uploadKind={documentUploadKind}
                   onUploadKindChange={setDocumentUploadKind}

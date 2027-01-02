@@ -51,6 +51,7 @@ const ALL_ADMIN_PATHS = [
   "/admin/equipment",
   "/admin/procurement-control",
   "/admin/procurement-control/rfqs",
+  "/admin/procurement-control/purchasing",
   "/admin/finance-control",
   "/admin/design-projects",
   "/admin/operational-projects",
@@ -120,6 +121,7 @@ const denied = (allowed: readonly Path[]): Path[] =>
  * destination instead of pinning the obsolete address.
  */
 const LEGACY_DESTINATIONS: Record<string, string[]> = {
+  "/admin/procurement-control/purchasing": ["/admin/procurement-control/rfqs"],
   "/admin/construction/tasks": ["/admin/construction/cm/schedule"],
   "/admin/construction/progress": ["/admin/construction/cm/schedule"],
   "/admin/construction/diary": ["/admin/construction/bch/operations"],
@@ -246,6 +248,7 @@ const matrix: RoleExpectation[] = [
       "/admin/vendors",
       "/admin/procurement-control",
       "/admin/procurement-control/rfqs",
+      "/admin/procurement-control/purchasing",
       "/admin/design-projects",
       "/admin/operational-projects",
       "/admin/work-packages",
@@ -496,6 +499,7 @@ const matrix: RoleExpectation[] = [
       "/admin/vendors",
       "/admin/procurement-control",
       "/admin/procurement-control/rfqs",
+      "/admin/procurement-control/purchasing",
       "/admin/construction/material-samples",
       "/admin/operational-projects",
       "/admin/work-packages",
@@ -566,6 +570,7 @@ const matrix: RoleExpectation[] = [
       "/admin/design-approvals",
       "/admin/vendors",
       "/admin/procurement-control",
+      "/admin/procurement-control/purchasing",
       "/admin/operational-projects",
       "/admin/work-packages",
       "/admin/processes/general",
@@ -598,6 +603,12 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
       test.setTimeout(240_000);
       // Every position translates content, so each role reaches the translations page.
       const allowed = [...new Set<Path>([...c.allowed, "/admin/translations"])];
+      // Both routes admit work.packages.view.
+      if (
+        allowed.includes("/admin/work-packages") &&
+        !allowed.includes("/admin/procurement-control")
+      )
+        allowed.push("/admin/procurement-control");
       const denials = denied(allowed);
 
       await loginInBrowserAs(page, c.user);
@@ -823,7 +834,7 @@ const MATRIX_PATH_EXCLUSIONS = new Set<string>([
   "/admin/project-categories",
   "/admin/slideshow",
   "/admin/languages",
-  // Execution tabs (contracts, warehouse, ratings) split off the procurement page and keep its gates.
+  // The old execution address redirects to Purchasing with the same query.
   "/admin/procurement-control/execution",
   // Canonical CM/BCH workspaces share the permission gates of their covered
   // legacy routes (/admin/construction/tasks, /progress, /punchlist,

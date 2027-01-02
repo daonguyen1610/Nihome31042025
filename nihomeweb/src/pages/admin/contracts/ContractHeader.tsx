@@ -22,6 +22,7 @@ export interface HeaderProps {
   returnTo: string;
   canEdit: boolean;
   canTransition: boolean;
+  downstreamOnly?: boolean;
   /** The viewer holds the right, but this contract belongs to someone else. */
   blocked: boolean;
   editing: boolean;
@@ -38,6 +39,7 @@ export const ContractHeader = ({
   returnTo,
   canEdit,
   canTransition,
+  downstreamOnly,
   blocked,
   editing,
   saving,
@@ -49,7 +51,9 @@ export const ContractHeader = ({
 }: HeaderProps) => {
   const { t } = useI18n();
 
-  const transitions = transitionsFor(contract);
+  const transitions = transitionsFor(contract).filter(
+    (status) => !downstreamOnly || status === "Draft" || status === "Signed",
+  );
   const currentReview =
     contract.status === "UnderReview"
       ? contract.reviewSteps?.find((step) => step.state === "Current")

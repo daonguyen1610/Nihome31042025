@@ -163,6 +163,6 @@ test.describe("CRM workflow navigation", () => {
     const supplyGroup = page.getByRole("button", { name: "Cung ứng", exact: true });
     await expect(supplyGroup).toBeVisible();
     await supplyGroup.click();
-    await expect(page.getByRole("link", { name: "Kiểm soát cung ứng", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Quản lý cung ứng", exact: true })).toBeVisible();
   });
 });

@@ -12,14 +12,24 @@ import { Button } from "@/components/ui/button";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { formatDateTime } from "@/lib/displaySettings";
+import { ListTabs } from "@/components/admin/ListLayout";
 import { InfoTip } from "@/components/ui/info-tip";
 
-export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
+export function ProcurementIfcInbox({
+  projectId,
+  initialStatus,
+}: {
+  projectId: number;
+  initialStatus?: string;
+}) {
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const { has } = usePermissions();
   const [rows, setRows] = useState<ProcurementIfcPacket[]>([]);
   const [page, setPage] = useState(1);
+  const [status, setStatus] = useState(
+    initialStatus === "pending" || initialStatus === "received" ? initialStatus : "all",
+  );
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<number | null>(null);
@@ -30,11 +40,12 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
     setLoading(true);
     setError(null);
     void adminApi
-      .listProcurementIfc(projectId, page)
+      .listProcurementIfc(projectId, page, status === "all" ? undefined : status)
       .then(({ data }) => {
         if (active) {
           setRows(data.items);
           setTotal(data.total);
+          setPage(data.page);
         }
       })
       .catch((cause) => {
@@ -50,7 +61,7 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
     return () => {
       active = false;
     };
-  }, [projectId, page, revision, uiError]);
+  }, [projectId, page, revision, status, uiError]);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   async function acknowledge(row: ProcurementIfcPacket) {
     setBusy(row.recipientId);
@@ -61,9 +72,11 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
         row.recipientId,
         row.rowVersion,
       );
-      setRows((current) =>
-        current.map((item) => (item.recipientId === data.recipientId ? data : item)),
-      );
+      if (status === "pending") refresh();
+      else
+        setRows((current) =>
+          current.map((item) => (item.recipientId === data.recipientId ? data : item)),
+        );
     } catch (cause) {
       setError(uiError(cause));
     } finally {
@@ -83,6 +96,19 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
           {t("common.refresh")}
         </Button>
       </div>
+      <ListTabs
+        label={t("procurement.ifc.title")}
+        tabs={[
+          { value: "all", label: t("common.all") },
+          { value: "pending", label: t("procurement.ifc.pending") },
+          { value: "received", label: t("procurement.ifc.received") },
+        ]}
+        value={status}
+        onChange={(value) => {
+          setStatus(value);
+          setPage(1);
+        }}
+      />
       {error && <PageError message={error} onRetry={refresh} />}
       {loading ? (
         <PageLoading />

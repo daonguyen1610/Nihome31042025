@@ -45,7 +45,13 @@ import { vnd } from "../finance/cashFlowFormat";
 
 const number = numberFormatter();
 
-export function CostPlanPanel({ projectId }: { projectId: number }) {
+export function CostPlanPanel({
+  projectId,
+  quantitiesOnly = false,
+}: {
+  projectId: number;
+  quantitiesOnly?: boolean;
+}) {
   const { t } = useI18n();
   const uiError = useUiError();
   const { data, error, refetch } = useQuery({
@@ -58,10 +64,20 @@ export function CostPlanPanel({ projectId }: { projectId: number }) {
   if (error) return <PageError message={uiError(error)} onRetry={() => void refetch()} />;
   if (!data) return <PageLoading />;
   if (data.state !== "Ready") return <PageEmpty message={t(`costPlan.state.${data.state}`)} />;
-  return <ReadyPlan key={projectId} projectId={projectId} plan={data} />;
+  return (
+    <ReadyPlan key={projectId} projectId={projectId} plan={data} quantitiesOnly={quantitiesOnly} />
+  );
 }
 
-function ReadyPlan({ projectId, plan }: { projectId: number; plan: CostPlanReport }) {
+function ReadyPlan({
+  projectId,
+  plan,
+  quantitiesOnly,
+}: {
+  projectId: number;
+  plan: CostPlanReport;
+  quantitiesOnly: boolean;
+}) {
   const { t, lang } = useI18n();
   const { has } = usePermissions();
   const [exporting, setExporting] = useState(false);
@@ -90,66 +106,74 @@ function ReadyPlan({ projectId, plan }: { projectId: number; plan: CostPlanRepor
 
   return (
     <section className="min-w-0 space-y-4">
-      {plan.staleMrBoq && (
-        <InlineWarning
-          message={t("costPlan.stale")}
-          action={
-            has(ADMIN_PERMS.variationOrders) && (
-              <Button asChild variant="outline" size="sm">
-                <Link to={`/admin/construction/variation-orders?projectId=${projectId}`}>
-                  {t("procurement.boq.forecast.openVo")}
-                </Link>
-              </Button>
-            )
-          }
-        />
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 text-sm text-muted-foreground">
-          <p>
-            {t("costPlan.basis")} {t("costPlan.rate", { rate: formatNumber(plan.usdVndRate) })}
-          </p>
-          {!projected && <p>{t("costPlan.hidden")}</p>}
-        </div>
-        <Button variant="outline" onClick={download} disabled={exporting}>
-          <Download aria-hidden />
-          {t("costPlan.export")}
-        </Button>
-      </div>
-      {downloadError && <InlineWarning message={downloadError} />}
-      <KeyFigureStrip items={totals} />
-      {plan.lines.length ? (
-        <PlanLines lines={plan.lines} projected={projected} />
+      {quantitiesOnly ? (
+        <PlanLines lines={plan.lines} projected={false} quantitiesOnly />
       ) : (
-        <PageEmpty message={t("costPlan.empty")} />
-      )}
-      {plan.unallocated.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold">{t("costPlan.unallocated")}</h3>
-          <p className="text-sm text-muted-foreground">{t("projectProfit.cost.unallocatedHelp")}</p>
-          <ul className="divide-y rounded-xl border bg-card text-sm">
-            {plan.unallocated.map((item, index) => (
-              <li
-                key={item.contractId ?? index}
-                className="flex flex-wrap justify-between gap-2 p-3"
-              >
-                <div className="min-w-0 break-words">
-                  {[item.contractNumber, item.counterparty].filter(Boolean).join(" · ")}
-                  <p className="text-muted-foreground">
-                    {t(
-                      item.hasLines
-                        ? "costPlan.appendices"
-                        : "projectProfit.cost.contractWithoutLines",
+        <>
+          {plan.staleMrBoq && (
+            <InlineWarning
+              message={t("costPlan.stale")}
+              action={
+                has(ADMIN_PERMS.variationOrders) && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={`/admin/construction/variation-orders?projectId=${projectId}`}>
+                      {t("procurement.boq.forecast.openVo")}
+                    </Link>
+                  </Button>
+                )
+              }
+            />
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 text-sm text-muted-foreground">
+              <p>
+                {t("costPlan.basis")} {t("costPlan.rate", { rate: formatNumber(plan.usdVndRate) })}
+              </p>
+              {!projected && <p>{t("costPlan.hidden")}</p>}
+            </div>
+            <Button variant="outline" onClick={download} disabled={exporting}>
+              <Download aria-hidden />
+              {t("costPlan.export")}
+            </Button>
+          </div>
+          {downloadError && <InlineWarning message={downloadError} />}
+          <KeyFigureStrip items={totals} />
+          {plan.lines.length ? (
+            <PlanLines lines={plan.lines} projected={projected} />
+          ) : (
+            <PageEmpty message={t("costPlan.empty")} />
+          )}
+          {plan.unallocated.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">{t("costPlan.unallocated")}</h3>
+              <p className="text-sm text-muted-foreground">
+                {t("projectProfit.cost.unallocatedHelp")}
+              </p>
+              <ul className="divide-y rounded-xl border bg-card text-sm">
+                {plan.unallocated.map((item, index) => (
+                  <li
+                    key={item.contractId ?? index}
+                    className="flex flex-wrap justify-between gap-2 p-3"
+                  >
+                    <div className="min-w-0 break-words">
+                      {[item.contractNumber, item.counterparty].filter(Boolean).join(" · ")}
+                      <p className="text-muted-foreground">
+                        {t(
+                          item.hasLines
+                            ? "costPlan.appendices"
+                            : "projectProfit.cost.contractWithoutLines",
+                        )}
+                      </p>
+                    </div>
+                    {item.amount != null && (
+                      <span className="font-mono tabular-nums">{vnd(item.amount)}</span>
                     )}
-                  </p>
-                </div>
-                {item.amount != null && (
-                  <span className="font-mono tabular-nums">{vnd(item.amount)}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -175,7 +199,15 @@ function total(lines: CostPlanLine[], field: "currentAmount" | "projectedAmount"
 
 const lineKey = (line: CostPlanLine) => JSON.stringify([line.itemCode, line.unit]);
 
-function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boolean }) {
+function PlanLines({
+  lines,
+  projected,
+  quantitiesOnly = false,
+}: {
+  lines: CostPlanLine[];
+  projected: boolean;
+  quantitiesOnly?: boolean;
+}) {
   const { t } = useI18n();
   const [sheet, setSheet] = useState("");
   const [group, setGroup] = useState("");
@@ -215,7 +247,11 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
   }
 
   const all = { value: "", label: t("common.all") };
-  const headers = projected ? [...columns, "projected"] : columns;
+  const headers = quantitiesOnly
+    ? ["code", "description", "unit", "current", "bought", "pending", "percent"]
+    : projected
+      ? [...columns, "projected"]
+      : columns;
   return (
     <ListPanelFrame
       toolbar={
@@ -268,7 +304,9 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
         />
       ) : (
         <Table
-          aria-label={t("procurement.tabs.boq")}
+          aria-label={t(
+            quantitiesOnly ? "procurement.tabs.resourceControl" : "procurement.tabs.boq",
+          )}
           className="[&_td.text-right]:whitespace-nowrap [&_td.text-right]:font-mono [&_td]:px-2 [&_th]:px-2"
         >
           <TableHeader>
@@ -290,11 +328,19 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
             .map(([key, { label, rows }]) => (
               <TableBody key={key}>
                 <TableRow className="bg-muted/60 font-semibold">
-                  <TableHead scope="rowgroup" colSpan={6} className="text-foreground">
+                  <TableHead
+                    scope="rowgroup"
+                    colSpan={quantitiesOnly ? headers.length : 6}
+                    className="text-foreground"
+                  >
                     {label}
                   </TableHead>
-                  <TableCell numeric>{total(rows, "currentAmount")}</TableCell>
-                  <TableCell colSpan={3} />
+                  {!quantitiesOnly && (
+                    <>
+                      <TableCell numeric>{total(rows, "currentAmount")}</TableCell>
+                      <TableCell colSpan={3} />
+                    </>
+                  )}
                   {projected && <TableCell numeric>{total(rows, "projectedAmount")}</TableCell>}
                 </TableRow>
                 {rows.map((line) => (
@@ -319,7 +365,9 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
                     </TableCell>
                     <TableCell className="min-w-48 sm:min-w-36">
                       {line.description}
-                      {line.unit && <span className="text-muted-foreground"> ({line.unit})</span>}
+                      {!quantitiesOnly && line.unit && (
+                        <span className="text-muted-foreground"> ({line.unit})</span>
+                      )}
                       {/* The quantity columns are off screen on a phone. */}
                       <div className="text-sm text-muted-foreground sm:hidden">
                         <p>
@@ -329,23 +377,33 @@ function PlanLines({ lines, projected }: { lines: CostPlanLine[]; projected: boo
                           {t("costPlan.column.bought")}: {number.format(line.boughtQuantity)}
                         </p>
                       </div>
-                      {line.mixedSources && (
+                      {!quantitiesOnly && line.mixedSources && (
                         <p className="text-sm text-warning-strong">{t("costPlan.warning.mixed")}</p>
                       )}
                     </TableCell>
-                    <TableCell numeric>
-                      {line.partialPrice ? (
-                        <span className="font-sans text-warning-strong">
-                          {t("costPlan.warning.missingPrice")}
-                        </span>
-                      ) : (
-                        vnd(line.unitPrice)
-                      )}
-                    </TableCell>
-                    <TableCell numeric>{number.format(line.originalQuantity)}</TableCell>
+                    {quantitiesOnly ? (
+                      <TableCell>{line.unit}</TableCell>
+                    ) : (
+                      <>
+                        <TableCell numeric>
+                          {line.partialPrice ? (
+                            <span className="font-sans text-warning-strong">
+                              {t("costPlan.warning.missingPrice")}
+                            </span>
+                          ) : (
+                            vnd(line.unitPrice)
+                          )}
+                        </TableCell>
+                        <TableCell numeric>{number.format(line.originalQuantity)}</TableCell>
+                      </>
+                    )}
                     <TableCell numeric>{number.format(line.currentQuantity)}</TableCell>
-                    <TableCell numeric>{number.format(line.unconfirmedQuantity)}</TableCell>
-                    <TableCell numeric>{vnd(line.currentAmount)}</TableCell>
+                    {!quantitiesOnly && (
+                      <>
+                        <TableCell numeric>{number.format(line.unconfirmedQuantity)}</TableCell>
+                        <TableCell numeric>{vnd(line.currentAmount)}</TableCell>
+                      </>
+                    )}
                     <TableCell numeric>{number.format(line.boughtQuantity)}</TableCell>
                     <TableCell numeric>{number.format(line.pendingQuantity)}</TableCell>
                     <TableCell numeric>

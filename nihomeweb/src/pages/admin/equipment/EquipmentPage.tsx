@@ -1,3 +1,4 @@
+import { ProcurementCatalogTabs } from "../procurement/ProcurementCatalogTabs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
@@ -246,6 +247,7 @@ export default function EquipmentPage() {
             ) : null
           }
         />
+        <ProcurementCatalogTabs />
         {calibrationOverdue > 0 ? (
           <InlineWarning
             message={t("equipment.calibrationOverdue", { count: calibrationOverdue })}

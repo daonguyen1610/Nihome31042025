@@ -225,7 +225,7 @@ for (const language of ["vi", "zh", "ja"] as const) {
       zh: "已批准的设备和劳务",
       ja: "承認済み機材・労務",
     }[language];
-    await expect(page.getByRole("tab", { name: title, exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await expect(page.getByTestId("construction-procurement-1")).not.toContainText(
       "construction.handoff.",
     );
