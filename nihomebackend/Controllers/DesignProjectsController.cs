@@ -60,6 +60,7 @@ public class DesignProjectsController(
 
     [HttpPost]
     [RequirePermission("design.projects", "manage")]
+    [Idempotency("design.projects.create", typeof(DesignWriteIdempotencyGuard), requireKey: true, atomic: true, isolationLevel: System.Data.IsolationLevel.ReadCommitted)]
     public async Task<ActionResult<DesignProjectResponse>> Create([FromBody] CreateDesignProjectRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -72,7 +73,7 @@ public class DesignProjectsController(
         {
             return BadRequest(new
             {
-                message = "Vui lòng chọn Dự án cho dự án thiết kế (ví dụ PJ-2026-0001), hoặc chọn Hợp đồng đã gắn dự án.",
+                message = "Vui lòng chọn Dự án cho hồ sơ thiết kế, hoặc chọn Hợp đồng đã gắn Dự án.",
             });
         }
         if (!await projectAccess.CanViewOperationalProjectAsync(userId.Value, operationalProjectId.Value, ct))
@@ -96,14 +97,14 @@ public class DesignProjectsController(
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
-            audit.Log(new AuditEvent
+            IdempotencyAttribute.AfterCommit(HttpContext, () => audit.Log(new AuditEvent
             {
                 Action = "design-project.create",
                 ResourceType = EntityTypes.DesignProject,
                 ResourceId = response.Id.ToString(),
                 Message = $"Design project #{response.Id} ({response.ProjectCode}) created.",
                 NewValue = response,
-            });
+            }));
             return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
         }
         catch (DesignProjectOperationException ex)
@@ -116,7 +117,7 @@ public class DesignProjectsController(
                 Status = AuditStatus.Failure,
                 FailureReason = ex.Message,
             });
-            return BadRequest(new { message = ex.Message });
+            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, field = ex.Field, details = (object?)null });
         }
     }
 

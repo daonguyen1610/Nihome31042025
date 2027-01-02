@@ -1,3 +1,4 @@
+using NihomeBackend.IntegrationTests.Infrastructure;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -876,7 +877,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         contractResponse.EnsureSuccessStatusCode();
         var contractId = (await ReadJsonAsync(contractResponse)).GetProperty("id").GetInt32();
 
-        var designResponse = await Client.PostAsJsonAsync("/api/design-projects", new
+        var designResponse = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = "Inherited design workflow",
             customerId,

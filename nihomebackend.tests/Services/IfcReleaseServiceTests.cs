@@ -148,7 +148,8 @@ public class IfcReleaseServiceTests : IDisposable
         _db.SaveChanges();
         var approvedDocument = ReviewDocument(operationalProject.Id, approved.Id, "approved");
         var pendingDocument = ReviewDocument(operationalProject.Id, pendingIfc.Id, "pending-ifc");
-        _db.ProjectDocuments.AddRange(approvedDocument, pendingDocument);
+        var acceptance = ReviewDocument(operationalProject.Id, approved.Id, "signed-bb-02");
+        _db.ProjectDocuments.AddRange(approvedDocument, pendingDocument, acceptance);
         _db.SaveChanges();
         _db.DesignReviews.Add(new DesignReview
         {
@@ -157,6 +158,9 @@ public class IfcReleaseServiceTests : IDisposable
             RevisionNumber = 1,
             Title = "Shop Drawing client approval",
             Status = DesignReviewStatus.ClientApproved,
+            ClientAcceptanceDocumentId = acceptance.Id,
+            ClientAcceptanceSignedBy = "Đại diện chủ đầu tư",
+            ClientAcceptanceSignedAt = DateTime.UtcNow,
             DesignManagerUserId = user.Id,
             CreatedByUserId = user.Id,
             UpdatedByUserId = user.Id,

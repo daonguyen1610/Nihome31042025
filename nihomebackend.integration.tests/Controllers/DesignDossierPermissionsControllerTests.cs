@@ -98,6 +98,85 @@ public sealed class DesignDossierPermissionsControllerTests(NihomeWebApplication
         });
     }
 
+    [Fact]
+    public async Task ConceptDossierWrite_RequiresUnrestrictedTeamUpdate()
+    {
+        var fixture = await CreateFixtureAsync("ARCHITECT");
+        var (optionId, revisionId) = await WithDbAsync(async db =>
+        {
+            var option = new ConceptOption { DesignProjectId = fixture.DesignId, Name = "Phương án thử" };
+            var revision = new ConceptRevision { ConceptOption = option };
+            db.ConceptRevisions.Add(revision);
+            await db.SaveChangesAsync();
+            return (option.Id, revision.Id);
+        });
+        var route = $"/api/concept-options/{optionId}/revisions/{revisionId}/waivers";
+
+        async Task<HttpResponseMessage> WaiveAsync(string? targetRoute = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, targetRoute ?? route)
+            {
+                Content = JsonContent.Create(new { kind = "Section", reason = "Chưa cần mặt cắt cho phương án" }),
+            };
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            return await Client.SendAsync(request);
+        }
+
+        await LoginAsync("ARCHITECT");
+        var viewOnly = await WaiveAsync();
+        viewOnly.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(viewOnly)).GetProperty("code").GetString().Should().Be("DESIGN_CONCEPT_EDIT_REQUIRED");
+
+        await LoginAsync("BGD");
+        (await Client.GetAsync($"/api/concept-options/{optionId}/revisions")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WaiveAsync()).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync("MEP_ENGINEER");
+        (await WaiveAsync()).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var other = await CreateFixtureAsync("MEP_ENGINEER");
+        var (otherOptionId, otherRevisionId) = await WithDbAsync(async db =>
+        {
+            var option = new ConceptOption { DesignProjectId = other.DesignId, Name = "Phương án hồ sơ khác" };
+            var revision = new ConceptRevision { ConceptOption = option };
+            db.ConceptRevisions.Add(revision);
+            await db.SaveChangesAsync();
+            return (option.Id, revision.Id);
+        });
+        await LoginAsync("ARCHITECT");
+        using var outsideScope = await WaiveAsync(
+            $"/api/concept-options/{otherOptionId}/revisions/{otherRevisionId}/waivers");
+        outsideScope.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ReadJsonAsync(outsideScope)).GetProperty("code").GetString().Should().Be("NOT_FOUND");
+
+        await WithDbAsync(async db =>
+        {
+            var permission = await db.DesignProjectMemberPermissions.SingleAsync(item => item.MemberId == fixture.MemberId);
+            permission.CanCreate = false;
+            permission.CanUpdate = true;
+            var role = await db.OperationalProjectMemberRoles.SingleAsync(item => item.MemberId == fixture.MemberId);
+            role.Scope = ProjectRoleScope.Discipline;
+            role.ScopeValue = "structure";
+            await db.SaveChangesAsync();
+        });
+        await LoginAsync("ARCHITECT");
+        (await WaiveAsync()).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using var privatePreview = await Client.GetAsync(
+            $"/api/design-projects/{fixture.DesignId}/reviews/complete-stage?stage=BasicDesign");
+        privatePreview.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(privatePreview)).GetProperty("code").GetString().Should().Be("DESIGN_STAGE_FORBIDDEN");
+
+        await WithDbAsync(async db =>
+        {
+            var role = await db.OperationalProjectMemberRoles.SingleAsync(item => item.MemberId == fixture.MemberId);
+            role.Scope = ProjectRoleScope.Module;
+            role.ScopeValue = "Design";
+            await db.SaveChangesAsync();
+        });
+        (await WaiveAsync()).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.DeleteAsync($"{route}/Section")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     private Task LoginAsync(string role) => AuthTestHelper.AuthenticateAsync(Client,
         client => AuthTestHelper.LoginAsRoleAsync(client, role));
 

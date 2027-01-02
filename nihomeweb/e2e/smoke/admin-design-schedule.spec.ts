@@ -1,3 +1,4 @@
+import { postDesignProject } from "../fixtures/designProjects";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 
@@ -60,7 +61,7 @@ test.describe("Detail Design Schedule — assigned Design Lead flow", () => {
       "create operational project",
     )) as { id: number };
     const designProject = (await expectOk(
-      await api.post("/api/design-projects", {
+      await postDesignProject(api, {
         headers: adminHeaders,
         data: {
           name: projectName,

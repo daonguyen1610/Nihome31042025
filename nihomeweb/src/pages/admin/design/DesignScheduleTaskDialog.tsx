@@ -697,7 +697,7 @@ export const DesignScheduleTaskDialog = ({
               )}
               {approverCandidates.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  {t("designProjects.schedule.approverNone")}
+                  {t("designProjects.schedule.approverNoneLead")}
                 </p>
               )}
               {fieldMessage("approver")}

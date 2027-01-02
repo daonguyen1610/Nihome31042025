@@ -1,3 +1,4 @@
+using NihomeBackend.IntegrationTests.Infrastructure;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -690,7 +691,7 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
     {
         var customerId = await FirstCustomerIdAsync();
         var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var res = await Client.PostAsJsonAsync("/api/design-projects", new
+        var res = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"Gantt fixture {Guid.NewGuid():N}",
             customerId,
@@ -720,7 +721,7 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return project.Id;
         });
-        var response = await Client.PostAsJsonAsync("/api/design-projects", new
+        var response = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"Gantt scope {Guid.NewGuid():N}",
             customerId,

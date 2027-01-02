@@ -148,6 +148,7 @@ public sealed class UpdateDesignScheduleTaskProgressRequest
 
 public sealed class DesignScheduleQuery
 {
+    public bool AssignedToMe { get; set; }
     public int? DesignProjectId { get; set; }
     [Range(1, int.MaxValue)]
     public int? TaskId { get; set; }

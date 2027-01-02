@@ -31,16 +31,20 @@ public sealed class ConceptDossierConcurrencyTests
         {
             var permissions = new PermissionService(db);
             var notifications = new NotificationService(db, null!, null!, NullLogger<NotificationService>.Instance);
-            return new DesignReviewService(db, new ConceptDossierService(db, permissions),
+            return new DesignReviewService(db, new ConceptDossierService(db, permissions, new ProjectAccessService(db, permissions)),
                 new ProjectAccessService(db, permissions), notifications, NullLogger<DesignReviewService>.Instance,
                 null!, null!, permissions, null!).SubmitInternalAsync(database.ProjectId, database.ReviewId,
                     database.ReviewVersion, database.UserId, default);
         }
-        Task Edit(AppDbContext db) => deleteDocument
-            ? new ProjectDocumentService(db, null!, null!, null!, null!).DeleteAsync(
-                database.OperationalId, database.DocumentId, database.UserId, true)
-            : new ConceptDossierService(db, new PermissionService(db)).RemoveArtifactAsync(database.OptionId, database.RevisionId,
-                database.ArtifactId, database.UserId, default);
+        Task Edit(AppDbContext db)
+        {
+            if (deleteDocument)
+                return new ProjectDocumentService(db, null!, null!, null!, null!).DeleteAsync(
+                    database.OperationalId, database.DocumentId, database.UserId, true);
+            var permissions = new PermissionService(db);
+            return new ConceptDossierService(db, permissions, new ProjectAccessService(db, permissions))
+                .RemoveArtifactAsync(database.OptionId, database.RevisionId, database.ArtifactId, database.UserId, default);
+        }
         var first = submissionFirst ? Submit(firstContext) : Edit(firstContext);
         Task second = Task.CompletedTask;
         try

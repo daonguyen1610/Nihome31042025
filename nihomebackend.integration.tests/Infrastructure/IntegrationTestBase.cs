@@ -213,7 +213,6 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
             await db.SaveChangesAsync();
 
             ConceptRevision? conceptRevision = null;
-            ProjectDocument? acceptance = null;
             if (stage == DesignReviewStage.Concept)
             {
                 sourceRecordIds.Should().ContainSingle();
@@ -235,24 +234,26 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
                     db.ConceptRevisions.Add(conceptRevision);
                 }
                 conceptRevision.FrozenAt = DateTime.UtcNow;
-                acceptance = new ProjectDocument
-                {
-                    OperationalProjectId = project.OperationalProjectId!.Value,
-                    Category = ProjectDocumentCategory.DesignConcept,
-                    SourceModule = ProjectDocumentSourceModule.Design,
-                    SourceEntityType = nameof(ConceptOption),
-                    SourceRecordId = sourceId,
-                    LocalPath = $"/files/project-documents/TK-M03-{sourceId}.pdf",
-                    OriginalFileName = $"TK-M03-{sourceId}-signed.pdf",
-                    ContentType = "application/pdf",
-                    Sha256 = new string('d', 64),
-                    SyncStatus = ProjectDocumentSyncStatus.Synced,
-                    CreatedByUserId = managerId,
-                    UpdatedByUserId = managerId,
-                };
-                db.ProjectDocuments.Add(acceptance);
-                await db.SaveChangesAsync();
             }
+            var form = stage == DesignReviewStage.Concept ? "TK-M03" : "BB-02";
+            var acceptanceSourceId = sourceRecordIds.First();
+            var acceptance = new ProjectDocument
+            {
+                OperationalProjectId = project.OperationalProjectId!.Value,
+                Category = category,
+                SourceModule = ProjectDocumentSourceModule.Design,
+                SourceEntityType = sourceEntityType,
+                SourceRecordId = acceptanceSourceId,
+                LocalPath = $"/files/project-documents/{form}-{acceptanceSourceId}.pdf",
+                OriginalFileName = $"{form}-{acceptanceSourceId}-signed.pdf",
+                ContentType = "application/pdf",
+                Sha256 = new string('d', 64),
+                SyncStatus = ProjectDocumentSyncStatus.Synced,
+                CreatedByUserId = managerId,
+                UpdatedByUserId = managerId,
+            };
+            db.ProjectDocuments.Add(acceptance);
+            await db.SaveChangesAsync();
 
             var revision = await db.DesignReviews
                 .Where(review => review.DesignProjectId == projectId && review.Stage == stage)
@@ -263,9 +264,9 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
                 DesignProjectId = projectId,
                 Stage = stage,
                 ConceptRevisionId = conceptRevision?.Id,
-                ClientAcceptanceDocumentId = acceptance?.Id,
-                ClientAcceptanceSignedBy = acceptance is null ? null : "Đại diện chủ đầu tư",
-                ClientAcceptanceSignedAt = acceptance is null ? null : DateTime.UtcNow,
+                ClientAcceptanceDocumentId = acceptance.Id,
+                ClientAcceptanceSignedBy = "Đại diện chủ đầu tư",
+                ClientAcceptanceSignedAt = DateTime.UtcNow,
                 RevisionNumber = revision + 1,
                 Title = $"{stage} client approval",
                 Status = DesignReviewStatus.ClientApproved,

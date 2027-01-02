@@ -4752,12 +4752,27 @@ namespace nihomebackend.Migrations
                     b.Property<DateTime?>("ClientDecidedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ClientDecisionChannel")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("ClientDecisionEvidenceSource")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("ClientDecisionNote")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
                     b.Property<int?>("ClientDecisionRecordedByUserId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ClientDecisionSpeaker")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly?>("ClientDecisionStatedOn")
+                        .HasColumnType("date");
 
                     b.Property<DateTime?>("ClientSubmittedAt")
                         .HasColumnType("datetime2");

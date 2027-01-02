@@ -853,6 +853,47 @@ public sealed class OperationalProjectDocumentsControllerTests(
         File.Exists(FullPath(document.LocalPath)).Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(DesignReviewStage.BasicDesign, ProjectDocumentCategory.DesignBasic)]
+    [InlineData(DesignReviewStage.ShopDrawing, ProjectDocumentCategory.DesignShopDrawing)]
+    public async Task Delete_DesignAcceptanceDocument_KeepsSignedEvidence(
+        DesignReviewStage stage, ProjectDocumentCategory category)
+    {
+        await AuthenticateAsAsync("PM");
+        var owner = UserIdOf(Client);
+        var projectId = await CreateProjectAsync(owner);
+        var document = await AddDocumentAsync(projectId, category, syncStatus: ProjectDocumentSyncStatus.Synced);
+        await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(item => item.Id == projectId);
+            db.DesignReviews.Add(new DesignReview
+            {
+                DesignProject = new DesignProject
+                {
+                    OperationalProjectId = projectId,
+                    CustomerId = project.CustomerId,
+                    ProjectCode = UniqueSlug("TK"),
+                    Name = project.Name,
+                    ProjectManagerUserId = owner,
+                },
+                Stage = stage,
+                RevisionNumber = 1,
+                Status = DesignReviewStatus.ClientApproved,
+                ClientAcceptanceDocumentId = document.Id,
+                DesignManagerUserId = owner,
+            });
+            await db.SaveChangesAsync();
+        });
+        var before = Snapshot(document);
+
+        var response = await Client.DeleteAsync($"/api/operational-projects/{projectId}/documents/{document.Id}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("DESIGN_ACCEPTANCE_DOCUMENT_LINKED");
+        Snapshot(await LoadDocumentAsync(document.Id)).Should().Be(before);
+        File.Exists(FullPath(document.LocalPath)).Should().BeTrue();
+    }
+
     [Fact]
     public async Task Retry_PendingBackoffAndTerminalFailure_StartNewManualBudget()
     {

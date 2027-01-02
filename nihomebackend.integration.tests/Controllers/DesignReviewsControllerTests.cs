@@ -5,6 +5,337 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 
 public sealed class DesignReviewsControllerTests : IntegrationTestBase
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DocumentList_DesignViewerCanReadOnlyWithinTheirScope(bool structureOnly)
+    {
+        var fixture = await CreateFixtureAsync();
+        var (phone, rootId, structuralDocumentId, architecturalDocumentId) = await WithDbAsync(async db =>
+        {
+            var project = await db.DesignProjects.SingleAsync(item => item.Id == fixture.DesignProjectId);
+            var original = await UserAsync(db, "DESIGN_MANAGER");
+            var role = new NihomeBackend.Models.Rbac.Role
+            {
+                Code = $"NIC-DESIGN-{Guid.NewGuid():N}",
+                Name = "Design dossier viewer",
+                IsActive = true,
+            };
+            role.RolePermissions.Add(new NihomeBackend.Models.Rbac.RolePermission
+            {
+                PermissionId = await db.Permissions.Where(item => item.Module == "design.projects" && item.Action == "view")
+                    .Select(item => item.Id).SingleAsync(),
+            });
+            var viewer = new ApplicationUser
+            {
+                PhoneNumber = $"098{Random.Shared.Next(1000000, 9999999)}",
+                FullName = "Design dossier viewer",
+                Email = $"design-{Guid.NewGuid():N}@example.test",
+                PasswordHash = original.PasswordHash,
+                RoleEntity = role,
+                Role = UserRole.USER,
+                IsActive = true,
+            };
+            db.Add(viewer);
+            await db.SaveChangesAsync();
+            var operationalId = project.OperationalProjectId!.Value;
+            if (!structureOnly)
+            {
+                project.DesignLeadUserId = viewer.Id;
+                await db.SaveChangesAsync();
+                return (viewer.PhoneNumber, operationalId, 0L, 0L);
+            }
+            var member = Member(operationalId, viewer.Id, original.Id, "Structural engineer");
+            member.DesignProjectId = project.Id;
+            member.Roles.Add(new OperationalProjectMemberRole
+            {
+                RoleCode = ProjectTeamRoleCode.StructuralEngineer,
+                Scope = ProjectRoleScope.Discipline,
+                ScopeValue = "structure",
+                StartedAt = member.StartedAt,
+            });
+            db.OperationalProjectMembers.Add(member);
+            var docs = new List<ProjectDocument>();
+            foreach (var discipline in new[] { "structure", "architecture" })
+            {
+                var record = new BasicDesignDoc
+                {
+                    DesignProjectId = project.Id,
+                    DisciplineCode = discipline,
+                    DocumentCode = UniqueSlug("BD"),
+                    Title = discipline,
+                    CreatedByUserId = original.Id,
+                    UpdatedByUserId = original.Id,
+                };
+                db.BasicDesignDocs.Add(record);
+                await db.SaveChangesAsync();
+                var document = new ProjectDocument
+                {
+                    OperationalProjectId = operationalId,
+                    Category = ProjectDocumentCategory.DesignBasic,
+                    SourceModule = ProjectDocumentSourceModule.Design,
+                    SourceEntityType = nameof(BasicDesignDoc),
+                    SourceRecordId = record.Id,
+                    OriginalFileName = $"{discipline}.pdf",
+                    LocalPath = $"/files/project-documents/{discipline}.pdf",
+                    ContentType = "application/pdf",
+                    Sha256 = new string('f', 64),
+                    SyncStatus = ProjectDocumentSyncStatus.Synced,
+                    CreatedByUserId = original.Id,
+                    UpdatedByUserId = original.Id,
+                };
+                db.ProjectDocuments.Add(document);
+                docs.Add(document);
+            }
+            await db.SaveChangesAsync();
+            return (viewer.PhoneNumber, operationalId, docs[0].Id, docs[1].Id);
+        });
+        await AuthTestHelper.AuthenticateAsync(Client,
+            client => AuthTestHelper.LoginAsync(client, phone, TestDataSeeder.DefaultPassword));
+
+        var path = $"/api/operational-projects/{rootId}/documents";
+        using var unscoped = await Client.GetAsync(path);
+        if (structureOnly)
+        {
+            unscoped.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await ReadJsonAsync(unscoped)).EnumerateArray().Select(item => item.GetProperty("id").GetInt64())
+                .Should().BeEquivalentTo(new[] { structuralDocumentId });
+            using var outsideDiscipline = await Client.GetAsync($"{path}/{architecturalDocumentId}/content");
+            outsideDiscipline.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        else
+        {
+            unscoped.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        using var scoped = await Client.GetAsync($"{path}?designProjectId={fixture.DesignProjectId}");
+        scoped.StatusCode.Should().Be(HttpStatusCode.OK);
+        var expected = structureOnly
+            ? new[] { structuralDocumentId }
+            : new[] { fixture.DocumentId, fixture.PerspectiveDocumentId, fixture.AcceptanceDocumentId };
+        (await ReadJsonAsync(scoped)).EnumerateArray().Select(item => item.GetProperty("id").GetInt64())
+            .Should().BeEquivalentTo(expected);
+        var mismatched = $"/api/operational-projects/{int.MaxValue}/documents?designProjectId={fixture.DesignProjectId}";
+        (await Client.GetAsync(mismatched)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Theory]
+    [InlineData("ClientChangesRequested")]
+    [InlineData("Rejected")]
+    public async Task CompleteConceptStage_RecordsCustomerEvidenceAndRequiresANewRevision(string decision)
+    {
+        var fixture = await CreateFixtureAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
+        var route = $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage";
+        var preview = await ReadJsonAsync(await Client.GetAsync($"{route}?stage=Concept"));
+        preview.GetProperty("conceptRevisionId").GetInt32().Should().Be(fixture.ConceptRevisionId);
+        var missingChannel = await SendWithKeyAsync(HttpMethod.Post, route, new
+        {
+            stage = "Concept",
+            decision,
+            conceptRevisionId = fixture.ConceptRevisionId,
+            files = preview.GetProperty("files"),
+            reason = "Điều chỉnh lối vào",
+            clientDecisionSpeaker = "Trần Minh",
+            clientDecisionStatedOn = "2026-10-21",
+        });
+        missingChannel.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(missingChannel)).GetProperty("field").GetString().Should().Be("clientDecisionChannel");
+
+        var accepted = await SendWithKeyAsync(HttpMethod.Post, route, new
+        {
+            stage = "Concept",
+            decision,
+            conceptRevisionId = fixture.ConceptRevisionId,
+            files = preview.GetProperty("files"),
+            reason = "Điều chỉnh lối vào",
+            clientDecisionSpeaker = "Trần Minh",
+            clientDecisionChannel = "Họp",
+            clientDecisionStatedOn = "2026-10-21",
+            clientDecisionEvidenceSource = "Biên bản họp",
+        });
+        accepted.StatusCode.Should().Be(HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
+        var review = await WithDbAsync(db => db.DesignReviews.AsNoTracking()
+            .Include(item => item.ConceptRevision).SingleAsync(item => item.DesignProjectId == fixture.DesignProjectId));
+        review.ClientDecisionNote.Should().Be("Điều chỉnh lối vào");
+        review.ClientDecisionSpeaker.Should().Be("Trần Minh");
+        review.ClientDecisionChannel.Should().Be("Họp");
+        review.ClientDecisionStatedOn.Should().Be(new DateOnly(2026, 10, 21));
+        review.ClientDecisionEvidenceSource.Should().Be("Biên bản họp");
+        review.ConceptRevision!.FrozenAt.Should().NotBeNull();
+        review.InternalSubmittedAt.Should().BeNull();
+        var refreshed = await ReadJsonAsync(await Client.GetAsync($"{route}?stage=Concept"));
+        refreshed.GetProperty("missingItems").EnumerateArray()
+            .Should().Contain(item => item.GetProperty("code").GetString() == "newRevision");
+    }
+
+    [Fact]
+    public async Task CompleteStage_NullFileEntry_RejectsTheRequestWithoutFreezingTheRevision()
+    {
+        var fixture = await CreateFixtureAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
+        using var response = await SendWithKeyAsync(HttpMethod.Post,
+            $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage", new
+            {
+                stage = "Concept",
+                conceptRevisionId = fixture.ConceptRevisionId,
+                decision = "Rejected",
+                files = new object?[] { null },
+            });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(response)).GetProperty("field").GetString().Should().Be("files");
+        (await WithDbAsync(db => db.DesignReviews.AnyAsync(item => item.DesignProjectId == fixture.DesignProjectId)))
+            .Should().BeFalse();
+        (await WithDbAsync(db => db.ConceptRevisions.Where(item => item.Id == fixture.ConceptRevisionId)
+            .Select(item => item.FrozenAt).SingleAsync())).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AdvanceOnly_ReusesFrozenConceptDespiteLaterReviewOfAnotherOptionAndChecksSnapshot()
+    {
+        var fixture = await CreateFixtureAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:DESIGN"));
+        var userId = UserIdOf(Client);
+        var acceptedId = await WithDbAsync(async db =>
+        {
+            var option = await db.ConceptOptions.SingleAsync(item => item.Id == fixture.ConceptOptionId);
+            option.Status = ConceptOptionStatus.PresentedToClient;
+            var revision = await db.ConceptRevisions.SingleAsync(item => item.Id == fixture.ConceptRevisionId);
+            revision.FrozenAt = DateTime.UtcNow;
+            var files = await db.ProjectDocuments.Where(item =>
+                item.Id == fixture.DocumentId || item.Id == fixture.PerspectiveDocumentId).ToListAsync();
+            var accepted = new DesignReview
+            {
+                DesignProjectId = fixture.DesignProjectId,
+                ConceptRevisionId = revision.Id,
+                Stage = DesignReviewStage.Concept,
+                Status = DesignReviewStatus.ClientApproved,
+                RevisionNumber = 1,
+                DesignManagerUserId = userId,
+                Title = "Accepted R00",
+                ClientAcceptanceDocumentId = fixture.AcceptanceDocumentId,
+                ClientAcceptanceSignedBy = "Client",
+                ClientAcceptanceSignedAt = DateTime.UtcNow.AddDays(-1),
+                Documents = files.Select(file => new DesignReviewDocument
+                {
+                    ProjectDocumentId = file.Id,
+                    SourceRecordIdSnapshot = option.Id,
+                    SourceEntityTypeSnapshot = nameof(ConceptOption),
+                    Sha256Snapshot = file.Sha256,
+                }).ToList(),
+            };
+            var otherRev = new ConceptRevision
+            {
+                ConceptOption = new ConceptOption { DesignProjectId = fixture.DesignProjectId, Name = "Other option" },
+            };
+            db.DesignReviews.AddRange(accepted, new DesignReview
+            {
+                DesignProjectId = fixture.DesignProjectId,
+                ConceptRevision = otherRev,
+                Stage = DesignReviewStage.Concept,
+                Status = DesignReviewStatus.Rejected,
+                RevisionNumber = 2,
+                DesignManagerUserId = userId,
+                Title = "Later rejection on another option",
+            });
+            await db.SaveChangesAsync();
+            return accepted.Id;
+        });
+        var path = $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage";
+        var preview = await ReadJsonAsync(await Client.GetAsync($"{path}?stage=Concept&conceptOptionId={fixture.ConceptOptionId}"));
+        preview.GetProperty("reusableReview").GetProperty("id").GetInt32().Should().Be(acceptedId);
+        var payload = new
+        {
+            stage = "Concept",
+            decision = "AdvanceOnly",
+            conceptRevisionId = fixture.ConceptRevisionId,
+            latestNonDraftReviewId = acceptedId,
+            files = preview.GetProperty("files"),
+        };
+        var oldHash = await WithDbAsync(async db =>
+        {
+            var file = await db.ProjectDocuments.SingleAsync(item => item.Id == fixture.DocumentId);
+            var hash = file.Sha256;
+            file.Sha256 = new string('c', 64);
+            await db.SaveChangesAsync();
+            return hash;
+        });
+        using var changed = await SendWithKeyAsync(HttpMethod.Post, path, payload);
+        changed.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(changed)).GetProperty("code").GetString().Should().Be("DESIGN_STAGE_FILES_CHANGED");
+        await WithDbAsync(async db =>
+        {
+            var file = await db.ProjectDocuments.SingleAsync(item => item.Id == fixture.DocumentId);
+            file.Sha256 = oldHash;
+            await db.SaveChangesAsync();
+        });
+
+        var key = Guid.NewGuid().ToString("N");
+        using var advanced = await SendWithKeyAsync(HttpMethod.Post, path, payload, key);
+        advanced.StatusCode.Should().Be(HttpStatusCode.OK, await advanced.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(advanced);
+        body.GetProperty("reusedReview").GetBoolean().Should().BeTrue();
+        body.GetProperty("currentStage").GetString().Should().Be("BasicDesign");
+        using var replay = await SendWithKeyAsync(HttpMethod.Post, path, payload, key);
+        replay.Headers.GetValues("Idempotency-Replayed").Should().Contain("true");
+        (await WithDbAsync(db => db.DesignReviews.CountAsync(item => item.DesignProjectId == fixture.DesignProjectId)))
+            .Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(DesignReviewStatus.InternalReview)]
+    [InlineData(DesignReviewStatus.ReadyForClient)]
+    [InlineData(DesignReviewStatus.SubmittedToClient)]
+    public async Task CompleteStage_OlderOpenReviewBlocksEvenWithNewerClosedReview(DesignReviewStatus status)
+    {
+        var fixture = await CreateFixtureAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
+        var userId = UserIdOf(Client);
+        var openId = await WithDbAsync(async db =>
+        {
+            DesignReview Review(int number, DesignReviewStatus state) => new()
+            {
+                DesignProjectId = fixture.DesignProjectId,
+                ConceptRevisionId = fixture.ConceptRevisionId,
+                Stage = DesignReviewStage.Concept,
+                RevisionNumber = number,
+                Status = state,
+                DesignManagerUserId = userId,
+            };
+            var open = Review(1, status);
+            db.DesignReviews.AddRange(open, Review(2, DesignReviewStatus.Rejected));
+            await db.SaveChangesAsync();
+            return open.Id;
+        });
+        var path = $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage";
+        using var rejected = await SendWithKeyAsync(HttpMethod.Post, path, new
+        {
+            stage = "Concept",
+            conceptRevisionId = fixture.ConceptRevisionId,
+            decision = "Rejected",
+        });
+        rejected.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var error = await ReadJsonAsync(rejected);
+        error.GetProperty("code").GetString().Should().Be("DESIGN_STAGE_REVIEW_OPEN");
+        error.GetProperty("details").GetProperty("reviewId").GetInt32().Should().Be(openId);
+    }
+
+    [Fact]
+    public async Task CompleteStage_ApprovalWithDifferentCasingStillRequiresFinalizePermission()
+    {
+        var fixture = await CreateFixtureAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
+
+        using var result = await SendWithKeyAsync(HttpMethod.Post,
+            $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage",
+            new { Stage = "concept", Decision = "clientapproved", conceptRevisionId = fixture.ConceptRevisionId });
+
+        result.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(result)).GetProperty("code").GetString().Should().Be("DESIGN_STAGE_FORBIDDEN");
+        (await WithDbAsync(db => db.DesignReviews.AnyAsync(item => item.DesignProjectId == fixture.DesignProjectId)))
+            .Should().BeFalse();
+    }
+
     [Fact]
     public async Task RecipientCandidates_IdentifyRoleAndDepartmentWithoutWideningEligibility()
     {
@@ -381,22 +712,42 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
                 occurredAt = DateTime.UtcNow,
                 comment = "Cần làm rõ lối tiếp cận sảnh chính.",
             });
-        missingSource.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        missingSource.StatusCode.Should().Be(HttpStatusCode.Gone);
         (await WithDbAsync(db => db.ConceptFeedback.CountAsync(item =>
             item.ConceptRevisionId == fixture.ConceptRevisionId))).Should().Be(0);
 
-        using var feedback = await SendWithKeyAsync(HttpMethod.Post,
-            $"/api/concept-options/{fixture.ConceptOptionId}/revisions/{fixture.ConceptRevisionId}/feedback", new
+        var feedbackId = await WithDbAsync(async db =>
+        {
+            var feedback = new ConceptFeedback
             {
-                customerName = "Ông Trần Minh",
-                channel = "Họp trực tiếp với chủ đầu tư",
-                evidenceSource = "Biên bản họp Concept ngày 21/10, mục 3",
-                occurredAt = DateTime.UtcNow,
-                comment = "Cần làm rõ lối tiếp cận sảnh chính.",
-                projectDocumentId = fixture.PerspectiveDocumentId,
-            });
-        feedback.StatusCode.Should().Be(HttpStatusCode.OK, await feedback.Content.ReadAsStringAsync());
-        var feedbackId = (await ReadJsonAsync(feedback)).GetProperty("feedback")[0].GetProperty("id").GetInt32();
+                ConceptRevisionId = fixture.ConceptRevisionId,
+                CustomerName = "Ông Trần Minh",
+                Channel = "Họp trực tiếp với chủ đầu tư",
+                EvidenceSource = "Biên bản họp Concept ngày 21/10, mục 3",
+                OccurredAt = DateTime.UtcNow,
+                Comment = "Cần làm rõ lối tiếp cận sảnh chính.",
+                ProjectDocumentId = fixture.PerspectiveDocumentId,
+                CreatedByUserId = UserIdOf(Client),
+            };
+            db.ConceptFeedback.Add(feedback);
+            await db.SaveChangesAsync();
+            return feedback.Id;
+        });
+        var revisionPath = $"/api/concept-options/{fixture.ConceptOptionId}/revisions";
+        using var visibleHistory = await Client.GetAsync(revisionPath);
+        (await ReadJsonAsync(visibleHistory))[0].GetProperty("feedback")[0].GetProperty("id").GetInt32().Should().Be(feedbackId);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
+        using var hiddenHistory = await Client.GetAsync(revisionPath);
+        hiddenHistory.IsSuccessStatusCode.Should().BeFalse();
+        using var forbiddenReply = await SendWithKeyAsync(HttpMethod.Post,
+            $"{revisionPath}/{fixture.ConceptRevisionId}/feedback/{feedbackId}/response",
+            new { response = "Unauthorized", outcome = "Unauthorized" });
+        forbiddenReply.IsSuccessStatusCode.Should().BeFalse();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
+        var stagePath = $"/api/design-projects/{fixture.DesignProjectId}/reviews/complete-stage?stage=Concept";
+        using var reviewPreview = await Client.GetAsync(stagePath);
+        (await ReadJsonAsync(reviewPreview)).GetProperty("missingItems").EnumerateArray().Should()
+            .Contain(item => item.GetProperty("code").GetString() == "DESIGN_STAGE_FEEDBACK_OPEN");
         using var missingOutcome = await SendWithKeyAsync(HttpMethod.Post,
             $"/api/concept-options/{fixture.ConceptOptionId}/revisions/{fixture.ConceptRevisionId}/feedback/{feedbackId}/response", new
             {
@@ -425,19 +776,38 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
             });
         duplicateResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-        using var approved = await SendWithKeyAsync(HttpMethod.Post,
-            $"/api/design-projects/{fixture.DesignProjectId}/reviews/{reviewId}/client-decision", new
-            {
-                decision = "ClientApproved",
-                clientAcceptanceDocumentId = fixture.AcceptanceDocumentId,
-                clientAcceptanceSignedBy = "Ông Trần Minh, đại diện chủ đầu tư",
-                clientAcceptanceSignedAt = DateTime.UtcNow,
-                rowVersion = review.GetProperty("rowVersion").GetString(),
-            });
+        var decisionPath = $"/api/design-projects/{fixture.DesignProjectId}/reviews/{reviewId}/client-decision";
+        var approvalRequest = new
+        {
+            decision = "ClientApproved",
+            clientAcceptanceDocumentId = fixture.AcceptanceDocumentId,
+            clientAcceptanceSignedBy = "Ông Trần Minh, đại diện chủ đầu tư",
+            clientAcceptanceSignedOn = "2026-10-21",
+            rowVersion = review.GetProperty("rowVersion").GetString(),
+        };
+        using var noKey = await Client.PostAsJsonAsync(decisionPath, approvalRequest);
+        noKey.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(noKey)).GetProperty("code").GetString().Should().Be("IDEMPOTENCY_KEY_INVALID");
+        var key = Guid.NewGuid().ToString("N");
+        using var approved = await SendWithKeyAsync(HttpMethod.Post, decisionPath, approvalRequest, key);
         approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
         var approval = await ReadJsonAsync(approved);
         approval.GetProperty("clientAcceptanceDocumentId").GetInt64().Should().Be(fixture.AcceptanceDocumentId);
-        approval.GetProperty("clientAcceptanceSignedAt").GetString().Should().EndWith("Z");
+        approval.GetProperty("clientAcceptanceSignedAt").GetDateTime().Should()
+            .Be(new DateTime(2026, 10, 20, 17, 0, 0, DateTimeKind.Utc));
+
+        Task<int> NotificationCount() => WithDbAsync(db => db.Notifications.CountAsync(item =>
+            item.TemplateCode == "design-review.client-decision" && item.RefEntityId == reviewId &&
+            item.UserId == fixture.RecipientUserId));
+        (await NotificationCount()).Should().Be(1);
+        using var replay = await SendWithKeyAsync(HttpMethod.Post, decisionPath, approvalRequest, key);
+        replay.StatusCode.Should().Be(HttpStatusCode.OK);
+        replay.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle().Which.Should().Be("true");
+        (await ReadJsonAsync(replay)).GetProperty("id").GetInt32().Should().Be(reviewId);
+        (await NotificationCount()).Should().Be(1);
+        using var wrongPayload = await SendWithKeyAsync(HttpMethod.Post, decisionPath, new { decision = "Rejected" }, key);
+        wrongPayload.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(wrongPayload)).GetProperty("code").GetString().Should().Be("IDEMPOTENCY_PAYLOAD_MISMATCH");
     }
 
     [Fact]
@@ -459,11 +829,12 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task ClientChanges_CreateR01_PreservesR00AndRejectsIncompleteSubmission(bool newerDraft, bool legacyShared)
+    [InlineData(false, false, "ClientChangesRequested")]
+    [InlineData(true, false, "ClientChangesRequested")]
+    [InlineData(false, true, "ClientChangesRequested")]
+    [InlineData(true, true, "Rejected")]
+    public async Task NegativeClientDecision_CreateR01_PreservesR00AndRejectsIncompleteSubmission(
+        bool newerDraft, bool legacyShared, string clientDecision)
     {
         var fixture = await CreateFixtureAsync();
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
@@ -506,11 +877,21 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
         using var decision = await SendWithKeyAsync(HttpMethod.Post,
             $"/api/design-projects/{fixture.DesignProjectId}/reviews/{reviewId}/client-decision", new
             {
-                decision = "ClientChangesRequested",
+                decision = clientDecision,
+                clientDecisionSpeaker = "Trần Minh",
+                clientDecisionChannel = "Họp",
+                clientDecisionStatedOn = "2026-10-21",
+                clientDecisionEvidenceSource = "Biên bản họp",
                 note = "Chủ đầu tư yêu cầu điều chỉnh sảnh.",
                 rowVersion = review.GetProperty("rowVersion").GetString(),
             });
         decision.EnsureSuccessStatusCode();
+        var storedDecision = await ReadJsonAsync(decision);
+        storedDecision.GetProperty("status").GetString().Should().Be(clientDecision);
+        storedDecision.GetProperty("clientDecisionSpeaker").GetString().Should().Be("Trần Minh");
+        storedDecision.GetProperty("clientDecisionChannel").GetString().Should().Be("Họp");
+        storedDecision.GetProperty("clientDecisionStatedOn").GetString().Should().Be("2026-10-21");
+        storedDecision.GetProperty("clientDecisionEvidenceSource").GetString().Should().Be("Biên bản họp");
         if (legacyShared)
         {
             await WithDbAsync(async db =>
@@ -1227,10 +1608,10 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     private static Task<ApplicationUser> UserAsync(NihomeBackend.Data.AppDbContext db, string roleCode) =>
         db.Users.SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[roleCode]);
 
-    private async Task<HttpResponseMessage> SendWithKeyAsync(HttpMethod method, string uri, object body)
+    private async Task<HttpResponseMessage> SendWithKeyAsync(HttpMethod method, string uri, object body, string? key = null)
     {
         using var request = new HttpRequestMessage(method, uri) { Content = JsonContent.Create(body) };
-        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        request.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString("N"));
         return await Client.SendAsync(request);
     }
 

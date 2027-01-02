@@ -293,6 +293,15 @@ public class BasicDesignDocServiceTests : IDisposable
         var structure = await ApproveDocAsync("structure");
         var mep = await ApproveDocAsync("mep");
         await AddClientApprovedReviewAsync(architecture, structure, mep);
+        _db.DesignReviews.Add(new DesignReview
+        {
+            DesignProjectId = _projectId,
+            DesignManagerUserId = _userId,
+            Stage = DesignReviewStage.BasicDesign,
+            Status = DesignReviewStatus.Draft,
+            RevisionNumber = 2,
+        });
+        await _db.SaveChangesAsync();
 
         var resp = await _sut.UnlockShopDrawingAsync(_projectId, _userId);
         Assert.Equal("ShopDrawing", resp.CurrentStage);
@@ -335,6 +344,23 @@ public class BasicDesignDocServiceTests : IDisposable
         await Assert.ThrowsAsync<BasicDesignDocOperationException>(() =>
             _sut.TransitionStatusAsync(created.Id,
                 new TransitionBasicDesignDocStatusRequest { Status = "SubmittedForReview" }, _userId));
+    }
+
+    [Fact]
+    public async Task UploadFileAsync_FirstFileClearsApproval()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        var record = await _db.BasicDesignDocs.SingleAsync(item => item.Id == created.Id);
+        Assert.Null(record.FilePath);
+        record.Status = BasicDesignDocStatus.InternallyApproved;
+        record.ApprovedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var uploaded = await _sut.UploadFileAsync(created.Id, FormFile("first", "first.pdf"), _userId);
+
+        Assert.Equal("InProgress", uploaded!.Status);
+        Assert.Null(await _db.BasicDesignDocs.AsNoTracking().Where(item => item.Id == created.Id)
+            .Select(item => item.ApprovedAt).SingleAsync());
     }
 
     [Fact]
@@ -426,6 +452,17 @@ public class BasicDesignDocServiceTests : IDisposable
             SyncStatus = ProjectDocumentSyncStatus.Synced,
         }).ToList();
         _db.ProjectDocuments.AddRange(documents);
+        var acceptance = new ProjectDocument
+        {
+            OperationalProjectId = _operationalProjectId,
+            Category = ProjectDocumentCategory.DesignBasic,
+            SourceModule = ProjectDocumentSourceModule.Design,
+            SourceEntityType = nameof(BasicDesignDoc),
+            SourceRecordId = basicDesignDocIds[0],
+            LocalPath = "/files/project-documents/basic-acceptance.pdf",
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
+        };
+        _db.ProjectDocuments.Add(acceptance);
         await _db.SaveChangesAsync();
         _db.DesignReviews.Add(new DesignReview
         {
@@ -434,6 +471,9 @@ public class BasicDesignDocServiceTests : IDisposable
             RevisionNumber = 1,
             Title = "Basic Design client approval",
             Status = DesignReviewStatus.ClientApproved,
+            ClientAcceptanceDocumentId = acceptance.Id,
+            ClientAcceptanceSignedBy = "Đại diện chủ đầu tư",
+            ClientAcceptanceSignedAt = DateTime.UtcNow,
             DesignManagerUserId = _userId,
             CreatedByUserId = _userId,
             UpdatedByUserId = _userId,

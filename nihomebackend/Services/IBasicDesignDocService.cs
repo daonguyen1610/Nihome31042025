@@ -8,8 +8,9 @@ namespace NihomeBackend.Services;
 /// Thrown for expected business-rule violations in the Basic Design workflow.
 /// Controller converts to HTTP 400.
 /// </summary>
-public class BasicDesignDocOperationException(string message) : Exception(message)
+public class BasicDesignDocOperationException(string message, string? code = null) : Exception(message)
 {
+    public string? Code { get; } = code;
 }
 
 /// <summary>

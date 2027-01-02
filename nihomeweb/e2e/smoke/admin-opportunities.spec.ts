@@ -233,8 +233,7 @@ test("Sales starts Concept from Opportunity before a contract", async ({
   const form = page.getByTestId("opportunity-design-form");
   await expect(form).toBeVisible();
   await expect(form.getByRole("alert")).toHaveCount(0);
-  await form.getByTestId("opportunity-design-submit").click();
-  await expect(form.getByRole("alert")).toContainText(/Dự án|operational project/i);
+  await expect(form.getByTestId("opportunity-design-submit")).toBeDisabled();
   await form.getByRole("combobox", { name: /Dự án|Operational project/i }).click();
   await page.getByRole("option", { name: new RegExp(`Design first`) }).click();
 
@@ -252,6 +251,7 @@ test("Sales starts Concept from Opportunity before a contract", async ({
   };
   expect(result.created).toBe(true);
   expect(result.designProject).toMatchObject({ currentStage: "Concept", contractId: null });
+  expect(result.designProject).toHaveProperty("name", expect.stringContaining("Design first"));
   await expect(page).toHaveURL(new RegExp(`/admin/opportunities/${opportunityId}$`));
   await expect(
     page.getByTestId("opportunity-detail-dialog").getByTestId("opportunity-create-design-project"),

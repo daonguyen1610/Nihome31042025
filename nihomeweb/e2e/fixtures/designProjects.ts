@@ -1,5 +1,17 @@
+import { randomUUID } from "node:crypto";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { TEST_USERS, actorId } from "./auth";
+
+export function postDesignProject(
+  api: APIRequestContext,
+  options: { headers: Record<string, string>; data: unknown },
+  key = options.headers["Idempotency-Key"] ?? randomUUID(),
+) {
+  return api.post("/api/design-projects", {
+    headers: { ...options.headers, "Idempotency-Key": key },
+    data: options.data,
+  });
+}
 
 interface CreateDesignProjectOptions {
   headers: Record<string, string>;
@@ -34,7 +46,7 @@ export async function createDesignProject(
   const operationalProjectResponse = await api.post("/api/operational-projects", {
     headers: options.headers,
     data: {
-      name: `${options.name} operational project`,
+      name: options.name,
       customerId: options.customerId,
       // The design manager manages the project root too; the server requires a chosen manager.
       projectManagerUserId: designManagerUserId,
@@ -47,20 +59,24 @@ export async function createDesignProject(
   }
   const operationalProjectId = (await operationalProjectResponse.json()).id as number;
   let lastError = "";
+  const key = randomUUID();
 
   for (let attempt = 1; attempt <= 5; attempt += 1) {
-    const response = await api.post("/api/design-projects", {
-      headers: options.headers,
-      data: {
-        name: options.name,
-        customerId: options.customerId,
-        operationalProjectId,
-        designManagerUserId,
-        designLeadUserId: designManagerUserId,
-        startDate: options.startDate ?? "2026-01-01",
-        deadline: options.deadline ?? "2026-12-31",
+    const response = await postDesignProject(
+      api,
+      {
+        headers: options.headers,
+        data: {
+          customerId: options.customerId,
+          operationalProjectId,
+          designManagerUserId,
+          designLeadUserId: designManagerUserId,
+          startDate: options.startDate ?? "2026-01-01",
+          deadline: options.deadline ?? "2026-12-31",
+        },
       },
-    });
+      key,
+    );
 
     if (response.ok()) {
       return (await response.json()).id as number;

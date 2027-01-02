@@ -1,3 +1,4 @@
+import { CompleteDesignStageDialog } from "./design/CompleteDesignStageDialog";
 import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
@@ -474,7 +475,17 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
                     onOpenReviews={() => selectTab("reviews")}
                   />
                 ) : tab === "shop" ? (
-                  <ShopDrawingTab project={project} onProjectMayHaveChanged={fetchProject} />
+                  <>
+                    <div className="mb-2 flex justify-end">
+                      <CompleteDesignStageDialog
+                        project={project}
+                        stage="ShopDrawing"
+                        onChanged={fetchProject}
+                        onOpenReviews={() => selectTab("reviews")}
+                      />
+                    </div>
+                    <ShopDrawingTab project={project} onProjectMayHaveChanged={fetchProject} />
+                  </>
                 ) : tab === "ifc" ? (
                   <IfcReleasesTab project={project} />
                 ) : tab === "team" ? (

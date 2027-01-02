@@ -1,3 +1,4 @@
+import { postDesignProject } from "../fixtures/designProjects";
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
@@ -21,7 +22,9 @@ test("site commander plans the week on a phone and the PM only reads it", async 
     return response.json();
   };
   const post = (path: string, data: unknown, headers = admin) =>
-    api.post(path, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data });
+    path === "/api/design-projects"
+      ? postDesignProject(api, { headers, data })
+      : api.post(path, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data });
   const pmUser = {
     phoneNumber: `09${randomInt(10_000_000, 99_999_999)}`,
     password: "NiconTest@123",

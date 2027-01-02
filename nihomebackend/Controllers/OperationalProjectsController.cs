@@ -370,11 +370,13 @@ public class OperationalProjectsController(
     }
 
     [HttpGet("{id:int}/documents")]
-    [RequirePermission("operations.projects", "view")]
     public async Task<ActionResult<IReadOnlyList<ProjectDocumentResponse>>> ListDocuments(int id, CancellationToken ct, [FromQuery] int? designProjectId = null)
     {
         var scope = await ResolveScopeAsync(ct);
         if (scope is null) return Unauthorized();
+        if (!await permissions.HasAsync(scope.Value.UserId, "operations.projects.view", ct) &&
+            !(designProjectId.HasValue && await permissions.HasAsync(scope.Value.UserId, "design.projects.view", ct)))
+            return Forbid();
         var result = designProjectId.HasValue
             ? await documents.ListForDesignAsync(id, designProjectId.Value, scope.Value.UserId, scope.Value.CanSeeAll, ct)
             : await documents.ListAsync(id, scope.Value.UserId, scope.Value.CanSeeAll, ct);

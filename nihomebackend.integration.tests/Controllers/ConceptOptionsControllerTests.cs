@@ -1,3 +1,4 @@
+using NihomeBackend.IntegrationTests.Infrastructure;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -218,7 +219,7 @@ public class ConceptOptionsControllerTests : IntegrationTestBase
     {
         var customerId = await FirstCustomerIdAsync();
         var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var res = await Client.PostAsJsonAsync("/api/design-projects", new
+        var res = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"Concept fixture {Guid.NewGuid():N}",
             customerId,

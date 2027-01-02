@@ -245,3 +245,24 @@ test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
     expect(res.status()).toBe(403);
   });
 });
+
+test("the as-built menu checks the as-built view permission", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await loginInBrowserAs(page, TEST_USERS.pm);
+  await page.goto("/admin");
+  const designGroup = page.locator('aside button[aria-controls="admin-nav-group-design"]');
+  const link = page.locator('#admin-nav-group-design a[href="/admin/construction/asbuilt"]');
+  await designGroup.click();
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/admin\/construction\/(?:asbuilt|cm\/quality\?tab=asbuilt)$/);
+  await loginInBrowserAs(page, TEST_USERS.sale);
+  await page.goto("/admin");
+  if (await designGroup.isVisible()) await designGroup.click();
+  await expect(page.locator('aside a[href="/admin/construction/asbuilt"]')).toHaveCount(0);
+  await page.goto("/admin/construction/asbuilt");
+  await expect(page.getByTestId("asbuilt-page")).toHaveCount(0);
+});

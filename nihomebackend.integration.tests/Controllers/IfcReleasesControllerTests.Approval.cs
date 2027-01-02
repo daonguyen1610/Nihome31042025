@@ -103,6 +103,69 @@ public partial class IfcReleasesControllerTests
     }
 
     [Fact]
+    public async Task Submit_RequiresCurrentSignedAcceptanceAndAcceptsItsReplacement()
+    {
+        var (projectId, releaseId) = await CompleteDraftAsync();
+        var (reviewId, replacementId) = await WithDbAsync(async db =>
+        {
+            var review = await db.DesignReviews.Include(item => item.ClientAcceptanceDocument)
+                .Include(item => item.Documents).ThenInclude(item => item.ProjectDocument)
+                .SingleAsync(item => item.DesignProjectId == projectId);
+            var invalid = review.ClientAcceptanceDocument!;
+            invalid.SyncStatus = ProjectDocumentSyncStatus.Failed;
+            review.Documents.Single().ProjectDocument.SourceSlot = "file";
+            var replacement = new ProjectDocument
+            {
+                OperationalProjectId = invalid.OperationalProjectId,
+                Category = invalid.Category,
+                SourceModule = invalid.SourceModule,
+                SourceEntityType = invalid.SourceEntityType,
+                SourceRecordId = invalid.SourceRecordId,
+                LocalPath = "/files/project-documents/BB-02-replacement.pdf",
+                OriginalFileName = "BB-02-replacement.pdf",
+                ContentType = "application/pdf",
+                Sha256 = new string('e', 64),
+                SyncStatus = ProjectDocumentSyncStatus.Synced,
+                CreatedByUserId = invalid.CreatedByUserId,
+                UpdatedByUserId = invalid.UpdatedByUserId,
+            };
+            db.ProjectDocuments.Add(replacement);
+            await db.SaveChangesAsync();
+            return (review.Id, replacement.Id);
+        });
+
+        await AssertRefusedAsync(await StepAsync(Preparer, releaseId, "submit"), "DESIGN_STAGE_ACCEPTANCE_NOT_SYNCED");
+        (await StatusOfAsync(releaseId)).Should().Be("Draft");
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var route = $"/api/design-projects/{projectId}/reviews/complete-stage";
+        var preview = await ReadJsonAsync(await Client.GetAsync($"{route}?stage=ShopDrawing"));
+        var signedOn = new DateOnly(2026, 10, 21);
+        using var request = new HttpRequestMessage(HttpMethod.Post, route);
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        request.Content = JsonContent.Create(new
+        {
+            stage = "ShopDrawing",
+            decision = "ClientApproved",
+            files = preview.GetProperty("files"),
+            latestNonDraftReviewId = reviewId,
+            clientAcceptanceDocumentId = replacementId,
+            clientAcceptanceSignedBy = "Đại diện khách hàng",
+            clientAcceptanceSignedOn = signedOn,
+        });
+        using var result = await Client.SendAsync(request);
+        result.StatusCode.Should().Be(HttpStatusCode.OK, await result.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(result)).GetProperty("reusedReview").GetBoolean().Should().BeFalse();
+        var replacementReview = await WithDbAsync(db => db.DesignReviews.AsNoTracking()
+            .SingleAsync(item => item.DesignProjectId == projectId && item.Id != reviewId));
+        replacementReview.ClientAcceptanceDocumentId.Should().Be(replacementId);
+        replacementReview.ClientAcceptanceSignedAt.Should().Be(
+            new DateTime(2026, 10, 20, 17, 0, 0, DateTimeKind.Utc));
+        (await ReadJsonAsync(await OkStepAsync(Preparer, releaseId, "submit"))).GetProperty("status")
+            .GetString().Should().Be("PendingCheck");
+    }
+
+    [Fact]
     public async Task Submit_WithoutAPickedApprover_IsRefusedAndThePacketStaysADraft()
     {
         var (_, releaseId) = await CompleteDraftAsync();

@@ -1,6 +1,7 @@
 import api from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
 import { withIdempotencyKey } from "@/lib/api";
+import type { CreateDesignProjectRequest, OpportunityDesignPreview } from "./types/designProjects";
 import type {
   LeadListParams,
   LeadListResponse,
@@ -239,8 +240,12 @@ export const crmApi = {
     decision: "approve" | "return" | "stop",
     body: { note?: string; lostReasonCode?: string; rowVersion: string },
   ) => postIdempotent<OpportunityAssessment>(`/opportunities/${id}/assessment/${decision}`, body),
-  startOpportunityDesign: (id: number, body: { name: string; note?: string | null }) =>
-    api.post<OpportunityDesignStartResponse>(`/opportunities/${id}/design-project`, body),
+  previewOpportunityDesign: (id: number, operationalProjectId: number) =>
+    api.get<OpportunityDesignPreview>(`/opportunities/${id}/design-project`, {
+      params: { operationalProjectId },
+    }),
+  startOpportunityDesign: (id: number, body: Omit<CreateDesignProjectRequest, "customerId">) =>
+    postIdempotent<OpportunityDesignStartResponse>(`/opportunities/${id}/design-project`, body),
   addOpportunityActivity: (id: number, body: AddOpportunityActivityRequest) =>
     api.post<OpportunityActivityResponse>(`/opportunities/${id}/activities`, body),
 };

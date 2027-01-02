@@ -1,3 +1,5 @@
+import { CompleteDesignStageDialog } from "./CompleteDesignStageDialog";
+import { Ban, ChevronDown, ChevronUp, Loader2, Pencil, Plus } from "lucide-react";
 import { useUiError } from "@/hooks/useUiError";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
@@ -6,7 +8,6 @@ import { useListPage } from "@/hooks/useListPage";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Ban, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Sparkles } from "lucide-react";
 import { ConceptDossierPanel } from "./ConceptDossierPanel";
 import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { useDesignTeamOwners } from "./useDesignTeamOwners";
@@ -105,7 +106,6 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
   const canCreate = effective?.canCreate ?? has(ADMIN_PERMS.designConceptsManage);
   const canUpdate = effective?.canUpdate ?? has(ADMIN_PERMS.designConceptsManage);
   const canManage = canUpdate;
-  const canFinalize = canUpdate && has(ADMIN_PERMS.designConceptsFinalize);
   const canPickOwner = canCreate || canManage;
   const {
     options: userOptions,
@@ -283,28 +283,6 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
     }
   };
 
-  // -------- finalize confirmation --------
-  const [finalizing, setFinalizing] = useState<ConceptOptionResponse | null>(null);
-  const [busyFinalize, setBusyFinalize] = useState(false);
-  const confirmFinalize = async () => {
-    if (!finalizing) return;
-    setBusyFinalize(true);
-    try {
-      await adminApi.transitionConceptOption(finalizing.id, { status: "Finalized" });
-      toast({ title: t("concepts.finalized") });
-      setFinalizing(null);
-      await Promise.all([fetchRows(), onProjectMayHaveChanged()]);
-    } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-    } finally {
-      setBusyFinalize(false);
-    }
-  };
-
   // -------- generic status transition --------
   const [transitioning, setTransitioning] = useState<number | null>(null);
   const [discarding, setDiscarding] = useState<ConceptOptionResponse | null>(null);
@@ -360,9 +338,14 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-foreground">{t("concepts.title")}</h2>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" className="min-h-11" onClick={onOpenReviews}>
-            {t("designProjects.detail.tab.reviews")}
-          </Button>
+          <CompleteDesignStageDialog
+            project={project}
+            stage="Concept"
+            onChanged={async () => {
+              await Promise.all([refreshRows(), onProjectMayHaveChanged?.()]);
+            }}
+            onOpenReviews={onOpenReviews}
+          />
           {canCreate && !isLocked ? (
             <Button className="min-h-11" onClick={openCreate}>
               <Plus className="mr-1 h-4 w-4" />
@@ -441,22 +424,11 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
                   <RowActions
                     row={row}
                     t={t}
-                    canFinalize={canFinalize}
-                    finalizeReady={
-                      latestReviews.get(row.id)?.status === "ClientApproved" &&
-                      !!latestReviews.get(row.id)?.clientAcceptanceDocumentId &&
-                      !!latestReviews.get(row.id)?.clientAcceptanceSignedBy &&
-                      !!latestReviews.get(row.id)?.clientAcceptanceSignedAt
-                    }
                     busy={transitioning === row.id}
                     onEdit={() => openEdit(row)}
                     onCancel={() => {
                       setCancelError(null);
                       setCancelling(row);
-                    }}
-                    onFinalize={(trigger) => {
-                      confirmationTrigger.current = trigger;
-                      setFinalizing(row);
                     }}
                     onDiscard={(trigger) => {
                       confirmationTrigger.current = trigger;
@@ -479,7 +451,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
                       : openDossier(row.id, event.currentTarget)
                   }
                 >
-                  {t("concepts.dossier.open")}
+                  {t("concepts.dossier.filesOnly")}
                   {expandedId === row.id ? (
                     <ChevronUp className="ml-2 h-4 w-4" />
                   ) : (
@@ -505,7 +477,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
               <h3 id="concept-dossier-title" className="text-base font-semibold">
                 {expandedRow.name}
               </h3>
-              <p className="text-sm text-muted-foreground">{t("concepts.dossier.open")}</p>
+              <p className="text-sm text-muted-foreground">{t("concepts.dossier.filesOnly")}</p>
             </div>
             <Button variant="outline" size="sm" className="min-h-11" onClick={closeDossier}>
               {t("common.close")}
@@ -513,6 +485,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
           </div>
           <ConceptDossierPanel
             projectId={project.operationalProjectId}
+            designProjectId={project.id}
             optionId={expandedRow.id}
             reviews={reviews.filter((review) => review.conceptOptionId === expandedId)}
             canManage={canManage}
@@ -520,7 +493,6 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
               isLocked || expandedRow.status === "Finalized" || expandedRow.status === "Discarded"
             }
             onChanged={refreshRows}
-            onOpenReviews={onOpenReviews}
           />
         </div>
       ) : null}
@@ -644,29 +616,6 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={!!finalizing} onOpenChange={(o) => (!o ? setFinalizing(null) : undefined)}>
-        <AlertDialogContent onCloseAutoFocus={restoreConfirmationFocus}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("concepts.finalize.confirmTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("concepts.finalize.confirmBody").replace("{name}", finalizing?.name ?? "")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busyFinalize}>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-success-strong hover:bg-success-strong/90"
-              onClick={(e) => {
-                e.preventDefault();
-                void confirmFinalize();
-              }}
-              disabled={busyFinalize}
-            >
-              {t("concepts.finalize.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };
@@ -676,22 +625,16 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
 const RowActions = ({
   row,
   t,
-  canFinalize,
-  finalizeReady,
   busy,
   onEdit,
   onCancel,
-  onFinalize,
   onDiscard,
 }: {
   row: ConceptOptionResponse;
   t: (key: string) => string;
-  canFinalize: boolean;
-  finalizeReady: boolean;
   busy: boolean;
   onEdit: () => void;
   onCancel: () => void;
-  onFinalize: (trigger: HTMLButtonElement) => void;
   onDiscard: (trigger: HTMLButtonElement) => void;
 }) => {
   const s = row.status;
@@ -714,26 +657,6 @@ const RowActions = ({
       )}
       {s === "PresentedToClient" && (
         <>
-          {canFinalize ? (
-            <Button
-              size="sm"
-              className={cn(btn, "bg-success-strong hover:bg-success-strong/90")}
-              onClick={(event) => onFinalize(event.currentTarget)}
-              disabled={busy || !finalizeReady}
-              aria-describedby={!finalizeReady ? `concept-finalize-hint-${row.id}` : undefined}
-            >
-              <Sparkles className="mr-1 h-3.5 w-3.5" />
-              {t("concepts.action.finalize")}
-            </Button>
-          ) : null}
-          {canFinalize && !finalizeReady ? (
-            <p
-              id={`concept-finalize-hint-${row.id}`}
-              className="w-full text-sm text-muted-foreground"
-            >
-              {t("concepts.dossier.finalizeHint")}
-            </p>
-          ) : null}
           <Button
             size="sm"
             variant="ghost"

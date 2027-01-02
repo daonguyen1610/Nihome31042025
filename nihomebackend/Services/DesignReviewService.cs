@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -7,7 +8,15 @@ using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
-public sealed class DesignReviewOperationException(string message) : Exception(message);
+public sealed class DesignReviewOperationException(
+    string message, string code = "VALIDATION_FAILED", int status = 400, string? field = null, object? details = null)
+    : Exception(message)
+{
+    public string Code { get; } = code;
+    public int Status { get; } = status;
+    public string? Field { get; } = field;
+    public object? Details { get; } = details;
+}
 public sealed record DesignReviewDocumentAccess(int OperationalProjectId, string Sha256);
 
 public interface IDesignReviewService
@@ -22,9 +31,11 @@ public interface IDesignReviewService
     Task<DesignReviewResponse?> RecordClientDecisionAsync(int projectId, int reviewId, RecordDesignClientDecisionRequest request, int callerUserId, CancellationToken ct);
     Task<DesignReviewDocumentAccess?> ResolveAccessibleDocumentAsync(int projectId, int reviewId, long documentId, int callerUserId, CancellationToken ct);
     Task<IReadOnlyList<DesignReviewRecipientResponse>> ListRecipientCandidatesAsync(int projectId, int callerUserId, CancellationToken ct);
+    Task<CompleteDesignStagePreview?> PreviewStageAsync(int projectId, string? stage, int? optionId, int callerUserId, CancellationToken ct);
+    Task<CompleteDesignStageResult?> CompleteStageAsync(int projectId, CompleteDesignStageRequest request, int callerUserId, CancellationToken ct);
 }
 
-public sealed class DesignReviewService(
+public sealed partial class DesignReviewService(
     AppDbContext db,
     IConceptDossierService dossier,
     IProjectAccessService access,
@@ -34,7 +45,8 @@ public sealed class DesignReviewService(
     IBasicDesignDocService basicDesign,
     IPermissionService permissions,
     IDesignAcceptanceMilestoneService acceptanceMilestones,
-    DesignReviewEmails? approvalEmails = null) : IDesignReviewService
+    DesignReviewEmails? approvalEmails = null,
+    IHttpContextAccessor? httpContext = null) : IDesignReviewService
 {
     private const string RecipientPermissionModule = "design.reviews";
 
@@ -91,6 +103,7 @@ public sealed class DesignReviewService(
     public async Task<DesignReviewResponse> CreateAsync(
         int projectId, CreateDesignReviewRequest request, int callerUserId, CancellationToken ct)
     {
+        await using var projectTransaction = await LockDesignProjectAsync(projectId, ct);
         var conceptOptionId = request.ConceptRevisionId.HasValue
             ? await db.ConceptRevisions.AsNoTracking().Where(item => item.Id == request.ConceptRevisionId.Value)
                 .Select(item => (int?)item.ConceptOptionId).SingleOrDefaultAsync(ct)
@@ -153,12 +166,14 @@ public sealed class DesignReviewService(
         db.DesignReviews.Add(review);
         await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return Map(await LoadAsync(projectId, review.Id, ct), callerUserId, true);
     }
 
     public async Task<DesignReviewResponse?> SubmitInternalAsync(
         int projectId, int reviewId, string rowVersion, int callerUserId, CancellationToken ct)
     {
+        await using var projectTransaction = await LockDesignProjectAsync(projectId, ct);
         await using var transaction = await ConceptDossierTransaction.BeginForReviewAsync(db, projectId, reviewId, ct);
         var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
@@ -189,6 +204,7 @@ public sealed class DesignReviewService(
         if (approvalEmails is not null) await approvalEmails.EnqueueRequestAsync(review, callerUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         await NotifyAsync(review.Recipients.Select(item => item.UserId), "design-review.internal", review, ct);
         return Map(await LoadAsync(projectId, reviewId, ct), callerUserId, true);
     }
@@ -224,6 +240,7 @@ public sealed class DesignReviewService(
     public async Task<DesignReviewResponse?> ConsolidateAsync(
         int projectId, int reviewId, ConsolidateDesignReviewRequest request, int callerUserId, CancellationToken ct)
     {
+        await using var projectTransaction = await LockDesignProjectAsync(projectId, ct);
         var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
         if (review is null) return null;
@@ -238,12 +255,14 @@ public sealed class DesignReviewService(
         review.Status = DesignReviewStatus.ReadyForClient;
         Touch(review, callerUserId);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return Map(await LoadAsync(projectId, reviewId, ct), callerUserId, true);
     }
 
     public async Task<DesignReviewResponse?> SubmitClientAsync(
         int projectId, int reviewId, string rowVersion, int callerUserId, CancellationToken ct)
     {
+        await using var projectTransaction = await LockDesignProjectAsync(projectId, ct);
         await using var transaction = await ConceptDossierTransaction.BeginForReviewAsync(db, projectId, reviewId, ct);
         var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
@@ -252,6 +271,12 @@ public sealed class DesignReviewService(
         if (review.Status != DesignReviewStatus.ReadyForClient)
             throw new DesignReviewOperationException("Phải tổng hợp ý kiến nội bộ trước khi trình khách hàng.");
         await EnsureEvidenceUnchangedAsync(review, ct);
+        if (review.ConceptRevisionId is { } revisionId)
+        {
+            var revision = await db.ConceptRevisions.AsNoTracking().SingleAsync(item => item.Id == revisionId, ct);
+            if (await ConceptDossierService.HasUnansweredFeedbackAsync(db, revision.ConceptOptionId, revision.Number, ct))
+                throw StageFeedbackOpen();
+        }
         ApplyVersion(review, rowVersion);
         review.Status = DesignReviewStatus.SubmittedToClient;
         review.ClientSubmittedAt = DateTime.UtcNow;
@@ -268,6 +293,7 @@ public sealed class DesignReviewService(
         Touch(review, callerUserId);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         await NotifyAsync(review.Recipients.Select(item => item.UserId), "design-review.client-submitted", review, ct);
         return Map(await LoadAsync(projectId, reviewId, ct), callerUserId, true);
     }
@@ -279,6 +305,7 @@ public sealed class DesignReviewService(
     public async Task<DesignReviewResponse?> ReturnInternallyAsync(
         int projectId, int reviewId, ReturnDesignReviewRequest request, int callerUserId, CancellationToken ct)
     {
+        await using var projectTransaction = await LockDesignProjectAsync(projectId, ct);
         await using var transaction = await ConceptDossierTransaction.BeginForReviewAsync(db, projectId, reviewId, ct);
         var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
@@ -312,6 +339,7 @@ public sealed class DesignReviewService(
         if (approvalEmails is not null) await approvalEmails.EnqueueReturnedAsync(review, callerUserId, reason, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         await NotifyAsync(review.Recipients.Select(item => item.UserId), "design-review.internal-returned", review, ct);
         return Map(await LoadAsync(projectId, reviewId, ct), callerUserId, true);
     }
@@ -319,6 +347,7 @@ public sealed class DesignReviewService(
     public async Task<DesignReviewResponse?> RecordClientDecisionAsync(
         int projectId, int reviewId, RecordDesignClientDecisionRequest request, int callerUserId, CancellationToken ct)
     {
+        await using var projectTransaction = await LockDesignProjectAsync(projectId, ct);
         await using var transaction = await ConceptDossierTransaction.BeginForReviewAsync(db, projectId, reviewId, ct);
         var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
@@ -327,17 +356,45 @@ public sealed class DesignReviewService(
         if (review.Status != DesignReviewStatus.SubmittedToClient)
             throw new DesignReviewOperationException("Chỉ ghi nhận quyết định khi hồ sơ đã trình khách hàng.");
         await EnsureEvidenceUnchangedAsync(review, ct);
-        if (!Enum.TryParse<DesignReviewStatus>(request.Decision?.Trim(), true, out var decision) ||
+        await ApplySigningDateAsync(request, ct);
+        ApplyVersion(review, request.RowVersion!);
+        var opened = await PersistDecisionAsync(review, project, request, callerUserId, ct);
+        if (review.Status == DesignReviewStatus.ClientApproved)
+            await AdvanceStageAsync(review, callerUserId, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
+        await NotifyDecisionAsync(review, opened, ct);
+        return Map(await LoadAsync(projectId, reviewId, ct), callerUserId, true);
+    }
+
+    private async Task<IReadOnlyList<OpenedDesignMilestone>> PersistDecisionAsync(
+        DesignReview review, DesignProject project, RecordDesignClientDecisionRequest request,
+        int callerUserId, CancellationToken ct)
+    {
+        if (!Enum.TryParse<DesignReviewStatus>(request.Decision, true, out var decision) ||
             decision is not (DesignReviewStatus.ClientApproved or DesignReviewStatus.ClientChangesRequested or DesignReviewStatus.Rejected))
-            throw new DesignReviewOperationException("Quyết định hợp lệ: ClientApproved, ClientChangesRequested hoặc Rejected.");
-        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
-        if (decision != DesignReviewStatus.ClientApproved && note is null)
-            throw new DesignReviewOperationException("Phải ghi lý do khi khách hàng yêu cầu sửa hoặc từ chối.");
+            throw InvalidDecision("decision");
+        var note = NullIfEmpty(request.Note);
+        if (note?.Length > 4000)
+            throw InvalidDecision(request is CompleteDesignStageRequest ? "reason" : "note");
+        if (decision != DesignReviewStatus.ClientApproved)
+            note = RequiredDecisionValue(note, 4000, request is CompleteDesignStageRequest ? "reason" : "note");
         if (decision == DesignReviewStatus.ClientApproved)
             await RecordClientAcceptanceAsync(review, project, request, ct);
-        ApplyVersion(review, request.RowVersion!);
         review.Status = decision;
         review.ClientDecisionNote = note;
+        if (decision != DesignReviewStatus.ClientApproved)
+        {
+            review.ClientDecisionSpeaker = RequiredDecisionValue(request.ClientDecisionSpeaker, 200, "clientDecisionSpeaker");
+            review.ClientDecisionChannel = RequiredDecisionValue(request.ClientDecisionChannel, 80, "clientDecisionChannel");
+            if (!DateOnly.TryParseExact(request.ClientDecisionStatedOn, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var statedOn) ||
+                statedOn > await DisplaySettings.TodayAsync(db, ct))
+                throw InvalidDecision("clientDecisionStatedOn");
+            review.ClientDecisionStatedOn = statedOn;
+            review.ClientDecisionEvidenceSource = NullIfEmpty(request.ClientDecisionEvidenceSource);
+            if (review.ClientDecisionEvidenceSource?.Length > 1000) throw InvalidDecision("clientDecisionEvidenceSource");
+        }
         review.ClientDecidedAt = DateTime.UtcNow;
         review.ClientDecisionRecordedByUserId = callerUserId;
         if (review.ConceptRevisionId.HasValue && decision == DesignReviewStatus.ClientChangesRequested)
@@ -351,17 +408,51 @@ public sealed class DesignReviewService(
             option.UpdatedByUserId = callerUserId;
         }
         Touch(review, callerUserId);
-        // M-05: the signed BB-02 opens the customer milestone tied to this stage.
-        var openedMilestones = decision == DesignReviewStatus.ClientApproved
-            ? await acceptanceMilestones.OpenAsync(review, project.OperationalProjectId!.Value, ct)
-            : [];
+
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
-        await NotifyAsync(review.Recipients.Select(item => item.UserId), "design-review.client-decision", review, ct);
-        await acceptanceMilestones.NotifyAsync(openedMilestones, ct);
-        if (decision == DesignReviewStatus.ClientApproved) await AdvanceStageAsync(review, callerUserId, ct);
-        return Map(await LoadAsync(projectId, reviewId, ct), callerUserId, true);
+        if (decision != DesignReviewStatus.ClientApproved) return [];
+        var opened = await acceptanceMilestones.OpenAsync(review, project.OperationalProjectId!.Value, ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        return opened;
     }
+
+    private Task NotifyDecisionAsync(DesignReview review, IReadOnlyList<OpenedDesignMilestone> opened, CancellationToken ct) =>
+        IdempotencyAttribute.AfterCommitAsync(httpContext?.HttpContext, async () =>
+        {
+            if (review.Recipients.Count > 0)
+                await NotifyAsync(review.Recipients.Select(item => item.UserId), "design-review.client-decision", review, ct);
+            await acceptanceMilestones.NotifyAsync(opened, ct);
+        });
+
+    private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string RequiredDecisionValue(string? value, int maximum, string field)
+    {
+        var trimmed = NullIfEmpty(value);
+        return trimmed is not null && trimmed.Length <= maximum ? trimmed : throw InvalidDecision(field);
+    }
+
+    private static DesignReviewOperationException InvalidDecision(string field) =>
+        new("Kiểm tra thông tin quyết định của khách hàng.", "DESIGN_STAGE_DECISION_INVALID", 400, field);
+
+    private async Task ApplySigningDateAsync(RecordDesignClientDecisionRequest request, CancellationToken ct)
+    {
+        if (request.ClientAcceptanceSignedOn is not { } date) return;
+        if (date == default || request.ClientAcceptanceSignedAt.HasValue)
+            throw InvalidDecision("clientAcceptanceSignedOn");
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        if (date > DateOnly.FromDateTime(DisplaySettings.TodayIn(zone)))
+            throw InvalidDecision("clientAcceptanceSignedOn");
+        request.ClientAcceptanceSignedAt = DisplaySettings.UtcStartOf(date, zone);
+    }
+
+    internal static bool HasCurrentClientAcceptance(DesignReview? review) =>
+        review is
+        {
+            Status: DesignReviewStatus.ClientApproved, ClientAcceptanceSignedAt: not null,
+            ClientAcceptanceDocument: { DeletedAt: null, SyncStatus: ProjectDocumentSyncStatus.Synced }
+        } &&
+        !string.IsNullOrWhiteSpace(review.ClientAcceptanceSignedBy);
 
     /// <summary>
     /// The client's signed acceptance of the stage: TK-M03 for Concept, BB-02 for Basic and
@@ -372,22 +463,26 @@ public sealed class DesignReviewService(
         DesignReview review, DesignProject project, RecordDesignClientDecisionRequest request, CancellationToken ct)
     {
         var form = review.Stage == DesignReviewStage.Concept ? "TK-M03" : "BB-02";
+        DesignReviewOperationException MissingAcceptance(string message, string field) =>
+            new(message, "DESIGN_STAGE_ACCEPTANCE_REQUIRED", request is CompleteDesignStageRequest ? 422 : 400,
+                field, new { form });
         if (!request.ClientAcceptanceDocumentId.HasValue ||
             review.Stage == DesignReviewStage.Concept && !review.ConceptRevisionId.HasValue)
-            throw new DesignReviewOperationException(
-                $"Khách duyệt cần biên bản nghiệm thu {form} đã ký. Tải biên bản lên rồi chọn ở ô Biên bản.");
+            throw MissingAcceptance(
+                $"Khách duyệt cần biên bản nghiệm thu {form} đã ký. Tải biên bản lên rồi chọn ở ô Biên bản.",
+                "clientAcceptanceDocumentId");
         var signer = request.ClientAcceptanceSignedBy?.Trim() ?? string.Empty;
-        if (signer.Length is 0 or > 200 || request.ClientAcceptanceSignedAt is null ||
-            request.ClientAcceptanceSignedAt.Value == default ||
+        if (signer.Length is 0 or > 200)
+            throw MissingAcceptance($"Biên bản {form} cần tên người ký phía khách.", "clientAcceptanceSignedBy");
+        if (request.ClientAcceptanceSignedAt is null || request.ClientAcceptanceSignedAt.Value == default ||
             request.ClientAcceptanceSignedAt.Value > DateTime.UtcNow.AddMinutes(5))
-            throw new DesignReviewOperationException(
-                $"Biên bản {form} cần tên người ký phía khách và ngày ký không ở tương lai.");
+            throw MissingAcceptance($"Biên bản {form} cần ngày ký không ở tương lai.", "clientAcceptanceSignedAt");
 
         var candidates = db.ProjectDocuments.AsNoTracking().Where(item =>
             item.Id == request.ClientAcceptanceDocumentId &&
             item.OperationalProjectId == project.OperationalProjectId &&
             item.SourceModule == ProjectDocumentSourceModule.Design &&
-            item.DeletedAt == null && item.SyncStatus == ProjectDocumentSyncStatus.Synced &&
+            item.DeletedAt == null &&
             (item.ContentType == "application/pdf" || item.ContentType == "image/jpeg" ||
              item.ContentType == "image/png"));
         ProjectDocument? acceptance;
@@ -415,11 +510,13 @@ public sealed class DesignReviewService(
                 : null;
         }
         if (acceptance is null)
-            throw new DesignReviewOperationException(
-                $"Biên bản {form} phải là PDF hoặc ảnh đã đồng bộ lên Drive, thuộc đúng hồ sơ đã trình.");
+            throw MissingAcceptance($"Biên bản {form} phải là PDF hoặc ảnh thuộc đúng hồ sơ đã trình.",
+                "clientAcceptanceDocumentId");
+        if (acceptance.SyncStatus != ProjectDocumentSyncStatus.Synced)
+            throw new DesignReviewOperationException("Biên bản chưa đồng bộ.", "DESIGN_STAGE_ACCEPTANCE_NOT_SYNCED",
+                409, "clientAcceptanceDocumentId", new { syncStatus = acceptance.SyncStatus.ToString() });
         if (review.Documents.Any(item => item.ProjectDocumentId == acceptance.Id))
-            throw new DesignReviewOperationException(
-                $"Biên bản {form} phải là file nghiệm thu riêng, không phải file đã trình khách.");
+            throw MissingAcceptance($"Biên bản {form} cần được tải riêng.", "clientAcceptanceDocumentId");
         review.ClientAcceptanceDocumentId = acceptance.Id;
         review.ClientAcceptanceSignedBy = signer;
         review.ClientAcceptanceSignedAt = request.ClientAcceptanceSignedAt.Value.ToUniversalTime();
@@ -576,12 +673,13 @@ public sealed class DesignReviewService(
     /// Client approval signs off the stage, so move the dossier to the next stage through the same guarded
     /// action a person would use. Without that right, or while the stage gate is unmet, the manual button stays.
     /// </summary>
-    private async Task AdvanceStageAsync(DesignReview review, int callerUserId, CancellationToken ct)
+    private async Task AdvanceStageAsync(DesignReview review, int callerUserId, CancellationToken ct, bool strict = false)
     {
         if (!await access.CanApproveDesignProjectAsync(callerUserId, review.DesignProjectId, ct)) return;
         try
         {
-            if (review.Stage == DesignReviewStage.BasicDesign)
+            if (review.Stage == DesignReviewStage.BasicDesign &&
+                await permissions.HasAsync(callerUserId, "design.basic.approve", ct))
                 await basicDesign.UnlockShopDrawingAsync(review.DesignProjectId, callerUserId, ct);
             else if (review.Stage == DesignReviewStage.Concept && review.ConceptRevisionId.HasValue &&
                      await permissions.HasAsync(callerUserId, "design.concepts.finalize", ct))
@@ -594,13 +692,349 @@ public sealed class DesignReviewService(
                     callerUserId, ct);
             }
         }
-        // The decision is already committed, so a failed advance must not fail the request; the manual button remains.
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is BasicDesignDocOperationException or ConceptOptionOperationException)
         {
+            if (strict)
+                throw new DesignReviewOperationException(exception.Message, "DESIGN_STAGE_FILES_MISSING", 422);
             logger.LogWarning(exception, "Design project {ProjectId} stays in its stage after client approval",
                 review.DesignProjectId);
         }
     }
+
+    public async Task<CompleteDesignStagePreview?> PreviewStageAsync(
+        int projectId, string? stage, int? optionId, int callerUserId, CancellationToken ct)
+    {
+        var project = await GetVisibleProjectAsync(projectId, callerUserId, ct);
+        if (project is null) return null;
+        return await BuildStagePreviewAsync(project, ParseStage(stage), optionId, callerUserId, ct);
+    }
+
+    public async Task<CompleteDesignStageResult?> CompleteStageAsync(
+        int projectId, CompleteDesignStageRequest request, int callerUserId, CancellationToken ct)
+    {
+        var stage = ParseStage(request.Stage);
+        if (Enum.TryParse<DesignReviewStatus>(request.Decision, true, out var decision) &&
+            decision is DesignReviewStatus.ClientApproved or DesignReviewStatus.ClientChangesRequested or DesignReviewStatus.Rejected)
+            request.Decision = decision.ToString();
+        if (NullIfEmpty(request.Reason)?.Length > 4000) throw InvalidDecision("reason");
+        if (NullIfEmpty(request.Note)?.Length > 4000) throw InvalidDecision("note");
+        if (await GetVisibleProjectAsync(projectId, callerUserId, ct) is null) return null;
+        await using var transaction = await LockDesignProjectAsync(projectId, ct);
+        var project = await GetVisibleProjectAsync(projectId, callerUserId, ct);
+        if (project is null) return null;
+        if (project.Status == DesignProjectStatus.Cancelled || project.CurrentStage.ToString() != stage.ToString())
+            throw new DesignReviewOperationException("Giai đoạn đã thay đổi. Hãy tải lại hồ sơ.",
+                "DESIGN_STAGE_NOT_CURRENT", 409, details: new { currentStage = project.CurrentStage.ToString() });
+
+        var optionId = request.ConceptRevisionId is { } revisionId
+            ? await db.ConceptRevisions.AsNoTracking().Where(item => item.Id == revisionId &&
+                item.ConceptOption.DesignProjectId == projectId).Select(item => (int?)item.ConceptOptionId)
+                .SingleOrDefaultAsync(ct)
+            : null;
+        if (stage == DesignReviewStage.Concept && !optionId.HasValue ||
+            stage != DesignReviewStage.Concept && request.ConceptRevisionId.HasValue)
+            throw InvalidDecision("conceptRevisionId");
+
+        await using var conceptTransaction = optionId.HasValue
+            ? await ConceptDossierTransaction.BeginAsync(db, optionId.Value, ct) : null;
+        var preview = await BuildStagePreviewAsync(project, stage, optionId, callerUserId, ct);
+        var advancing = request.Decision is "AdvanceOnly" or nameof(DesignReviewStatus.ClientApproved);
+        if (!preview.CanEdit || advancing && !preview.CanFinalize)
+            throw new DesignReviewOperationException("Bạn chưa có quyền ghi quyết định này.", "DESIGN_STAGE_FORBIDDEN", 403);
+        await ApplySigningDateAsync(request, ct);
+        if (preview.OpenReview is { } open)
+            throw new DesignReviewOperationException("Hãy xử lý đợt trình đang mở.", "DESIGN_STAGE_REVIEW_OPEN", 409,
+                details: new { reviewId = open.Id });
+        if (request.Files is null || request.Files.Any(file => file is null))
+            throw InvalidDecision("files");
+        if (preview.ConceptRevisionId != request.ConceptRevisionId ||
+            !preview.Files.Select(file => (file.Id, file.Sha256)).OrderBy(file => file.Id)
+                .SequenceEqual(request.Files.Select(file => (file.Id, file.Sha256)).OrderBy(file => file.Id)))
+            throw StageFilesChanged();
+
+        var mostRecent = await QueryTracked(projectId).Include(item => item.ClientAcceptanceDocument)
+            .Where(item => item.Stage == stage && item.Status != DesignReviewStatus.Draft)
+            .OrderByDescending(item => item.RevisionNumber).FirstOrDefaultAsync(ct);
+        if (stage == DesignReviewStage.ShopDrawing && mostRecent is not null &&
+            request.Decision == mostRecent.Status.ToString() &&
+            (mostRecent.Status != DesignReviewStatus.ClientApproved || HasCurrentClientAcceptance(mostRecent)) &&
+            mostRecent.Documents.Select(file => (Id: file.ProjectDocumentId, Sha256: file.Sha256Snapshot)).OrderBy(file => file.Id)
+                .SequenceEqual(request.Files.Select(file => (file.Id, file.Sha256)).OrderBy(file => file.Id)))
+        {
+            if (request.LatestNonDraftReviewId == mostRecent.Id &&
+                mostRecent.Status == DesignReviewStatus.ClientApproved)
+                return StageResult(mostRecent, project.CurrentStage.ToString(), true);
+            if (mostRecent.CreatedByUserId == callerUserId && MatchesStageDecision(mostRecent, request))
+            {
+                var predecessorId = await db.DesignReviews.Where(item => item.DesignProjectId == projectId &&
+                        item.Stage == stage && item.Status != DesignReviewStatus.Draft &&
+                        item.RevisionNumber < mostRecent.RevisionNumber)
+                    .OrderByDescending(item => item.RevisionNumber).Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
+                if (request.LatestNonDraftReviewId == predecessorId)
+                    return StageResult(mostRecent, project.CurrentStage.ToString(), true);
+            }
+        }
+        if (preview.LatestNonDraftReviewId != request.LatestNonDraftReviewId) throw StageFilesChanged();
+
+        if (preview.ReusableReview is not null)
+        {
+            if (request.Decision != "AdvanceOnly" || !string.IsNullOrWhiteSpace(request.Reason) ||
+                request.ClientAcceptanceDocumentId.HasValue || request.ClientAcceptanceSignedAt.HasValue ||
+                !string.IsNullOrWhiteSpace(request.ClientAcceptanceSignedBy) ||
+                !string.IsNullOrWhiteSpace(request.ClientDecisionSpeaker) ||
+                !string.IsNullOrWhiteSpace(request.ClientDecisionChannel) ||
+                !string.IsNullOrWhiteSpace(request.ClientDecisionStatedOn) ||
+                !string.IsNullOrWhiteSpace(request.ClientDecisionEvidenceSource))
+                throw new DesignReviewOperationException(
+                    "Chọn phương án khác ở Ý tưởng, thay tệp ở Cơ sở hoặc chuyển tiếp rồi ghi yêu cầu ở giai đoạn sau.",
+                    "DESIGN_STAGE_DECISION_INVALID", 400, "decision", new { reuseOnly = true });
+            if (preview.MissingItems.Any(item => item.Kind == "feedback")) throw StageFeedbackOpen();
+            var reusable = await QueryTracked(projectId).SingleAsync(item => item.Id == preview.ReusableReview.Id, ct);
+            await AdvanceStageAsync(reusable, callerUserId, ct, strict: true);
+            if (conceptTransaction is not null) await conceptTransaction.CommitAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
+            return StageResult(reusable, NextStage(stage), true);
+        }
+        if (request.Decision == "AdvanceOnly") throw InvalidDecision("decision");
+        if (preview.MissingItems.Any(item => item.Kind == "feedback")) throw StageFeedbackOpen();
+        if (preview.Files.Count == 0 || preview.MissingItems.Any(item => item.Kind == "checklist" ||
+            item.Kind == "primaryFile" && stage == DesignReviewStage.Concept || item.Kind == "discipline" && advancing))
+            throw new DesignReviewOperationException("Bộ tệp chưa đủ điều kiện trình khách.",
+                "DESIGN_STAGE_FILES_MISSING", 422, details: new { missingItems = preview.MissingItems });
+
+        var docs = await ValidateDocumentsAsync(project, stage, request.Files.Select(file => file.Id).ToArray(), ct);
+        if (stage == DesignReviewStage.Concept)
+        {
+            await dossier.ValidateForReviewAsync(request.ConceptRevisionId!.Value, docs.Select(item => item.Id).ToArray(), ct);
+            var revision = await db.ConceptRevisions.Include(item => item.ConceptOption)
+                .SingleAsync(item => item.Id == request.ConceptRevisionId.Value, ct);
+            revision.FrozenAt = DateTime.UtcNow;
+            revision.ConceptOption.Status = ConceptOptionStatus.PresentedToClient;
+            revision.ConceptOption.PresentedAt = revision.FrozenAt;
+            revision.ConceptOption.UpdatedAt = revision.FrozenAt.Value;
+            revision.ConceptOption.UpdatedByUserId = callerUserId;
+        }
+
+        var number = (await db.DesignReviews.Where(item => item.DesignProjectId == projectId && item.Stage == stage)
+            .MaxAsync(item => (int?)item.RevisionNumber, ct) ?? 0) + 1;
+        var now = DateTime.UtcNow;
+        var review = new DesignReview
+        {
+            DesignProjectId = projectId,
+            Stage = stage,
+            RevisionNumber = number,
+            Title = $"{project.ProjectCode} / R{number}",
+            ConceptRevisionId = request.ConceptRevisionId,
+            DesignManagerUserId = callerUserId,
+            CreatedByUserId = callerUserId,
+            UpdatedByUserId = callerUserId,
+            CreatedAt = now,
+            UpdatedAt = now,
+            ClientSubmittedAt = now,
+            Documents = docs.Select(document => new DesignReviewDocument
+            {
+                ProjectDocumentId = document.Id,
+                SourceEntityTypeSnapshot = document.SourceEntityType!,
+                SourceRecordIdSnapshot = document.SourceRecordId!.Value,
+                Sha256Snapshot = document.Sha256,
+            }).ToList(),
+        };
+        request.Note = request.Reason;
+        db.DesignReviews.Add(review);
+        var opened = await PersistDecisionAsync(review, project, request, callerUserId, ct);
+        if (review.Status == DesignReviewStatus.ClientApproved) await AdvanceStageAsync(review, callerUserId, ct, strict: true);
+        if (conceptTransaction is not null) await conceptTransaction.CommitAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        await NotifyDecisionAsync(review, opened, ct);
+        return StageResult(review, review.Status == DesignReviewStatus.ClientApproved ? NextStage(stage) : stage.ToString(), false);
+    }
+
+    private static bool MatchesStageDecision(DesignReview review, CompleteDesignStageRequest request) =>
+        review.Status == DesignReviewStatus.ClientApproved
+            ? review.ClientAcceptanceDocumentId == request.ClientAcceptanceDocumentId &&
+              review.ClientAcceptanceSignedBy == NullIfEmpty(request.ClientAcceptanceSignedBy) &&
+              review.ClientAcceptanceSignedAt == request.ClientAcceptanceSignedAt?.ToUniversalTime()
+            : review.ClientDecisionNote == NullIfEmpty(request.Reason) &&
+              review.ClientDecisionSpeaker == NullIfEmpty(request.ClientDecisionSpeaker) &&
+              review.ClientDecisionChannel == NullIfEmpty(request.ClientDecisionChannel) &&
+              review.ClientDecisionStatedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) == NullIfEmpty(request.ClientDecisionStatedOn) &&
+              review.ClientDecisionEvidenceSource == NullIfEmpty(request.ClientDecisionEvidenceSource);
+
+    private async Task<CompleteDesignStagePreview> BuildStagePreviewAsync(
+        DesignProject project, DesignReviewStage stage, int? requestedOptionId, int userId, CancellationToken ct)
+    {
+        if (await access.GetAccessibleDesignDisciplinesAsync(userId, project.Id, ct) is not null)
+            throw new DesignReviewOperationException("Cần quyền xem toàn bộ hồ sơ thiết kế.", "DESIGN_STAGE_FORBIDDEN", 403);
+        var open = await db.DesignReviews.AsNoTracking()
+            .Where(item => item.DesignProjectId == project.Id && item.Stage == stage &&
+                (item.Status == DesignReviewStatus.InternalReview || item.Status == DesignReviewStatus.ReadyForClient ||
+                 item.Status == DesignReviewStatus.SubmittedToClient))
+            .OrderByDescending(item => item.RevisionNumber)
+            .Select(item => new StageOpenReviewResponse(item.Id, item.Stage.ToString(), item.Status.ToString()))
+            .FirstOrDefaultAsync(ct);
+        var options = stage == DesignReviewStage.Concept
+            ? await db.ConceptOptions.AsNoTracking()
+                .Where(item => item.DesignProjectId == project.Id && item.Status != ConceptOptionStatus.Discarded)
+                .OrderBy(item => item.Id)
+                .Select(item => new StageConceptOptionResponse(item.Id, item.Name,
+                    db.ConceptRevisions.Where(rev => rev.ConceptOptionId == item.Id)
+                        .OrderByDescending(rev => rev.Number).Select(rev => (int?)rev.Id).FirstOrDefault(),
+                    db.ConceptRevisions.Where(rev => rev.ConceptOptionId == item.Id)
+                        .Max(rev => (int?)rev.Number)))
+                .ToListAsync(ct)
+            : [];
+        var chosen = requestedOptionId ?? (options.Count == 1 ? options[0].Id : null);
+        var option = options.SingleOrDefault(item => item.Id == chosen);
+        var selectedRevisionId = option?.LatestRevisionId;
+        var latest = await Query(project.Id).Where(item => item.Stage == stage && item.Status != DesignReviewStatus.Draft &&
+                (stage != DesignReviewStage.Concept || selectedRevisionId.HasValue && item.ConceptRevisionId == selectedRevisionId))
+            .Include(item => item.ClientAcceptanceDocument)
+            .OrderByDescending(item => item.RevisionNumber).FirstOrDefaultAsync(ct);
+        if (requestedOptionId.HasValue && option is null)
+            throw new DesignReviewOperationException("Không tìm thấy phương án trong hồ sơ này.", "NOT_FOUND", 404);
+        var missing = new List<StageMissingResponse>();
+        var skipped = new List<StageSkippedDrawingResponse>();
+        var files = new List<StageFileResponse>();
+        var required = new[] { "architecture", "structure", "mep" };
+        var fileDisciplines = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<int, string> basicById = [];
+        if (stage == DesignReviewStage.Concept && option?.LatestRevisionId is { } selectedRevision)
+        {
+            var rev = (await dossier.ListAsync(option.Id, ct)).Single(item => item.Id == selectedRevision);
+            var ids = rev.Artifacts.Select(artifact => artifact.ProjectDocumentId).ToArray();
+            files = await db.ProjectDocuments.AsNoTracking().Where(doc => ids.Contains(doc.Id) && doc.DeletedAt == null &&
+                doc.SyncStatus == ProjectDocumentSyncStatus.Synced && doc.Sha256.Length == 64)
+                .Select(doc => new StageFileResponse(doc.Id, doc.Sha256, doc.OriginalFileName)).ToListAsync(ct);
+            foreach (var kind in rev.Readiness?.MissingKinds ?? [])
+                missing.Add(new("checklist", kind, option.Id, selectedRevision, kind));
+            if (rev.Readiness?.NeedsVisual == true)
+                missing.Add(new("checklist", "Model3D", option.Id, selectedRevision, "Model3D"));
+            if (rev.FrozenAt.HasValue && (latest?.Status != DesignReviewStatus.ClientApproved ||
+                latest.ConceptRevisionId != selectedRevision))
+                missing.Add(new("checklist", "newRevision", option.Id, selectedRevision, option.Name));
+            var syncedIds = files.Select(file => file.Id).ToHashSet();
+            foreach (var artifact in rev.Artifacts.DistinctBy(item => item.ProjectDocumentId))
+                if (!syncedIds.Contains(artifact.ProjectDocumentId))
+                    missing.Add(new("primaryFile", "primaryFileNotSynced", option.Id, selectedRevision,
+                        option.Name, artifact.ProjectDocumentId));
+            if (await ConceptDossierService.HasUnansweredFeedbackAsync(db, option.Id, rev.Number, ct))
+                missing.Add(new("feedback", "DESIGN_STAGE_FEEDBACK_OPEN", option.Id, selectedRevision, option.Name));
+        }
+        else if (stage != DesignReviewStage.Concept)
+        {
+            var records = stage == DesignReviewStage.BasicDesign
+                ? await db.BasicDesignDocs.AsNoTracking().Where(item => item.DesignProjectId == project.Id &&
+                    item.Status != BasicDesignDocStatus.Cancelled && item.Status != BasicDesignDocStatus.Rejected)
+                    .Select(item => new StageRecord(item.Id, "", item.Title, 0, item.DisciplineCode,
+                        item.Status == BasicDesignDocStatus.InternallyApproved ||
+                        item.Status == BasicDesignDocStatus.SubmittedForPermit || item.Status == BasicDesignDocStatus.PermitApproved))
+                    .ToListAsync(ct)
+                : await db.ShopDrawings.AsNoTracking().Where(item => item.DesignProjectId == project.Id &&
+                    item.Status != ShopDrawingStatus.Cancelled && item.Status != ShopDrawingStatus.Rejected &&
+                    item.Status != ShopDrawingStatus.Released)
+                    .Select(item => new StageRecord(item.Id, item.DrawingCode, item.Title, item.RevisionNumber,
+                        item.DisciplineCode, item.Status == ShopDrawingStatus.Approved || item.Status == ShopDrawingStatus.PendingIfc))
+                    .ToListAsync(ct);
+            var ids = records.Select(item => (long)item.Id).ToArray();
+            var source = stage == DesignReviewStage.BasicDesign ? nameof(BasicDesignDoc) : nameof(ShopDrawing);
+            var documents = await db.ProjectDocuments.AsNoTracking()
+                .Where(item => item.OperationalProjectId == project.OperationalProjectId && item.SourceModule == ProjectDocumentSourceModule.Design &&
+                    item.SourceEntityType == source && item.SourceSlot == "file" && item.DeletedAt == null &&
+                    item.SourceRecordId.HasValue && ids.Contains(item.SourceRecordId.Value))
+                .OrderByDescending(item => item.Id).ToListAsync(ct);
+            var main = documents.ToLookup(item => item.SourceRecordId!.Value);
+            foreach (var record in records)
+            {
+                var doc = main[record.Id].FirstOrDefault();
+                var reason = !record.Approved ? "status" : doc is null ? "primaryFileMissing" :
+                    doc.SyncStatus != ProjectDocumentSyncStatus.Synced || doc.Sha256.Length != 64 ? "primaryFileNotSynced" : null;
+                if (reason is not null)
+                {
+                    missing.Add(new(record.Approved ? "primaryFile" : "approval", reason, record.Id, null, record.Name,
+                        record.Approved ? doc?.Id : null));
+                    if (stage == DesignReviewStage.ShopDrawing)
+                        skipped.Add(new(record.Id, record.Code, record.Name, record.Revision, reason));
+                    continue;
+                }
+                files.Add(new(doc!.Id, doc.Sha256, doc.OriginalFileName));
+                fileDisciplines.Add(record.Discipline);
+                basicById[record.Id] = record.Discipline;
+            }
+            if (stage == DesignReviewStage.BasicDesign)
+                foreach (var code in required.Where(code => !fileDisciplines.Contains(code)))
+                    missing.Add(new("discipline", code, null, null, code));
+        }
+
+        StageReusableReviewResponse? reused = null;
+        if (latest?.ClientAcceptanceDocumentId is { } acceptanceId && HasCurrentClientAcceptance(latest) &&
+            (stage == DesignReviewStage.Concept && option?.LatestRevisionId == latest.ConceptRevisionId ||
+             stage == DesignReviewStage.BasicDesign && required.All(code => latest.Documents.Any(doc =>
+                 basicById.TryGetValue((int)doc.SourceRecordIdSnapshot, out var discipline) &&
+                 string.Equals(discipline, code, StringComparison.OrdinalIgnoreCase)))))
+        {
+            var eligible = files.ToDictionary(file => file.Id);
+            if (latest.Documents.Count > 0 && latest.Documents.All(doc =>
+                eligible.TryGetValue(doc.ProjectDocumentId, out var file) && file.Sha256 == doc.Sha256Snapshot))
+            {
+                reused = new(latest.Id, acceptanceId);
+                files = latest.Documents.Select(doc => eligible[doc.ProjectDocumentId]).ToList();
+            }
+        }
+
+        if (stage == DesignReviewStage.Concept && reused is null && latest?.Status == DesignReviewStatus.ClientApproved &&
+            option?.LatestRevisionId is { } latestRevisionId && latest.ConceptRevisionId == latestRevisionId &&
+            await db.ConceptRevisions.AnyAsync(revision => revision.Id == latestRevisionId && revision.FrozenAt != null, ct))
+            missing.Add(new("checklist", "newRevision", option.Id, latestRevisionId, option.Name));
+
+        var canEdit = project.Status != DesignProjectStatus.Cancelled &&
+            await HasTeamRightAsync(project.Id, userId, DesignProjectAction.Update, ct);
+        var canFinalize = canEdit && await access.CanApproveDesignProjectAsync(userId, project.Id, ct) &&
+            await permissions.HasAsync(userId, ApprovalPermission(stage), ct);
+        var leadIds = await db.OperationalProjectMemberRoles.AsNoTracking()
+            .Where(role => role.Member.DesignProjectId == project.Id && role.Member.EndedAt == null &&
+                role.EndedAt == null && role.RoleCode == ProjectTeamRoleCode.DesignLead &&
+                (role.Scope == ProjectRoleScope.Project || role.Scope == ProjectRoleScope.Module && role.ScopeValue == "Design"))
+            .Select(role => role.Member.UserId).ToListAsync(ct);
+        if (project.DesignLeadUserId is { } mainLead) leadIds.Add(mainLead);
+        var leadNames = await db.Users.AsNoTracking().Where(user => leadIds.Contains(user.Id) && user.IsActive)
+            .OrderBy(user => user.FullName).Select(user => user.FullName ?? user.Email ?? "").ToListAsync(ct);
+        return new(stage.ToString(), project.CurrentStage.ToString(), chosen, option?.LatestRevisionId,
+            options, options.Where(item => item.Id != chosen).Select(item => new StageDiscardedOptionResponse(item.Id, item.Name)).ToList(),
+            files.OrderBy(item => item.Id).ToList(), missing, skipped, open, reused, canEdit, canFinalize, leadNames, latest?.Id);
+    }
+
+    private sealed record StageRecord(int Id, string Code, string Name, int Revision, string Discipline, bool Approved);
+
+    private async Task<DesignProject?> GetVisibleProjectAsync(int id, int userId, CancellationToken ct) =>
+        await access.CanViewDesignProjectAsync(userId, id, ct)
+            ? await db.DesignProjects.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct)
+            : null;
+
+    private Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> LockDesignProjectAsync(int id, CancellationToken ct) =>
+        ProjectMutationLock.BeginForDesignAsync(db, id, ct);
+
+    private static DesignReviewStage ParseStage(string? stage) =>
+        Enum.TryParse<DesignReviewStage>(stage, true, out var parsed) && Enum.IsDefined(parsed)
+            ? parsed : throw InvalidDecision("stage");
+
+    private static string ApprovalPermission(DesignReviewStage stage) => stage switch
+    {
+        DesignReviewStage.Concept => "design.concepts.finalize",
+        DesignReviewStage.BasicDesign => "design.basic.approve",
+        _ => "design.shop.approve",
+    };
+
+    private static string NextStage(DesignReviewStage stage) =>
+        stage == DesignReviewStage.Concept ? nameof(DesignProjectStage.BasicDesign) : nameof(DesignProjectStage.ShopDrawing);
+
+    private static CompleteDesignStageResult StageResult(DesignReview review, string current, bool reused) =>
+        new(new(review.Id, review.Stage.ToString(), review.Status.ToString(), review.RevisionNumber), current, reused);
+
+    private static DesignReviewOperationException StageFilesChanged() =>
+        new("Bộ tệp đã thay đổi. Hãy tải lại và kiểm tra.", "DESIGN_STAGE_FILES_CHANGED", 409);
+
+    private static DesignReviewOperationException StageFeedbackOpen() =>
+        new("Hãy trả lời các ý kiến cũ trước khi trình hoặc chốt.", "DESIGN_STAGE_FEEDBACK_OPEN", 422);
 
     private async Task EnsureEvidenceUnchangedAsync(DesignReview review, CancellationToken ct)
     {
@@ -673,6 +1107,10 @@ public sealed class DesignReviewService(
             ? DateTime.SpecifyKind(item.InternalReturnedAt.Value, DateTimeKind.Utc) : null,
         ClientSubmittedAt = item.ClientSubmittedAt,
         ClientDecisionNote = item.ClientDecisionNote,
+        ClientDecisionSpeaker = item.ClientDecisionSpeaker,
+        ClientDecisionChannel = item.ClientDecisionChannel,
+        ClientDecisionStatedOn = item.ClientDecisionStatedOn,
+        ClientDecisionEvidenceSource = item.ClientDecisionEvidenceSource,
         ClientDecidedAt = item.ClientDecidedAt,
         ConceptRevisionId = item.ConceptRevisionId,
         ConceptOptionId = item.ConceptRevision?.ConceptOptionId,

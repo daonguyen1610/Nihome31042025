@@ -148,6 +148,7 @@ public class BasicDesignDocService(
 
     public async Task<BasicDesignDocResponse> CreateAsync(CreateBasicDesignDocRequest request, int callerUserId, CancellationToken ct = default)
     {
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, request.DesignProjectId, ct);
         var title = (request.Title ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -210,12 +211,16 @@ public class BasicDesignDocService(
         logger.LogInformation(
             "BasicDesignDoc {Id} ({Code}) created for project {ProjectId} by user {UserId}",
             entity.Id, entity.DocumentCode, request.DesignProjectId, callerUserId);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return (await GetAsync(entity.Id, ct))!;
     }
 
     public async Task<BasicDesignDocResponse?> UpdateAsync(int id, UpdateBasicDesignDocRequest request,
         int callerUserId, CancellationToken ct = default)
     {
+        var dossierId = await db.BasicDesignDocs.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.DesignProjectId).SingleOrDefaultAsync(ct);
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, dossierId, ct);
         var entity = await db.BasicDesignDocs
             .Include(document => document.DesignProject)
             .FirstOrDefaultAsync(d => d.Id == id, ct);
@@ -278,12 +283,16 @@ public class BasicDesignDocService(
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
 
     public async Task<BasicDesignDocResponse?> TransitionStatusAsync(int id,
         TransitionBasicDesignDocStatusRequest request, int callerUserId, CancellationToken ct = default)
     {
+        var dossierId = await db.BasicDesignDocs.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.DesignProjectId).SingleOrDefaultAsync(ct);
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, dossierId, ct);
         if (!Enum.TryParse<BasicDesignDocStatus>(request.Status, true, out var next))
         {
             throw new BasicDesignDocOperationException($"Trạng thái '{request.Status}' không hợp lệ.");
@@ -308,11 +317,15 @@ public class BasicDesignDocService(
         await db.SaveChangesAsync(ct);
         logger.LogInformation(
             "BasicDesignDoc {Id} transitioned to {Status} by user {UserId}", id, next, callerUserId);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
 
     public async Task<BasicDesignDocResponse?> UploadFileAsync(int id, IFormFile file, int callerUserId, CancellationToken ct = default)
     {
+        var dossierId = await db.BasicDesignDocs.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.DesignProjectId).SingleOrDefaultAsync(ct);
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, dossierId, ct);
         var entity = await db.BasicDesignDocs
             .Include(document => document.DesignProject)
             .FirstOrDefaultAsync(d => d.Id == id, ct);
@@ -327,6 +340,11 @@ public class BasicDesignDocService(
 
         var now = DateTime.UtcNow;
         var previousPath = entity.FilePath;
+        if (entity.Status == BasicDesignDocStatus.InternallyApproved)
+        {
+            entity.Status = BasicDesignDocStatus.InProgress;
+            entity.ApprovedAt = null;
+        }
         var previousFile = ToManagedFullPath(previousPath);
         var relativeDir = Path.Combine("files", "design", "basic");
         var uploadDir = Path.Combine(_contentRoot, "wwwroot", relativeDir);
@@ -368,6 +386,7 @@ public class BasicDesignDocService(
                     entity.DesignProject.ContractId, callerUserId, ct);
             }
             await db.SaveChangesAsync(ct);
+            if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         }
         catch
         {
@@ -454,6 +473,7 @@ public class BasicDesignDocService(
 
     public async Task<DesignProjectResponse> UnlockShopDrawingAsync(int designProjectId, int callerUserId, CancellationToken ct = default)
     {
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, designProjectId, ct);
         var project = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == designProjectId, ct);
         if (project is null)
         {
@@ -480,8 +500,8 @@ public class BasicDesignDocService(
 
         if (!readiness.HasClientApprovedReview)
             throw new BasicDesignDocOperationException(
-                "Chưa thể chuyển sang Thiết kế chi tiết vì hồ sơ trình Basic Design mới nhất chưa được khách hàng duyệt. " +
-                "Hãy mở tab Trình duyệt, tạo hoặc mở hồ sơ Basic Design, rồi ghi nhận quyết định khách hàng duyệt.");
+                "Để chuyển sang Thiết kế chi tiết, lần duyệt Cơ sở mới nhất cần quyết định khách đồng ý và BB-02 đã ký, đồng bộ. " +
+                "Mở tab Trình duyệt để kiểm tra quyết định và biên bản.", "DESIGN_STAGE_ACCEPTANCE_REQUIRED");
         if (!readiness.ReadyForDetailDesign)
         {
             var missing = readiness.RequiredDisciplineCodes
@@ -510,6 +530,7 @@ public class BasicDesignDocService(
             .Include(dp => dp.ProjectManager)
             .Include(dp => dp.DesignLead)
             .FirstAsync(dp => dp.Id == designProjectId, ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return new DesignProjectResponse
         {
             Id = refreshed.Id,
@@ -548,11 +569,12 @@ public class BasicDesignDocService(
 
         var review = await db.DesignReviews.AsNoTracking()
             .Where(item => item.DesignProjectId == designProjectId &&
-                item.Stage == DesignReviewStage.BasicDesign)
+                item.Stage == DesignReviewStage.BasicDesign && item.Status != DesignReviewStatus.Draft)
+            .Include(item => item.ClientAcceptanceDocument)
             .Include(item => item.Documents).ThenInclude(item => item.ProjectDocument)
             .OrderByDescending(item => item.RevisionNumber)
             .FirstOrDefaultAsync(ct);
-        var hasClientApprovedReview = review?.Status == DesignReviewStatus.ClientApproved;
+        var hasClientApprovedReview = DesignReviewService.HasCurrentClientAcceptance(review);
         var validDocumentIds = review?.Documents.Where(document =>
                 document.SourceEntityTypeSnapshot == nameof(BasicDesignDoc) &&
                 document.ProjectDocument.DeletedAt == null &&
