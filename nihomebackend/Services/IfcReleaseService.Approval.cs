@@ -104,6 +104,9 @@ public partial class IfcReleaseService
     public async Task<IfcReleaseResponse> ApproveAsync(int id, IfcReleaseDecisionRequest request, int holderUserId,
         int clickerUserId, CancellationToken ct = default)
     {
+        var projectId = await db.IfcReleases.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.DesignProjectId).SingleOrDefaultAsync(ct);
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, projectId, ct);
         var entity = await LoadForDecisionAsync(id, request.RowVersion, ct);
         var (steps, index) = CurrentStep(entity);
         var step = steps[index];
@@ -135,6 +138,7 @@ public partial class IfcReleaseService
         else
             await QueueRequestEmailAsync(entity, steps[index + 1], entity.SubmittedByUserId ?? holderUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         logger.LogInformation("IfcRelease {Id} step {Step} approved by user {UserId}", entity.Id, step.Order,
             clickerUserId);
         if (last)

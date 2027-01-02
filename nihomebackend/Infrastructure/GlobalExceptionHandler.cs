@@ -99,6 +99,10 @@ public sealed class GlobalExceptionHandler(
         {
             problem.Extensions["code"] = LockedRecordPdfException.Code;
         }
+        else if (exception is ProjectDocumentValidationException { Code: { } documentCode })
+        {
+            problem.Extensions["code"] = documentCode;
+        }
         else if (SqlErrors.IsDeadlock(exception))
         {
             problem.Extensions["code"] = SqlErrors.RetryCode;
