@@ -15,7 +15,11 @@ export interface SiteDiaryReport {
   unconfirmed: number;
   missing: number;
   progress?: { planPercent?: number | null; actualPercent?: number | null } | null;
-  days: Array<{ date: string; status: "Missing" | "Unconfirmed" | "Confirmed"; diary?: SiteDiaryResponse | null }>;
+  days: Array<{
+    date: string;
+    status: "Missing" | "Unconfirmed" | "Confirmed";
+    diary?: SiteDiaryResponse | null;
+  }>;
 }
 
 export interface SiteDiaryResponse {

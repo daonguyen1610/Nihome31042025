@@ -354,6 +354,25 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void SitePaymentRequests_GrantBothSiteRolesAndKeepRevocation()
+    {
+        RbacSeeder.Seed(_db);
+        var roleIds = _db.Roles.Where(role => role.Code == "SITE_QS" || role.Code == "SITE_COMMANDER")
+            .Select(role => role.Id).ToList();
+        var permission = _db.Permissions.Single(item => item.Module == "finance.payments" && item.Action == "request");
+        var grants = _db.RolePermissions.Where(item => roleIds.Contains(item.RoleId) && item.PermissionId == permission.Id);
+        var defaults = grants.ToList();
+        Assert.Equal(2, defaults.Count);
+        Assert.All(defaults, grant => Assert.Null(grant.RoleGroupId));
+
+        _db.RolePermissions.RemoveRange(defaults);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(grants);
+    }
+
+    [Fact]
     public void SiteQsWorkPlanView_IsSeededOnceAndStaysRevoked()
     {
         RbacSeeder.Seed(_db);

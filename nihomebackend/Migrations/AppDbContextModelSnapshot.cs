@@ -9271,6 +9271,12 @@ namespace nihomebackend.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int?>("SampleBuyerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SampleNeededOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -9282,6 +9288,8 @@ namespace nihomebackend.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("SampleBuyerUserId");
 
                     b.HasIndex("OperationalProjectId", "Number")
                         .IsUnique();
@@ -10865,6 +10873,11 @@ namespace nihomebackend.Migrations
                     b.Property<DateOnly>("InvoiceDate")
                         .HasColumnType("date");
 
+                    b.Property<bool>("IsSiteRequest")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("datetime2");
 
@@ -11004,10 +11017,27 @@ namespace nihomebackend.Migrations
                     b.Property<int>("PaymentRequestId")
                         .HasColumnType("int");
 
+                    b.Property<long?>("ProjectDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("RetryKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("ProjectDocumentId");
+
                     b.HasIndex("PaymentRequestId", "FilePath")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[ProjectDocumentId] IS NULL");
+
+                    b.HasIndex("PaymentRequestId", "ProjectDocumentId")
+                        .IsUnique()
+                        .HasFilter("[ProjectDocumentId] IS NOT NULL");
+
+                    b.HasIndex("PaymentRequestId", "RetryKey")
+                        .IsUnique()
+                        .HasFilter("[RetryKey] IS NOT NULL");
 
                     b.ToTable("payment_request_attachments", (string)null);
                 });
@@ -21049,9 +21079,16 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "SampleBuyer")
+                        .WithMany()
+                        .HasForeignKey("SampleBuyerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("CreatedBy");
 
                     b.Navigation("OperationalProject");
+
+                    b.Navigation("SampleBuyer");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.MaterialSampleBoqLine", b =>
@@ -21539,7 +21576,14 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.ProjectDocument", "ProjectDocument")
+                        .WithMany()
+                        .HasForeignKey("ProjectDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("PaymentRequest");
+
+                    b.Navigation("ProjectDocument");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.PaymentRequestEvent", b =>

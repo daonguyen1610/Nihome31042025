@@ -284,21 +284,22 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
         await _db.SaveChangesAsync();
         var archived = Resource(ConstructionReviewStatus.ResourceApproved);
         // Equipment keeps its reservation once approved; a material proposal hands it to the material request.
-        (archived.Type, archived.ProjectBoqLineId, archived.Unit, archived.Quantity) =
-            (ConstructionResourceType.Equipment, line.Id, "tan", 8);
+        archived.Type = ConstructionResourceType.Equipment;
+        archived.Lines.Add(new() { ProjectBoqLineId = line.Id, Unit = "tan", Quantity = 8 });
         _db.Add(archived);
         await _db.SaveChangesAsync();
         Assert.True(await Archive(archived));
         var later = Resource(ConstructionReviewStatus.ResourceApproved);
-        (later.Type, later.Code, later.ProjectBoqLineId, later.Unit, later.Quantity) =
-            (ConstructionResourceType.Equipment, "RR-741", line.Id, "tan", 5);
+        later.Type = ConstructionResourceType.Equipment;
+        later.Code = "RR-741";
+        later.Lines.Add(new() { ProjectBoqLineId = line.Id, Unit = "tan", Quantity = 5 });
         _db.Add(later);
         await _db.SaveChangesAsync();
 
         var refused = await Assert.ThrowsAsync<RecordArchiveException>(
             () => _sut.RestoreAsync<ConstructionResourceRequest>(ProjectId, archived.Id, UserId, default));
         Assert.Equal("RECORD_RESTORE_BOQ_EXCEEDED", refused.Code);
-        later.Quantity = 2;
+        later.Lines.Single().Quantity = 2;
         await _db.SaveChangesAsync();
         Assert.True(await _sut.RestoreAsync<ConstructionResourceRequest>(ProjectId, archived.Id, UserId, default));
     }

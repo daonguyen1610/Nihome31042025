@@ -6,6 +6,8 @@ import { PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useUiError } from "@/hooks/useUiError";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import api from "@/lib/api";
 import { formatDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
@@ -94,7 +96,7 @@ interface RegisterItem {
   resource?: {
     type: string;
     lineCount: number;
-    needByDate: string;
+    needByDate: string | null;
     buyer?: string | null;
     overdue: boolean;
   };
@@ -121,6 +123,8 @@ export function ConstructionRegisterList({
   safetyProjects?: boolean;
 }) {
   const { t, lang } = useI18n();
+  const { has } = usePermissions();
+  const canViewSamples = has(ADMIN_PERMS.materialSamples);
   const uiError = useUiError();
   const [params, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -260,6 +264,13 @@ export function ConstructionRegisterList({
     return [row.code, row.title].filter(Boolean).join(" · ") || row.projectName;
   }
 
+  const resourceStatusLabel = (status: string) =>
+    t(
+      status !== "Draft" && status in MATERIAL_SAMPLE_STATUS_TONE
+        ? `materialSamples.status.${status}`
+        : `construction.status.${status}`,
+    );
+
   return (
     <div data-testid={`construction-register-${register}`}>
       <ConstructionListPanel
@@ -272,7 +283,12 @@ export function ConstructionRegisterList({
           register === "projects" ? OPERATIONAL_PROJECT_STATUSES : (result?.statusOptions ?? [])
         }
         statusPrefix={statusPrefixes[register]}
-        resourceTypes={register === "resources" ? ["Material", "Equipment", "Labour"] : undefined}
+        statusLabel={register === "resources" ? resourceStatusLabel : undefined}
+        resourceTypes={
+          register === "resources"
+            ? ["Material", "Equipment", "Labour", ...(canViewSamples ? ["Sample"] : [])]
+            : undefined
+        }
         projectFilter={<ConstructionProjectFilter compact />}
         clearProject={
           projectId != null && projectFilter ? () => projectFilter.select("all") : undefined
@@ -299,12 +315,17 @@ export function ConstructionRegisterList({
         {register === "resources" && result?.statusCounts && (
           <div className="flex flex-wrap gap-2 border-b p-3">
             {Object.entries(result.statusCounts).map(([status, count]) => (
-              <Button key={status} size="sm" variant="outline" aria-pressed={filters.status === status}
+              <Button
+                key={status}
+                size="sm"
+                variant="outline"
+                aria-pressed={filters.status === status}
                 onClick={() => {
                   setFilters({ ...filters, status: filters.status === status ? "" : status });
                   setPage(1);
-                }}>
-                {t(`construction.status.${status}`)} ({count})
+                }}
+              >
+                {resourceStatusLabel(status)} ({count})
               </Button>
             ))}
           </div>
@@ -316,45 +337,78 @@ export function ConstructionRegisterList({
         ) : (
           <ProjectRegisterTable
             register={register}
-            rows={result?.items ?? []}
+            rows={result?.items.map((row) => ({ ...row, kind: row.resource?.type })) ?? []}
             record={(row) => (
               <div className="space-y-1">
-              <Link
-                to={
-                  register === "contracts"
-                    ? `/admin/contracts/${row.id}`
-                    : workspaceLink(row.projectId, row.id)
-                }
-                state={
-                  register === "resources"
-                    ? {
-                        constructionList: {
-                          register,
-                          filters,
-                          page: result?.page ?? 1,
-                          search: location.search,
-                        },
-                      }
-                    : undefined
-                }
-                className="inline-block min-h-6 font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline"
-              >
-                {recordTitle(row)}
-              </Link>
-              {row.resource && (
-                <div className="space-y-1 text-xs text-muted-foreground">
-                  <p>{t(`construction.resource.type.${row.resource.type}`)} · {t("construction.resource.lineCount")}: {row.resource.lineCount}</p>
-                  <p>{t("construction.resource.needBy")}: {formatDate(row.resource.needByDate, lang, { timeZone: "UTC" })}</p>
-                  <p>{t("construction.resource.procurementUser")}: {row.resource.buyer ?? "—"}</p>
-                  {row.resource.overdue && <p className="text-warning-strong">{t("construction.resource.overdue")}</p>}
-                </div>
-              )}
+                <Link
+                  to={
+                    register === "contracts"
+                      ? `/admin/contracts/${row.id}`
+                      : row.resource?.type === "Sample"
+                        ? `/admin/construction/material-samples?projectId=${row.projectId}&id=${row.id}`
+                        : workspaceLink(row.projectId, row.id)
+                  }
+                  state={
+                    register === "resources"
+                      ? {
+                          constructionList: {
+                            register,
+                            filters,
+                            page: result?.page ?? 1,
+                            search: location.search,
+                          },
+                        }
+                      : undefined
+                  }
+                  className="inline-block min-h-6 font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:underline"
+                >
+                  {recordTitle(row)}
+                </Link>
+                {row.resource && (
+                  <div className="space-y-1 text-xs text-muted-foreground">
+                    <p>
+                      {t(`construction.resource.type.${row.resource.type}`)} ·{" "}
+                      {t("construction.resource.lineCount")}: {row.resource.lineCount}
+                    </p>
+                    {row.resource.needByDate && (
+                      <p>
+                        {t(
+                          row.resource.type === "Sample"
+                            ? "materialSamples.field.sampleNeededOn"
+                            : "construction.resource.needBy",
+                        )}
+                        : {formatDate(row.resource.needByDate, lang, { timeZone: "UTC" })}
+                      </p>
+                    )}
+                    <p>
+                      {t("construction.resource.procurementUser")}: {row.resource.buyer ?? "—"}
+                    </p>
+                    {row.resource.overdue && (
+                      <p className="text-warning-strong">
+                        {t(
+                          row.resource.type === "Sample"
+                            ? "materialSamples.sampleOverdue"
+                            : "construction.resource.overdue",
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
             status={(row) =>
               row.status && (
-                <ConstructionStatusBadge tone={registerTones[register][row.status] ?? "muted"}>
-                  {t(`${statusPrefixes[register]}.${row.status}`)}
+                <ConstructionStatusBadge
+                  tone={
+                    (row.resource?.type === "Sample" &&
+                      registerTones.materialSamples[row.status]) ||
+                    registerTones[register][row.status] ||
+                    "muted"
+                  }
+                >
+                  {row.resource?.type === "Sample"
+                    ? t(`materialSamples.status.${row.status}`)
+                    : t(`${statusPrefixes[register]}.${row.status}`)}
                 </ConstructionStatusBadge>
               )
             }

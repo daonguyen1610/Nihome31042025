@@ -40,6 +40,38 @@
     "ja": "票の作成、施主または監理者へのサンプル提出、確認ファイル付きの結果記録、下書き票の取消を行います。"
   },
   {
+    "key": "notification.construction.materialSample.preparationAssigned.title",
+    "category": "notifications",
+    "vi": "Chuẩn bị mẫu vật tư {{code}}",
+    "en": "Prepare material sample {{code}}",
+    "zh": "请准备材料样品 {{code}}",
+    "ja": "資材サンプル {{code}} の準備"
+  },
+  {
+    "key": "notification.construction.materialSample.preparationAssigned.body",
+    "category": "notifications",
+    "vi": "Vui lòng giao mẫu cho công trường trước hoặc trong ngày {{sampleNeededOn}}.",
+    "en": "Deliver the sample to the site by {{sampleNeededOn}}.",
+    "zh": "请最迟于 {{sampleNeededOn}} 将样品送达工地。",
+    "ja": "{{sampleNeededOn}} までに現場へサンプルを届けてください。"
+  },
+  {
+    "key": "notification.construction.materialSample.preparationOverdue.title",
+    "category": "notifications",
+    "vi": "Phiếu {{code}} đã quá ngày cần mẫu",
+    "en": "Material sample {{code}} is overdue",
+    "zh": "材料样品 {{code}} 已逾期",
+    "ja": "資材サンプル {{code}} の納期超過"
+  },
+  {
+    "key": "notification.construction.materialSample.preparationOverdue.body",
+    "category": "notifications",
+    "vi": "Công trường cần mẫu từ ngày {{sampleNeededOn}}. Vui lòng kiểm tra việc giao mẫu.",
+    "en": "The site needed the sample on {{sampleNeededOn}}. Check its delivery status.",
+    "zh": "工地需要样品的日期为 {{sampleNeededOn}}。请核实交付情况。",
+    "ja": "現場の希望納期は {{sampleNeededOn}} でした。納品状況を確認してください。"
+  },
+  {
     "key": "notification.construction.materialSample.overdue.title",
     "category": "notifications",
     "vi": "Phiếu mẫu vật tư {{code}} đã quá hạn có ý kiến",
@@ -446,6 +478,62 @@
     "en": "Material lines",
     "zh": "材料行数",
     "ja": "資材明細数"
+  },
+  {
+    "key": "materialSamples.field.sampleBuyer",
+    "category": "materialSamples",
+    "vi": "Người cung ứng chuẩn bị mẫu",
+    "en": "Buyer preparing the sample",
+    "zh": "准备样品的采购员",
+    "ja": "サンプルを準備する購買担当者"
+  },
+  {
+    "key": "materialSamples.field.sampleNeededOn",
+    "category": "materialSamples",
+    "vi": "Ngày cần mẫu tại công trường",
+    "en": "Sample needed on site by",
+    "zh": "现场需要样品日期",
+    "ja": "現場でサンプルが必要な日"
+  },
+  {
+    "key": "materialSamples.hint.sampleNeededOn",
+    "category": "materialSamples",
+    "vi": "Ngày Cung ứng cần giao mẫu đến công trường.",
+    "en": "When Procurement must deliver the sample to site.",
+    "zh": "采购部门须将样品送到现场的日期。",
+    "ja": "購買部門がサンプルを現場へ届ける期日です。"
+  },
+  {
+    "key": "materialSamples.hint.replyNeededOn",
+    "category": "materialSamples",
+    "vi": "Ngày cần chủ đầu tư hoặc tư vấn giám sát trả lời.",
+    "en": "When the investor or supervision consultant must reply.",
+    "zh": "投资方或监理单位须答复的日期。",
+    "ja": "投資者または監理者の回答期日です。"
+  },
+  {
+    "key": "materialSamples.sampleOverdue",
+    "category": "materialSamples",
+    "vi": "Quá ngày cần mẫu",
+    "en": "Sample is overdue",
+    "zh": "样品已逾期",
+    "ja": "サンプル期限超過"
+  },
+  {
+    "key": "materialSamples.validation.preparationDate",
+    "category": "materialSamples",
+    "vi": "Ngày cần mẫu không được sau ngày cần có ý kiến.",
+    "en": "The sample date cannot be after the reply date.",
+    "zh": "样品日期不能晚于需答复日期。",
+    "ja": "サンプルの日付は回答期日より後にできません。"
+  },
+  {
+    "key": "materialSamples.validation.preparationPair",
+    "category": "materialSamples",
+    "vi": "Chọn cả người cung ứng và ngày cần mẫu, hoặc để trống cả hai.",
+    "en": "Choose both the buyer and the sample date, or leave both empty.",
+    "zh": "请同时选择采购员和样品日期，或两者都留空。",
+    "ja": "購買担当者とサンプルの日付の両方を指定するか、両方とも空にしてください。"
   },
   {
     "key": "materialSamples.field.materialCode",

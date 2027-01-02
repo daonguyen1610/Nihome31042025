@@ -22,4 +22,5 @@ public static class CrmDueReminderKinds
     public const string QuoteExpiry = "quote.expiry";
     public const string IfcApprovalOverdue = "ifc.approval-overdue";
     public const string MaterialSampleOverdue = "material-sample.overdue";
+    public const string MaterialSampleNeededOverdue = "material-sample.needed-overdue";
 }

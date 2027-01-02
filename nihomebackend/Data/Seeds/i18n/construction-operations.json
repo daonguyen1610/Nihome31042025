@@ -376,6 +376,14 @@
     "ja": "リソース種別"
   },
   {
+    "key": "construction.resource.type.Sample",
+    "category": "construction",
+    "vi": "Mẫu vật tư",
+    "en": "Material sample",
+    "zh": "材料样品",
+    "ja": "資材サンプル"
+  },
+  {
     "key": "construction.resource.type.Material",
     "category": "construction",
     "vi": "Vật tư",

@@ -20,6 +20,7 @@ public sealed class PaymentRequest : IConcurrencyTracked
     public List<HseFineEvent> FineAllocations { get; set; } = [];
     public string Currency { get; set; } = "VND";
     public PaymentRequestStatus Status { get; set; } = PaymentRequestStatus.Draft;
+    public bool IsSiteRequest { get; set; }
     public int RevisionNumber { get; set; } = 1;
     public string RevisionHistoryJson { get; set; } = "[]";
     public int? RevisionCreatedByUserId { get; set; }
@@ -79,6 +80,9 @@ public sealed class PaymentRequestAttachment
     public int Id { get; set; }
     public int PaymentRequestId { get; set; }
     public PaymentRequest PaymentRequest { get; set; } = null!;
+    public long? ProjectDocumentId { get; set; }
+    public ProjectDocument? ProjectDocument { get; set; }
+    public Guid? RetryKey { get; set; }
     public string FileName { get; set; } = string.Empty;
     public string FilePath { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

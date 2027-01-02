@@ -6,7 +6,7 @@ import {
 } from "@/components/admin/RecordArchive";
 import { siteOperationsArchiveApi } from "@/services/admin/constructionApi";
 import { saveBlob } from "@/lib/boqWorkbook";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ConstructionListPanel } from "./ConstructionListPanel";
 import { ListPagination } from "@/components/admin/ListPagination";
@@ -89,6 +89,7 @@ export function ResourceRequestsPanel({
   detail,
 }: ScopeProps & { detail?: { backUrl: string; projectLabel: string } }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();
@@ -218,14 +219,14 @@ export function ResourceRequestsPanel({
   const updateLine = (index: number, changes: Partial<ReturnType<typeof emptyLine>>) =>
     setForm((current) => ({
       ...current,
-      lines: current.lines.map((line, position) => position === index ? { ...line, ...changes } : line),
+      lines: current.lines.map((line, position) =>
+        position === index ? { ...line, ...changes } : line,
+      ),
     }));
 
   const resourceError = (cause: unknown, fallback: string) => {
     const message = uiError(cause, fallback);
-    return message.startsWith("construction.resource.")
-      ? t(message)
-      : message;
+    return message.startsWith("construction.resource.") ? t(message) : message;
   };
 
   const emptyForm = () => ({
@@ -361,8 +362,11 @@ export function ResourceRequestsPanel({
           ? () => adminApi.constructionResourceBoqExcess(projectId, row.id)
           : undefined,
       candidates: () => adminApi.constructionResourceApprovalCandidates(projectId, row.id),
-      sentLessThanRequested: (response) => row.lines.some((line) =>
-        (response.lines.find((sent) => sent.id === line.id)?.quantity ?? 0) < line.quantity),
+      sentLessThanRequested: (response) =>
+        row.lines.some(
+          (line) =>
+            (response.lines.find((sent) => sent.id === line.id)?.quantity ?? 0) < line.quantity,
+        ),
       submit: (approvers, confirmed, lateReason) =>
         adminApi.submitConstructionResourceRequest(
           projectId,
@@ -668,9 +672,7 @@ export function ResourceRequestsPanel({
                     <span className="font-normal text-muted-foreground lg:hidden">
                       {t("construction.resource.lineCount")}:{" "}
                     </span>
-                    <span>
-                      {formatNumber(row.lines.length)}
-                    </span>
+                    <span>{formatNumber(row.lines.length)}</span>
                   </div>
                   <div className="min-w-0 text-xs text-muted-foreground">
                     <span className="lg:hidden">{t("construction.resource.handoff")}: </span>
@@ -728,7 +730,10 @@ export function ResourceRequestsPanel({
       const { data } = await adminApi.exportConstructionResourceSlip(projectId, request.id);
       saveBlob(data, `${request.code}.xlsx`);
     } catch (cause) {
-      toast({ variant: "destructive", title: resourceError(cause, t("construction.resource.exportError")) });
+      toast({
+        variant: "destructive",
+        title: resourceError(cause, t("construction.resource.exportError")),
+      });
     } finally {
       setExporting(false);
     }
@@ -759,7 +764,12 @@ export function ResourceRequestsPanel({
         row && (
           <>
             {row.type === "Material" && has(ADMIN_PERMS.constructionResourceRequests) && (
-              <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportSlip(row)}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={exporting}
+                onClick={() => void exportSlip(row)}
+              >
                 {t("construction.resource.exportSlip")}
               </Button>
             )}
@@ -843,13 +853,19 @@ export function ResourceRequestsPanel({
                 <Label>{t("construction.resource.type")}</Label>
                 <Select
                   value={form.type}
-                  onValueChange={(value) =>
+                  onValueChange={(value) => {
+                    if (value === "Sample") {
+                      navigate(
+                        `/admin/construction/material-samples?projectId=${projectId}&create=1`,
+                      );
+                      return;
+                    }
                     setForm({
                       ...form,
                       type: value as ConstructionResourceType,
                       lines: [emptyLine()],
-                    })
-                  }
+                    });
+                  }}
                 >
                   <SelectTrigger data-testid="resource-type">
                     <SelectValue />
@@ -860,6 +876,11 @@ export function ResourceRequestsPanel({
                         {t(`construction.resource.type.${type}`)}
                       </SelectItem>
                     ))}
+                    {!editing && has(ADMIN_PERMS.materialSamplesManage) && (
+                      <SelectItem value="Sample">
+                        {t("construction.resource.type.Sample")}
+                      </SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
               </FieldScope>
@@ -893,10 +914,12 @@ export function ResourceRequestsPanel({
               </div>
               {selectedWbs && (
                 <div className="space-y-1 text-sm sm:col-span-2">
-                  <p>{t("construction.resource.planDates", {
-                    start: formatDate(selectedWbs.plannedStart, lang, { timeZone: "UTC" }),
-                    end: formatDate(selectedWbs.plannedEnd, lang, { timeZone: "UTC" }),
-                  })}</p>
+                  <p>
+                    {t("construction.resource.planDates", {
+                      start: formatDate(selectedWbs.plannedStart, lang, { timeZone: "UTC" }),
+                      end: formatDate(selectedWbs.plannedEnd, lang, { timeZone: "UTC" }),
+                    })}
+                  </p>
                   {form.needByDate > selectedWbs.plannedEnd.slice(0, 10) && (
                     <p className="text-warning-strong">{t("construction.resource.afterPlanEnd")}</p>
                   )}
@@ -904,11 +927,17 @@ export function ResourceRequestsPanel({
               )}
               <div className="space-y-3 sm:col-span-2">
                 {form.lines.map((line, index) => {
-                  const selected = boqLines.find((option) => String(option.id) === line.projectBoqLineId);
-                  const options = boqLines.filter((option) =>
-                    (form.type === "Material" || option.isMaterial !== true) &&
-                    !form.lines.some((other, position) => position !== index &&
-                      other.projectBoqLineId === String(option.id)));
+                  const selected = boqLines.find(
+                    (option) => String(option.id) === line.projectBoqLineId,
+                  );
+                  const options = boqLines.filter(
+                    (option) =>
+                      (form.type === "Material" || option.isMaterial !== true) &&
+                      !form.lines.some(
+                        (other, position) =>
+                          position !== index && other.projectBoqLineId === String(option.id),
+                      ),
+                  );
                   const key = `resource-line-${index}`;
                   return (
                     <fieldset key={key} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
@@ -917,15 +946,25 @@ export function ResourceRequestsPanel({
                       </legend>
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor={`${key}-boq`}>{t("construction.resource.boqLine")}</Label>
-                        <Select value={line.projectBoqLineId} onValueChange={(value) => {
-                          const option = boqLines.find((candidate) => String(candidate.id) === value);
-                          if (option) updateLine(index, {
-                            projectBoqLineId: value,
-                            unit: option.unit,
-                            quantity: line.unit && option.unit !== line.unit ? "" : line.quantity,
-                          });
-                        }}>
-                          <SelectTrigger id={`${key}-boq`} data-testid={index === 0 ? "resource-boq-line" : undefined}>
+                        <Select
+                          value={line.projectBoqLineId}
+                          onValueChange={(value) => {
+                            const option = boqLines.find(
+                              (candidate) => String(candidate.id) === value,
+                            );
+                            if (option)
+                              updateLine(index, {
+                                projectBoqLineId: value,
+                                unit: option.unit,
+                                quantity:
+                                  line.unit && option.unit !== line.unit ? "" : line.quantity,
+                              });
+                          }}
+                        >
+                          <SelectTrigger
+                            id={`${key}-boq`}
+                            data-testid={index === 0 ? "resource-boq-line" : undefined}
+                          >
                             <SelectValue placeholder={t("construction.resource.boqLine")} />
                           </SelectTrigger>
                           <SelectContent>
@@ -946,49 +985,98 @@ export function ResourceRequestsPanel({
                             {selected.brand && <p>{selected.brand}</p>}
                             {!selected.unit.trim() && (
                               <p className="text-destructive">
-                                {t("boqWorkbook.error.lineUnitMissing", { line: selected.description })}
+                                {t("boqWorkbook.error.lineUnitMissing", {
+                                  line: selected.description,
+                                })}
                               </p>
                             )}
-                            <p data-testid={index === 0 ? "resource-boq-remaining" : undefined}>
-                              {t(Number(line.quantity) > selected.remainingQuantity
-                                ? "construction.resource.boqWaitsForVo" : "construction.resource.boqRemaining", {
-                                approved: formatNumber(selected.approvedQuantity),
-                                remaining: formatNumber(selected.remainingQuantity),
+                            <p
+                              data-testid={index === 0 ? "resource-boq-remaining" : undefined}
+                              className={
+                                Number(line.quantity) > selected.remainingQuantity
+                                  ? "text-warning-strong"
+                                  : undefined
+                              }
+                            >
+                              {t(
+                                Number(line.quantity) > selected.remainingQuantity
+                                  ? "construction.resource.boqWaitsForVo"
+                                  : "construction.resource.boqRemaining",
+                                {
+                                  approved: formatNumber(selected.approvedQuantity),
+                                  remaining: formatNumber(selected.remainingQuantity),
+                                  unit: selected.unit,
+                                },
+                              )}
+                            </p>
+                            <p>
+                              {t("construction.resource.issuedQuantity", {
+                                quantity: formatNumber(selected.issuedQuantity),
                                 unit: selected.unit,
                               })}
                             </p>
-                            <p>{t("construction.resource.issuedQuantity", {
-                              quantity: formatNumber(selected.issuedQuantity),
-                              unit: selected.unit,
-                            })}</p>
                           </div>
                         )}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor={index === 0 ? "resource-quantity" : `${key}-quantity`}>{t("construction.resource.quantity")}</Label>
-                        <Input id={index === 0 ? "resource-quantity" : `${key}-quantity`} type="number"
-                          required min="0.000001" step="0.000001" value={line.quantity}
-                          onChange={(event) => updateLine(index, { quantity: event.target.value })} />
+                        <Label htmlFor={index === 0 ? "resource-quantity" : `${key}-quantity`}>
+                          {t("construction.resource.quantity")}
+                        </Label>
+                        <Input
+                          id={index === 0 ? "resource-quantity" : `${key}-quantity`}
+                          type="number"
+                          required
+                          min="0.000001"
+                          step="0.000001"
+                          value={line.quantity}
+                          onChange={(event) => updateLine(index, { quantity: event.target.value })}
+                        />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor={index === 0 ? "resource-unit" : `${key}-unit`}>{t("construction.resource.unit")}</Label>
-                        <Input id={index === 0 ? "resource-unit" : `${key}-unit`} required maxLength={50}
-                          readOnly={Boolean(selected)} value={line.unit}
-                          onChange={(event) => updateLine(index, { unit: event.target.value })} />
+                        <Label htmlFor={index === 0 ? "resource-unit" : `${key}-unit`}>
+                          {t("construction.resource.unit")}
+                        </Label>
+                        <Input
+                          id={index === 0 ? "resource-unit" : `${key}-unit`}
+                          required
+                          maxLength={50}
+                          readOnly={Boolean(selected)}
+                          value={line.unit}
+                          onChange={(event) => updateLine(index, { unit: event.target.value })}
+                        />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor={`${key}-location`}>{t("construction.resource.lineLocation")}</Label>
-                        <Input id={`${key}-location`} maxLength={300} value={line.location}
-                          onChange={(event) => updateLine(index, { location: event.target.value })} />
+                        <Label htmlFor={`${key}-location`}>
+                          {t("construction.resource.lineLocation")}
+                        </Label>
+                        <Input
+                          id={`${key}-location`}
+                          maxLength={300}
+                          value={line.location}
+                          onChange={(event) => updateLine(index, { location: event.target.value })}
+                        />
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor={`${key}-note`}>{t("construction.resource.lineNote")}</Label>
-                        <Textarea id={`${key}-note`} maxLength={2000} value={line.note}
-                          onChange={(event) => updateLine(index, { note: event.target.value })} />
+                        <Textarea
+                          id={`${key}-note`}
+                          maxLength={2000}
+                          value={line.note}
+                          onChange={(event) => updateLine(index, { note: event.target.value })}
+                        />
                       </div>
                       {form.lines.length > 1 && (
-                        <Button type="button" variant="outline" className="justify-self-start"
-                          onClick={() => setForm({ ...form, lines: form.lines.filter((_, position) => position !== index) })}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="justify-self-start"
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              lines: form.lines.filter((_, position) => position !== index),
+                            })
+                          }
+                        >
                           {t("construction.resource.removeLine")}
                         </Button>
                       )}
@@ -996,8 +1084,12 @@ export function ResourceRequestsPanel({
                   );
                 })}
                 {form.type === "Material" && (
-                  <Button type="button" variant="outline" disabled={form.lines.length >= 50}
-                    onClick={() => setForm({ ...form, lines: [...form.lines, emptyLine()] })}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={form.lines.length >= 50}
+                    onClick={() => setForm({ ...form, lines: [...form.lines, emptyLine()] })}
+                  >
                     {t("construction.resource.addLine")}
                   </Button>
                 )}

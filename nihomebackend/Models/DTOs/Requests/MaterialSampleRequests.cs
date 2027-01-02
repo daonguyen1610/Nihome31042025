@@ -8,6 +8,8 @@ namespace NihomeBackend.Models.DTOs.Requests;
 public sealed class MaterialSampleUpsertRequest : IConcurrencyRequest
 {
     public List<MaterialSampleLineRequest>? Lines { get; set; }
+    public int? SampleBuyerUserId { get; set; }
+    public string? SampleNeededOn { get; set; }
     public string? RowVersion { get; set; }
 }
 

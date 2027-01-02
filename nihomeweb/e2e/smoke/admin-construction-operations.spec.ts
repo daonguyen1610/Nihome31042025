@@ -94,10 +94,8 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
             status: "Draft",
             wbsCode: "WBS-STR-01",
             needByDate: "2026-10-30T00:00:00Z",
-            quantity: 2,
-            unit: "set",
+            lines: [{ id: 1, quantity: 2, unit: "set", projectBoqLineId: null }],
             reason: "Tower cranes for structural works",
-            projectBoqLineId: null,
             createdByUserId: 1,
             cmDecisionReason: null,
             handoffEntityType: null,
@@ -123,6 +121,7 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
               description: "Reinforcement steel",
               unit: "kg",
               approvedQuantity: 1000,
+              issuedQuantity: 0,
               remainingQuantity: 1000,
             },
           ],
@@ -159,7 +158,7 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
   await page.getByTestId("resource-save").click();
   await expect
     .poll(() => createPayload)
-    .toMatchObject({ type: "Material", quantity: 1200, projectBoqLineId: 1101 });
+    .toMatchObject({ type: "Material", lines: [{ quantity: 1200, projectBoqLineId: 1101 }] });
   await expect(page.getByTestId("resource-save")).toBeHidden();
   expect(errors).toEqual([]);
 });
@@ -436,8 +435,7 @@ test("BCH loads all projects by default and sends pagination and project filters
             reason: "Detail reason",
             wbsCode: "WBS-01",
             needByDate: "2027-01-01",
-            quantity: 2,
-            unit: "set",
+            lines: [{ id: 2, quantity: 2, unit: "set", projectBoqLineId: null }],
             status: "Draft",
             handoffStatus: "NotReady",
             createdByUserId: -1,

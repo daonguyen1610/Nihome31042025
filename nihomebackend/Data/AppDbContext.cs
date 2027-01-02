@@ -2387,6 +2387,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.FineReductionReason).HasMaxLength(2000);
             b.Property(item => item.Currency).HasMaxLength(3).IsRequired();
             b.Property(item => item.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(item => item.IsSiteRequest).HasDefaultValue(false);
             b.Property(item => item.RevisionNumber).HasDefaultValue(1);
             b.Property(item => item.RevisionHistoryJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]");
             b.Property(item => item.DecisionReason).HasMaxLength(2000);
@@ -2449,7 +2450,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.FilePath).HasMaxLength(500).IsRequired();
             b.HasOne(item => item.PaymentRequest).WithMany(request => request.Attachments)
                 .HasForeignKey(item => item.PaymentRequestId).OnDelete(DeleteBehavior.Cascade);
-            b.HasIndex(item => new { item.PaymentRequestId, item.FilePath }).IsUnique();
+            b.HasOne(item => item.ProjectDocument).WithMany()
+                .HasForeignKey(item => item.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(item => new { item.PaymentRequestId, item.FilePath }).IsUnique()
+                .HasFilter("[ProjectDocumentId] IS NULL");
+            b.HasIndex(item => new { item.PaymentRequestId, item.ProjectDocumentId }).IsUnique()
+                .HasFilter("[ProjectDocumentId] IS NOT NULL");
+            b.HasIndex(item => new { item.PaymentRequestId, item.RetryKey }).IsUnique()
+                .HasFilter("[RetryKey] IS NOT NULL");
         });
 
         modelBuilder.Entity<PaymentRequestEvent>(b =>

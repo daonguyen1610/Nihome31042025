@@ -13,6 +13,177 @@ public sealed class FinanceControllerTests : IntegrationTestBase
     public FinanceControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
+    public async Task SitePayment_UploadsAndRevisesEvidenceWithinProjectAndOwnerScope()
+    {
+        var fixture = await CreateFixtureAsync();
+        await AddSitePaymentMemberAsync(fixture.ProjectId, "SITE_QS");
+        await MakeSubcontractAsync(fixture.ContractId);
+        var qsId = await CreateApprovedDownstreamQsAsync(fixture);
+        await Login("SITE_QS");
+        var listPath = SitePaymentPath(fixture.ProjectId);
+        var draft = await Post(listPath, SitePayment(fixture, qsId));
+        var id = draft.GetProperty("id").GetInt32();
+        var path = $"{listPath}/{id}";
+        var financePath = $"/api/finance/payment-requests/{id}";
+        draft.GetProperty("attachments").GetArrayLength().Should().Be(0);
+        var listed = await ReadJsonAsync(await Client.GetAsync(listPath));
+        listed.EnumerateArray().Should().Contain(row => row.GetProperty("id").GetInt32() == id);
+
+        using var empty = await SendAsync(HttpMethod.Post, $"{path}/submit", new { rowVersion = Version(draft) });
+        empty.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        foreach (var action in new[] { "validate", "decision", "pay", "reverse" })
+        {
+            using var denied = await SendAsync(HttpMethod.Post, $"{financePath}/{action}",
+                new { rowVersion = Version(draft), reason = "Site users cannot post finance transitions" });
+            denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        var retryKey = Guid.NewGuid();
+        var uploaded = await UploadSitePaymentAsync(path, draft, "signed-invoice.pdf", retryKey);
+        var retried = await UploadSitePaymentAsync(path, draft, "signed-invoice.pdf", retryKey);
+        var evidence = uploaded.GetProperty("attachments")[0];
+        var attachmentId = evidence.GetProperty("id").GetInt32();
+        var documentId = evidence.GetProperty("projectDocumentId").GetInt64();
+        retried.GetProperty("attachments").GetArrayLength().Should().Be(1);
+        retried.GetProperty("attachments")[0].GetProperty("id").GetInt32().Should().Be(attachmentId);
+        uploaded = await UploadSitePaymentAsync(path, uploaded, "delivery-note.pdf", Guid.NewGuid());
+        uploaded.GetProperty("attachments").GetArrayLength().Should().Be(2);
+        using var stale = await DeleteSitePaymentAttachmentAsync(path, attachmentId, draft);
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var contentPath = $"{financePath}/attachments/{attachmentId}/content";
+        await AssertSitePaymentContentAsync(contentPath, "signed-invoice.pdf");
+        await Login("SITE_COMMANDER");
+        (await Client.GetAsync(contentPath)).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+        await AddSitePaymentMemberAsync(fixture.ProjectId, "SITE_COMMANDER");
+        (await Client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var wrongOwner = await DeleteSitePaymentAttachmentAsync(path, attachmentId, uploaded);
+        wrongOwner.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+
+        await Login("PM");
+        var documentPath = $"/api/operational-projects/{fixture.ProjectId}/documents/{documentId}";
+        (await Client.GetAsync(contentPath)).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+        (await Client.GetAsync($"{documentPath}/content")).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+        var documents = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/documents"));
+        documents.EnumerateArray().Should().NotContain(row => row.GetProperty("id").GetInt64() == documentId);
+        (await Client.DeleteAsync(documentPath)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        await Login("SITE_QS");
+        using var editedResponse = await SendAsync(HttpMethod.Put, path, SitePayment(fixture, qsId, Version(uploaded)));
+        editedResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var edited = await ReadJsonAsync(editedResponse);
+        edited.GetProperty("attachments").GetArrayLength().Should().Be(2);
+
+        await WithDbAsync(async db =>
+        {
+            var qs = await db.ConstructionQsBatches.SingleAsync(row => row.Id == qsId);
+            qs.IsActiveLineage = false;
+            await db.SaveChangesAsync();
+        });
+        using var staleQs = await SendAsync(HttpMethod.Post, $"{path}/submit", new { rowVersion = Version(edited) });
+        staleQs.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(staleQs)).GetProperty("code").GetString().Should().Be("QS_BATCH_INACTIVE");
+        await WithDbAsync(async db =>
+        {
+            var qs = await db.ConstructionQsBatches.SingleAsync(row => row.Id == qsId);
+            qs.IsActiveLineage = true;
+            await db.SaveChangesAsync();
+        });
+        var submitted = await Post($"{path}/submit", new { rowVersion = Version(edited) });
+        submitted.GetProperty("status").GetString().Should().Be("UnderValidation");
+        using var submittedDelete = await DeleteSitePaymentAttachmentAsync(path, attachmentId, submitted);
+        submittedDelete.StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Conflict);
+
+        await LoginAsAccountantAsync();
+        await AssertSitePaymentContentAsync(contentPath, "signed-invoice.pdf");
+        var checkedPayment = await TransitionAsync("payment-requests", submitted, "validate");
+        checkedPayment.GetProperty("status").GetString().Should().Be("ReadyForApproval");
+        await Login("BGD");
+        await AssertSitePaymentContentAsync(contentPath, "signed-invoice.pdf");
+        var rejected = await Post($"{financePath}/decision",
+            new { approved = false, reason = "Please replace the invoice scan", rowVersion = Version(checkedPayment) });
+        await LoginAsAccountantAsync();
+        var revised = await Post($"{financePath}/revise",
+            new { reason = "Requested a replacement scan", rowVersion = Version(rejected) });
+        revised.GetProperty("createdByUserId").GetInt32().Should().Be(draft.GetProperty("createdByUserId").GetInt32());
+        revised.GetProperty("attachments").GetArrayLength().Should().Be(2);
+
+        await Login("SITE_QS");
+        using var removedResponse = await DeleteSitePaymentAttachmentAsync(path, attachmentId, revised);
+        removedResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var removed = await ReadJsonAsync(removedResponse);
+        removed.GetProperty("attachments").GetArrayLength().Should().Be(1);
+        (await Client.GetAsync(contentPath)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await AssertSitePaymentContentAsync($"{contentPath}?revisionNumber=1", "signed-invoice.pdf");
+        var resubmitted = await Post($"{path}/submit", new { rowVersion = Version(removed) });
+        resubmitted.GetProperty("status").GetString().Should().Be("UnderValidation");
+        await LoginAsAccountantAsync();
+        await AssertSitePaymentContentAsync($"{contentPath}?revisionNumber=1", "signed-invoice.pdf");
+        await Login("PM");
+        (await Client.DeleteAsync(documentPath)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData(false, "/api/finance/payment-requests/1/attachments/1/content", false)]
+    [InlineData(false, "/files/project-documents/1/invoice.pdf", false)]
+    [InlineData(false, "/files/finance/invoice.pdf", true)]
+    [InlineData(true, "/api/finance/payment-requests/1/attachments/1/content", false)]
+    [InlineData(true, "/files/project-documents/1/invoice.pdf", false)]
+    [InlineData(true, "/files/finance/invoice.pdf", true)]
+    public async Task PaymentJson_CannotAttachInternalContentOrClaimAStoredDocument(bool site, string filePath, bool sendId)
+    {
+        var fixture = await CreateFixtureAsync();
+        await AddSitePaymentMemberAsync(fixture.ProjectId, "SITE_QS");
+        await Login(site ? "SITE_QS" : "ACCOUNTANT");
+        var path = site ? SitePaymentPath(fixture.ProjectId) : "/api/finance/payment-requests";
+        var attachment = new { fileName = "invoice.pdf", filePath, projectDocumentId = sendId ? 123L : (long?)null };
+        using var refusedCreate = await SendAsync(HttpMethod.Post, path, SitePayment(fixture, attachments: [attachment]));
+        refusedCreate.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var draft = await Post(path, SitePayment(fixture));
+        using var refusedUpdate = await SendAsync(HttpMethod.Put, $"{path}/{draft.GetProperty("id").GetInt32()}",
+            SitePayment(fixture, rowVersion: Version(draft), attachments: [attachment]));
+        refusedUpdate.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task SitePaymentReferences_ShowOnlyThisProjectsContractsAndThePendingQsStep()
+    {
+        var fixture = await CreateFixtureAsync();
+        var other = await CreateFixtureAsync();
+        await AddSitePaymentMemberAsync(fixture.ProjectId, "SITE_QS");
+        await AddSitePaymentMemberAsync(other.ProjectId, "SITE_QS");
+        await MakeSubcontractAsync(fixture.ContractId);
+        var pendingId = await CreateApprovedDownstreamQsAsync(fixture);
+        var pendingCode = await WithDbAsync(async db =>
+        {
+            var qs = await db.ConstructionQsBatches.SingleAsync(row => row.Id == pendingId);
+            qs.Status = ConstructionReviewStatus.PendingQsPmApproval;
+            await db.SaveChangesAsync();
+            return qs.Code;
+        });
+
+        await Login("SITE_QS");
+        var path = SitePaymentPath(fixture.ProjectId);
+        using var response = await Client.GetAsync($"{path}/references");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var references = await ReadJsonAsync(response);
+        references.GetProperty("contracts").EnumerateArray().Select(row => row.GetProperty("id").GetInt32())
+            .Should().Equal(fixture.ContractId);
+        references.GetProperty("qsBatches").GetArrayLength().Should().Be(0);
+        var pending = references.GetProperty("pendingQs")[0];
+        pending.GetProperty("id").GetInt32().Should().Be(pendingId);
+        pending.GetProperty("code").GetString().Should().Be(pendingCode);
+        pending.GetProperty("status").GetString().Should().Be("PendingQsPmApproval");
+
+        using var unrelated = await SendAsync(HttpMethod.Post, path, SitePayment(other));
+        unrelated.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var awaitingApproval = await SendAsync(HttpMethod.Post, path, SitePayment(fixture, pendingId));
+        awaitingApproval.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(awaitingApproval)).GetProperty("code").GetString().Should().Be("QS_PM_APPROVAL_REQUIRED");
+    }
+
+    [Fact]
     public async Task ScopedLists_WithoutAuthentication_ReturnUnauthorized()
     {
         (await Client.GetAsync("/api/finance/payment-requests")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -1536,6 +1707,71 @@ public sealed class FinanceControllerTests : IntegrationTestBase
 
     private Task LoginAsAccountantAsync() =>
         AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+
+    private static string SitePaymentPath(int projectId) =>
+        $"/api/operational-projects/{projectId}/finance/payment-requests";
+
+    private Task AddSitePaymentMemberAsync(int projectId, string roleCode) => WithDbAsync(async db =>
+    {
+        var pmId = await UserIdAsync(db, "PM");
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = projectId,
+            UserId = await UserIdAsync(db, roleCode),
+            Position = "Site team",
+            StartedAt = DateTime.UtcNow,
+            CreatedByUserId = pmId,
+            UpdatedByUserId = pmId,
+        });
+        await db.SaveChangesAsync();
+    });
+
+    private static object SitePayment(FinanceFixture fixture, int? qsId = null, string? rowVersion = null,
+        object[]? attachments = null) => new
+        {
+            contractId = fixture.ContractId,
+            vendorId = fixture.VendorId,
+            supplierInvoiceNumber = "INV-SITE-001",
+            invoiceDate = "2026-08-01",
+            invoiceAmount = 1000m,
+            receivedAt = new DateTime(2026, 8, 2, 1, 0, 0, DateTimeKind.Utc),
+            assignedAccountantUserId = fixture.AccountantId,
+            constructionQsBatchId = qsId,
+            attachments = attachments ?? [],
+            rowVersion,
+        };
+
+    private async Task<JsonElement> UploadSitePaymentAsync(string path, JsonElement payment, string name, Guid key)
+    {
+        using var file = new ByteArrayContent(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 " + name));
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+        using var form = new MultipartFormDataContent
+        {
+            { file, "file", name },
+            { new StringContent(key.ToString()), "retryKey" },
+            { new StringContent(Version(payment)!), "rowVersion" },
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{path}/attachments") { Content = form };
+        request.Headers.Add("Idempotency-Key", key.ToString());
+        using var response = await Client.SendAsync(request);
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Created);
+        return await ReadJsonAsync(response);
+    }
+
+    private async Task<HttpResponseMessage> DeleteSitePaymentAttachmentAsync(string path, int attachmentId, JsonElement payment)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"{path}/attachments/{attachmentId}");
+        request.Headers.Add("If-Match", CrmConcurrency.ToEntityTag(Version(payment)!));
+        return await Client.SendAsync(request);
+    }
+
+    private async Task AssertSitePaymentContentAsync(string path, string fileName)
+    {
+        using var response = await Client.GetAsync(path);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/pdf");
+        (await response.Content.ReadAsStringAsync()).Should().Be("%PDF-1.4 " + fileName);
+    }
 
     private Task MakeSubcontractAsync(int contractId) => WithDbAsync(async db =>
     {

@@ -430,6 +430,11 @@ public sealed class BusinessRootHardDeletePlanService(
             }).ToListAsync(ct);
         var openPayments = payments.Where(item => !item.Committed).ToList();
         var committedPayments = payments.Where(item => item.Committed).ToList();
+        var openPaymentIds = openPayments.Select(item => (long)item.Id).ToList();
+        var paymentDocuments = await db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.SourceEntityType == nameof(PaymentRequestAttachment) && item.SourceRecordId.HasValue &&
+                openPaymentIds.Contains(item.SourceRecordId.Value))
+            .OrderBy(item => item.Id).ToListAsync(ct);
         var hseFines = await db.HseFines.AsNoTracking().Where(item => item.ContractId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.HseViolation.Code }).ToListAsync(ct);
         // Money received is history: even a reversed receipt keeps the contract.
@@ -482,6 +487,26 @@ public sealed class BusinessRootHardDeletePlanService(
             catch (HardDeleteFileException)
             {
                 blockers.Add($"invalid:{entry.Id}:{entry.FilePath}");
+            }
+        }
+        foreach (var document in paymentDocuments)
+        {
+            if (document.DriveFileId is not null || document.SyncStatus == ProjectDocumentSyncStatus.Processing)
+            {
+                blockers.Add($"payment-document:{document.Id}");
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(document.LocalPath)) continue;
+            try
+            {
+                var path = files.ValidateManagedPath(document.LocalPath);
+                if (!path.StartsWith($"{ProjectDocumentStorageService.ManagedPrefix}/{document.OperationalProjectId}/", StringComparison.Ordinal))
+                    blockers.Add($"payment-document:{document.Id}");
+                else localPaths.Add(path);
+            }
+            catch (HardDeleteFileException)
+            {
+                blockers.Add($"payment-document:{document.Id}");
             }
         }
         localPaths = localPaths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
@@ -601,6 +626,8 @@ public sealed class BusinessRootHardDeletePlanService(
             detail, procurementLines.Select(item => Link(item.ItemCode, detail)).ToList());
         Add(items, "contract.vendorRatings", vendorRatings.Select(Id).ToList(), DeletionImpactActions.Block,
             detail, [Link(root.ContractNumber, detail)]);
+        Add(items, "contract.financePaymentDocuments", paymentDocuments.Select(item => Id(item.Id)).ToList(),
+            DeletionImpactActions.Delete, detail, [Link(root.ContractNumber, detail)]);
         Add(items, "contract.financeOpenPayments", openPayments.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Delete,
             detail, openPayments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
         Add(items, "contract.financeCommittedPayments", committedPayments.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
@@ -650,6 +677,8 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("legal-activations", legalActivations),
             Part("construction-resources", constructionResources.Select(x => x.Id)),
         };
+        if (paymentDocuments.Count != 0)
+            identities = [.. identities, Part("payment-documents", paymentDocuments.Select(SidecarIdentity))];
         if (hseFines.Count != 0) identities = [.. identities, Part("hse-fines", hseFines.Select(item => item.Id))];
         if (reopenedQuote is not null)
             identities = [.. identities, $"quote-reopen:{reopenedQuote.Id}:{CrmConcurrency.Encode(reopenedQuote.RowVersion)}"];
@@ -1124,8 +1153,13 @@ public sealed class ContractHardDeleteHandler(
         var removablePayments = await Db.PaymentRequests.Where(item => item.ContractId == id &&
             item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
             item.Status != PaymentRequestStatus.Reversed && !item.FineAllocations.Any() &&
-            !Db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)).ToListAsync(ct);
+            !Db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)).Include(item => item.Attachments).ToListAsync(ct);
+        var removablePaymentIds = removablePayments.Select(item => (long)item.Id).ToList();
+        Db.PaymentRequestAttachments.RemoveRange(removablePayments.SelectMany(item => item.Attachments));
         Db.PaymentRequests.RemoveRange(removablePayments);
+        Db.ProjectDocuments.RemoveRange(await Db.ProjectDocuments.Where(item =>
+            item.SourceEntityType == nameof(PaymentRequestAttachment) && item.SourceRecordId.HasValue &&
+            removablePaymentIds.Contains(item.SourceRecordId.Value)).ToListAsync(ct));
         var attachmentIds = await Db.ContractAttachments.Where(item => item.ContractId == id)
             .Select(item => (long)item.Id).ToListAsync(ct);
         var appendices = await Db.ContractAppendices.Where(item => item.ContractId == id).ToListAsync(ct);

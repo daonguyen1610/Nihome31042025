@@ -42,6 +42,7 @@ import {
   materialSamplesApi,
   type MaterialSample,
   type MaterialSampleBoqLineOption,
+  type MaterialSampleBuyerOption,
   type MaterialSampleLineResult,
   type MaterialSampleRecipient,
   type MaterialSampleResult,
@@ -86,6 +87,8 @@ interface Values {
   submittedDate: string;
   recipient: MaterialSampleRecipient;
   needByDate: string;
+  sampleBuyerUserId: string;
+  sampleNeededOn: string;
   files: File[];
   results: (Omit<MaterialSampleLineResult, "result"> & { result: MaterialSampleResult | "" })[];
   resultDate: string;
@@ -98,9 +101,17 @@ export function useMaterialSamplesWorkspace(): Pick<
   "headerActions" | "recordView" | "children"
 > {
   const { t } = useI18n();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { has } = usePermissions();
   const [createProjectId, setCreateProjectId] = useState<number | null>(null);
+  useEffect(() => {
+    const projectId = Number(params.get("projectId"));
+    if (params.get("create") !== "1" || !Number.isSafeInteger(projectId) || projectId <= 0) return;
+    if (has(ADMIN_PERMS.materialSamplesManage)) setCreateProjectId(projectId);
+    const next = new URLSearchParams(params);
+    next.delete("create");
+    setParams(next, { replace: true });
+  }, [has, params, setParams]);
   const recordId = Number(params.get("id")) || null;
   // `p` marks a slip opened from the project's list and keeps its page; otherwise Back goes to the register.
   const list = new URLSearchParams(params);
@@ -484,6 +495,15 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
             </p>
           )}
           {waiting && canManage && <p>{t("materialSamples.summary.recordAnswer")}</p>}
+          {item.sampleNeededOn && (
+            <p>
+              {t("materialSamples.field.sampleNeededOn")}: {date(item.sampleNeededOn)}
+              {item.sampleBuyerName && ` · ${item.sampleBuyerName}`}
+            </p>
+          )}
+          {item.sampleOverdue && (
+            <p className="text-warning-strong">{t("materialSamples.sampleOverdue")}</p>
+          )}
           {canManage && item.status === "Failed" && item.lines.every((line) => line.passed) && (
             <p>{t("materialSamples.error.nothingToSubmit")}</p>
           )}
@@ -772,6 +792,8 @@ function StepDialog({
     submittedDate: today,
     recipient: lastRound?.recipient ?? "Owner",
     needByDate: item?.needByDate ?? "",
+    sampleBuyerUserId: item?.sampleBuyerUserId?.toString() ?? "",
+    sampleNeededOn: item?.sampleNeededOn ?? "",
     files: [],
     results:
       pending?.lines.map((line) => ({
@@ -784,6 +806,19 @@ function StepDialog({
     reason: "",
   }));
   const editing = step === "create" || step === "edit";
+  const [buyers, setBuyers] = useState<MaterialSampleBuyerOption[]>([]);
+  const [buyerLoadError, setBuyerLoadError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!editing) return;
+    const controller = new AbortController();
+    materialSamplesApi.buyers(projectId, controller.signal).then(
+      ({ data }) => setBuyers(data),
+      (cause) => {
+        if (!controller.signal.aborted) setBuyerLoadError(uiError(cause));
+      },
+    );
+    return () => controller.abort();
+  }, [editing, projectId, uiError]);
   const savedLines = item?.lines.filter((line) => !line.passed) ?? [];
   function changed() {
     if (!stale) setError(null);
@@ -819,6 +854,13 @@ function StepDialog({
     const required = t("materialSamples.validation.required");
     const results: MaterialSampleLineResult[] = [];
     if (editing) {
+      if (Boolean(v.sampleBuyerUserId) !== Boolean(v.sampleNeededOn))
+        return problem(
+          v.sampleBuyerUserId ? "sampleNeededOn" : "sampleBuyerUserId",
+          t("materialSamples.validation.preparationPair"),
+        );
+      if (v.sampleNeededOn && v.needByDate && v.sampleNeededOn > v.needByDate)
+        return problem("sampleNeededOn", t("materialSamples.validation.preparationDate"));
       const invalid = validateRows(rows, t);
       if (invalid) return setError(invalid);
       if (item?.status === "Failed" && rows.every((row) => row.locked)) {
@@ -835,6 +877,8 @@ function StepDialog({
       if (!v.needByDate) return problem("needByDate", required);
       if (v.needByDate < v.submittedDate)
         return problem("needByDate", t("materialSamples.validation.needBy"));
+      if (v.sampleNeededOn && v.needByDate < v.sampleNeededOn)
+        return problem("needByDate", t("materialSamples.validation.preparationDate"));
       if (!v.files.length || v.files.length > MAX_FILES)
         return problem("files", t("materialSamples.validation.files"));
       if (v.files.some((file) => file.size > MAX_FILE_BYTES))
@@ -877,6 +921,8 @@ function StepDialog({
     setError(null);
     try {
       const details = {
+        sampleBuyerUserId: v.sampleBuyerUserId ? Number(v.sampleBuyerUserId) : null,
+        sampleNeededOn: v.sampleNeededOn || null,
         lines: rows.map(({ input, locked }) =>
           locked
             ? input
@@ -986,7 +1032,7 @@ function StepDialog({
             ? ["resultDate", "confirmation"]
             : step === "cancel"
               ? ["reason"]
-              : [];
+              : ["sampleBuyerUserId", "sampleNeededOn"];
       problem(shared.includes(field) ? field : "ms-error", message);
     } finally {
       saving.current = false;
@@ -995,12 +1041,24 @@ function StepDialog({
   }
 
   const dateInput = (
-    id: "submittedDate" | "needByDate" | "resultDate",
+    id: "submittedDate" | "needByDate" | "resultDate" | "sampleNeededOn",
     label: string,
     min?: string,
     max?: string,
   ) => (
-    <SampleField id={id} label={t(label)} error={error}>
+    <SampleField
+      id={id}
+      label={t(label)}
+      required={id !== "sampleNeededOn" || Boolean(v.sampleBuyerUserId)}
+      error={error}
+      hint={
+        id === "sampleNeededOn"
+          ? t("materialSamples.hint.sampleNeededOn")
+          : id === "needByDate"
+            ? t("materialSamples.hint.replyNeededOn")
+            : undefined
+      }
+    >
       {(props) => (
         <Input
           {...props}
@@ -1048,6 +1106,54 @@ function StepDialog({
             </div>
           )}
           <fieldset disabled={busy} className="min-w-0 space-y-3">
+            {editing && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <SampleField
+                  id="sampleBuyerUserId"
+                  required={Boolean(v.sampleNeededOn)}
+                  label={t("materialSamples.field.sampleBuyer")}
+                  error={error}
+                >
+                  {(props) => (
+                    <Select
+                      value={v.sampleBuyerUserId || "none"}
+                      onValueChange={(value) =>
+                        set({ sampleBuyerUserId: value === "none" ? "" : value })
+                      }
+                    >
+                      <SelectTrigger {...props}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t("materialSamples.choose")}</SelectItem>
+                        {item?.sampleBuyerUserId &&
+                          !buyers.some((buyer) => buyer.id === item.sampleBuyerUserId) && (
+                            <SelectItem value={String(item.sampleBuyerUserId)}>
+                              {item.sampleBuyerName || item.sampleBuyerUserId}
+                            </SelectItem>
+                          )}
+                        {buyers.map((buyer) => (
+                          <SelectItem key={buyer.id} value={String(buyer.id)}>
+                            {buyer.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </SampleField>
+                {dateInput(
+                  "sampleNeededOn",
+                  "materialSamples.field.sampleNeededOn",
+                  undefined,
+                  v.needByDate || undefined,
+                )}
+                {buyerLoadError && (
+                  <p role="alert" className="text-sm text-danger-strong">
+                    {buyerLoadError}
+                  </p>
+                )}
+              </div>
+            )}
             {editing && (
               <MaterialSampleLinesEditor
                 item={item}

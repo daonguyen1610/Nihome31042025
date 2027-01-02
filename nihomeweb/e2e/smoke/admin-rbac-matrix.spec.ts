@@ -546,7 +546,6 @@ const matrix: RoleExpectation[] = [
       "/admin/finance/loans",
       "/admin/finance/project-profit",
       "/admin/construction/hse",
-      "/admin/construction/bch/qa-qc",
       "/admin/hr-requests",
     ],
   },

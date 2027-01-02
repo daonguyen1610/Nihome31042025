@@ -54,7 +54,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Làm việc ngoại tuyến tại BCH | Partial | Ảnh Punch theo FR-022a. Nhật ký và hồ sơ QA/QC còn cần mạng. |
 | Hồ sơ cũ gắn `DesignProjectId` | Implemented | Ba bước đã giao: mỗi dòng có `OperationalProjectId`, một bàn giao mỗi Dự án; nhiệm vụ thi công, nhật ký, Punch, nghiệm thu, hoàn công và bàn giao thuộc Dự án, bộ hồ sơ nguồn tùy chọn; đọc, quyền và xóa theo đội Dự án (`001-projects` FR-025 đến FR-029) |
 | Menu Ban chỉ huy công trường và tab RFI (#958, đợt 1) | Implemented | FR-083, FR-085 |
-| Hồ sơ hiện trường và Tiến độ của Phòng CM (#958) | Target | FR-084, FR-086 đến FR-098 |
+| Hồ sơ hiện trường và Tiến độ của Phòng CM (#958) | Implemented | FR-084, FR-086 đến FR-098 |
 
 ## Sơ đồ luồng
 
@@ -222,7 +222,7 @@ Hệ thống lưu giá trị và hạn mức A lúc gửi. Phiếu đã gửi gi
 
 **FR-023b**: Ở bước chọn người duyệt, A để trống hoặc giá trị vượt A thì chọn người duyệt thuộc luồng Ban giám đốc. Khi A có giá trị và đề xuất bằng hoặc dưới A, chọn PM của Dự án. Sau bước Chỉ huy trưởng, đề xuất vật tư chuyển nhánh và người duyệt đã chọn sang MR. Phiếu cũ chờ CM giữ bước CM và MR mới lấy A lúc được trình.
 
-**Target, FR-094 đến FR-097.** Mẫu vật tư đi theo sơ đồ Trình duyệt mẫu vật tư. Với phiếu Vật tư, phần gửi và chuyển Cung ứng đổi theo sơ đồ dưới đây. Người kiểm tra và người duyệt giữ theo FR-023a và FR-023b.
+**Implemented, FR-094 đến FR-097.** Mẫu vật tư đi theo sơ đồ Trình duyệt mẫu vật tư. Với phiếu Vật tư, phần gửi và chuyển Cung ứng đổi theo sơ đồ dưới đây. Người kiểm tra và người duyệt giữ theo FR-023a và FR-023b.
 
 ```mermaid
 flowchart TD
@@ -282,7 +282,7 @@ flowchart TD
 
 ### Đề nghị thanh toán từ công trường
 
-**Target, FR-092.** Từ màn hình công trường, người có quyền lập đưa đề nghị vào bước kế toán kiểm tra hiện có trong [luồng Tài chính kế toán](../007-finance/spec.md#sơ-đồ-luồng).
+**Implemented, FR-092.** Từ màn hình công trường, người có quyền lập đưa đề nghị vào bước kế toán kiểm tra hiện có trong [luồng Tài chính kế toán](../007-finance/spec.md#sơ-đồ-luồng).
 
 ```mermaid
 flowchart TD
@@ -634,7 +634,7 @@ liên quan và nêu giới hạn 20 MB mỗi tệp trước khi gửi.
 
 **#751, giai đoạn 3 và 4 (Implemented).** Giữ sáu trạng thái trong sơ đồ. Người có quyền quản lý và được truy cập dự án ghi đủ kết quả của từng dòng vật tư trong cùng một lần lưu. Máy chủ tính trạng thái phiếu theo FR-043d. Trên phiếu Không đạt, dòng đã đạt được khóa; người có quyền quản lý chỉ sửa và trình lại các dòng chưa đạt (FR-043c).
 
-**Target, FR-094.** Mục Đề xuất nguồn lực mở phiếu mẫu Nháp với dự án đang chọn. Giao người chuẩn bị hoặc đổi ngày cần mẫu gửi thông báo. Chỉ phiếu Nháp quá ngày cần mẫu hiện cảnh báo và gửi nhắc một lần cho ngày đó. Người chuẩn bị mẫu nhận thông báo, người duyệt vẫn theo sơ đồ trên.
+**Implemented, FR-094.** Mục Đề xuất nguồn lực mở phiếu mẫu Nháp với dự án đang chọn. Giao người chuẩn bị hoặc đổi ngày cần mẫu gửi thông báo. Chỉ phiếu Nháp quá ngày cần mẫu hiện cảnh báo và gửi nhắc một lần cho ngày đó. Người chuẩn bị mẫu nhận thông báo, người duyệt vẫn theo sơ đồ trên.
 
 ### Phiếu gia hạn tiến độ
 
@@ -1168,14 +1168,14 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-049** (Implemented): Ghi kết quả chủ đầu tư MUST có ngày (không trước ngày mời, không sau hôm nay). Chủ đầu tư đạt MUST kèm bản scan biên bản đã ký, chọn từ tài liệu dự án đang hoạt động của cùng dự án; thiếu bản scan thì từ chối. Chủ đầu tư không đạt MUST có lý do và đưa hồ sơ về Nháp để đi lại từ đầu, lịch sử giữ kết quả lần trước. Chủ đầu tư đạt khóa hồ sơ: không sửa. Hồ sơ đã nghiệm thu hoặc đã từng gửi duyệt, kể cả khi đã về Nháp, không xóa thẳng được; chỉ lưu trữ, cần quyền duyệt, rồi xóa vĩnh viễn (FR-076 đến FR-080).
 - **FR-050** (Implemented): Hồ sơ đã được Phòng CM duyệt trước khi có quy trình này MUST thành Đạt nội bộ và vẫn là bằng chứng hợp lệ ở mọi nơi đang đọc hồ sơ đã duyệt (tiến độ, KPI, tổng hợp CM). Hồ sơ đang chờ Phòng CM giữ nguyên bước. Hồ sơ bị Phòng CM từ chối trước đây thành Nháp, lý do cũ vào lịch sử. Người đến lượt MUST thấy hồ sơ ở tab Chờ tôi duyệt. Mọi lỗi nghiệp vụ trả mã ổn định, trường liên quan và thông điệp có bản dịch bốn ngôn ngữ.
 - **FR-051** (Implemented): Mỗi dự án MUST có tối đa một kế hoạch cho mỗi tuần. Tuần bắt đầu Thứ Hai theo múi giờ cài đặt. Mỗi kế hoạch bao quát 14 ngày. Người có `construction.rolling-plans.manage` trong phạm vi dự án MUST chỉ lập kế hoạch cho tuần hiện tại và sửa theo trạng thái của kế hoạch. Dự án cần có tiến độ CM đã công bố. Kế hoạch giữ phiên bản tiến độ CM dùng lúc lập.
-  - **Target, #958 (FR-088).** Quyền `construction.rolling-plans.manage` trong phạm vi dự án thay điều kiện theo vai trò khi lập và sửa. Giữ các điều kiện về tuần và tiến độ CM đã công bố.
+  - **Implemented, #958 (FR-088).** Quyền `construction.rolling-plans.manage` trong phạm vi dự án thay điều kiện theo vai trò khi lập và sửa. Giữ các điều kiện về tuần và tiến độ CM đã công bố.
 - **FR-052** (Implemented): Khi lập, hệ thống MUST điền sẵn các công việc của tiến độ CM đã công bố có ngày nằm trong 14 ngày của kế hoạch, và các dòng của kế hoạch tuần trước chưa xong. Dòng kế hoạch MUST tham chiếu công việc thi công đã có, không tạo bảng công việc thứ hai và không sao chép công việc.
 - **FR-053** (Implemented): Mỗi dòng MUST có người phụ trách (tài khoản đang hoạt động xem được Dự án, cùng quy tắc giao việc thi công: thành viên đội Dự án hoặc vai xem tất cả), % dự kiến cuối tuần thứ nhất, % dự kiến cuối tuần thứ hai (từ 0 đến 100) và vướng mắc (không bắt buộc).
 - **FR-054** (Implemented): Độ lệch MUST bằng % thực tế trừ % dự kiến cuối tuần thứ nhất, tính bằng điểm phần trăm. % thực tế MUST đọc từ tiến độ BCH (FR-005), không nhập lại. Công việc chưa có báo cáo thực tế MUST hiện chưa có dữ liệu, không tính 0% và không bị coi là chậm; báo cáo thực tế là báo cáo của người quản lý công trường của tiến độ CM đã công bố, như `CaptureAsync` của tiến độ thi công. Dòng của công việc đã hủy MUST hiện công việc đã hủy và không bị coi là chậm. Khi kế hoạch chuyển sang chỉ xem (FR-056), hệ thống MUST lưu % thực tế của từng dòng vào lúc đó, và độ lệch của tuần đó dùng số đã lưu, không đổi về sau (quyết định chủ sở hữu 2026-12-09).
 - **FR-055** (Implemented): Dòng chậm MUST có nguyên nhân trước khi lập kế hoạch tuần sau; server MUST từ chối lập khi còn dòng chậm thiếu nguyên nhân. Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng `SiteSettings.CmScheduleDelayThresholdPercent` (mặc định 5 điểm, ADMIN đổi được), cùng ngưỡng với cảnh báo đỏ ở FR-005 (quyết định chủ sở hữu 2026-12-09). Khi kế hoạch đóng, hệ thống MUST lưu cả ngưỡng đã dùng, để ADMIN đổi ngưỡng về sau không làm tuần cũ thành chậm lại. Trong tuần, server MUST từ chối bỏ khỏi kế hoạch một dòng đang chậm hoặc đã có lịch sử thay đổi theo FR-059 (`ROLLING_PLAN_LINE_LOCKED`), để không né được quy tắc nguyên nhân bằng cách xóa dòng hay xóa dấu vết sửa (quyết định chủ sở hữu 2026-12-09).
 - **FR-056** (Implemented): Từ Thứ Hai của tuần kế tiếp, kế hoạch tuần cũ MUST chỉ xem; server MUST từ chối sửa. Kế hoạch MUST NOT đổi ngày, tỷ trọng hay % của tiến độ gốc và của công việc thi công; đổi tiến độ gốc vẫn theo FR-004. Riêng nguyên nhân của dòng chậm MUST vẫn ghi bổ sung được sau khi sang tuần mới, cho đến khi có kế hoạch của tuần sau (quyết định chủ sở hữu 2026-12-09). Mỗi lần ghi nguyên nhân MUST lưu người ghi và thời điểm, và giữ lịch sử theo FR-059.
 - **FR-057** (Implemented): Đọc kế hoạch MUST có `construction.rolling-plans.view` và cùng phạm vi dự án với tiến độ thi công. Máy chủ từ chối người ngoài phạm vi. Quản trị hệ thống có quyền theo cơ chế chung, ghi nhận như FR-036.
-  - **Target, #958 (FR-088).** Người có `construction.rolling-plans.view` và quyền xem dự án MUST được xem kế hoạch. Máy chủ MUST từ chối người thiếu một trong hai quyền.
+  - **Implemented, #958 (FR-088).** Người có `construction.rolling-plans.view` và quyền xem dự án MUST được xem kế hoạch. Máy chủ MUST từ chối người thiếu một trong hai quyền.
 - **FR-064** (Implemented): Phiếu gia hạn gồm công việc bị ảnh hưởng, số ngày xin thêm (số nguyên 1 đến 365, ngày lịch), nguyên nhân (chủ đầu tư thay đổi, thời tiết, thiết kế, vật tư, thầu phụ, khác), giải trình ít nhất 10 ký tự (không tính khoảng trắng đầu và cuối) và tài liệu chứng minh lấy từ Tài liệu dự án. Người có quyền `construction.schedule-extensions.create` lập và sửa phiếu Nháp hoặc Bị trả lại của chính mình. Server MUST từ chối công việc ngoài Dự án hoặc đã hủy, tài liệu không thuộc Dự án và nguyên nhân ngoài danh sách. Tệp đang là bằng chứng của một phiếu, ở bất kỳ trạng thái nào, MUST NOT bị xóa hay thay thế. Người lập chỉ đính kèm được tài liệu Dự án mà chính họ được quyền xem; server MUST từ chối tài liệu khác, vì người đọc phiếu tải được tệp đính kèm.
 - **FR-065** (Implemented): Người lập gửi phiếu cho PM của Dự án (`ProjectManagerUserId` đang hoạt động), người này MUST giữ quyền `construction.schedule-extensions.approve`. Khi Dự án không có PM, hoặc PM chưa có quyền, server MUST chặn gửi và nêu quyền ADMIN cần cấp. PM của Dự án khác, và chính người lập, MUST bị server từ chối khi duyệt. PM thấy phiếu ở tab Chờ tôi duyệt và nhận thông báo (quyết định chủ sở hữu 2026-12-13: người duyệt là PM của Dự án giữ quyền duyệt, không chọn người khác). Khi gửi, server MUST kiểm lại công việc chưa hủy và tài liệu còn hiệu lực. Đổi PM khi phiếu đang chờ thì PM hiện tại duyệt. Người được PM ủy quyền (`approval.delegations`, loại Phiếu gia hạn tiến độ) duyệt thay PM, trừ khi chính họ lập phiếu. Phiếu của Dự án đã đóng rời khỏi hàng chờ duyệt.
 - **FR-066** (Implemented): PM duyệt, hoặc trả lại kèm lý do ít nhất 3 ký tự. Phiếu bị trả lại về người lập, sửa rồi gửi lại. Người lập nhận thông báo kết quả. Server MUST từ chối duyệt khi công việc đã hủy sau lúc gửi; PM vẫn trả lại được. Người duyệt, kể cả người duyệt thay không thuộc Dự án, MUST xem và tải được tài liệu chứng minh ngay trên phiếu; họ chỉ đọc được tệp của phiếu đó.
@@ -1243,7 +1243,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. `construction.rfis.view`, `construction.rfis.create`, không đổi.
   - Dữ liệu. Không đổi.
 
-- **FR-086** (Target, #958). Thứ tự tab của Vận hành công trường
+- **FR-086** (Implemented, #958). Thứ tự tab của Vận hành công trường
 
   - Tab MUST theo thứ tự: Tổ chức công trường, Kế hoạch công việc, Nhật ký và Báo cáo, Đề xuất nguồn lực, Đề nghị thanh toán.
   - `?tab=rollingPlan`, `?tab=diary` và `?tab=resources` MUST vẫn mở đúng tab. Không có `tab` thì mở tab đầu tiên người dùng có quyền.
@@ -1269,7 +1269,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
 - **FR-088** (Implemented, #958). Kế hoạch công việc là kế hoạch cuốn chiếu 2 tuần
 
   - Tab "Kế hoạch 2 tuần" MUST đổi tên thành "Kế hoạch công việc" và giữ nguyên quy tắc FR-051 đến FR-060.
-  - Người có `construction.rolling-plans.manage` tạo và sửa được. Người chỉ có `construction.rolling-plans.view` MUST chỉ xem. Áp dụng phần Target của FR-051 và FR-057.
+  - Người có `construction.rolling-plans.manage` tạo và sửa được. Người chỉ có `construction.rolling-plans.view` MUST chỉ xem. Áp dụng FR-051 và FR-057.
   - QS công trường MUST được cấp `construction.rolling-plans.view` một lần. ADMIN thu lại thì hệ thống MUST NOT cấp lại.
   - Góp ý NICON. Phản hồi dòng 74. Ảnh image3 ghi "Được lập bởi site manager (ai có trách nhiệm thì được tạo, ai k có thì được xem)". Quy trình dòng 214 giao bước này cho cả Chỉ huy trưởng và kỹ sư hiện trường.
   - Tham khảo.
@@ -1315,16 +1315,16 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyết định. Hiện nhãn "Sẽ ra mắt" để báo trước tính năng. Việc ước tính từ ảnh thuộc lần triển khai sau.
   - Quyền và dữ liệu. Dùng quyền xem nhật ký. Mục này chỉ đọc văn bản từ bộ dịch.
 
-- **FR-092** (Target, #958). Đề nghị thanh toán từ công trường
+- **FR-092** (Implemented, #958). Đề nghị thanh toán từ công trường
 
   - Tab MUST liệt kê đề nghị thanh toán của các hợp đồng mua vào thuộc dự án: mã, hợp đồng, nhà cung cấp, đợt QS, số tiền, kế toán phụ trách, trạng thái và lý do trả lại. Chi tiết mở trong hộp thoại.
   - Người có quyền mới `finance.payments.request` MUST tạo được đề nghị Nháp, sửa Nháp do mình tạo và gửi kế toán kiểm tra:
     - Hợp đồng khác loại Cung cấp MUST chọn một đợt QS đầu vào đã duyệt và còn hiệu lực. Trường hợp không gắn QS theo `007-finance` FR-052 vẫn do kế toán lập.
     - Hợp đồng Cung cấp không cần QS, như hiện nay.
-    - Người lập MUST chọn kế toán phụ trách từ danh sách. Hệ thống để trống ô chọn ban đầu. Người lập MUST NOT chọn chính mình.
+    - Người lập MUST chọn kế toán phụ trách từ danh sách. Hệ thống để trống ô chọn ban đầu. Người lập MUST NOT chọn chính mình. Kế toán phải có quyền vào dự án, `finance.payments.be-accountant` và `finance.payments.manage`. Máy chủ kiểm tra lại khi lưu và khi gửi.
     - Số hóa đơn, ngày hóa đơn, ngày nhận và số tiền theo đúng kiểm tra hiện có của `007-finance`.
     - Người lập MUST lưu được Nháp chưa có chứng từ. Khi gửi, đề nghị MUST có ít nhất một chứng từ tải qua API. Chỉ người lập có quyền lập được tải lên hoặc bỏ chứng từ khỏi Nháp của mình. Khi bỏ, máy chủ MUST kiểm phiên bản của đề nghị.
-    - Tệp thuộc nhóm Tài chính của dự án. Trong phạm vi dự án, người lập, kế toán phụ trách và người có `finance.payments.view` MUST mở được chứng từ qua API kiểm quyền. Màn hình Finance và lịch sử các bản sửa MUST dùng cùng API cho tệp tải lên. Quyền mở thư mục Tài chính của dự án không tự cấp quyền mở chứng từ.
+    - Tệp thuộc nhóm Tài chính của dự án. Trong phạm vi dự án, người lập còn quyền lập, kế toán phụ trách còn quyền làm kế toán và người có `finance.payments.view` MUST mở được chứng từ qua API kiểm quyền. Màn hình Finance và lịch sử các bản sửa MUST dùng cùng API cho tệp tải lên. Quyền mở thư mục Tài chính của dự án không tự cấp quyền mở chứng từ.
   - Kế toán kiểm tra, duyệt trong đợt chi tuần, ghi đã chi và đảo khoản chi theo luồng hiện có. API các bước đó giữ quyền Finance tương ứng.
   - Khi bị từ chối, tab MUST hiện bước “Chờ kế toán tạo bản sửa” và lý do. Kế toán có quyền `finance.payments.manage` dùng thao tác tạo bản sửa hiện có của Finance. Đề nghị trở về Nháp và giữ người lập ban đầu để người đó sửa, gửi lại.
   - Khi dự án chưa có đợt QS đủ điều kiện, tab MUST nói rõ đợt nào đang chờ duyệt và ở bước nào.
@@ -1336,7 +1336,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. Thêm `finance.payments.request`, nhãn "Lập đề nghị thanh toán từ công trường", cấp mặc định một lần cho QS công trường và Chỉ huy trưởng. Trong phạm vi dự án, người có quyền lập xem được đề nghị của mình. Người có `finance.payments.view` xem được các đề nghị thuộc hợp đồng trong phạm vi họ được phép đọc.
   - Dữ liệu. Thêm FK `ProjectDocumentId` cho phép trống trên `payment_request_attachments`, dùng `Restrict`. Chỉ API tải tệp ghi FK. Máy chủ từ chối ID tài liệu, đường dẫn nội bộ hoặc đường dẫn API chứng từ do người dùng nhập. Chặn xóa tài liệu còn làm chứng từ trong đề nghị hoặc lịch sử. Xem [Thanh toán đầu vào](../007-finance/spec.md#functional-requirements), FR-012 và FR-052.
 
-- **FR-093** (Target, #958). Tổng quan đề xuất nguồn lực của mọi dự án
+- **FR-093** (Implemented, #958). Tổng quan đề xuất nguồn lực của mọi dự án
 
   - Khi chưa chọn dự án, tab MUST hiện đề xuất của mọi dự án người dùng được xem: mã, dự án, loại, số dòng, ngày cần, trạng thái, người mua phụ trách. Danh sách lọc được theo dự án, loại và trạng thái, sắp theo ngày cần gần nhất trước.
   - Đề xuất quá ngày cần mà chưa nhận đủ MUST có nhãn "Quá ngày cần" bằng chữ. Nhãn MUST NOT hiện với đề xuất đã hủy, bị từ chối hoặc đã lưu trữ.
@@ -1348,11 +1348,11 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. `construction.resource-request.view`.
   - Dữ liệu. Không đổi bảng. API danh sách trả thêm các cột trên.
 
-- **FR-094** (Target, #958). Đề xuất mẫu vật tư dùng phiếu trình mẫu đang có
+- **FR-094** (Implemented, #958). Đề xuất mẫu vật tư dùng phiếu trình mẫu đang có
 
   - Nút tạo đề xuất MUST có bốn lựa chọn: Vật tư, Thiết bị, Nhân công, Mẫu vật tư. Chọn Mẫu vật tư MUST mở phiếu trình mẫu hiện có (FR-036 đến FR-043j) với dự án đang chọn.
   - Bộ lọc loại ở FR-093 MUST có Mẫu vật tư. Dòng mẫu chỉ hiện khi người dùng có quyền xem mẫu, và mở phiếu mẫu khi bấm.
-  - Phiếu mẫu MUST thêm hai ô không bắt buộc: "Người cung ứng chuẩn bị mẫu" và "Ngày cần mẫu tại công trường". Nhập một ô thì MUST nhập ô kia. Người cung ứng chọn từ danh sách người có `construction.material-samples.view` và quyền làm người mua hàng, không chọn sẵn.
+  - Phiếu mẫu MUST thêm hai ô không bắt buộc: "Người cung ứng chuẩn bị mẫu" và "Ngày cần mẫu tại công trường". Nhập một ô thì MUST nhập ô kia. Người cung ứng chọn từ danh sách người được xem dự án, có `construction.material-samples.view` và quyền làm người mua hàng, không chọn sẵn.
   - Người được chọn MUST nhận thông báo khi được giao và khi ngày đổi. Phiếu còn Nháp mà quá ngày cần mẫu MUST hiện "Quá ngày cần mẫu" và nhắc người đó một lần cho mỗi ngày cần.
   - "Ngày cần mẫu tại công trường" khác "Ngày cần có ý kiến" đang có. Hai ô MUST có nhãn và chú thích riêng. Ngày cần mẫu MUST NOT sau ngày cần có ý kiến khi cả hai đã nhập.
   - Góp ý NICON. Phản hồi dòng 76. Ô C22 ghi thêm "đề xuất mẫu vật tư" và nhập thời gian để Cung ứng theo dõi.
@@ -1362,7 +1362,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. `construction.material-samples.manage` để tạo, `.view` để theo dõi.
   - Dữ liệu. Bảng phiếu mẫu thêm hai cột cho phép trống.
 
-- **FR-095** (Target, #958). Yêu cầu vật tư có nhiều dòng theo phiếu mẫu
+- **FR-095** (Implemented, #958). Yêu cầu vật tư có nhiều dòng theo phiếu mẫu
 
   - Đề xuất Vật tư MUST có từ 1 đến 50 dòng và mỗi hạng mục BOQ xuất hiện tối đa một lần. Thiết bị và Nhân công MUST có đúng một dòng. Khi gửi, mọi loại MUST có dòng BOQ đã duyệt đang hiệu lực, đúng loại và đơn vị.
   - Mỗi dòng có khối lượng dương, đơn vị tối đa 50 ký tự, hạng mục hoặc vị trí tối đa 300 ký tự và ghi chú tối đa 2,000 ký tự. Vị trí và ghi chú có thể trống.

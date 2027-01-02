@@ -30,6 +30,9 @@ public class ResourceRequestApprovalLimitMigrationTests
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync();
             db.Database.HasPendingModelChanges().Should().BeFalse();
+            var preparer = new ApplicationUser { PhoneNumber = "0911000079", FullName = "Site QS", IsActive = true };
+            db.Add(preparer);
+            await db.SaveChangesAsync();
             var project = new OperationalProject
             {
                 Code = "PJ-MIG-RESOURCE",
@@ -40,6 +43,7 @@ public class ResourceRequestApprovalLimitMigrationTests
             {
                 OperationalProject = project,
                 RevisionNumber = 1,
+                PreparedByUserId = preparer.Id,
                 Status = ProjectBoqRevisionStatus.Approved,
                 Lines = [new ProjectBoqLine { ItemCode = "EQ-1", Description = "Crane", Unit = "set", ApprovedQuantity = 10m }],
             };
@@ -47,6 +51,8 @@ public class ResourceRequestApprovalLimitMigrationTests
             {
                 OperationalProject = project,
                 Code = "RR-MIG-RESOURCE",
+                CreatedByUserId = preparer.Id,
+                LastEditedByUserId = preparer.Id,
                 Type = ConstructionResourceType.Equipment,
                 Status = ConstructionReviewStatus.ResourceApproved,
                 NeedByDate = DateTime.UtcNow.AddDays(10),

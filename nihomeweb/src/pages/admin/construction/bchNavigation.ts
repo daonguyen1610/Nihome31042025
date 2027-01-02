@@ -31,6 +31,12 @@ export const bchSections = {
         permission: ADMIN_PERMS.constructionResourceRequests,
         legacy: `${bch}/resource-requests`,
       },
+      {
+        value: "payments",
+        labelKey: "finance.site.title",
+        permission: ADMIN_PERMS.financePaymentsRequest,
+        alternativePermission: ADMIN_PERMS.financePayments,
+      },
     ],
   },
   schedule: {
@@ -132,6 +138,7 @@ type BchTab = {
   value: string;
   labelKey: string;
   permission: string;
+  alternativePermission?: string;
   hideWhen?: readonly string[];
   legacy?: string;
 };
@@ -140,7 +147,12 @@ export type BchSection = keyof typeof bchSections;
 
 export function bchTabs(section: BchSection, has: (code: string) => boolean) {
   const tabs: readonly BchTab[] = bchSections[section].tabs;
-  return tabs.filter((tab) => has(tab.permission) && !tab.hideWhen?.some(has));
+  return tabs.filter(
+    (tab) =>
+      (has(tab.permission) ||
+        Boolean(tab.alternativePermission && has(tab.alternativePermission))) &&
+      !tab.hideWhen?.some(has),
+  );
 }
 
 export function activeBchTab(tabs: readonly BchTab[], requested: string | null) {

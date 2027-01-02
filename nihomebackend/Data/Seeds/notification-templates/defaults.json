@@ -201,6 +201,8 @@
     {"code": "construction.rfi.answered", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the RFI requester when the responder answers."},
     {"code": "construction.rfi.queued", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the design department head when an RFI is sent to Thiết kế without a named person, so they assign someone."},
     {"code": "construction.siteSubmittal.distributed", "module": "construction.shop-drawings", "channel": "InApp", "adminDescription": "Notify a project member when a shop drawing of the site register is distributed to them."},
+    {"code": "construction.materialSample.preparationAssigned", "module": "construction.material-samples", "channel": "InApp", "adminDescription": "Notify the buyer when assigned a sample or when its delivery date changes."},
+    {"code": "construction.materialSample.preparationOverdue", "module": "construction.material-samples", "channel": "InApp", "adminDescription": "Remind the buyer when a draft sample is past its delivery date."},
     {"code": "construction.materialSample.overdue", "module": "construction.material-samples", "channel": "InApp", "adminDescription": "Notify the creator of a material sample slip when the owner or consultant is late with an answer."},
     {"code": "construction.siteSubmittal.recalled", "module": "construction.shop-drawings", "channel": "InApp", "adminDescription": "Notify the members a shop drawing was distributed to when it is recalled."},
     {

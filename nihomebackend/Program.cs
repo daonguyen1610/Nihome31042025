@@ -108,7 +108,8 @@ app.Use(async (context, next) =>
     await next();
 });
 var spaFiles = new StaticFileOptions { OnPrepareResponse = SpaHosting.ApplyCacheHeaders };
-app.UseStaticFiles(spaFiles);
+app.UseWhen(context => !context.Request.Path.StartsWithSegments(ProjectDocumentStorageService.ManagedPrefix),
+    branch => branch.UseStaticFiles(spaFiles));
 
 var uploadImagesPath = Path.Combine(builder.Environment.ContentRootPath, "wwwroot", "images", "upload");
 Directory.CreateDirectory(uploadImagesPath);

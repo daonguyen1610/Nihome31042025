@@ -164,8 +164,14 @@ export function ResourceRequestRecord({
           <ul className="divide-y rounded-lg border">
             {row.lines.map((line) => (
               <li key={line.id} className="space-y-1 break-words p-3 text-sm">
-                {line.itemCode && <p className="font-medium">{line.itemCode} · {line.description}</p>}
-                <p>{formatNumber(line.quantity)} {line.unit}</p>
+                {line.itemCode && (
+                  <p className="font-medium">
+                    {line.itemCode} · {line.description}
+                  </p>
+                )}
+                <p>
+                  {formatNumber(line.quantity)} {line.unit}
+                </p>
                 {line.location && <p>{line.location}</p>}
                 {line.note && <p>{line.note}</p>}
               </li>
@@ -220,13 +226,17 @@ export function ResourceRequestRecord({
                         </>,
                       ]
                     : null,
-                  ...(row.plannedStart && row.plannedEnd ? [[
-                    t("construction.common.wbs"),
-                    t("construction.resource.planDates", {
-                      start: formatDate(row.plannedStart, lang, { timeZone: "UTC" }),
-                      end: formatDate(row.plannedEnd, lang, { timeZone: "UTC" }),
-                    }),
-                  ] as const] : []),
+                  ...(row.plannedStart && row.plannedEnd
+                    ? [
+                        [
+                          t("construction.common.wbs"),
+                          t("construction.resource.planDates", {
+                            start: formatDate(row.plannedStart, lang, { timeZone: "UTC" }),
+                            end: formatDate(row.plannedEnd, lang, { timeZone: "UTC" }),
+                          }),
+                        ] as const,
+                      ]
+                    : []),
                   [t("construction.resource.createdBy"), info?.createdByName],
                   [t("construction.resource.siteUser"), info?.responsibleSiteUserName],
                   [t("construction.resource.procurementUser"), info?.assignedProcurementUserName],

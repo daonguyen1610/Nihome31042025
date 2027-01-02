@@ -850,6 +850,11 @@ internal static class DeletionImpactPlanner
                 item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
                 item.Status != PaymentRequestStatus.Reversed), item => item.Id,
             item => item.Code, ct);
+        await AddAsync(items, "operations.financePaymentDocuments", DeletionImpactActions.Block,
+            db.ProjectDocuments.Where(item => item.OperationalProjectId == projectId && item.DeletedAt == null &&
+                item.SourceEntityType == nameof(PaymentRequestAttachment) &&
+                db.PaymentRequests.Any(payment => payment.Id == item.SourceRecordId)), item => item.Id,
+            item => item.OriginalFileName, ct);
         await AddAsync(items, "operations.financeCommittedPayments", DeletionImpactActions.Block,
             db.PaymentRequests.Where(item => (item.Contract.OperationalProjectId == projectId ||
                     item.ConstructionQsBatch != null && item.ConstructionQsBatch.OperationalProjectId == projectId) &&

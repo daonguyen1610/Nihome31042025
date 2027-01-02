@@ -35,6 +35,9 @@ public sealed class MaterialSamplesController(
     [HttpGet("boq-lines"), RequirePermission(Module, "view")]
     public Task<IActionResult> BoqLines(int projectId, CancellationToken ct) => Run(projectId, _ => service.GetBoqLinesAsync(projectId, ct));
 
+    [HttpGet("buyers"), RequirePermission(Module, "manage")]
+    public Task<IActionResult> Buyers(int projectId, CancellationToken ct) => Run(projectId, _ => service.GetBuyersAsync(projectId, ct));
+
     /// <summary>PH-06: downloads the slips of the project as form TC-M05, as Excel (default) or Word.</summary>
     [HttpGet("export"), RequirePermission(Module, "view")]
     public async Task<IActionResult> Export(int projectId, CancellationToken ct, [FromQuery] string? format = null)

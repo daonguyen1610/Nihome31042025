@@ -9,7 +9,13 @@ import type { SiteDiaryReport } from "@/services/admin/types/siteDiaries";
 import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
 import { DiaryPhotoImage } from "./SiteDiaryPhotos";
 
-export function SiteDiaryReportPanel({ projectId, period }: { projectId: number | null; period: "week" | "month" }) {
+export function SiteDiaryReportPanel({
+  projectId,
+  period,
+}: {
+  projectId: number | null;
+  period: "week" | "month";
+}) {
   const { t, lang } = useI18n();
   const [anchor, setAnchor] = useState(todayIsoDate);
   const [report, setReport] = useState<SiteDiaryReport>();
@@ -21,15 +27,21 @@ export function SiteDiaryReportPanel({ projectId, period }: { projectId: number 
     setError(false);
     if (!projectId || !anchor) return;
     let active = true;
-    void adminApi.getSiteDiaryReport(projectId, period, anchor).then(({ data }) => {
-      if (active) setReport(data);
-    }).catch(() => {
-      if (active) setError(true);
-    });
-    return () => { active = false; };
+    void adminApi
+      .getSiteDiaryReport(projectId, period, anchor)
+      .then(({ data }) => {
+        if (active) setReport(data);
+      })
+      .catch(() => {
+        if (active) setError(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [projectId, period, anchor, reload]);
 
-  const percent = (value: number | null | undefined) => value == null ? t("siteDiary.noProgress") : `${formatNumber(value, lang)}%`;
+  const percent = (value: number | null | undefined) =>
+    value == null ? t("siteDiary.noProgress") : `${formatNumber(value, lang)}%`;
 
   return (
     <>
@@ -44,62 +56,96 @@ export function SiteDiaryReportPanel({ projectId, period }: { projectId: number 
           {t("siteDiary.reportDate")}
           <Input type="date" value={anchor} onChange={(event) => setAnchor(event.target.value)} />
         </label>
-        {report && <Button type="button" variant="outline" onClick={() => window.print()}>{t("siteDiary.printReport")}</Button>}
+        {report && (
+          <Button type="button" variant="outline" onClick={() => window.print()}>
+            {t("siteDiary.printReport")}
+          </Button>
+        )}
       </div>
       {!projectId ? (
         <p className="text-sm text-muted-foreground">{t("siteDiary.form.projectRequired")}</p>
       ) : error ? (
-        <PageError message={t("siteDiary.reportError")} onRetry={() => setReload((value) => value + 1)} />
+        <PageError
+          message={t("siteDiary.reportError")}
+          onRetry={() => setReload((value) => value + 1)}
+        />
       ) : anchor && !report ? (
         <PageLoading />
-      ) : report && (
-        <section data-site-diary-report className="space-y-4">
-          <h3 className="text-lg font-semibold">
-            {t(`siteDiary.period.${period}`)} · {formatDate(report.start, lang)} · {formatDate(report.end, lang)}
-          </h3>
-          <dl className="flex flex-wrap gap-x-6 gap-y-1 rounded-md border border-border p-3 text-sm">
-            {(["Confirmed", "Unconfirmed", "Missing"] as const).map((state) => (
-              <div key={state}>
-                <dt className="text-muted-foreground">{t(`siteDiary.report.${state}`)}</dt>
-                <dd className="font-semibold">{report[state === "Confirmed" ? "confirmed" : state === "Unconfirmed" ? "unconfirmed" : "missing"]}</dd>
-              </div>
-            ))}
-            {report.progress && (
-              <>
-                <div><dt>{t("siteDiary.planPercent")}</dt><dd>{percent(report.progress.planPercent)}</dd></div>
-                <div><dt>{t("siteDiary.actualPercent")}</dt><dd>{percent(report.progress.actualPercent)}</dd></div>
-              </>
-            )}
-          </dl>
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {report.days.map(({ date, status, diary }) => (
-              <li key={date} className="space-y-2 p-3 text-sm">
-                <h4 className="font-semibold">{formatDate(date, lang)} · {t(`siteDiary.report.${status}`)}</h4>
-                {diary && (
-                  <>
-                    <dl className="grid gap-2 sm:grid-cols-2">
-                      {([
-                        ["siteDiary.field.workPerformed", diary.workPerformed],
-                        ["siteDiary.crewTotal", diary.headcountTotal],
-                        ["siteDiary.field.machines", diary.machinesSummary],
-                        ["siteDiary.field.materials", diary.materialsReceived],
-                        ["siteDiary.field.incidents", diary.incidents],
-                      ] as const).filter(([, value]) => value != null && value !== "").map(([label, value]) => (
-                        <div key={label}>
-                          <dt className="font-medium">{t(label)}</dt>
-                          <dd className="whitespace-pre-wrap break-words">{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {diary.photos?.map((photo) => <DiaryPhotoImage key={photo.id} diaryId={diary.id} photo={photo} />)}
-                    </div>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+      ) : (
+        report && (
+          <section data-site-diary-report className="space-y-4">
+            <h3 className="text-lg font-semibold">
+              {t(`siteDiary.period.${period}`)} · {formatDate(report.start, lang)} ·{" "}
+              {formatDate(report.end, lang)}
+            </h3>
+            <dl className="flex flex-wrap gap-x-6 gap-y-1 rounded-md border border-border p-3 text-sm">
+              {(["Confirmed", "Unconfirmed", "Missing"] as const).map((state) => (
+                <div key={state}>
+                  <dt className="text-muted-foreground">{t(`siteDiary.report.${state}`)}</dt>
+                  <dd className="font-semibold">
+                    {
+                      report[
+                        state === "Confirmed"
+                          ? "confirmed"
+                          : state === "Unconfirmed"
+                            ? "unconfirmed"
+                            : "missing"
+                      ]
+                    }
+                  </dd>
+                </div>
+              ))}
+              {report.progress && (
+                <>
+                  <div>
+                    <dt>{t("siteDiary.planPercent")}</dt>
+                    <dd>{percent(report.progress.planPercent)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("siteDiary.actualPercent")}</dt>
+                    <dd>{percent(report.progress.actualPercent)}</dd>
+                  </div>
+                </>
+              )}
+            </dl>
+            <ul className="divide-y divide-border rounded-md border border-border">
+              {report.days.map(({ date, status, diary }) => (
+                <li key={date} className="space-y-2 p-3 text-sm">
+                  <h4 className="font-semibold">
+                    {formatDate(date, lang)} · {t(`siteDiary.report.${status}`)}
+                  </h4>
+                  {diary && (
+                    <>
+                      <dl className="grid gap-2 sm:grid-cols-2">
+                        {(
+                          [
+                            ["siteDiary.field.workPerformed", diary.workPerformed],
+                            ["siteDiary.crewTotal", diary.headcountTotal],
+                            ["siteDiary.field.machines", diary.machinesSummary],
+                            ["siteDiary.field.materials", diary.materialsReceived],
+                            ["siteDiary.field.incidents", diary.incidents],
+                          ] as const
+                        )
+                          .filter(([, value]) => value != null && value !== "")
+                          .map(([label, value]) => (
+                            <div key={label}>
+                              <dt className="font-medium">{t(label)}</dt>
+                              <dd className="whitespace-pre-wrap break-words">{value}</dd>
+                            </div>
+                          ))}
+                      </dl>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {diary.photos?.map((photo) => (
+                          <DiaryPhotoImage key={photo.id} diaryId={diary.id} photo={photo} />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
       )}
     </>
   );

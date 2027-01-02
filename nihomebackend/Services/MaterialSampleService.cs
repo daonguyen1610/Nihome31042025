@@ -46,6 +46,7 @@ public interface IMaterialSampleService
         ConstructionProjectPage? page = null, string? status = null, IDictionary<string, int>? statusCounts = null);
     Task<MaterialSampleResponse?> GetAsync(int projectId, int id, CancellationToken ct);
     Task<IReadOnlyList<MaterialSampleBoqLineOption>> GetBoqLinesAsync(int projectId, CancellationToken ct);
+    Task<IReadOnlyList<MaterialSampleBuyerOption>> GetBuyersAsync(int projectId, CancellationToken ct);
     Task<MaterialSampleResponse> CreateAsync(int projectId, MaterialSampleUpsertRequest request, int userId, CancellationToken ct);
     Task<MaterialSampleResponse?> UpdateAsync(int projectId, int id, MaterialSampleUpsertRequest request, CancellationToken ct);
     Task<MaterialSampleResponse?> SubmitAsync(int projectId, int id, MaterialSampleSubmitRequest request, int userId, CancellationToken ct);
@@ -61,7 +62,10 @@ public sealed class MaterialSampleService(
     IBusinessDocumentStorageService storage,
     IProjectDocumentStagingService documents,
     IAuditLogger audit,
-    ILogger<MaterialSampleService> logger) : IMaterialSampleService
+    ILogger<MaterialSampleService> logger,
+    IPermissionService? permissions = null,
+    INotificationService? notifications = null,
+    IProjectAccessService? access = null) : IMaterialSampleService
 {
     public const int MaxFilesPerRound = 10;
     /// <summary>Ceiling for the body of a submit: every file at the per-file limit plus the form fields. The storage service still checks each file.</summary>
@@ -73,6 +77,8 @@ public sealed class MaterialSampleService(
         CancelReasonMax = 500, ResultCommentMax = 2000, FileNameMax = 260, ContentTypeMax = 200;
     internal const string LateView = "Late";
     private const string DateFormat = "yyyy-MM-dd";
+    internal static readonly string[] BuyerPermissions =
+        [MaterialSampleReminderService.ViewPermission, ProcurementService.BuyerPermission];
 
     public async Task<IReadOnlyList<MaterialSampleSummaryResponse>> ListAsync(int projectId, CancellationToken ct,
         ConstructionProjectPage? page = null, string? status = null, IDictionary<string, int>? statusCounts = null)
@@ -94,6 +100,7 @@ public sealed class MaterialSampleService(
                 x.Number,
                 x.Status,
                 x.NeedByDate,
+                x.SampleNeededOn,
                 FirstLine = x.Lines.OrderBy(l => l.LineNumber)
                     .Select(l => new { l.Name, l.Brand, l.Origin }).First(),
                 LineCount = x.Lines.Count,
@@ -110,7 +117,8 @@ public sealed class MaterialSampleService(
             x.Id, Code(x.Number), Summary(x.FirstLine.Name, x.LineCount), x.LineCount, x.FirstLine.Brand, x.FirstLine.Origin,
             x.Status.ToString(), ToDateOnly(x.NeedByDate), DaysUntilReply(x.Status, x.NeedByDate, today),
             LateDays(x.Status, x.NeedByDate, today), x.Recipient?.ToString(), ToDateOnly(x.ResultDate),
-            passedCounts.TryGetValue(x.Id, out var passedCount) ? passedCount : null)).ToList();
+            passedCounts.TryGetValue(x.Id, out var passedCount) ? passedCount : null,
+            x.Status == MaterialSampleStatus.Draft && x.SampleNeededOn < today)).ToList();
     }
 
     internal static async Task<Dictionary<int, int>> ReadPassedCountsAsync(
@@ -189,12 +197,76 @@ public sealed class MaterialSampleService(
             .Select(x => new MaterialSampleBoqLineOption(x.Id, x.ItemCode, x.Description, x.Unit)).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<MaterialSampleBuyerOption>> GetBuyersAsync(int projectId, CancellationToken ct)
+    {
+        var active = db.Users.AsNoTracking().Where(user => user.IsActive);
+        var ids = await active.Select(user => user.Id).ToListAsync(ct);
+        var eligible = await permissions!.FilterByRolePermissionsAsync(ids, BuyerPermissions, ct);
+        var candidates = await active.Where(user => eligible.Contains(user.Id))
+            .OrderBy(user => user.FullName).ThenBy(user => user.Id)
+            .Select(user => new MaterialSampleBuyerOption(user.Id, user.FullName ?? user.Email ?? ""))
+            .ToListAsync(ct);
+        var buyers = new List<MaterialSampleBuyerOption>();
+        foreach (var candidate in candidates)
+            if (await access!.CanViewOperationalProjectAsync(candidate.Id, projectId, ct))
+                buyers.Add(candidate);
+        return buyers;
+    }
+
+    private async Task<bool> ApplyPreparationAsync(MaterialSample entity, MaterialSampleUpsertRequest request, CancellationToken ct)
+    {
+        var hasDate = !string.IsNullOrWhiteSpace(request.SampleNeededOn);
+        if (request.SampleBuyerUserId.HasValue != hasDate)
+            throw Error(MaterialSampleCodes.FieldRequired, "Nhập cả người chuẩn bị và ngày cần mẫu.",
+                hasDate ? "sampleBuyerUserId" : "sampleNeededOn");
+        DateTime? date = hasDate
+            ? ParseDate(request.SampleNeededOn, "sampleNeededOn", "Nhập ngày cần mẫu.").ToDateTime(TimeOnly.MinValue)
+            : null;
+        EnsurePreparationDate(date, entity.NeedByDate, "sampleNeededOn");
+        var changed = entity.SampleBuyerUserId != request.SampleBuyerUserId || entity.SampleNeededOn != date;
+        if (changed && request.SampleBuyerUserId is int buyer &&
+            (!await db.Users.AsNoTracking().AnyAsync(user => user.Id == buyer && user.IsActive, ct) ||
+             !(await permissions!.FilterByRolePermissionsAsync([buyer], BuyerPermissions, ct)).Contains(buyer) ||
+             !await access!.CanViewOperationalProjectAsync(buyer, entity.OperationalProjectId, ct)))
+            throw Error(MaterialSampleCodes.FieldInvalid, "Chọn người mua hàng đang hoạt động và có quyền xem phiếu mẫu.",
+                "sampleBuyerUserId");
+        entity.SampleBuyerUserId = request.SampleBuyerUserId;
+        entity.SampleNeededOn = date;
+        return changed && date.HasValue;
+    }
+
+    private static void EnsurePreparationDate(DateTime? sampleNeededOn, DateTime? replyNeededOn, string field)
+    {
+        if (sampleNeededOn > replyNeededOn)
+            throw Error(MaterialSampleCodes.DateInvalid, "Ngày cần mẫu phải cùng ngày hoặc trước ngày cần có ý kiến.", field);
+    }
+
+    private async Task NotifyPreparationAsync(MaterialSample entity)
+    {
+        try
+        {
+            await notifications!.TryNotifyFromTemplateAsync(entity.SampleBuyerUserId!.Value,
+                MaterialSampleReminderService.PreparationAssignedTemplate, new Dictionary<string, string>
+                {
+                    ["code"] = Code(entity.Number),
+                    ["sampleNeededOn"] = entity.SampleNeededOn!.Value.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                }, refEntityType: nameof(MaterialSample), refEntityId: entity.Id,
+                linkUrl: $"/admin/construction/material-samples?projectId={entity.OperationalProjectId}&id={entity.Id}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Material sample {SampleId} was saved but its preparation notification failed.", entity.Id);
+        }
+    }
+
     public async Task<MaterialSampleResponse> CreateAsync(int projectId, MaterialSampleUpsertRequest request, int userId, CancellationToken ct)
     {
         await EnsureOpenProjectAsync(projectId, ct);
         var entity = new MaterialSample { OperationalProjectId = projectId, CreatedByUserId = userId };
+        var notify = await ApplyPreparationAsync(entity, request, ct);
         entity.Lines = await ResolveLinesAsync(entity, request.Lines, ct);
         await AddWithNextNumberAsync(entity, ct);
+        if (notify) await NotifyPreparationAsync(entity);
         return (await GetAsync(projectId, entity.Id, ct))!;
     }
 
@@ -206,6 +278,7 @@ public sealed class MaterialSampleService(
         if (entity.Status is not (MaterialSampleStatus.Draft or MaterialSampleStatus.Failed))
             throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ sửa được phiếu Nháp hoặc Không đạt.");
         var lines = await ResolveLinesAsync(entity, request.Lines, ct);
+        var notify = await ApplyPreparationAsync(entity, request, ct);
         entity.UpdatedAt = DateTime.UtcNow;
         List<int> removed = [];
         var closed = false;
@@ -230,6 +303,7 @@ public sealed class MaterialSampleService(
         if (transaction is not null) await transaction.CommitAsync(ct);
         // The audit queue is outside the transaction, so it only hears about a committed save.
         if (closed) LogClosed(entity, removed);
+        if (notify) await NotifyPreparationAsync(entity);
         return await GetAsync(projectId, id, ct);
     }
 
@@ -251,6 +325,7 @@ public sealed class MaterialSampleService(
         var needBy = ParseDate(request.NeedByDate, "needByDate", "Nhập ngày cần có ý kiến.");
         if (needBy < submitted)
             throw Error(MaterialSampleCodes.DateInvalid, "Ngày cần có ý kiến không được trước ngày trình.", "needByDate");
+        EnsurePreparationDate(entity.SampleNeededOn, needBy.ToDateTime(TimeOnly.MinValue), "needByDate");
         var files = request.Files?.Where(x => x is not null).ToList() ?? [];
         if (files.Count == 0)
             throw Error(MaterialSampleCodes.FileRequired, "Đính kèm ít nhất một ảnh hoặc chứng chỉ của mẫu.", "files");
@@ -753,6 +828,7 @@ public sealed class MaterialSampleService(
 
     private IQueryable<MaterialSample> Query() => WithLines()
         .Include(x => x.CreatedBy)
+        .Include(x => x.SampleBuyer)
         .Include(x => x.Rounds).ThenInclude(x => x.SubmittedBy)
         .Include(x => x.Rounds).ThenInclude(x => x.ResultRecordedBy)
         .Include(x => x.Rounds).ThenInclude(x => x.Files);
@@ -783,7 +859,9 @@ public sealed class MaterialSampleService(
             r.Files.OrderBy(f => f.Id).Select(f => new MaterialSampleFileResponse(f.Id, f.FileName, f.FileSize, f.ContentType)).ToList(),
             r.ConfirmationFileName is null
                 ? null
-                : new MaterialSampleConfirmationResponse(r.ConfirmationFileName, r.ConfirmationFileSize ?? 0, r.ConfirmationContentType))).ToList());
+                : new MaterialSampleConfirmationResponse(r.ConfirmationFileName, r.ConfirmationFileSize ?? 0, r.ConfirmationContentType))).ToList(),
+        x.SampleBuyerUserId, x.SampleBuyer is null ? null : Name(x.SampleBuyer), ToDateOnly(x.SampleNeededOn),
+        x.Status == MaterialSampleStatus.Draft && x.SampleNeededOn < today);
     }
 
     /// <summary>The number as NICON writes it: MV-01, MV-02… MV-100.</summary>

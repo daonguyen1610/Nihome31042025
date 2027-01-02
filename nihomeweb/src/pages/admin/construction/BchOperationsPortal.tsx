@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router-dom";
+import { PageEmpty } from "@/components/PageState";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
@@ -8,6 +9,7 @@ import { BchWorkspaceShell, useBchTab } from "./BchWorkspaceShell";
 import { RollingPlanPanel } from "./RollingPlanPanel";
 import { SiteDiaryPanel } from "./SiteDiaryPage";
 import { SitePreparationPanel } from "./SitePreparationPanel";
+import { SitePaymentsPanel } from "./SitePaymentsPanel";
 
 export function BchOperationsPortal() {
   const { t } = useI18n();
@@ -17,6 +19,7 @@ export function BchOperationsPortal() {
 
   const resourceId = Number(searchParams.get("resourceId"));
   const showsResource =
+    active === "resources" &&
     has(ADMIN_PERMS.constructionResourceRequests) &&
     Number.isSafeInteger(resourceId) &&
     resourceId > 0;
@@ -45,8 +48,17 @@ export function BchOperationsPortal() {
       }
       testId="bch-resource-page"
       touchFriendly
+      showProjectPickerInBrowse={active === "payments"}
+      paymentProjects={active === "payments" && !has(ADMIN_PERMS.operationalProjects)}
     >
       {({ projectId, designProjectId, browse }) => {
+        if (active === "payments") {
+          return projectId == null ? (
+            <PageEmpty message={t("construction.common.selectProject")} />
+          ) : (
+            <SitePaymentsPanel key={projectId} projectId={projectId} />
+          );
+        }
         if (active === "organization") {
           return browse || projectId == null ? (
             <ConstructionRegisterList register="projects" projectId={projectId} />

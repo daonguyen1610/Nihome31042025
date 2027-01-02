@@ -250,7 +250,9 @@ test("execution panel handles restricted, empty, retry and translated source pre
   });
   await expect(warehouse).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`projectId=${projectA}&contractId=${contract.id}#qs-92`));
+  await expect(page).toHaveURL(
+    new RegExp(`projectId=${projectA}&contractId=${contract.id}&tab=qs#qs-92`),
+  );
   await expect(page.getByTestId("qs-row-92")).toBeInViewport();
   await expect(warehouse).toHaveCount(0);
   await page.goForward();

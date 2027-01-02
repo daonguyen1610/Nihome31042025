@@ -17,13 +17,16 @@ export function DiaryPhotoImage({ diaryId, photo }: { diaryId: number; photo: Si
   useEffect(() => {
     let objectUrl: string | undefined;
     let cancelled = false;
-    void adminApi.getSiteDiaryPhoto(diaryId, photo.id).then(({ data }) => {
-      if (cancelled) return;
-      objectUrl = URL.createObjectURL(data);
-      setUrl(objectUrl);
-    }).catch(() => {
-      if (!cancelled) setFailed(true);
-    });
+    void adminApi
+      .getSiteDiaryPhoto(diaryId, photo.id)
+      .then(({ data }) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(data);
+        setUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -34,10 +37,18 @@ export function DiaryPhotoImage({ diaryId, photo }: { diaryId: number; photo: Si
     <figure className="space-y-1 break-inside-avoid">
       {url && (
         <a href={url} target="_blank" rel="noopener noreferrer">
-          <img src={url} alt={photo.caption || photo.fileName} className="max-h-52 max-w-full rounded-md object-contain" />
+          <img
+            src={url}
+            alt={photo.caption || photo.fileName}
+            className="max-h-52 max-w-full rounded-md object-contain"
+          />
         </a>
       )}
-      {failed && <p role="status" className="text-sm text-destructive">{t("siteDiary.photoLoadError")}</p>}
+      {failed && (
+        <p role="status" className="text-sm text-destructive">
+          {t("siteDiary.photoLoadError")}
+        </p>
+      )}
       <figcaption className="break-words text-sm">
         {photo.caption || photo.fileName}
         {photo.taskName && <span className="block text-muted-foreground">{photo.taskName}</span>}
@@ -46,7 +57,13 @@ export function DiaryPhotoImage({ diaryId, photo }: { diaryId: number; photo: Si
   );
 }
 
-export function SiteDiaryPhotos({ diary, editable }: { diary: SiteDiaryResponse; editable: boolean }) {
+export function SiteDiaryPhotos({
+  diary,
+  editable,
+}: {
+  diary: SiteDiaryResponse;
+  editable: boolean;
+}) {
   const { t } = useI18n();
   const { has } = usePermissions();
   const [photos, setPhotos] = useState<SiteDiaryPhoto[]>();
@@ -63,25 +80,35 @@ export function SiteDiaryPhotos({ diary, editable }: { diary: SiteDiaryResponse;
 
   useEffect(() => {
     let active = true;
-    void adminApi.getSiteDiary(diary.id).then(({ data }) => {
-      if (active) setPhotos(data.photos ?? []);
-    }).catch(() => {
-      if (active) setError("siteDiary.photoLoadError");
-    });
-    return () => { active = false; };
+    void adminApi
+      .getSiteDiary(diary.id)
+      .then(({ data }) => {
+        if (active) setPhotos(data.photos ?? []);
+      })
+      .catch(() => {
+        if (active) setError("siteDiary.photoLoadError");
+      });
+    return () => {
+      active = false;
+    };
   }, [diary.id, loadKey]);
 
   useEffect(() => {
     if (!canFindTasks) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      void adminApi.listConstructionTasks({
-        operationalProjectId: diary.operationalProjectId, search: taskSearch.trim(), pageSize: 50,
-      }).then(({ data }) => {
-        if (active) setTasks(data.items);
-      }).catch(() => {
-        if (active) setError("siteDiary.taskLoadError");
-      });
+      void adminApi
+        .listConstructionTasks({
+          operationalProjectId: diary.operationalProjectId,
+          search: taskSearch.trim(),
+          pageSize: 50,
+        })
+        .then(({ data }) => {
+          if (active) setTasks(data.items);
+        })
+        .catch(() => {
+          if (active) setError("siteDiary.taskLoadError");
+        });
     }, 250);
     return () => {
       active = false;
@@ -127,14 +154,22 @@ export function SiteDiaryPhotos({ diary, editable }: { diary: SiteDiaryResponse;
   return (
     <section className="space-y-3 border-t border-border pt-4">
       <h3 className="text-sm font-semibold">{t("siteDiary.photos")}</h3>
-      {photos?.length === 0 && <p className="text-sm text-muted-foreground">{t("siteDiary.noPhotos")}</p>}
+      {photos?.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("siteDiary.noPhotos")}</p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {photos?.map((photo) => (
           <div key={photo.id} className="space-y-2">
             <DiaryPhotoImage diaryId={diary.id} photo={photo} />
             {editable && (
-              <Button type="button" size="sm" variant="outline" disabled={busy}
-                onClick={() => void remove(photo.id)} aria-label={`${t("siteDiary.removePhoto")} ${photo.fileName}`}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void remove(photo.id)}
+                aria-label={`${t("siteDiary.removePhoto")} ${photo.fileName}`}
+              >
                 {t("siteDiary.removePhoto")}
               </Button>
             )}
@@ -158,33 +193,71 @@ export function SiteDiaryPhotos({ diary, editable }: { diary: SiteDiaryResponse;
           {file && (
             <>
               <p className="break-words text-sm">{file.name}</p>
-              <Input aria-label={t("siteDiary.caption")} placeholder={t("siteDiary.caption")} maxLength={500}
-                value={caption} disabled={busy} onChange={(event) => setCaption(event.target.value)} />
+              <Input
+                aria-label={t("siteDiary.caption")}
+                placeholder={t("siteDiary.caption")}
+                maxLength={500}
+                value={caption}
+                disabled={busy}
+                onChange={(event) => setCaption(event.target.value)}
+              />
               {canFindTasks && (
                 <>
-                  <Input type="search" aria-label={t("siteDiary.taskSearch")} placeholder={t("siteDiary.taskSearch")}
-                    disabled={busy} value={taskSearch} onChange={(event) => {
+                  <Input
+                    type="search"
+                    aria-label={t("siteDiary.taskSearch")}
+                    placeholder={t("siteDiary.taskSearch")}
+                    disabled={busy}
+                    value={taskSearch}
+                    onChange={(event) => {
                       setTaskSearch(event.target.value);
                       setTaskId("");
-                    }} />
-                  <select aria-label={t("siteDiary.relatedTask")} value={taskId} disabled={busy}
+                    }}
+                  />
+                  <select
+                    aria-label={t("siteDiary.relatedTask")}
+                    value={taskId}
+                    disabled={busy}
                     className="min-h-10 rounded-md border border-input bg-background px-3 text-sm"
-                    onChange={(event) => setTaskId(event.target.value)}>
+                    onChange={(event) => setTaskId(event.target.value)}
+                  >
                     <option value="">{t("siteDiary.relatedTask")}</option>
-                    {tasks.map((task) => <option key={task.id} value={task.id}>{task.taskCode} · {task.name}</option>)}
+                    {tasks.map((task) => (
+                      <option key={task.id} value={task.id}>
+                        {task.taskCode} · {task.name}
+                      </option>
+                    ))}
                   </select>
                 </>
               )}
-              <Button type="button" size="sm" className="justify-self-start" disabled={busy} onClick={() => void upload()}>
+              <Button
+                type="button"
+                size="sm"
+                className="justify-self-start"
+                disabled={busy}
+                onClick={() => void upload()}
+              >
                 {t("siteDiary.uploadPhoto")}
               </Button>
             </>
           )}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-destructive">{t(error)}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(error)}
+        </p>
+      )}
       {!photos && error === "siteDiary.photoLoadError" && (
-        <Button type="button" size="sm" variant="outline" onClick={() => { setError(""); setLoadKey((key) => key + 1); }}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setError("");
+            setLoadKey((key) => key + 1);
+          }}
+        >
           {t("common.retry")}
         </Button>
       )}

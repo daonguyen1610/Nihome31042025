@@ -371,7 +371,9 @@ export const constructionApi = {
     return api.get<SiteDiaryListResponse>(`/site-diaries${qs ? `?${qs}` : ""}`);
   },
   getSiteDiaryReport: (operationalProjectId: number, period: "week" | "month", anchor: string) =>
-    api.get<SiteDiaryReport>("/site-diaries/report", { params: { operationalProjectId, period, anchor } }),
+    api.get<SiteDiaryReport>("/site-diaries/report", {
+      params: { operationalProjectId, period, anchor },
+    }),
   uploadSiteDiaryPhoto: (id: number, form: FormData) =>
     api.post<SiteDiaryPhoto>(`/site-diaries/${id}/photos`, form),
   removeSiteDiaryPhoto: (id: number, photoId: number) =>

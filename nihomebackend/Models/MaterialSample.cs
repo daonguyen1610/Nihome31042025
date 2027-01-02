@@ -10,6 +10,9 @@ public sealed class MaterialSample : IConcurrencyTracked
     public int Number { get; set; }
     /// <summary>Ngày cần có ý kiến. Empty while Draft; copied into each round when submitted.</summary>
     public DateTime? NeedByDate { get; set; }
+    public int? SampleBuyerUserId { get; set; }
+    public ApplicationUser? SampleBuyer { get; set; }
+    public DateTime? SampleNeededOn { get; set; }
     public MaterialSampleStatus Status { get; set; } = MaterialSampleStatus.Draft;
     public string? CancelReason { get; set; }
     public DateTime? CancelledAt { get; set; }

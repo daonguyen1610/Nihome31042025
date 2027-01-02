@@ -11,6 +11,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { adminApi } from "@/services/adminApi";
+import { sitePaymentApi } from "@/services/admin/financeApi";
 import { myWorkApi } from "@/services/admin/myWorkApi";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { delegatedProjectFrom } from "./constructionProjectSelection";
@@ -33,6 +34,8 @@ export interface ConstructionWorkspaceShellProps {
   testId: string;
   touchFriendly?: boolean;
   safetyProjects?: boolean;
+  paymentProjects?: boolean;
+  showProjectPickerInBrowse?: boolean;
   headerActions?: (scope: ConstructionProjectScope) => ReactNode;
   recordView?: (scope: ConstructionProjectScope, projectLabel: string) => ReactNode;
 }
@@ -66,6 +69,8 @@ export function ConstructionWorkspaceShell({
   recordView,
   headerActions,
   safetyProjects = false,
+  paymentProjects = false,
+  showProjectPickerInBrowse = false,
 }: ConstructionWorkspaceShellProps) {
   const uiError = useUiError();
   const { t } = useI18n();
@@ -94,9 +99,18 @@ export function ConstructionWorkspaceShell({
     setLookupLoading(true);
     setLookupError(false);
     const query = { page: 1, pageSize: 20, search: term.trim() || undefined };
-    void (
-      safetyProjects ? adminApi.listSafetyProjects(query) : adminApi.listOperationalProjects(query)
-    )
+    const loadProjects = paymentProjects
+      ? sitePaymentApi.projects().then(({ data }) => ({
+          data: {
+            items: data.filter((project) =>
+              `${project.code} ${project.name}`.toLowerCase().includes(term.trim().toLowerCase()),
+            ),
+          },
+        }))
+      : safetyProjects
+        ? adminApi.listSafetyProjects(query)
+        : adminApi.listOperationalProjects(query);
+    void loadProjects
       .then(({ data }) => {
         if (active) setProjects(data.items ?? []);
       })
@@ -112,17 +126,29 @@ export function ConstructionWorkspaceShell({
     return () => {
       active = false;
     };
-  }, [reload, term, showsRecord, safetyProjects]);
+  }, [reload, term, showsRecord, safetyProjects, paymentProjects]);
 
   useEffect(() => {
     if (projectId == null) return;
     let active = true;
     setSelection(null);
-    const loadProject = safetyProjects
-      ? adminApi.listSafetyProjects({ projectId, page: 1, pageSize: 1 }).then(({ data }) => ({
-          data: data.items[0] && { ...data.items[0], designProjectId: null, designProjects: [] },
-        }))
-      : adminApi.getOperationalProject(projectId);
+    const loadProject = paymentProjects
+      ? sitePaymentApi.projects().then(({ data }) => {
+          const project = data.find((item) => item.id === projectId);
+          return {
+            data: project && {
+              ...project,
+              designProjectId: null,
+              designProjects: [],
+              status: undefined,
+            },
+          };
+        })
+      : safetyProjects
+        ? adminApi.listSafetyProjects({ projectId, page: 1, pageSize: 1 }).then(({ data }) => ({
+            data: data.items[0] && { ...data.items[0], designProjectId: null, designProjects: [] },
+          }))
+        : adminApi.getOperationalProject(projectId);
     void loadProject
       .then(({ data }) => {
         if (!active) return;
@@ -175,7 +201,7 @@ export function ConstructionWorkspaceShell({
     return () => {
       active = false;
     };
-  }, [projectId, reload, safetyProjects, t, uiError]);
+  }, [projectId, reload, safetyProjects, paymentProjects, t, uiError]);
 
   const selected = selection?.id === projectId ? selection : null;
   const projectOptions = selected
@@ -244,7 +270,7 @@ export function ConstructionWorkspaceShell({
           description={description}
           actions={selected?.scope && !browse ? headerActions?.(selected.scope) : undefined}
         />
-        {!browse && (
+        {(!browse || showProjectPickerInBrowse) && (
           <ProjectBar
             id={projectPickerId}
             testId={projectPickerId}
