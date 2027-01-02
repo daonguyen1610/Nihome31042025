@@ -75,9 +75,20 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
     public async Task<ContractResponse?> SubmitAsync(int id, SubmitContractReviewRequest req, int callerId,
         bool canSeeAll, CancellationToken ct, bool downstreamOnly = false)
     {
-        var entity = await db.Contracts.FindAsync([id], ct);
+        var current = await db.Contracts.AsNoTracking()
+            .Where(contract => contract.Id == id && (canSeeAll || contract.OwnerUserId == callerId) &&
+                (!downstreamOnly || contract.Direction == ContractDirection.Downstream && contract.OwnerUserId == callerId))
+            .Select(contract => new { contract.OperationalProjectId })
+            .SingleOrDefaultAsync(ct);
+        if (current is null) return null;
+        await using var transaction = current.OperationalProjectId is int projectId
+            ? await ProjectMutationLock.BeginAsync(db, projectId, ct)
+            : null;
+        var entity = await db.Contracts.SingleOrDefaultAsync(contract => contract.Id == id, ct);
         if (entity is null || !canSeeAll && entity.OwnerUserId != callerId) return null;
         if (downstreamOnly && !ContractDraftAccess.CanManage(entity, callerId)) return null;
+        if (entity.OperationalProjectId != current.OperationalProjectId)
+            throw ContractService.ContractProjectChanged();
         CrmConcurrency.Apply(db, entity, req.RowVersion);
         if (entity.Status != ContractStatus.Draft)
             throw new ContractValidationException("Chỉ gửi xem xét Hợp đồng đang Nháp.", "CONTRACT_REVIEW_NOT_DRAFT");
@@ -134,6 +145,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         Touch(entity, callerId);
         await EnqueueRequestAsync(entity, steps[0].ApproverUserId, callerId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         await NotifyAsync(steps[0].ApproverUserId, "contract.review-requested", entity, null);
         return await contracts.GetAsync(id, callerId, canSeeAll: true, ct);
     }

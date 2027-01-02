@@ -25,19 +25,21 @@ export const baseControlPermissions = [
 
 const purchasingViews = [
   { tab: "rfqs", permission: ADMIN_PERMS.procurementRfqs },
-  { tab: "contracts", permission: ADMIN_PERMS.procurementContractLines, needsBoq: true },
+  { tab: "contracts", permission: ADMIN_PERMS.procurementContractLines },
   { tab: "warehouse", permission: ADMIN_PERMS.procurementWarehouse },
-  { tab: "ratings", permission: ADMIN_PERMS.procurementRatings, needsBoq: true },
+  { tab: "ratings", permission: ADMIN_PERMS.procurementRatings },
 ] as const;
 
 export const purchasingPermissions = purchasingViews.map((view) => view.permission);
 
 export function purchasingTabs(has: Has) {
-  return purchasingViews
-    .filter(
-      (view) => has(view.permission) && (!("needsBoq" in view) || has(ADMIN_PERMS.procurement)),
-    )
-    .map((view) => view.tab);
+  return purchasingViews.filter((view) => has(view.permission)).map((view) => view.tab);
+}
+
+export function legacyPurchasingHref(search: string) {
+  const next = new URLSearchParams(search);
+  if (!next.get("tab")) next.set("tab", "contracts");
+  return { pathname: purchasingPath, search: next.toString() };
 }
 
 export function purchasingTabHref(tab: string, params: URLSearchParams) {

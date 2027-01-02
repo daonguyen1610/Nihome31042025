@@ -29,11 +29,18 @@ public class ProcurementControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             var proposal = new ConstructionResourceRequest
             {
-                OperationalProjectId = fixture.ProjectId, Code = "RR-MR-SOURCE",
-                Type = ConstructionResourceType.Material, Status = ConstructionReviewStatus.MaterialRequestSubmitted,
-                HandoffEntityType = "MaterialRequest", HandoffEntityId = approved.Id,
-                WbsCode = "Materials", Quantity = 1, Unit = "item", Reason = "Site request",
-                NeedByDate = approved.RequiredAt, CreatedByUserId = fixture.ProjectManagerUserId,
+                OperationalProjectId = fixture.ProjectId,
+                Code = "RR-MR-SOURCE",
+                Type = ConstructionResourceType.Material,
+                Status = ConstructionReviewStatus.MaterialRequestSubmitted,
+                HandoffEntityType = "MaterialRequest",
+                HandoffEntityId = approved.Id,
+                WbsCode = "Materials",
+                Quantity = 1,
+                Unit = "item",
+                Reason = "Site request",
+                NeedByDate = approved.RequiredAt,
+                CreatedByUserId = fixture.ProjectManagerUserId,
             };
             db.ConstructionResourceRequests.Add(proposal);
             await db.SaveChangesAsync();

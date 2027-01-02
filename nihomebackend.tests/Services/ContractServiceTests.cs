@@ -3086,6 +3086,62 @@ public class ContractServiceTests : IDisposable
         Assert.Equal(OpportunityStage.Lost, detail!.OpportunityStage);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PurchaseContract_CannotLinkARestrictedNonContinuationOpportunity(bool update)
+    {
+        var supplier = new Vendor
+        {
+            ApprovedAt = DateTime.UtcNow,
+            VendorCode = "SUP-RESTRICTED",
+            CompanyName = "Supplier",
+            VendorType = VendorType.Supplier,
+            IsActive = true,
+        };
+        var opportunity = new Opportunity
+        {
+            Name = "Restricted opportunity",
+            CustomerId = _customerA,
+            OperationalProjectId = _projectA,
+            OwnerUserId = _accountantId,
+            Stage = OpportunityStage.Negotiation,
+        };
+        _db.AddRange(supplier, opportunity);
+        await _db.SaveChangesAsync();
+        var projectAccess = new Mock<IProjectAccessService>();
+        projectAccess.Setup(access => access.CanViewOperationalProjectAsync(1, _projectA, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var service = new ContractService(_db, NullLogger<ContractService>.Instance, _projectDocuments.Object,
+            new OpportunityClosureInvariantService(_db), permissions: AccountantGrants(), projectAccess: projectAccess.Object);
+        var request = new UpsertContractRequest
+        {
+            CustomerId = _customerA,
+            OperationalProjectId = _projectA,
+            Direction = ContractDirection.Downstream,
+            Type = ContractType.Supply,
+            VendorId = supplier.Id,
+            Value = 1_000m,
+        };
+        if (update)
+        {
+            var draft = await service.CreateAsync(request, 1, canReassignOwner: false, downstreamOnly: true);
+            request.ContractNumber = draft.ContractNumber;
+            request.RowVersion = draft.RowVersion;
+            request.OpportunityId = opportunity.Id;
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                service.UpdateAsync(draft.Id, request, 1, canSeeAll: false, canReassignOwner: false, downstreamOnly: true));
+        }
+        else
+        {
+            request.OpportunityId = opportunity.Id;
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                service.CreateAsync(request, 1, canReassignOwner: false, downstreamOnly: true));
+        }
+
+        Assert.False(await _db.Contracts.AnyAsync(contract => contract.OpportunityId == opportunity.Id));
+    }
+
     [Fact]
     public async Task Transition_SigningADraftPurchaseContract_IsRefusedUntilItIsApproved()
     {

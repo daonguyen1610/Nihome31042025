@@ -1,5 +1,6 @@
 import {
   baseControlPermissions,
+  legacyPurchasingHref,
   purchasingPath,
   purchasingPermissions,
 } from "@/pages/admin/procurement/procurementNavigation";
@@ -61,7 +62,7 @@ const AdminContacts = lazyWithReload(() => import("./pages/admin/Contacts.tsx"))
 const VendorPage = lazyWithReload(() => import("./pages/admin/procurement/VendorPage.tsx"));
 function LegacyPurchasingRoute() {
   const { search } = useLocation();
-  return <Navigate replace to={{ pathname: purchasingPath, search }} />;
+  return <Navigate replace to={legacyPurchasingHref(search)} />;
 }
 
 const EquipmentPage = lazyWithReload(() => import("./pages/admin/equipment/EquipmentPage.tsx"));

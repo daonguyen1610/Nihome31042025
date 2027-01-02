@@ -1200,18 +1200,21 @@ public sealed partial class ProcurementService(
     public async Task<ContractLineResponse> CreateContractLineAsync(
         int projectId, ContractLineUpsertRequest request, CancellationToken ct = default)
     {
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
         await EnsureProjectAsync(projectId, mutable: true, ct);
         await ValidateContractLineAsync(projectId, request, null, ct);
         var entity = new ContractLine { CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
         ApplyContractLine(entity, request);
         db.ContractLines.Add(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return (await GetContractLineAsync(projectId, entity.Id, ct))!;
     }
 
     public async Task<ContractLineResponse?> UpdateContractLineAsync(
         int projectId, int id, ContractLineUpsertRequest request, CancellationToken ct = default)
     {
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
         await EnsureProjectAsync(projectId, mutable: true, ct);
         var entity = await db.ContractLines.Include(item => item.Contract)
             .SingleOrDefaultAsync(item => item.Id == id && item.Contract.OperationalProjectId == projectId, ct);
@@ -1226,6 +1229,7 @@ public sealed partial class ProcurementService(
         ApplyContractLine(entity, request);
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetContractLineAsync(projectId, id, ct);
     }
 

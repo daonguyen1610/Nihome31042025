@@ -787,8 +787,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           const resolved = g.items.flatMap((it) => {
             if (g.id === "procurement" && it.to === purchasingPath) {
               const tabs = purchasingTabs((code) => permissions.has(code));
-              if (!tabs.length) return [];
-              return [{ ...it, to: purchasingPath, also: [rfqPath] }];
+              // Contract lines or ratings alone open nothing: they also need the cost plan.
+              const opens =
+                tabs.includes("rfqs") ||
+                permissions.has(ADMIN_PERMS.procurementWarehouse) ||
+                (tabs.length > 0 && permissions.has(ADMIN_PERMS.procurement));
+              return opens ? [{ ...it, to: purchasingPath, also: [rfqPath] }] : [];
             }
             if (g.id === "procurement" && it.to === "/admin/vendors") {
               const [first, ...rest] = catalogTabs.filter((tab) => permissions.has(tab.permission));

@@ -603,6 +603,12 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
       test.setTimeout(240_000);
       // Every position translates content, so each role reaches the translations page.
       const allowed = [...new Set<Path>([...c.allowed, "/admin/translations"])];
+      // Both routes admit work.packages.view.
+      if (
+        allowed.includes("/admin/work-packages") &&
+        !allowed.includes("/admin/procurement-control")
+      )
+        allowed.push("/admin/procurement-control");
       const denials = denied(allowed);
 
       await loginInBrowserAs(page, c.user);

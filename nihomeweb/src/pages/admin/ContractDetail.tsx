@@ -182,6 +182,11 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
     contract?.direction === "Downstream" &&
     contract.ownerUserId === currentUserId;
   const canDraft = canManageMaster || canManageDownstream;
+  const canEditInfo =
+    contract != null &&
+    (canManageDownstream
+      ? contract.status === "Draft"
+      : offersMaster && !["UnderReview", "Approved", "Liquidated"].includes(contract.status));
   const lockProjectCustomer =
     contract?.direction === "Downstream" && (canManageDownstream || !has(ADMIN_PERMS.customers));
   const canChangeAppendices = reachesContract && !isFinanceWorkspace;
@@ -501,12 +506,12 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   }, [contract, customers.length, projects.length, lockProjectCustomer, setTab, toast, uiError]);
 
   useEffect(() => {
-    if (searchParams.get("edit") !== "true" || !contract || !canDraft || editing) return;
+    if (searchParams.get("edit") !== "true" || !contract || editing) return;
     const next = new URLSearchParams(searchParams);
     next.delete("edit");
     setSearchParams(next, { replace: true });
-    void beginEdit();
-  }, [beginEdit, canDraft, contract, editing, searchParams, setSearchParams]);
+    if (canEditInfo && reachesContract) void beginEdit();
+  }, [beginEdit, canEditInfo, contract, editing, reachesContract, searchParams, setSearchParams]);
 
   const cancelEdit = useCallback(() => {
     if (contract) setForm(toEditForm(contract));
@@ -708,11 +713,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         <ContractHeader
           contract={contract}
           returnTo={returnTo}
-          canEdit={
-            canManageDownstream
-              ? contract.status === "Draft"
-              : offersMaster && !["UnderReview", "Approved", "Liquidated"].includes(contract.status)
-          }
+          canEdit={canEditInfo}
           canTransition={offersMaster || canManageDownstream}
           downstreamOnly={canManageDownstream}
           blocked={!reachesContract}

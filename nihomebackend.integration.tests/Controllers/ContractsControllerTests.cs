@@ -1213,6 +1213,71 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ProcurementDraft_CreateReplayAfterReassignmentReturnsNotFound()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        var adminId = UserIdOf(Client);
+        var buyerId = await SeededUserIdAsync("PROCUREMENT");
+        var (projectId, vendorId) = await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(item => item.CustomerId == customerId);
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = project.Id,
+                UserId = buyerId,
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+                Position = "Buyer",
+            });
+            var vendor = new Vendor
+            {
+                VendorCode = $"BUY-{Guid.NewGuid():N}"[..20],
+                CompanyName = "Approved supplier",
+                VendorType = VendorType.Supplier,
+                ApprovedAt = DateTime.UtcNow,
+                CreatedByUserId = adminId,
+            };
+            db.Vendors.Add(vendor);
+            await db.SaveChangesAsync();
+            return (project.Id, vendor.Id);
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
+        var key = Guid.NewGuid().ToString();
+        async Task<HttpResponseMessage> CreateAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/contracts");
+            request.Headers.Add("Idempotency-Key", key);
+            request.Content = JsonContent.Create(new
+            {
+                customerId,
+                operationalProjectId = projectId,
+                vendorId,
+                direction = "Downstream",
+                type = "Supply",
+                status = "Draft",
+                value = 12_000m,
+            });
+            return await Client.SendAsync(request);
+        }
+
+        using var created = await CreateAsync();
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        using var sameOwner = await CreateAsync();
+        sameOwner.StatusCode.Should().Be(HttpStatusCode.Created);
+        sameOwner.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle("true");
+        await WithDbAsync(async db =>
+        {
+            var contract = await db.Contracts.SingleAsync(item => item.Id == id);
+            contract.OwnerUserId = adminId;
+            await db.SaveChangesAsync();
+        });
+
+        using var reassigned = await CreateAsync();
+        reassigned.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task ProcurementDraft_UsesProjectCustomerAndRejectsOtherDirectionsAndOwners()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
@@ -1224,20 +1289,28 @@ public class ContractsControllerTests : IntegrationTestBase
             var project = await db.OperationalProjects.SingleAsync(x => x.CustomerId == customerId);
             db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
-                OperationalProjectId = project.Id, UserId = buyerId,
-                StartedAt = DateTime.UtcNow.AddDays(-1), Position = "Buyer",
+                OperationalProjectId = project.Id,
+                UserId = buyerId,
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+                Position = "Buyer",
             });
             var vendor = new Vendor
             {
-                VendorCode = $"BUY-{Guid.NewGuid():N}"[..20], CompanyName = "Approved supplier",
-                VendorType = VendorType.Supplier, ApprovedAt = DateTime.UtcNow, CreatedByUserId = adminId,
+                VendorCode = $"BUY-{Guid.NewGuid():N}"[..20],
+                CompanyName = "Approved supplier",
+                VendorType = VendorType.Supplier,
+                ApprovedAt = DateTime.UtcNow,
+                CreatedByUserId = adminId,
             };
             db.Vendors.Add(vendor);
             var upstream = new Contract
             {
-                ContractNumber = $"SALE-{Guid.NewGuid():N}"[..20], CustomerId = customerId,
-                OperationalProjectId = project.Id, Direction = ContractDirection.Upstream,
-                Type = ContractType.Construction, OwnerUserId = buyerId,
+                ContractNumber = $"SALE-{Guid.NewGuid():N}"[..20],
+                CustomerId = customerId,
+                OperationalProjectId = project.Id,
+                Direction = ContractDirection.Upstream,
+                Type = ContractType.Construction,
+                OwnerUserId = buyerId,
             };
             db.Contracts.Add(upstream);
             await db.SaveChangesAsync();
@@ -1247,9 +1320,15 @@ public class ContractsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
         var draft = new
         {
-            customerId, operationalProjectId = projectId, vendorId,
-            ownerUserId = adminId, direction = "Downstream", type = "Supply", status = "Draft",
-            value = 12_000m, fromPurchasing = true,
+            customerId,
+            operationalProjectId = projectId,
+            vendorId,
+            ownerUserId = adminId,
+            direction = "Downstream",
+            type = "Supply",
+            status = "Draft",
+            value = 12_000m,
+            fromPurchasing = true,
         };
         (await Client.GetAsync("/api/customers")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var upstreamDraft = new { customerId, operationalProjectId = projectId, direction = "Upstream", type = "Construction" };
@@ -1274,9 +1353,14 @@ public class ContractsControllerTests : IntegrationTestBase
         (await Client.DeleteAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var update = await Client.PutAsJsonAsync(path, new
         {
-            customerId, operationalProjectId = projectId, vendorId,
-            ownerUserId = adminId, direction = "Downstream", type = "Supply",
-            value = 15_000m, contractNumber = body.GetProperty("contractNumber").GetString(),
+            customerId,
+            operationalProjectId = projectId,
+            vendorId,
+            ownerUserId = adminId,
+            direction = "Downstream",
+            type = "Supply",
+            value = 15_000m,
+            contractNumber = body.GetProperty("contractNumber").GetString(),
             rowVersion = body.GetProperty("rowVersion").GetString(),
         });
         update.StatusCode.Should().Be(HttpStatusCode.OK, await update.Content.ReadAsStringAsync());
@@ -1300,7 +1384,8 @@ public class ContractsControllerTests : IntegrationTestBase
         var updated = await ReadJsonAsync(update);
         var submitted = await Client.PostAsJsonAsync($"{path}/review/submit", new
         {
-            reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { headId, boardId },
+            reviewerUserIds = Array.Empty<int>(),
+            approverUserIds = new[] { headId, boardId },
             rowVersion = updated.GetProperty("rowVersion").GetString(),
         });
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());

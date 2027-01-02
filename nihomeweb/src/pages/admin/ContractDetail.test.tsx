@@ -26,11 +26,13 @@ vi.mock("@/hooks/useApprovalEmailSwitches", () => ({
 }));
 vi.mock("@/hooks/useOnBehalfDecisions", () => ({ useOnBehalfDecisions: () => () => null }));
 vi.mock("@/store", () => ({ useAppSelector: () => 7 }));
+let managePermission: string;
 vi.mock("@/hooks/usePermissions", () => ({
-  usePermissions: () => ({ has: (code: string) => code === ADMIN_PERMS.contractsManage }),
+  usePermissions: () => ({ has: (code: string) => code === managePermission }),
 }));
 
 beforeEach(() => {
+  managePermission = ADMIN_PERMS.contractsManage;
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -39,6 +41,25 @@ beforeEach(() => {
     },
   );
   vi.stubGlobal("requestAnimationFrame", vi.fn());
+  for (const method of [
+    "listContractAppendices",
+    "listContractAttachments",
+    "getContractTimeline",
+    "listKpiEligibleUsers",
+  ] as const) {
+    vi.spyOn(adminApi, method).mockResolvedValue({ data: [] } as Awaited<
+      ReturnType<(typeof adminApi)[typeof method]>
+    >);
+  }
+  vi.spyOn(adminApi, "getContractClassificationOptions").mockResolvedValue({
+    data: { allowedTypes: { Upstream: [], Downstream: ["Supply"] }, legalActivationTypes: [] },
+  } as Awaited<ReturnType<typeof adminApi.getContractClassificationOptions>>);
+  vi.spyOn(adminApi, "getContractBoqCeiling").mockResolvedValue({
+    data: { violations: [] },
+  } as Awaited<ReturnType<typeof adminApi.getContractBoqCeiling>>);
+  vi.spyOn(approvalDelegationsApi, "uses").mockResolvedValue({ data: [] } as Awaited<
+    ReturnType<typeof approvalDelegationsApi.uses>
+  >);
 });
 
 afterEach(() => {
@@ -46,6 +67,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+it.each(["Signed", "Draft"] as const)(
+  "opens the owner's downstream edit link only for a draft (%s)",
+  async (status) => {
+    managePermission = ADMIN_PERMS.contractsManageDownstream;
+    const contract = {
+      id: 1,
+      contractNumber: "HD-1",
+      ownerUserId: 7,
+      status,
+      direction: "Downstream",
+      type: "Supply",
+      currency: "VND",
+      paymentMilestones: [],
+    } satisfies Partial<ContractResponse>;
+    vi.spyOn(adminApi, "getContract").mockResolvedValue({ data: contract } as Awaited<
+      ReturnType<typeof adminApi.getContract>
+    >);
+
+    render(
+      <MemoryRouter initialEntries={["/admin/contracts/1?edit=true"]}>
+        <ConfirmationProvider>
+          <Routes>
+            <Route path="/admin/contracts/:id" element={<ContractDetail />} />
+          </Routes>
+        </ConfirmationProvider>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("heading", { name: /HD-1/ });
+    if (status === "Draft")
+      expect(await screen.findByRole("button", { name: "common.save" })).toBeTruthy();
+    else expect(screen.queryByRole("button", { name: "common.save" })).toBeNull();
+  },
+);
 
 it.each([false, true])(
   "guides signing to the scan upload (Documents already open: %s)",
@@ -62,25 +118,6 @@ it.each([false, true])(
     } satisfies Partial<ContractResponse>;
     vi.spyOn(adminApi, "getContract").mockResolvedValue({ data: contract } as Awaited<
       ReturnType<typeof adminApi.getContract>
-    >);
-    for (const method of [
-      "listContractAppendices",
-      "listContractAttachments",
-      "getContractTimeline",
-      "listKpiEligibleUsers",
-    ] as const) {
-      vi.spyOn(adminApi, method).mockResolvedValue({ data: [] } as Awaited<
-        ReturnType<(typeof adminApi)[typeof method]>
-      >);
-    }
-    vi.spyOn(adminApi, "getContractClassificationOptions").mockResolvedValue({
-      data: {},
-    } as Awaited<ReturnType<typeof adminApi.getContractClassificationOptions>>);
-    vi.spyOn(adminApi, "getContractBoqCeiling").mockResolvedValue({
-      data: { violations: [] },
-    } as Awaited<ReturnType<typeof adminApi.getContractBoqCeiling>>);
-    vi.spyOn(approvalDelegationsApi, "uses").mockResolvedValue({ data: [] } as Awaited<
-      ReturnType<typeof approvalDelegationsApi.uses>
     >);
     vi.spyOn(adminApi, "uploadContractAttachment").mockRejectedValue(new Error("Upload failed"));
 

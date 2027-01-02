@@ -7,14 +7,14 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
 
-/// <summary>Recheck source visibility before replaying a cached continuation response.</summary>
+/// <summary>Check source and contract scope for idempotent create requests.</summary>
 public sealed class ContinuationCreateIdempotencyGuard(AppDbContext db, IPermissionService permissions) : IIdempotencyRequestGuard
 {
     public async Task<IActionResult?> ValidateAsync(HttpContext context, CancellationToken ct = default)
     {
         if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return new UnauthorizedResult();
         context.Request.EnableBuffering();
-        var isContract = context.Request.Path.Value!.Contains("/contracts", StringComparison.OrdinalIgnoreCase);
+        var isContract = IsContractCreate(context);
         var downstream = false;
         int? sourceId = null;
         int? opportunityId = null;
@@ -58,4 +58,30 @@ public sealed class ContinuationCreateIdempotencyGuard(AppDbContext db, IPermiss
         return await db.Contracts.AsNoTracking().AnyAsync(x => x.Id == sourceId && (all || x.OwnerUserId == userId), ct)
             ? null : new NotFoundResult();
     }
+
+    public async Task<IActionResult?> ValidateReplayAsync(
+        HttpContext context, string? responseJson, CancellationToken ct = default)
+    {
+        if (!IsContractCreate(context)) return null;
+        if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return new UnauthorizedResult();
+        if (responseJson is null) return new NotFoundResult();
+        using var body = JsonDocument.Parse(responseJson);
+        if (body.RootElement.ValueKind != JsonValueKind.Object ||
+            !body.RootElement.TryGetProperty("id", out var id) ||
+            id.ValueKind != JsonValueKind.Number || !id.TryGetInt32(out var contractId))
+            return new NotFoundResult();
+
+        var canManageAllDirections = await permissions.HasAsync(userId, ContractDraftAccess.ManagePermission, ct);
+        var canSeeAll = await permissions.HasAsync(userId, "crm.contracts.view.all", ct);
+        return await db.Contracts.AsNoTracking()
+            .AnyAsync(contract => contract.Id == contractId &&
+                (canManageAllDirections || contract.Direction == ContractDirection.Downstream) &&
+                (canSeeAll || contract.OwnerUserId == userId), ct)
+            ? null
+            : new NotFoundResult();
+    }
+
+    private static bool IsContractCreate(HttpContext context) =>
+        context.Request.Path.Value?.Contains("/contracts", StringComparison.OrdinalIgnoreCase) == true;
 }
