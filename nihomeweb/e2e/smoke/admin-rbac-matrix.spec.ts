@@ -615,6 +615,14 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
         !allowed.includes("/admin/procurement-control")
       )
         allowed.push("/admin/procurement-control");
+      // Quality is one page for several registers, so any of them opens it.
+      const qualityRegisters: Path[] = [
+        "/admin/construction/rfis",
+        "/admin/construction/site-submittals",
+        "/admin/construction/material-samples",
+      ];
+      if (qualityRegisters.some((path) => allowed.includes(path)))
+        allowed.push("/admin/construction/bch/qa-qc");
       const denials = denied(allowed);
 
       await loginInBrowserAs(page, c.user);
