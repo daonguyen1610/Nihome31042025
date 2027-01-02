@@ -1212,8 +1212,10 @@ public class ContractsControllerTests : IntegrationTestBase
         }
     }
 
-    [Fact]
-    public async Task ProcurementDraft_CreateReplayAfterReassignmentReturnsNotFound()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProcurementDraft_CreateReplayRequiresCurrentContractAndSiteAccess(bool reassignContract)
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var customerId = await CreateCustomerAsync();
@@ -1222,6 +1224,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var (projectId, vendorId) = await WithDbAsync(async db =>
         {
             var project = await db.OperationalProjects.SingleAsync(item => item.CustomerId == customerId);
+            project.SiteAddress = "Supplier contract test site";
             db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
                 OperationalProjectId = project.Id,
@@ -1262,19 +1265,30 @@ public class ContractsControllerTests : IntegrationTestBase
 
         using var created = await CreateAsync();
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
-        var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        var body = await ReadJsonAsync(created);
+        var id = body.GetProperty("id").GetInt32();
+        body.GetProperty("projectSite").GetProperty("siteAddress").GetString().Should().Be("Supplier contract test site");
         using var sameOwner = await CreateAsync();
         sameOwner.StatusCode.Should().Be(HttpStatusCode.Created);
         sameOwner.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle("true");
         await WithDbAsync(async db =>
         {
-            var contract = await db.Contracts.SingleAsync(item => item.Id == id);
-            contract.OwnerUserId = adminId;
+            if (reassignContract)
+            {
+                var contract = await db.Contracts.SingleAsync(item => item.Id == id);
+                contract.OwnerUserId = adminId;
+            }
+            else
+            {
+                var member = await db.OperationalProjectMembers
+                    .SingleAsync(item => item.OperationalProjectId == projectId && item.UserId == buyerId);
+                member.EndedAt = DateTime.UtcNow;
+            }
             await db.SaveChangesAsync();
         });
 
-        using var reassigned = await CreateAsync();
-        reassigned.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var refused = await CreateAsync();
+        refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

@@ -8,7 +8,8 @@ using NihomeBackend.Models;
 namespace NihomeBackend.Services;
 
 /// <summary>Check source and contract scope for idempotent create requests.</summary>
-public sealed class ContinuationCreateIdempotencyGuard(AppDbContext db, IPermissionService permissions) : IIdempotencyRequestGuard
+public sealed class ContinuationCreateIdempotencyGuard(
+    AppDbContext db, IPermissionService permissions, IProjectAccessService projectAccess) : IIdempotencyRequestGuard
 {
     public async Task<IActionResult?> ValidateAsync(HttpContext context, CancellationToken ct = default)
     {
@@ -77,13 +78,21 @@ public sealed class ContinuationCreateIdempotencyGuard(AppDbContext db, IPermiss
             owner.ValueKind == JsonValueKind.Number && owner.TryGetInt32(out var ownerId) ? ownerId : null;
         var canManageAllDirections = await permissions.HasAsync(userId, ContractDraftAccess.ManagePermission, ct);
         var canSeeAll = await permissions.HasAsync(userId, "crm.contracts.view.all", ct);
-        return await db.Contracts.AsNoTracking()
+        if (!await db.Contracts.AsNoTracking()
             .AnyAsync(contract => contract.Id == contractId &&
                 (canManageAllDirections || contract.Direction == ContractDirection.Downstream) &&
                 (canSeeAll || contract.OwnerUserId == userId ||
-                 originalOwner.HasValue && contract.OwnerUserId == originalOwner && contract.CreatedByUserId == userId), ct)
-            ? null
-            : new NotFoundResult();
+                 originalOwner.HasValue && contract.OwnerUserId == originalOwner && contract.CreatedByUserId == userId), ct))
+            return new NotFoundResult();
+
+        // Site details in the cached response still require access to the project that supplied them.
+        if (body.RootElement.TryGetProperty("projectSite", out var site) && site.ValueKind == JsonValueKind.Object &&
+            (!body.RootElement.TryGetProperty("operationalProjectId", out var project) ||
+             project.ValueKind != JsonValueKind.Number || !project.TryGetInt32(out var projectId) ||
+             !await projectAccess.CanOpenProjectPageAsync(userId, projectId, ct)))
+            return new NotFoundResult();
+
+        return null;
     }
 
     private static bool IsContractCreate(HttpContext context) =>

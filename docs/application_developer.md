@@ -3097,6 +3097,8 @@ Quyền `crm.contracts.manage.downstream` được cấp mặc định một l�
 
 API tạo và sửa hợp đồng trả `403` với `code` và `message` khi người dùng không có quyền với dự án (`CONTRACT_PROJECT_ACCESS_DENIED`) hoặc cơ hội (`CONTRACT_OPPORTUNITY_ACCESS_DENIED`).
 
+Khi gửi lại `POST /api/contracts` với cùng `Idempotency-Key`, máy chủ trả `404` nếu kết quả cũ có thông tin công trường và người gửi đã mất quyền mở dự án chứa thông tin đó.
+
 Migration `20270101120000_ProcurementWorkspaceWording` đổi ba nhãn dùng lại khóa cũ ở bốn ngôn ngữ khi dữ liệu còn khớp bản mặc định cũ. Bộ nạp bản dịch thêm khóa mới khi khởi động.
 
 Migration `20270101121000_ProcurementContractCreateHint` cập nhật hướng dẫn tạo hợp đồng mua vào ở bốn ngôn ngữ. Migration giữ lại nội dung do ADMIN sửa.
