@@ -289,6 +289,10 @@ public partial class ContractsController(
             CrmConcurrency.SetResponseEntityTag(Response, created.RowVersion);
             return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
         }
+        catch (ContractLinkAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { code = ex.Code, message = ex.Message });
+        }
         catch (UnauthorizedAccessException)
         {
             return Forbid();
@@ -333,6 +337,10 @@ public partial class ContractsController(
             });
             CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);
+        }
+        catch (ContractLinkAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { code = ex.Code, message = ex.Message });
         }
         catch (UnauthorizedAccessException)
         {

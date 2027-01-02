@@ -5,6 +5,7 @@ import {
   contractWarrantyText,
 } from "@/lib/contractStatus";
 import { cn } from "@/lib/utils";
+import { getUiError } from "@/lib/apiError";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { WarrantyMonthsField } from "@/pages/admin/contracts/WarrantyMonthsField";
 import { warrantyMonthsPayload } from "@/pages/admin/contracts/contractDetailShared";
@@ -1185,7 +1186,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       clearCreateParams();
       await load();
     } catch (err) {
-      setFormError(getErrorMessage(err) ?? t("common.error"));
+      setFormError(getUiError(err, t));
     } finally {
       setSaving(false);
     }

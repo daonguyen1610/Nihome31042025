@@ -668,7 +668,7 @@ public class ContractService(
             : null;
         if (opportunity is not null && req.Direction == ContractDirection.Downstream && req.QuoteId is null &&
             !await CanReadLinkedOpportunityAsync(opportunity, callerUserId, ct))
-            throw new UnauthorizedAccessException();
+            throw ContractLinkAccessException.Opportunity();
         if (req.OpportunityId is int gateOpportunityId &&
             !await OpportunityAssessmentService.PassedAsync(db, gateOpportunityId, ct))
             throw new ContractValidationException(OpportunityAssessmentService.GateRequiredMessage,
@@ -1300,7 +1300,7 @@ public class ContractService(
         var opportunity = await db.Opportunities.AsNoTracking()
             .SingleAsync(item => item.Id == opportunityId, ct);
         if (purchaseLink && !await CanReadLinkedOpportunityAsync(opportunity, userId, ct))
-            throw new UnauthorizedAccessException();
+            throw ContractLinkAccessException.Opportunity();
         if (opportunity.SourceContractId is null) return;
         if (!await CanReadLinkedOpportunityAsync(opportunity, userId, ct))
             throw new ContractValidationException("Bạn không có quyền xem Cơ hội gốc, hoặc Cơ hội đã bị xoá. Hãy chọn Cơ hội khác.");
@@ -2324,7 +2324,7 @@ public class ContractService(
     private async Task EnsureDownstreamProjectAccessAsync(int userId, int? projectId, CancellationToken ct)
     {
         if (projectId is not int id || projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(userId, id, ct))
-            throw new UnauthorizedAccessException();
+            throw ContractLinkAccessException.Project();
     }
 
     private async Task EnsureMayJoinProjectAsync(int? projectId, int? previousProjectId, CancellationToken ct)

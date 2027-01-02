@@ -115,6 +115,9 @@ flowchart LR
     G --> D
     D --> H["Kiểm soát nguồn lực và Dự chi"]
     H --> I["Cùng bảng số liệu và hộp thoại hợp đồng"]
+    D --> U["Yêu cầu vật tư"]
+    U --> V["Hiện nguồn đề xuất công trường hoặc lập trực tiếp"]
+    V --> W["Phiếu tách chờ VO giữ nguồn của phiếu gốc"]
     J["Mua hàng"] --> K["RFQ và so sánh giá"]
     K --> R["Tệp báo giá và đơn giá từng dòng"]
     J --> L["Dòng hợp đồng, kho, đánh giá"]
@@ -1075,21 +1078,21 @@ Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám p
 - Tham khảo:
   - [Procore, My Open Items](https://v2.support.procore.com/faq-what-is-my-open-items): việc chờ xử lý được dẫn từ danh sách việc.
   - Không tìm được trang Procore nào nói về bỏ một công cụ khi còn hồ sơ mở, nên phần giữ màn hình dựa vào mã nguồn.
-- Kết luận: điều chỉnh. Menu gọn như NICON muốn. Không gỡ màn hình vì đây là nơi duy nhất Cung ứng gắn hợp đồng cho máy và nhân công, xử lý cảnh báo và xác nhận IFC. Thông báo phát hành IFC (`IfcReleaseService.cs:522`) và ô trang chủ (`workTiles.ts:181`) đang dẫn tới đó.
+- Kết luận: điều chỉnh. Ba màn xử lý vẫn mở từ các ô việc trên trang chủ. Thông báo phát hành IFC mở màn Hồ sơ IFC nhận.
 - Quyền, API, dữ liệu: không đổi. Số đếm dùng API danh sách có sẵn (`ProcurementRegisterService`).
 
 ### FR-075. Nguồn của yêu cầu vật tư (Implemented, #957)
 
-- Tab Yêu cầu vật tư MUST ghi nguồn của từng phiếu: "Từ đề xuất công trường" kèm mã và liên kết khi người xem có `construction.resource-request.view`, hoặc "Lập trực tiếp".
+- Tab Yêu cầu vật tư MUST ghi nguồn của từng phiếu: "Từ đề xuất công trường" kèm mã và liên kết khi người xem có `construction.resource-request.view`, hoặc "Lập trực tiếp". Phiếu chờ VO giữ nguồn của phiếu được tách, kể cả sau khi trình lại.
 - Phòng CM phát hiện thiếu vật tư thì dùng một trong hai đường đã có: đề xuất nguồn lực (cần `construction.resource-request.create`) hoặc phiếu trực tiếp (cần `proc.material-requests.manage`, PM đang có). Cả hai qua Chỉ huy trưởng kiểm tra rồi người duyệt chi (FR-010a). Không có luồng thứ ba cho Phòng CM.
 - Giữ nút lập phiếu trực tiếp cho người có quyền, hiện là nút phụ. Hướng dẫn trên tab MUST nói phiếu thường đến từ công trường và Phòng CM. ADMIN thu quyền trong ma trận vai trò nếu muốn Cung ứng không tự lập phiếu.
 - NICON: dòng 65; image4 "Link từ BCH công trường/CM".
 - Tham khảo:
   - [Procore Materials, Request and Issue Overview](https://en-gb.support.procore.com/products/online/user-guide/project-level/materials/reuse): yêu cầu vật tư cho công trường được duyệt, lấy từ kho hoặc phải đặt mua.
 - Kết luận: điều chỉnh. Nguồn chính đúng như NICON nêu. Đóng đường trực tiếp sẽ khóa phiếu Nháp và phiếu bị trả về, vì sửa và gửi lại dùng cùng quyền đó.
-- Dữ liệu: thêm trường chỉ đọc vào phản hồi API (mã và ID đề xuất gốc, tìm qua `HandoffEntityType` và `HandoffEntityId` đã lưu trên đề xuất). Không cần migration.
+- Dữ liệu: API trả mã và ID đề xuất gốc cho người có quyền xem. Hệ thống tìm đề xuất qua `HandoffEntityType` và `HandoffEntityId`. Với phiếu tách, hệ thống lần theo mã phiếu gốc trong lịch sử.
 
-## B18. Trang của từng dự án
+## Trang của từng dự án
 
 ### FR-076. Bốn tab: Tổng quan, Kiểm soát nguồn lực, Dự chi, Yêu cầu vật tư (Implemented, #957)
 
@@ -1109,7 +1112,7 @@ Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám p
 - Kết luận: theo. Một phép tính, hai cách xem. Không bỏ cột đã mua khỏi Dự chi vì Phòng CM dùng cùng màn hình để đánh dấu mục vượt (B24).
 - Quyền: `proc.boq.view` cho hai tab số liệu, các quyền khác như FR-070. Người không có `proc.boq.view` vẫn mở được Tổng quan với khối mình có quyền. Dữ liệu và API: không đổi.
 
-## B19. Mua hàng và Quản lý nguồn lực
+## Mua hàng và Quản lý nguồn lực
 
 ### FR-077. Quản lý nguồn lực (Implemented, #957)
 
@@ -1134,14 +1137,14 @@ Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám p
 - Kết luận: theo. Theo quyền mặc định, Design Manager có quyền RFQ nhưng không có `proc.contract-lines.view`, nên đặt RFQ sau điều kiện cũ của trang sẽ khóa người này.
 - Quyền và dữ liệu: không đổi.
 
-## B20. Báo giá và hợp đồng nhà cung cấp
+## Báo giá và hợp đồng nhà cung cấp
 
 ### FR-079. Tệp báo giá và so sánh (Implemented, #957)
 
 - Giữ cách nhập hiện có: đính kèm tệp báo giá rồi nhập đơn giá từng dòng. Báo giá chỉ có tệp MUST NOT vào bảng so sánh và MUST NOT được chọn.
 - Nhà cung cấp chỉ gửi một tổng tiền: Cung ứng lưu tệp, yêu cầu tách giá theo dòng rồi nhập. Hệ thống MUST NOT tự chia tổng tiền. Biểu mẫu MUST nói rõ điều này cạnh ô tải tệp.
-- Bảng so sánh MUST cho mở tệp của báo giá hiện hành ngay tại cột của nhà cung cấp đó. Hiện tệp chỉ nằm ở danh sách tài liệu phía dưới.
-- Nút "Mở RFQ và so sánh báo giá" MUST ở đúng vị trí hiện tại trên thẻ hợp đồng.
+- Bảng so sánh MUST cho mở tệp của báo giá hiện hành ngay tại cột của nhà cung cấp đó.
+- Thẻ hợp đồng có nút "Mở RFQ và so sánh báo giá".
 - NICON: dòng 68; image1 "Giữ mục này ở đây".
 - Tham khảo:
   - [Procore, Submit a Bid on Behalf of a Bidder](https://support.procore.com/products/online/user-guide/project-level/bidding/tutorials/submit-a-bid-on-behalf-of-a-bidder): điền bảng giá, báo giá gốc là tệp đính kèm.
@@ -1153,11 +1156,12 @@ Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám p
 ### FR-080. Tạo hợp đồng nhà cung cấp trong Mua hàng (Implemented, #957)
 
 - Thẻ "Hợp đồng nhà cung cấp và thầu phụ" MUST có nút "Tạo hợp đồng nhà cung cấp". Nút mở biểu mẫu hợp đồng hiện có với chiều mua vào, loại Cung ứng, dự án và khách hàng của dự án điền sẵn. Nhà cung cấp và người duyệt không chọn sẵn. "Tạo dòng hợp đồng" là thao tác khác, giữ nguyên.
-- Biểu mẫu MUST dùng được khi người lập không có `crm.customers.view`: khách hàng lấy từ dự án, hiện dạng chỉ đọc. Hiện `Contracts.tsx:531` tải danh sách khách hàng trước dự án, nên tài khoản Cung ứng sẽ gặp lỗi tải và không chọn được dự án. Không cấp thêm quyền xem khách hàng.
+- Biểu mẫu lấy khách hàng từ dự án và hiện dạng chỉ đọc. Người lập dùng được biểu mẫu khi thiếu `crm.customers.view`.
 - Không bắt buộc có RFQ. Hợp đồng lập trực tiếp MUST vẫn qua nhà cung cấp đã duyệt, mức trần BOQ (FR-033 đến FR-038) và chuỗi xem xét của `002-crm-sales` FR-024. Chi tiết hợp đồng MUST ghi "Lập trực tiếp, không qua RFQ" để người xem xét biết.
 - Thêm quyền `crm.contracts.manage.downstream`, nhãn "Lập và sửa hợp đồng mua vào". Quyền này cho tạo, sửa, tải tài liệu, gửi xem xét và chuyển trạng thái đến Đã ký, chỉ với hợp đồng mua vào do mình phụ trách.
+  - Nút tạo trên thẻ hợp đồng yêu cầu `crm.contracts.view` để mở biểu mẫu trong Sổ hợp đồng.
   - Máy chủ MUST kiểm chiều của hợp đồng đã lưu và chiều trong yêu cầu. Tạo hợp đồng bán ra, hoặc đổi hợp đồng mua vào thành bán ra, MUST bị từ chối.
-  - Chỉ được gắn Cơ hội khi người lập có quyền xem Cơ hội đó. Khi gửi lại yêu cầu tạo với cùng khóa, máy chủ kiểm lại quyền theo người phụ trách hiện tại trước khi trả hợp đồng đã tạo.
+  - Chỉ được gắn Cơ hội cho hợp đồng mua vào khi người lập có quyền xem Cơ hội đó. Khi gửi lại yêu cầu tạo với cùng khóa, máy chủ kiểm quyền theo người phụ trách hiện tại. Người lập được nhận lại kết quả nếu hợp đồng vẫn thuộc người phụ trách đã lưu trong kết quả tạo.
   - Người chỉ có quyền `crm.contracts.manage.downstream` MUST chỉ sửa được hợp đồng ở trạng thái Nháp. Khi hợp đồng Đang xem xét hoặc Đã duyệt, họ chuyển về Nháp để sửa, rồi gửi xem xét lại từ đầu. Từ Đã ký trở đi, họ không sửa được trường nào, kể cả ghi chú và ngày ký; họ vẫn tải thêm được tài liệu. Bản scan đã ký được tải lên khi hợp đồng Đã duyệt. Ngày ký lấy theo ngày nhập ở bản Nháp; nếu để trống, máy chủ ghi ngày chuyển sang Đã ký.
   - Với mọi hợp đồng mua vào đã qua Nháp, máy chủ MUST từ chối đổi giá trị và đổi nhà cung cấp, kể cả với người có `crm.contracts.manage`, vì chuỗi xem xét đã chọn theo giá trị so với hạn mức A và trần thanh toán đọc giá trị này. Muốn đổi giá trị sau khi ký thì lập phụ lục; muốn đổi nhà cung cấp thì hủy và lập hợp đồng mới. Các trường khác của người có `crm.contracts.manage` giữ quy tắc hiện hành. Hợp đồng bán ra giữ quy tắc của `007-finance` FR-046.
   - Tham khảo cho hai điểm trên: [Procore, Contracts tool settings](https://en-ca.support.procore.com/products/online/user-guide/company-level/admin/tutorials/update-the-tool-settings-for-contracts) (khóa bên ký và dòng giá trị sau khi duyệt), [Procore, change order](https://support.procore.com/faq/why-cant-i-create-a-change-order) (đổi sau duyệt đi qua phát sinh), [Odoo 19, purchase_order.py](https://raw.githubusercontent.com/odoo/odoo/19.0/addons/purchase/models/purchase_order.py) (đơn đã khóa không sửa được). NICON không nêu quy tắc này; kết luận điều chỉnh: luôn khóa, vì bước duyệt phụ thuộc giá trị.
@@ -1167,5 +1171,5 @@ Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám p
 - Tham khảo:
   - [Procore, Commitments](https://v2.support.procore.com/process-guides/specialty-contractor-financial-management-user-guide/commitments-tool): hai cách tạo hợp đồng thầu phụ, từ báo giá trúng hoặc tạo thẳng.
   - [Create Purchase Orders](https://v2.support.procore.com/product-manuals/commitments-project/tutorials/create-purchase-orders) và [Create Prime Contracts](https://v2.support.procore.com/product-manuals/prime-contracts-project/tutorials/create-prime-contracts): quyền hợp đồng mua vào và hợp đồng với chủ đầu tư là hai quyền khác nhau.
-- Kết luận: theo, kèm quyền mới. Theo quyền mặc định, Cung ứng không có `crm.contracts.manage`: nút sẽ không hiện, và bản nháp từ trao thầu RFQ do họ phụ trách cũng không tự gửi xem xét được. Cấp thẳng quyền đó lại cho họ lập hợp đồng bán ra, trái dòng 84 và trái chủ ý đã ghi ở `ConstructionProcurementService.cs:28`.
+- Kết luận: quyền `crm.contracts.manage.downstream` cho Cung ứng dùng nút tạo trên thẻ hợp đồng và gửi xem xét bản nháp mua vào do mình phụ trách, gồm cả bản nháp từ trao thầu RFQ.
 - Dữ liệu: không đổi bảng hợp đồng. Danh mục quyền thêm một dòng, cấp một lần khi khởi động theo mẫu quyền mới trong `RbacSeeder`; ADMIN thu lại thì không bị cấp lại.

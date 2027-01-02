@@ -1988,9 +1988,11 @@ public class ContractServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true, "CONTRACT_DOWNSTREAM_DRAFT_ONLY")]
-    [InlineData(false, "CONTRACT_REVIEWED_TERMS_LOCKED")]
-    public async Task Update_ASignedPurchaseContract_KeepsTheReviewedValueAndVendor(bool downstreamOnly, string code)
+    [InlineData(true, false, "CONTRACT_DOWNSTREAM_DRAFT_ONLY")]
+    [InlineData(false, false, "CONTRACT_REVIEWED_TERMS_LOCKED")]
+    [InlineData(false, true, "CONTRACT_REVIEWED_TERMS_LOCKED")]
+    public async Task Update_ASignedPurchaseContract_KeepsTheReviewedValueAndVendor(
+        bool downstreamOnly, bool changeVendor, string code)
     {
         var supplier = new Vendor
         {
@@ -2000,7 +2002,15 @@ public class ContractServiceTests : IDisposable
             VendorType = VendorType.Supplier,
             IsActive = true,
         };
-        _db.Vendors.Add(supplier);
+        var replacement = new Vendor
+        {
+            ApprovedAt = DateTime.UtcNow,
+            VendorCode = "SUP-TERMS-REPLACEMENT",
+            CompanyName = "Replacement supplier",
+            VendorType = VendorType.Supplier,
+            IsActive = true,
+        };
+        _db.Vendors.AddRange(supplier, replacement);
         await _db.SaveChangesAsync();
         var request = Req();
         request.Direction = ContractDirection.Downstream;
@@ -2013,14 +2023,17 @@ public class ContractServiceTests : IDisposable
         var signed = await _sut.TransitionStatusAsync(created.Id, ContractStatus.Signed, 1, canSeeAll: true);
 
         request.Status = ContractStatus.Signed;
-        request.Value *= 100;
+        if (changeVendor) request.VendorId = replacement.Id;
+        else request.Value *= 100;
         request.RowVersion = signed!.RowVersion;
         var error = await Assert.ThrowsAsync<ContractValidationException>(() => _sut.UpdateAsync(
             created.Id, request, 1, canSeeAll: true, canReassignOwner: true, downstreamOnly: downstreamOnly));
 
         Assert.Equal(code, error.Code);
         _db.ChangeTracker.Clear();
-        Assert.Equal(created.Value, (await _db.Contracts.FindAsync(created.Id))!.Value);
+        var stored = (await _db.Contracts.FindAsync(created.Id))!;
+        Assert.Equal(created.Value, stored.Value);
+        Assert.Equal(supplier.Id, stored.VendorId);
     }
 
     [Fact]
@@ -3129,14 +3142,16 @@ public class ContractServiceTests : IDisposable
             request.ContractNumber = draft.ContractNumber;
             request.RowVersion = draft.RowVersion;
             request.OpportunityId = opportunity.Id;
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            var error = await Assert.ThrowsAsync<ContractLinkAccessException>(() =>
                 service.UpdateAsync(draft.Id, request, 1, canSeeAll: false, canReassignOwner: false, downstreamOnly: true));
+            Assert.Equal("CONTRACT_OPPORTUNITY_ACCESS_DENIED", error.Code);
         }
         else
         {
             request.OpportunityId = opportunity.Id;
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            var error = await Assert.ThrowsAsync<ContractLinkAccessException>(() =>
                 service.CreateAsync(request, 1, canReassignOwner: false, downstreamOnly: true));
+            Assert.Equal("CONTRACT_OPPORTUNITY_ACCESS_DENIED", error.Code);
         }
 
         Assert.False(await _db.Contracts.AnyAsync(contract => contract.OpportunityId == opportunity.Id));

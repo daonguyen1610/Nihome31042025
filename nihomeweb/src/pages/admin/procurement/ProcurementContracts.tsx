@@ -25,7 +25,8 @@ export default function ProcurementContracts({
 }) {
   const { t } = useI18n();
   const { has } = usePermissions();
-  const canCreate = has(ADMIN_PERMS.contractsManage) || has(ADMIN_PERMS.contractsManageDownstream);
+  const canCreate =
+    canRead && (has(ADMIN_PERMS.contractsManage) || has(ADMIN_PERMS.contractsManageDownstream));
   const downstream = rows.filter((row) => row.direction === "Downstream");
   const registry = `/admin/contracts?direction=Downstream&operationalProjectId=${projectId}`;
   return (

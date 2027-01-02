@@ -72,12 +72,16 @@ public sealed class ContinuationCreateIdempotencyGuard(AppDbContext db, IPermiss
             id.ValueKind != JsonValueKind.Number || !id.TryGetInt32(out var contractId))
             return new NotFoundResult();
 
+        // The cached response records the owner at creation. The creator may replay while that owner is unchanged.
+        int? originalOwner = body.RootElement.TryGetProperty("ownerUserId", out var owner) &&
+            owner.ValueKind == JsonValueKind.Number && owner.TryGetInt32(out var ownerId) ? ownerId : null;
         var canManageAllDirections = await permissions.HasAsync(userId, ContractDraftAccess.ManagePermission, ct);
         var canSeeAll = await permissions.HasAsync(userId, "crm.contracts.view.all", ct);
         return await db.Contracts.AsNoTracking()
             .AnyAsync(contract => contract.Id == contractId &&
                 (canManageAllDirections || contract.Direction == ContractDirection.Downstream) &&
-                (canSeeAll || contract.OwnerUserId == userId), ct)
+                (canSeeAll || contract.OwnerUserId == userId ||
+                 originalOwner.HasValue && contract.OwnerUserId == originalOwner && contract.CreatedByUserId == userId), ct)
             ? null
             : new NotFoundResult();
     }

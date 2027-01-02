@@ -2469,7 +2469,7 @@ Mở **Cung ứng → Quản lý nguồn lực → Nhà cung cấp / Thầu ph�
 
 #### 3.5.2 RFQ và so sánh giá
 
-Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng** của dự án có **Mở RFQ và so sánh báo giá** và **Sổ hợp đồng** (lọc hợp đồng đầu vào của dự án); các lối tắt này không cấp thêm quyền.
+Mở **Cung ứng → Mua hàng → RFQ và so sánh giá**. Trong **Dòng hợp đồng** của dự án, bấm **Mở RFQ và so sánh báo giá** hoặc **Sổ hợp đồng**. Sổ hợp đồng mở với bộ lọc hợp đồng mua vào của dự án. Mỗi lối tắt yêu cầu quyền của màn hình đích.
 
 Người có quyền quản lý cài đặt mở **Cài đặt → Giới hạn và duyệt → Số báo giá tối thiểu cho RFQ**. Mặc định là 3, có thể nhập số nguyên từ 1 đến 20. Đặt 1 để bỏ yêu cầu giải trình thiếu báo giá. Chi tiết RFQ hiển thị số tối thiểu đang áp dụng.
 

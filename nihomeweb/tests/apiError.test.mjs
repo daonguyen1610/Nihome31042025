@@ -18,6 +18,27 @@ const { archiveFailureLine, extractDownloadError, extractApiError, getUiError } 
 
 const failure = (data) => ({ response: { status: 409, data }, message: "HTTP 409" });
 
+test("contract link refusals use the project or opportunity message in every language", async () => {
+  const seed = JSON.parse(
+    await readFile(new URL("../../nihomebackend/Data/Seeds/i18n/contracts.json", import.meta.url)),
+  );
+  for (const [code, key] of [
+    ["CONTRACT_PROJECT_ACCESS_DENIED", "contracts.error.projectAccessDenied"],
+    ["CONTRACT_OPPORTUNITY_ACCESS_DENIED", "contracts.error.opportunityAccessDenied"],
+  ]) {
+    const entry = seed.find((item) => item.key === key);
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      assert.ok(entry?.[lang], `${key} (${lang})`);
+      assert.equal(
+        getUiError({ response: { status: 403, data: { code, message: "Server reason" } } }, (id) =>
+          id === key ? entry[lang] : id,
+        ),
+        entry[lang],
+      );
+    }
+  }
+});
+
 test("a business file size rejection gives the server's limit in all four languages", async () => {
   const seed = JSON.parse(
     await readFile(

@@ -1278,6 +1278,52 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task CreateReplay_ReturnsTheOriginalResultForTheCreatorOfAColleaguesContract()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var customerId = await CreateCustomerAsync();
+        var quoteId = _approvedQuoteIds[customerId];
+        var colleagueId = await SeededUserIdAsync("DEPT_HEAD:CRM");
+        var opportunityId = await WithDbAsync(async db =>
+        {
+            var opportunity = await db.Quotes.Where(quote => quote.Id == quoteId)
+                .Select(quote => quote.Opportunity!).SingleAsync();
+            opportunity.OwnerUserId = colleagueId;
+            await db.SaveChangesAsync();
+            return opportunity.Id;
+        });
+        var key = Guid.NewGuid().ToString();
+        async Task<HttpResponseMessage> CreateAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/contracts");
+            request.Headers.Add("Idempotency-Key", key);
+            request.Content = JsonContent.Create(new
+            {
+                customerId,
+                quoteId,
+                opportunityId,
+                direction = "Upstream",
+                type = "Construction",
+                status = "Draft",
+                value = 12_000m,
+            });
+            return await Client.SendAsync(request);
+        }
+
+        using var created = await CreateAsync();
+        var original = await created.Content.ReadAsStringAsync();
+        created.StatusCode.Should().Be(HttpStatusCode.Created, original);
+        (await ReadJsonAsync(created)).GetProperty("ownerUserId").GetInt32().Should().Be(colleagueId);
+
+        using var replay = await CreateAsync();
+        replay.StatusCode.Should().Be(HttpStatusCode.Created);
+        replay.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle("true");
+        (await ReadJsonAsync(replay)).GetProperty("id").GetInt32()
+            .Should().Be((await ReadJsonAsync(created)).GetProperty("id").GetInt32());
+        (await WithDbAsync(db => db.Contracts.CountAsync(contract => contract.OpportunityId == opportunityId))).Should().Be(1);
+    }
+
+    [Fact]
     public async Task ProcurementDraft_UsesProjectCustomerAndRejectsOtherDirectionsAndOwners()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
@@ -1340,6 +1386,44 @@ public class ContractsControllerTests : IntegrationTestBase
         var path = $"/api/contracts/{id}";
         body.GetProperty("ownerUserId").GetInt32().Should().Be(buyerId);
         body.GetProperty("createdDirectlyWithoutRfq").GetBoolean().Should().BeTrue();
+
+        var (restrictedProjectId, restrictedOpportunityId) = await WithDbAsync(async db =>
+        {
+            var restrictedProject = new OperationalProject
+            {
+                Code = $"PJ-LOCK-{Guid.NewGuid():N}"[..20],
+                Name = "Project outside the buyer's scope",
+                CustomerId = customerId,
+            };
+            var restrictedOpportunity = new Opportunity
+            {
+                Name = "Opportunity outside the buyer's scope",
+                CustomerId = customerId,
+                OwnerUserId = adminId,
+                Stage = OpportunityStage.Proposal,
+            };
+            db.AddRange(restrictedProject, restrictedOpportunity);
+            await db.SaveChangesAsync();
+            return (restrictedProject.Id, restrictedOpportunity.Id);
+        });
+        using var refusedCreate = await Client.PostAsJsonAsync("/api/contracts",
+            draft with { operationalProjectId = restrictedProjectId });
+        refusedCreate.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(refusedCreate)).GetProperty("code").GetString().Should().Be("CONTRACT_PROJECT_ACCESS_DENIED");
+        using var refusedUpdate = await Client.PutAsJsonAsync(path, new
+        {
+            customerId,
+            operationalProjectId = projectId,
+            vendorId,
+            opportunityId = restrictedOpportunityId,
+            direction = "Downstream",
+            type = "Supply",
+            value = 12_000m,
+            contractNumber = body.GetProperty("contractNumber").GetString(),
+            rowVersion = body.GetProperty("rowVersion").GetString(),
+        });
+        refusedUpdate.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(refusedUpdate)).GetProperty("code").GetString().Should().Be("CONTRACT_OPPORTUNITY_ACCESS_DENIED");
 
         using var supportingFile = CreateFileForm("%PDF-1.4\nSupplier draft", "supplier-draft.pdf");
         var attachment = await Client.PostAsync($"{path}/attachments", supportingFile);

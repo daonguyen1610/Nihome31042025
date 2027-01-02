@@ -113,3 +113,14 @@ public class ContractValidationException(string message, string? code = null, ob
     /// <summary>Values the localized message of the code needs.</summary>
     public object? Details { get; } = details;
 }
+
+public sealed class ContractLinkAccessException(string code, string message) : UnauthorizedAccessException(message)
+{
+    public string Code { get; } = code;
+
+    public static ContractLinkAccessException Opportunity() => new("CONTRACT_OPPORTUNITY_ACCESS_DENIED",
+        "Bạn không có quyền xem cơ hội đã chọn. Hãy chọn cơ hội khác hoặc yêu cầu cấp quyền xem.");
+
+    public static ContractLinkAccessException Project() => new("CONTRACT_PROJECT_ACCESS_DENIED",
+        "Hãy chọn dự án bạn có quyền xem hoặc yêu cầu cấp quyền xem dự án.");
+}
