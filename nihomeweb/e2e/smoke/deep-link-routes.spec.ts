@@ -152,3 +152,24 @@ test.describe("notification deep links", () => {
     });
   });
 });
+
+for (const width of [1280, 390]) {
+  test(`BCH record redirects and tab history at ${width}px`, async ({ page, loginInBrowserAs }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+    await loginInBrowserAs(page, TEST_USERS.superAdmin);
+
+    await page.goto("/admin/construction/bch/qa-qc?tab=hse&status=Confirmed#violations");
+    await expect(page).toHaveURL(/\/bch\/safety\?tab=hse&status=Confirmed#violations$/);
+    await expect(page.getByTestId("construction-register-hse")).toBeVisible();
+
+    await page.goto("/admin/construction/rfis?status=Open#questions");
+    await expect(page).toHaveURL(/\/bch\/qa-qc\?.*tab=rfis#questions$/);
+    await expect(page.getByTestId("construction-register-rfis")).toBeVisible();
+    await page.getByRole("tab", { name: "Punch list", exact: true }).click();
+    await expect(page.getByRole("tab", { name: "Punch list", selected: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/bch\/qa-qc\?status=Open&tab=rfis#questions$/);
+    await expect(page.getByTestId("construction-register-rfis")).toBeVisible();
+  });
+}

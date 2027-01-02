@@ -1,9 +1,11 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { BchQaQcPortal } from "./BchQaQcPortal";
+
+let permissions: string[];
 
 vi.mock("@/lib/i18n", () => {
   const t = (key: string) => key;
@@ -11,11 +13,11 @@ vi.mock("@/lib/i18n", () => {
 });
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({
-    has: (permission: string) =>
-      permission === ADMIN_PERMS.constructionQaQc || permission === ADMIN_PERMS.constructionHse,
+    has: (permission: string) => permissions.includes(permission),
   }),
 }));
-vi.mock("./ConstructionWorkspaceShell", () => ({
+vi.mock("./ConstructionWorkspaceShell", async (original) => ({
+  ...(await original<typeof import("./ConstructionWorkspaceShell")>()),
   ConstructionWorkspaceShell: ({
     children,
   }: Parameters<typeof import("./ConstructionWorkspaceShell").ConstructionWorkspaceShell>[0]) =>
@@ -35,19 +37,46 @@ vi.stubGlobal("matchMedia", () => ({
 afterEach(cleanup);
 
 function Search() {
-  return <output>{useLocation().search}</output>;
+  const { search, hash } = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output>
+        {search}
+        {hash}
+      </output>
+      <button onClick={() => navigate(-1)}>Browser back</button>
+    </>
+  );
 }
 
-it("clears the dashboard filters when switching registers", async () => {
+it("keeps the project on tab changes and restores the earlier filter and fragment on Back", async () => {
+  permissions = [ADMIN_PERMS.constructionQaQc, ADMIN_PERMS.rfis];
+  const original = "?tab=dossiers&projectId=17&status=PendingOwner&overdue=1&browse=1#dossier-2";
   render(
-    <MemoryRouter initialEntries={["/qa-qc?tab=dossiers&status=PendingOwner&overdue=1&browse=1"]}>
+    <MemoryRouter initialEntries={[`/admin/construction/bch/qa-qc${original}`]}>
       <BchQaQcPortal />
       <Search />
     </MemoryRouter>,
   );
 
-  await userEvent.click(screen.getByRole("tab", { name: "nav.constructionHse" }));
+  await userEvent.click(screen.getByRole("tab", { name: "nav.rfis" }));
 
-  expect(screen.getByRole("tab", { name: "nav.constructionHse", selected: true })).toBeTruthy();
-  expect(screen.getByText("?tab=hse&browse=1")).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "nav.rfis", selected: true })).toBeTruthy();
+  expect(screen.getByText("?tab=rfis&projectId=17&browse=1")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  expect(screen.getByRole("tab", { name: "nav.constructionQaQc", selected: true })).toBeTruthy();
+  expect(screen.getByText(original)).toBeTruthy();
+});
+
+it("opens only RFI when the requested tab is unavailable and RFI is the only permission", () => {
+  permissions = [ADMIN_PERMS.rfis];
+  render(
+    <MemoryRouter initialEntries={["/admin/construction/bch/qa-qc?tab=dossiers"]}>
+      <BchQaQcPortal />
+    </MemoryRouter>,
+  );
+
+  expect(screen.getAllByRole("tab")).toHaveLength(1);
+  expect(screen.getByRole("tab", { name: "nav.rfis", selected: true })).toBeTruthy();
 });

@@ -1,25 +1,33 @@
 import { useI18n } from "@/lib/i18n";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
-import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+import { BchWorkspaceShell, useBchTab } from "./BchWorkspaceShell";
+import { VariationOrdersContent } from "./VariationOrdersPage";
 import { QsBatchesPanel } from "./QsWorkspacePage";
 
 export function BchQsPage() {
   const { t } = useI18n();
+  const active = useBchTab("commercial");
+  const variations = active === "variationOrders";
 
   return (
-    <ConstructionWorkspaceShell
-      title={t("construction.bch.qs.title")}
-      description={t("construction.bch.qs.description")}
-      testId="qs-page"
+    <BchWorkspaceShell
+      section="commercial"
+      title={t("construction.cm.area.quantityCost")}
+      description={t(
+        variations ? "variationOrders.description" : "construction.bch.qs.description",
+      )}
+      testId={variations ? "variation-orders-page" : "qs-page"}
       touchFriendly
     >
-      {({ projectId, browse, delegated }) =>
-        browse || projectId == null ? (
-          <ConstructionRegisterList register="qs" projectId={projectId} />
+      {(scope) =>
+        variations ? (
+          <VariationOrdersContent {...scope} />
+        ) : scope.browse || scope.projectId == null ? (
+          <ConstructionRegisterList register="qs" projectId={scope.projectId} />
         ) : (
-          <QsBatchesPanel projectId={projectId} scope="execute" delegated={delegated} />
+          <QsBatchesPanel projectId={scope.projectId} scope="execute" delegated={scope.delegated} />
         )
       }
-    </ConstructionWorkspaceShell>
+    </BchWorkspaceShell>
   );
 }

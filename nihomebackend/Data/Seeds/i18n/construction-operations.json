@@ -1,5 +1,29 @@
 [
   {
+    "key": "construction.bch.quality",
+    "category": "construction",
+    "vi": "Chất lượng (QA/QC)",
+    "en": "Quality (QA/QC)",
+    "zh": "质量（QA/QC）",
+    "ja": "品質（QA/QC）"
+  },
+  {
+    "key": "construction.bch.schedule.control",
+    "category": "construction",
+    "vi": "Kiểm soát tiến độ",
+    "en": "Schedule control",
+    "zh": "进度控制",
+    "ja": "工程管理"
+  },
+  {
+    "key": "construction.bch.safety.description",
+    "category": "construction",
+    "vi": "Ghi nhận vi phạm an toàn và theo dõi khắc phục tại công trường.",
+    "en": "Record safety violations and track corrections on site.",
+    "zh": "记录现场安全违规并跟踪整改。",
+    "ja": "現場の安全違反を記録し、是正状況を確認します。"
+  },
+  {
     "key": "construction.qs.plan.notice.approval",
     "category": "construction",
     "vi": "Kế hoạch khối lượng chờ bạn duyệt",
@@ -1896,10 +1920,10 @@
   {
     "key": "construction.bch.qaQc.description",
     "category": "construction",
-    "vi": "BCH lập hồ sơ chất lượng, punchlist, nghiệm thu và ghi nhận an toàn. Việc phê duyệt thuộc Phòng CM.",
-    "en": "The site team prepares quality dossiers, punch lists, acceptance records, and safety entries. Approval belongs to the CM office.",
-    "zh": "现场编制质量资料、缺陷清单、验收记录和安全记录，审批由CM办公室负责。",
-    "ja": "現場は品質資料・パンチリスト・検収記録・安全記録を作成し、承認はCMオフィスが行います。"
+    "vi": "BCH lập hồ sơ chất lượng, danh mục lỗi và hồ sơ nghiệm thu. Việc phê duyệt thuộc Phòng CM.",
+    "en": "The site team prepares quality dossiers, punch lists, and acceptance records. Approval belongs to the CM office.",
+    "zh": "现场编制质量资料、缺陷清单和验收记录，审批由CM办公室负责。",
+    "ja": "現場は品質資料・パンチリスト・検収記録を作成し、承認はCMオフィスが行います。"
   },
   {
     "key": "construction.bch.qs.title",

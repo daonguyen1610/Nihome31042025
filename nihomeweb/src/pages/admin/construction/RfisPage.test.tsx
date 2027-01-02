@@ -4,12 +4,20 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { RfisPage } from "./RfisPage";
+import { BchQaQcPortal } from "./BchQaQcPortal";
 
 const { rfisApi } = vi.hoisted(() => ({
   rfisApi: { list: vi.fn(), responders: vi.fn(), create: vi.fn() },
 }));
 
+vi.stubGlobal("matchMedia", () => ({
+  matches: false,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+}));
+vi.mock("@/components/ui/scrollable-tabs-list", async () => ({
+  ScrollableTabsList: (await import("@/components/ui/tabs")).TabsList,
+}));
 vi.mock("@/services/rfisApi", () => ({ rfisApi }));
 vi.mock("./ConstructionWorkspaceShell", () => ({
   ConstructionWorkspaceShell: ({
@@ -60,8 +68,8 @@ it("counts a new RFI in the footer without reloading the list", async () => {
   });
   const user = userEvent.setup();
   render(
-    <MemoryRouter>
-      <RfisPage />
+    <MemoryRouter initialEntries={["/qa-qc?tab=rfis"]}>
+      <BchQaQcPortal />
     </MemoryRouter>,
   );
   expect(await screen.findByText("total 0")).toBeInTheDocument();

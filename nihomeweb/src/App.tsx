@@ -1,4 +1,12 @@
 import {
+  bchSections,
+  bchTabs,
+  legacyBchHref,
+  legacyBchRoutes,
+  type BchSection,
+} from "@/pages/admin/construction/bchNavigation";
+import { usePermissions } from "@/hooks/usePermissions";
+import {
   baseControlPermissions,
   legacyPurchasingHref,
   purchasingPath,
@@ -63,6 +71,24 @@ const VendorPage = lazyWithReload(() => import("./pages/admin/procurement/Vendor
 function LegacyPurchasingRoute() {
   const { search } = useLocation();
   return <Navigate replace to={legacyPurchasingHref(search)} />;
+}
+
+function RequireBchSection({ section }: { section: BchSection }) {
+  const { has, isLoading, isError } = usePermissions();
+  const { search, hash } = useLocation();
+  const legacyHse = section === "quality" && new URLSearchParams(search).get("tab") === "hse";
+  if (isLoading) return <PageLoading />;
+  if (isError || !bchTabs(legacyHse ? "safety" : section, has).length) return <Forbidden />;
+  return legacyHse ? (
+    <Navigate replace to={legacyBchHref(bchSections.safety.path, "hse", search, hash)} />
+  ) : (
+    <Outlet />
+  );
+}
+
+function LegacyBchRoute({ path, tab }: { path: string; tab: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={legacyBchHref(path, tab, search, hash)} />;
 }
 
 const EquipmentPage = lazyWithReload(() => import("./pages/admin/equipment/EquipmentPage.tsx"));
@@ -161,29 +187,14 @@ const BchQsPage = lazyWithReload(() =>
     default: module.BchQsPage,
   })),
 );
-const VariationOrdersPage = lazyWithReload(() =>
-  import("./pages/admin/construction/VariationOrdersPage").then((module) => ({
-    default: module.VariationOrdersPage,
+const BchSchedulePage = lazyWithReload(() =>
+  import("./pages/admin/construction/BchSchedulePage").then(({ BchSchedulePage }) => ({
+    default: BchSchedulePage,
   })),
 );
-const ScheduleExtensionsPage = lazyWithReload(() =>
-  import("./pages/admin/construction/ScheduleExtensionsPage").then((module) => ({
-    default: module.ScheduleExtensionsPage,
-  })),
-);
-const RfisPage = lazyWithReload(() =>
-  import("./pages/admin/construction/RfisPage").then((module) => ({
-    default: module.RfisPage,
-  })),
-);
-const MaterialSamplesPage = lazyWithReload(() =>
-  import("./pages/admin/construction/MaterialSamplesPage").then((module) => ({
-    default: module.MaterialSamplesPage,
-  })),
-);
-const SiteSubmittalsPage = lazyWithReload(() =>
-  import("./pages/admin/construction/SiteSubmittalsPage").then((module) => ({
-    default: module.SiteSubmittalsPage,
+const BchSafetyPage = lazyWithReload(() =>
+  import("./pages/admin/construction/BchSafetyPage").then(({ BchSafetyPage }) => ({
+    default: BchSafetyPage,
   })),
 );
 const RfiQueuePage = lazyWithReload(() =>
@@ -621,67 +632,31 @@ const App = () => (
                       <Route element={<RequirePermission code={ADMIN_PERMS.permits} />}>
                         <Route path="/admin/permits" element={<AdminPermits />} />
                       </Route>
-                      <Route
-                        element={
-                          <RequirePermission
-                            code={[
-                              ADMIN_PERMS.constructionResourceRequests,
-                              ADMIN_PERMS.constructionDiary,
-                              ADMIN_PERMS.rollingPlans,
-                            ]}
-                          />
-                        }
-                      >
+                      <Route element={<RequireBchSection section="operations" />}>
                         <Route
-                          path="/admin/construction/bch/operations"
+                          path={bchSections.operations.path}
                           element={<BchOperationsPortal />}
                         />
                       </Route>
-                      <Route
-                        element={
-                          <RequirePermission
-                            code={[
-                              ADMIN_PERMS.constructionQaQc,
-                              ADMIN_PERMS.constructionPunch,
-                              ADMIN_PERMS.constructionAcceptance,
-                              ADMIN_PERMS.constructionHse,
-                            ]}
-                          />
-                        }
-                      >
-                        <Route path="/admin/construction/bch/qa-qc" element={<BchQaQcPortal />} />
+                      <Route element={<RequireBchSection section="schedule" />}>
+                        <Route path={bchSections.schedule.path} element={<BchSchedulePage />} />
                       </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.constructionQs} />}>
-                        <Route path="/admin/construction/bch/qs" element={<BchQsPage />} />
+                      <Route element={<RequireBchSection section="commercial" />}>
+                        <Route path={bchSections.commercial.path} element={<BchQsPage />} />
                       </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.variationOrders} />}>
-                        <Route
-                          path="/admin/construction/variation-orders"
-                          element={<VariationOrdersPage />}
-                        />
+                      <Route element={<RequireBchSection section="quality" />}>
+                        <Route path={bchSections.quality.path} element={<BchQaQcPortal />} />
                       </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.scheduleExtensions} />}>
-                        <Route
-                          path="/admin/construction/schedule-extensions"
-                          element={<ScheduleExtensionsPage />}
-                        />
+                      <Route element={<RequireBchSection section="safety" />}>
+                        <Route path={bchSections.safety.path} element={<BchSafetyPage />} />
                       </Route>
-                      {/* Design answers RFIs without QS access, so RFIs have their own guard. */}
+                      {legacyBchRoutes.map(({ legacy, path, tab, permission }) => (
+                        <Route key={legacy} element={<RequirePermission code={permission} />}>
+                          <Route path={legacy} element={<LegacyBchRoute path={path} tab={tab} />} />
+                        </Route>
+                      ))}
                       <Route element={<RequirePermission code={ADMIN_PERMS.rfis} />}>
-                        <Route path="/admin/construction/rfis" element={<RfisPage />} />
                         <Route path="/admin/construction/rfis/queue" element={<RfiQueuePage />} />
-                      </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.materialSamples} />}>
-                        <Route
-                          path="/admin/construction/material-samples"
-                          element={<MaterialSamplesPage />}
-                        />
-                      </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.shopDrawings} />}>
-                        <Route
-                          path="/admin/construction/site-submittals"
-                          element={<SiteSubmittalsPage />}
-                        />
                       </Route>
                       <Route
                         element={
@@ -771,7 +746,7 @@ const App = () => (
                         />
                       </Route>
 
-                      {/* Legacy routes: preserve query and redirect to the role workspace. */}
+                      {/* Legacy routes: preserve query and redirect to the corresponding workspace. */}
                       <Route element={<RequirePermission code={ADMIN_PERMS.constructionTasks} />}>
                         <Route
                           path="/admin/construction/tasks"
@@ -786,17 +761,6 @@ const App = () => (
                           path="/admin/construction/progress"
                           element={
                             <LegacyConstructionRedirect path="/admin/construction/cm/schedule" />
-                          }
-                        />
-                      </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.constructionDiary} />}>
-                        <Route
-                          path="/admin/construction/diary"
-                          element={
-                            <LegacyConstructionRedirect
-                              path="/admin/construction/bch/operations"
-                              tab="diary"
-                            />
                           }
                         />
                       </Route>
@@ -837,21 +801,6 @@ const App = () => (
                             <LegacyConstructionRedirect
                               path="/admin/construction/cm/quality"
                               tab="handover"
-                            />
-                          }
-                        />
-                      </Route>
-                      <Route
-                        element={
-                          <RequirePermission code={ADMIN_PERMS.constructionResourceRequests} />
-                        }
-                      >
-                        <Route
-                          path="/admin/construction/bch/resource-requests"
-                          element={
-                            <LegacyConstructionRedirect
-                              path="/admin/construction/bch/operations"
-                              tab="resources"
                             />
                           }
                         />

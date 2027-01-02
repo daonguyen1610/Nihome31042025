@@ -61,7 +61,7 @@ import {
   SampleLineCard,
   validateRows,
 } from "./MaterialSampleLinesEditor";
-import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+import type { ConstructionWorkspaceShellProps } from "./ConstructionWorkspaceShell";
 
 const RESULTS: MaterialSampleResult[] = ["Passed", "PassedWithComments", "Failed"];
 const RECIPIENTS: MaterialSampleRecipient[] = ["Owner", "Consultant"];
@@ -93,7 +93,10 @@ interface Values {
   reason: string;
 }
 
-export function MaterialSamplesPage() {
+export function useMaterialSamplesWorkspace(): Pick<
+  ConstructionWorkspaceShellProps,
+  "headerActions" | "recordView" | "children"
+> {
   const { t } = useI18n();
   const [params] = useSearchParams();
   const { has } = usePermissions();
@@ -105,53 +108,42 @@ export function MaterialSamplesPage() {
   if (list.get("fromAll") === "1") list.delete("projectId");
   list.delete("fromAll");
   if (!list.has("p")) list.set("browse", "1");
-  return (
-    <ConstructionWorkspaceShell
-      title={t("materialSamples.title")}
-      description={t("materialSamples.description")}
-      testId="material-samples-page"
-      touchFriendly
-      headerActions={({ projectId, closed }) =>
-        !closed &&
-        projectId != null &&
-        has(ADMIN_PERMS.materialSamplesManage) && (
-          <Button onClick={() => setCreateProjectId(projectId)}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("materialSamples.new")}
-          </Button>
-        )
-      }
-      recordView={
-        recordId
-          ? ({ projectId, closed }, projectLabel) =>
-              projectId != null && (
-                <div className="construction-touch" data-testid="material-samples-page">
-                  <MaterialSamplesPanel
-                    key={`${projectId}-${recordId}`}
-                    projectId={projectId}
-                    closed={closed}
-                    record={{ backTo: `?${list}`, backLabel: projectLabel }}
-                  />
-                </div>
-              )
-          : undefined
-      }
-    >
-      {({ projectId, browse, closed }) =>
-        projectId == null ? (
-          <MaterialSampleList key="all" projectId={null} browse />
-        ) : (
-          <MaterialSamplesPanel
-            key={projectId}
-            projectId={projectId}
-            browse={browse}
-            closed={closed}
-            closeCreate={createProjectId === projectId ? () => setCreateProjectId(null) : undefined}
-          />
-        )
-      }
-    </ConstructionWorkspaceShell>
-  );
+  return {
+    headerActions: ({ projectId, closed }) =>
+      !closed &&
+      projectId != null &&
+      has(ADMIN_PERMS.materialSamplesManage) && (
+        <Button onClick={() => setCreateProjectId(projectId)}>
+          <Plus className="mr-2 h-4 w-4" />
+          {t("materialSamples.new")}
+        </Button>
+      ),
+    recordView: recordId
+      ? ({ projectId, closed }, projectLabel) =>
+          projectId != null && (
+            <div className="construction-touch" data-testid="material-samples-page">
+              <MaterialSamplesPanel
+                key={`${projectId}-${recordId}`}
+                projectId={projectId}
+                closed={closed}
+                record={{ backTo: `?${list}`, backLabel: projectLabel }}
+              />
+            </div>
+          )
+      : undefined,
+    children: ({ projectId, browse, closed }) =>
+      projectId == null ? (
+        <MaterialSampleList key="all" projectId={null} browse />
+      ) : (
+        <MaterialSamplesPanel
+          key={projectId}
+          projectId={projectId}
+          browse={browse}
+          closed={closed}
+          closeCreate={createProjectId === projectId ? () => setCreateProjectId(null) : undefined}
+        />
+      ),
+  };
 }
 
 const statusLabel = (item: MaterialSample) =>

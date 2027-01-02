@@ -26,7 +26,7 @@ export interface ConstructionProjectScope {
   closed?: boolean;
 }
 
-interface ConstructionWorkspaceShellProps {
+export interface ConstructionWorkspaceShellProps {
   title: string;
   description: string;
   children: (scope: ConstructionProjectScope) => ReactNode;
@@ -35,6 +35,19 @@ interface ConstructionWorkspaceShellProps {
   headerActions?: (scope: ConstructionProjectScope) => ReactNode;
   recordView?: (scope: ConstructionProjectScope, projectLabel: string) => ReactNode;
 }
+
+export const constructionRecordKeys = [
+  "id",
+  "rfiId",
+  "voId",
+  "requestId",
+  "resourceId",
+  "dossierId",
+  "batchId",
+  "planId",
+  "taskId",
+  "violationId",
+];
 
 const allProjects: ConstructionProjectScope = {
   projectId: null,
@@ -151,20 +164,8 @@ export function ConstructionWorkspaceShell({
     ? [selected.project, ...projects.filter((project) => project.id !== selected.id)]
     : projects;
 
-  const recordKeys = [
-    "id",
-    "rfiId",
-    "voId",
-    "requestId",
-    "resourceId",
-    "dossierId",
-    "batchId",
-    "planId",
-    "taskId",
-    "violationId",
-  ];
   const backToList = new URLSearchParams(searchParams);
-  for (const key of recordKeys) {
+  for (const key of constructionRecordKeys) {
     backToList.delete(key);
   }
   backToList.set("browse", "1");
@@ -193,7 +194,7 @@ export function ConstructionWorkspaceShell({
         "contractId",
         "boqContractId",
         "boqMonth",
-        ...recordKeys,
+        ...constructionRecordKeys,
       ])
         next.delete(key);
       return next;
@@ -237,7 +238,7 @@ export function ConstructionWorkspaceShell({
             search={pickerSearch}
             onChange={selectProject}
             actions={
-              selected?.scope && recordKeys.some((key) => searchParams.has(key)) ? (
+              selected?.scope && constructionRecordKeys.some((key) => searchParams.has(key)) ? (
                 <Button variant="outline" asChild>
                   <Link to={`?${backToList.toString()}`}>{t("common.back")}</Link>
                 </Button>

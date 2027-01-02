@@ -53,11 +53,24 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Phiếu gia hạn tiến độ (PH-09, M-08) | Implemented | Issue #519. Trang "Gia hạn tiến độ" của Chỉ huy trưởng, PM duyệt. Xem User Story 11, FR-027 và FR-064 đến FR-068. Phiếu đã duyệt không tự đổi tiến độ gốc; bản tiến độ CM mới chọn phiếu làm lý do. Xóa Dự án liệt kê phiếu trong bước xem tác động rồi xóa cùng Dự án; công việc đã có phiếu thì không xóa được, chỉ hủy. Ngày kết thúc công việc được chụp lúc gửi. PM ủy quyền được cho người khác duyệt thay. Chưa có email |
 | Làm việc ngoại tuyến tại BCH | Partial | Ảnh Punch theo FR-022a. Nhật ký và hồ sơ QA/QC còn cần mạng. |
 | Hồ sơ cũ gắn `DesignProjectId` | Implemented | Ba bước đã giao: mỗi dòng có `OperationalProjectId`, một bàn giao mỗi Dự án; nhiệm vụ thi công, nhật ký, Punch, nghiệm thu, hoàn công và bàn giao thuộc Dự án, bộ hồ sơ nguồn tùy chọn; đọc, quyền và xóa theo đội Dự án (`001-projects` FR-025 đến FR-029) |
-| Menu Ban chỉ huy công trường, hồ sơ hiện trường và Tiến độ của Phòng CM (#958) | Target | FR-083 đến FR-098 |
+| Menu Ban chỉ huy công trường và tab RFI (#958, đợt 1) | Implemented | FR-083, FR-085 |
+| Hồ sơ hiện trường và Tiến độ của Phòng CM (#958) | Target | FR-084, FR-086 đến FR-098 |
 
 ## Sơ đồ luồng
 
 Các sơ đồ dưới đây vẽ luồng đã giao từ User Story 1 đến 6, User Story 10, FR-003 đến FR-017 và FR-051 đến FR-058. Mục có nhãn Target vẽ thay đổi đã chốt cho #958. Khi giao thay đổi, cập nhật sơ đồ và trạng thái cùng PR.
+
+### Mở tab của Ban chỉ huy công trường
+
+```mermaid
+flowchart TD
+    Menu["Mở một mục Ban chỉ huy"] --> Tab["Mở tab đầu tiên có quyền xem"]
+    Link["Mở liên kết cũ có quyền xem"] --> Redirect["Chuyển đến tab tương ứng, giữ dự án và bộ lọc"]
+    Redirect --> List["Xem hồ sơ của các dự án được phép"]
+    Tab --> List
+    List --> Detail["Mở hồ sơ trong dự án"]
+    Detail -->|Quay lại| List
+```
 
 ### Chọn nhà cung cấp theo hạn mức A
 
@@ -1179,7 +1192,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 
 Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](../../docs/Nicon/MoMs/2026-12-30/Phan_hoi_web_Nicon_30-12-2026.md), [bảng Điều chỉnh web NICON V2](../../docs/Nicon/MoMs/2026-12-30/%C4%90I%E1%BB%80U_CH%E1%BB%88NH_WEB_NICON%20V2.xlsx) (ô C21, C22, E22, C23 và ảnh B21, B23), [Phiếu mẫu](../../docs/Nicon/MoMs/2026-12-30/Mau_phieu_yeu_cau_vat_tu.xlsx) (trang tính đầu) và [Quy trình QT-05](../../docs/Nicon/MoMs/2026-11-19/Bo_quy_trinh_quan_ly_cong_viec_NICON.md). Các quyết định chốt ngày 02/01/2027.
 
-- **FR-083** (Target, #958). Menu Ban chỉ huy công trường còn năm mục
+- **FR-083** (Implemented, #958). Menu Ban chỉ huy công trường còn năm mục
 
   - Nhóm Ban chỉ huy công trường MUST có trang Tổng quan đã giao ở #952 và đúng năm mục, theo thứ tự trong bảng. Các mục menu riêng cho Hồ sơ QA/QC, QS công trường, Phát sinh, Gia hạn tiến độ, RFI, Sổ shop drawing và Trình duyệt mẫu vật tư MUST được bỏ. Các màn hình đó thành tab.
 
@@ -1191,6 +1204,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   | Chất lượng (QA/QC) | Hồ sơ QA/QC, Danh mục lỗi, Nghiệm thu, Trình duyệt mẫu vật tư, Shop drawing, RFI |
   | An toàn | Kế hoạch an toàn, Vi phạm an toàn |
 
+  - Đợt 1 mở Vi phạm an toàn. Kế hoạch an toàn thuộc phần còn lại của FR-084.
   - Mục chỉ hiện khi người dùng mở được ít nhất một tab. Bấm mục MUST mở tab đầu tiên họ có quyền. Tab không có quyền MUST NOT hiện.
   - Hai tab tiến độ giữ điều kiện ẩn hiện nay với người đã thấy chúng ở nhóm Phòng CM, để không có hai lối vào cùng màn hình.
   - Mọi địa chỉ cũ, liên kết trong thông báo và ô việc ở trang chủ MUST mở đúng màn hình và đúng hồ sơ như trước. `bch/qa-qc?tab=hse` MUST chuyển sang mục An toàn và giữ nguyên các tham số còn lại.
@@ -1220,7 +1234,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. `construction.hse.view` để xem và mở tài liệu kế hoạch an toàn của dự án mình được xem. Các tab khác không đổi.
   - Dữ liệu. API chỉ đọc cho sơ đồ tổ chức và kế hoạch an toàn lấy bản chuẩn bị có số phiên bản cao nhất trong các bản đã công bố. Khi có Nháp mới, BCH vẫn thấy bản đã công bố gần nhất. Nếu chỉ có Nháp hoặc bản đã công bố thiếu tệp, hiện hướng dẫn bổ sung và ẩn nút mở. Giữ quyền riêng của từng mục.
 
-- **FR-085** (Target, #958). RFI nằm trong Chất lượng (QA/QC)
+- **FR-085** (Implemented, #958). RFI nằm trong Chất lượng (QA/QC)
 
   - RFI MUST là tab cuối của mục Chất lượng (QA/QC), cạnh Shop drawing. Người nhận câu hỏi vẫn vào hàng chờ trả lời RFI bằng liên kết hiện nay.
   - Góp ý NICON. Phản hồi dòng 109 nêu RFI chưa có chỗ. Ảnh image3 gạch RFI khỏi menu cũ mà không ghi chỗ mới. Quy trình dòng 213 xếp shop drawing, mẫu vật tư và RFI vào cùng bước 4.

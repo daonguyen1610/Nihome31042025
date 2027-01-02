@@ -119,7 +119,7 @@ it.each([
     "rfisOpen",
     "/construction/registers/rfis",
     "Open",
-    "/admin/construction/rfis?status=Open",
+    "/admin/construction/bch/qa-qc?tab=rfis&status=Open",
   ],
   [
     ADMIN_PERMS.constructionQaQc,

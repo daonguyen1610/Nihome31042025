@@ -1875,8 +1875,12 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 
 | Khu vực | Mục |
 |---|---|
-| **Ban chỉ huy công trường** | **Vận hành công trường** (đề xuất nguồn lực, nhật ký công trường, kế hoạch 2 tuần); **Hồ sơ QA/QC công trường** (hồ sơ QA/QC, punchlist, nghiệm thu từng phần, HSE); **QS công trường** |
+| **Ban chỉ huy công trường** | **Vận hành công trường**, **Tiến độ**, **Khối lượng và chi phí**, **Chất lượng (QA/QC)**, **An toàn** |
 | **Phòng CM** | **Tiến độ**; **Khối lượng và chi phí**; **Chất lượng**; **An toàn**; **Hợp đồng** |
+
+Mỗi mục mở tab đầu tiên bạn có quyền xem. **Vận hành công trường** mở các tab theo thứ tự Kế hoạch 2 tuần, Nhật ký công trường và Đề xuất nguồn lực. Nếu bạn đã có lối vào **Phòng CM → Tiến độ**, hai tab Kế hoạch tiến độ và Kiểm soát tiến độ nằm ở đó. Phiếu gia hạn nằm ở tab Gia hạn tiến độ của Ban chỉ huy.
+
+Trong sổ có nhiều dự án, lọc theo dự án rồi mở hồ sơ hoặc chọn **Mở trang làm việc của dự án**. Dùng nút quay lại để xem danh sách của dự án. Mở **Phòng CM → Tiến độ** để xác nhận nhật ký theo quyền đã cấp.
 
 | BCH tại công trường | Phòng CM |
 |---|---|
@@ -1934,7 +1938,7 @@ Ký hợp đồng mới chỉ bắt đầu giai đoạn chuẩn bị, chưa cho 
 
 Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề nghị thanh toán. Bằng chứng đang được tham chiếu không xóa được.
 
-**Vi phạm an toàn (HSE).** Mở Ban chỉ huy công trường, tab HSE.
+**Vi phạm an toàn (HSE).** Mở **Ban chỉ huy công trường → An toàn → Vi phạm an toàn HSE**.
 
 1. Chỉ huy trưởng hoặc Kỹ sư hiện trường lập vi phạm, thêm ảnh hoặc video rồi **Gửi**. Gửi khi chưa có ảnh vẫn được, hệ thống chỉ nhắc.
 2. Trưởng bộ phận Thi công (Phòng CM) **Xác nhận** hoặc **Từ chối** kèm lý do. Người lập và người gửi không tự xác nhận được.
@@ -2098,7 +2102,7 @@ hết hạn vẫn nằm trong danh sách lưu trữ.
 
 #### 3.4.3 Nghiệm thu từng phần
 
-Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Nghiệm thu từng phần**. Tìm, lọc, sắp xếp theo dự án, công việc thi công, người phụ trách, ngày nghiệm thu, trạng thái. Hồ sơ gồm thành phần tham gia, kết quả, đường dẫn tài liệu/ảnh.
+Mở **Ban chỉ huy công trường → Chất lượng (QA/QC) → Nghiệm thu từng phần**. Tìm, lọc, sắp xếp theo dự án, công việc thi công, người phụ trách, ngày nghiệm thu, trạng thái. Hồ sơ gồm thành phần tham gia, kết quả, đường dẫn tài liệu/ảnh.
 
 Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối, hoặc Đã huỷ. Bị từ chối thì sửa và gửi lại; Đã duyệt và Đã huỷ bị khóa. Duyệt và từ chối làm ở **Phòng CM → Chất lượng → Nghiệm thu từng phần**, do PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công. PM, Design Manager và Trưởng bộ phận Thiết kế chỉ duyệt biên bản của Dự án mà họ ở trong đội. Người lập hoặc người gửi biên bản không tự duyệt hay tự từ chối được; khi bị từ chối, người gửi nhận thông báo. Trưởng bộ phận Thi công thấy mọi biên bản để duyệt nhưng không lập hay sửa biên bản. Mọi thành viên đội Dự án lập được biên bản. Không có quyền xem tất cả thì chỉ thấy biên bản của Dự án mình thuộc đội. Biên bản không xóa thẳng được mà lưu trữ (xem [Lưu trữ hồ sơ nghiệm thu, hoàn công và bàn giao](#3412-lưu-trữ-hồ-sơ-nghiệm-thu-hoàn-công-và-bàn-giao)).
 
@@ -2150,7 +2154,7 @@ Người thấy được lỗi, có quyền quản lý (`construction.punch.mana
 **Chụp ảnh Punch khi mất mạng**
 
 1. Khi có mạng, mở Nicon qua HTTPS. Đăng nhập bằng tài khoản có quyền xem và quản lý lỗi. Vào trang quản trị và cài ứng dụng từ trình đơn trình duyệt. Trên iPhone, chọn **Chia sẻ → Thêm vào MH chính**, rồi mở Nicon từ màn hình chính.
-2. Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Punchlist**, chọn Dự án rồi bấm **Chuẩn bị Dự án để chụp ảnh** (trên điện thoại ở đầu tab, trên máy tính ở dưới bảng lỗi). Kiểm tra tên Dự án, giờ cập nhật và dòng **Sẵn sàng ngoại tuyến** trước khi đi đến nơi mất sóng.
+2. Mở **Ban chỉ huy công trường → Chất lượng (QA/QC) → Danh mục lỗi (Punchlist)**, chọn Dự án rồi bấm **Chuẩn bị Dự án để chụp ảnh** (trên điện thoại ở đầu tab, trên máy tính ở dưới bảng lỗi). Kiểm tra tên Dự án, giờ cập nhật và dòng **Sẵn sàng ngoại tuyến** trước khi đi đến nơi mất sóng.
 3. Mở lại ứng dụng khi mất mạng. Chọn đúng Dự án, lỗi và lần mở. Nếu chưa có lỗi, để **Chưa gắn lỗi**. Bấm **Chụp ảnh** hoặc **Chọn ảnh**, rồi **Lưu ảnh và gửi khi có mạng**. Dùng JPG hoặc PNG tối đa 100 MB. Video, ghim bản vẽ và đổi trạng thái lỗi cần mạng.
 4. Nếu có mạng trở lại khi đang chụp hoặc đã chọn ảnh, bạn vẫn cần bấm lưu. Đợi ảnh hiện **Chờ gửi**, **Chờ chọn lỗi để gắn ảnh** hoặc thông báo máy chủ đã nhận. Đầu trang cho biết ảnh cũ nhất đã chờ bao nhiêu phút, giờ hoặc ngày. **Rút ảnh khỏi hàng gửi** giữ ảnh trên máy để chọn lỗi sau.
 5. Khi có mạng, mở Nicon và để ứng dụng chạy đến khi máy chủ nhận ảnh. Giờ chụp trên máy chỉ để tham khảo. Hệ thống ghi nhận theo giờ máy chủ. Tệp có thể vẫn đang đồng bộ lên Drive.
@@ -2184,7 +2188,7 @@ Chi tiết kỹ thuật: [Permanent Aggregate Deletion](application_developer.md
 
 #### 3.4.8 Yêu cầu cung cấp thông tin (RFI)
 
-Mở **Ban chỉ huy công trường → Yêu cầu thông tin (RFI)**, chọn dự án. Trang là sổ RFI theo biểu mẫu TC-M16 (PH-08): số TT NICON, đơn vị phát hành và số của đơn vị, hạng mục, người thực hiện, ngày phát hành, ngày yêu cầu, ngày cung cấp thông tin.
+Mở **Ban chỉ huy công trường → Chất lượng (QA/QC) → Yêu cầu thông tin (RFI)**, chọn dự án. Trang là sổ RFI theo biểu mẫu TC-M16 (PH-08): số TT NICON, đơn vị phát hành và số của đơn vị, hạng mục, người thực hiện, ngày phát hành, ngày yêu cầu, ngày cung cấp thông tin.
 
 1. CHT, KS hiện trường, QS hoặc PM bấm **Lập RFI**: ghi đơn vị phát hành (mặc định NICON; RFI của thầu phụ hay chủ đầu tư thì ghi tên và số của họ), hạng mục, tiêu đề, nội dung cần làm rõ, ngày cần thông tin, và chọn người thực hiện trong đội dự án (thường là Thiết kế hoặc PM). Nếu dự án chưa có người thiết kế, chọn **Phòng Thiết kế (TBP … phân người)**: RFI vào hàng chờ của Trưởng bộ phận Thiết kế. Hệ thống đánh số RFI-01, RFI-02… theo dự án và báo cho người thực hiện (hoặc TBP).
    - Người phân RFI (mặc định Trưởng bộ phận Thiết kế) nhận thông báo, mở **Hàng chờ phân người của TBP Thiết kế** (link trên trang RFI), chọn một người của phòng Thiết kế rồi bấm **Phân người**. Người được chọn mà chưa ở trong đội dự án sẽ được thêm vào đội, rồi nhận thông báo như bước 1. Khi RFI còn **Chờ phân người** thì chưa ai trả lời được.
@@ -2197,7 +2201,7 @@ Người lập RFI bấm **Xuất sổ TC-M16** để tải sổ RFI của dự 
 
 #### 3.4.9 Sổ shop drawing
 
-Mở **Ban chỉ huy công trường → Sổ shop drawing**, chọn dự án. Trang là sổ theo dõi trình duyệt shop drawing theo biểu mẫu TC-M04 (PH-07): số, công tác, ngày khởi công theo tiến độ hợp đồng, ngày trình theo kế hoạch, ngày trình thực tế, ngày yêu cầu xét duyệt, ngày xét duyệt thực tế và ghi chú. Mọi người trong dự án có quyền xem đều đọc được sổ; chỉ PM, CHT, QA/QC, QS công trường và các kỹ sư thiết kế mới ghi được.
+Mở **Ban chỉ huy công trường → Chất lượng (QA/QC) → Sổ shop drawing**, chọn dự án. Trang là sổ theo dõi trình duyệt shop drawing theo biểu mẫu TC-M04 (PH-07): số, công tác, ngày khởi công theo tiến độ hợp đồng, ngày trình theo kế hoạch, ngày trình thực tế, ngày yêu cầu xét duyệt, ngày xét duyệt thực tế và ghi chú. Mọi người trong dự án có quyền xem đều đọc được sổ; chỉ PM, CHT, QA/QC, QS công trường và các kỹ sư thiết kế mới ghi được.
 
 1. Bấm **Thêm dòng kế hoạch**: ghi công tác, nguồn (NICON hoặc thầu phụ), ngày trình theo kế hoạch, người phụ trách. Ngày khởi công theo hợp đồng có thể để trống. Dòng quá ngày trình kế hoạch mà chưa trình hiện **Trễ … ngày**.
 2. Bấm **Trình duyệt**: ghi ngày trình, nơi nhận (chủ đầu tư hoặc tư vấn giám sát), ngày yêu cầu xét duyệt và đính kèm tệp bản vẽ. Dòng chuyển sang **Đã trình**; quá ngày yêu cầu xét duyệt mà chưa có kết quả thì hiện **Trễ … ngày**.
@@ -2211,7 +2215,7 @@ Bấm **Xuất sổ TC-M04** để tải sổ của dự án theo biểu mẫu T
 
 #### 3.4.10 Trình duyệt mẫu vật tư
 
-Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọn dự án. Một phiếu trình mẫu (PH-06) có từ 1 đến 50 dòng vật tư, cùng đi một lượt duyệt. Phiếu có số MV-01, MV-02… theo dự án và ngày cần có ý kiến. Mỗi dòng ghi mã vật tư, tên, quy cách, hãng, xuất xứ, nhà cung cấp, vị trí dùng và ghi chú. Chỉ huy trưởng và kỹ sư QA/QC hiện trường lập phiếu và ghi kết quả. PM, QS công trường, bộ phận Thiết kế, Cung ứng, trưởng bộ phận Thiết kế, Thi công, Cung ứng và BGĐ chỉ xem.
+Mở **Ban chỉ huy công trường → Chất lượng (QA/QC) → Trình duyệt mẫu vật tư**, chọn dự án. Một phiếu trình mẫu (PH-06) có từ 1 đến 50 dòng vật tư, cùng đi một lượt duyệt. Phiếu có số MV-01, MV-02… theo dự án và ngày cần có ý kiến. Mỗi dòng ghi mã vật tư, tên, quy cách, hãng, xuất xứ, nhà cung cấp, vị trí dùng và ghi chú. Chỉ huy trưởng và kỹ sư QA/QC hiện trường lập phiếu và ghi kết quả. PM, QS công trường, bộ phận Thiết kế, Cung ứng, trưởng bộ phận Thiết kế, Thi công, Cung ứng và BGĐ chỉ xem.
 
 1. Bấm **Lập phiếu mẫu**, điền dòng vật tư đầu và **Ngày trình theo kế hoạch**; bấm **Thêm dòng vật tư** cho vật tư tiếp theo. Mã vật tư không bắt buộc vì mẫu TC-M06 để bên nhận chọn; đã biết mã thì nhập. Bên nhận chọn mã khi trả lời thì nhập mã đó lúc ghi kết quả đạt cho dòng chưa có mã. Nếu biết ngày bắt đầu công tác dùng vật tư, nhập thêm **Ngày khởi công theo tiến độ hợp đồng**. Mỗi dòng vật tư gắn được một hoặc nhiều dòng của BOQ thi công đã duyệt (cả phiếu tối đa 50 liên kết) để yêu cầu vật tư biết vật tư nào còn chờ duyệt mẫu. Phiếu mới ở trạng thái **Nháp**; còn Nháp thì sửa được.
 2. Bấm **Trình mẫu**: ghi ngày trình, nơi nhận (chủ đầu tư hoặc tư vấn giám sát), ngày cần có ý kiến và đính kèm từ 1 đến 10 tệp ảnh mẫu và chứng chỉ. Phiếu sang **Đã trình chủ đầu tư**. Quá ngày cần có ý kiến mà chưa có kết quả thì phiếu hiện **Trễ … ngày**, và người lập nhận đúng một thông báo vào ngày đầu bị trễ.
@@ -3541,7 +3545,7 @@ Bấm vào một số ở khối dự án, hồ sơ thiết kế, thu và chi, k
 | Bảng điều khiển | `/admin`, `/admin/notifications` | Tổng quan, thông báo cá nhân |
 | CRM | `/admin/leads`, `/admin/customers`, `/admin/opportunities`, `/admin/quotes`, `/admin/capability-documents`, `/admin/tenders`, `/admin/surveys`, `/admin/contracts` | Bán hàng và hợp đồng |
 | Thiết kế và Pháp lý | `/admin/design-projects`, `/admin/permits` | Hồ sơ thiết kế, IFC, giấy phép |
-| Ban chỉ huy công trường | `/admin/construction/bch/operations`, `/admin/construction/bch/qa-qc`, `/admin/construction/bch/qs` | Thực hiện tại công trường |
+| Ban chỉ huy công trường | `/admin/construction/bch/operations`, `/admin/construction/bch/schedule`, `/admin/construction/bch/commercial`, `/admin/construction/bch/qa-qc`, `/admin/construction/bch/safety` | Thực hiện tại công trường |
 | Phòng CM | `/admin/construction/cm/schedule`, `/admin/construction/cm/commercial`, `/admin/construction/cm/quality`, `/admin/construction/cm/safety`, `/admin/construction/cm/contracts` | Kế hoạch, giám sát, duyệt độc lập, xem hợp đồng dự án |
 | Nội dung | `/admin/activities`, `/admin/news`, `/admin/projects`, `/admin/services`, `/admin/about`, `/admin/categories` | Nội dung website |
 | Tuyển dụng và liên hệ | `/admin/recruitment`, `/admin/recruitment/employment-types`, `/admin/contacts` | Vị trí, hồ sơ ứng tuyển, liên hệ |

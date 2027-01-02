@@ -129,7 +129,13 @@ const LEGACY_DESTINATIONS: Record<string, string[]> = {
     "/admin/construction/cm/quality",
     "/admin/construction/bch/qa-qc",
   ],
-  "/admin/construction/hse": ["/admin/construction/cm/safety", "/admin/construction/bch/qa-qc"],
+  "/admin/construction/hse": ["/admin/construction/cm/safety", "/admin/construction/bch/safety"],
+  "/admin/construction/bch/qs": ["/admin/construction/bch/commercial"],
+  "/admin/construction/variation-orders": ["/admin/construction/bch/commercial"],
+  "/admin/construction/schedule-extensions": ["/admin/construction/bch/schedule"],
+  "/admin/construction/rfis": ["/admin/construction/bch/qa-qc"],
+  "/admin/construction/site-submittals": ["/admin/construction/bch/qa-qc"],
+  "/admin/construction/material-samples": ["/admin/construction/bch/qa-qc"],
   "/admin/construction/acceptance": [
     "/admin/construction/cm/quality",
     "/admin/construction/bch/qa-qc",
@@ -896,4 +902,24 @@ test("Tier-1 — every /admin route in App.tsx is covered by the matrix", () => 
       `     redirect, add it to MATRIX_PATH_EXCLUSIONS with a short comment.`,
     ].join("\n"),
   ).toEqual([]);
+});
+
+test("BCH opens Quality with only the RFI view permission", async ({ page, loginInBrowserAs }) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await page.route(/\/api\/(?:v1\/)?users\/me\/permissions$/, (route) =>
+    route.fulfill({
+      json: {
+        role: TEST_USERS.superAdmin.role,
+        roleId: 1,
+        permissions: ["construction.rfis.view"],
+      },
+    }),
+  );
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  await page.goto("/admin/construction/bch/qa-qc?tab=dossiers");
+  await expect(page.getByRole("tab")).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: /RFI/, selected: true })).toBeVisible();
+
+  await page.goto("/admin/construction/bch/qa-qc?tab=hse");
+  await expect(page.getByText(FORBIDDEN_BODY).first()).toBeVisible();
 });

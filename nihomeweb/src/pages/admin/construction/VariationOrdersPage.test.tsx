@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { variationOrdersApi } from "@/services/variationOrdersApi";
 import { formatMoney } from "@/lib/displaySettings";
-import { VariationOrdersPage } from "./VariationOrdersPage";
+import { BchQsPage } from "./BchQsPage";
 
 vi.mock("./ConstructionWorkspaceShell", () => ({
   ConstructionWorkspaceShell: ({
@@ -64,8 +64,8 @@ async function openForm(firstLine: ReturnType<typeof boqLine>) {
     },
   } as Awaited<ReturnType<typeof variationOrdersApi.references>>);
   render(
-    <MemoryRouter>
-      <VariationOrdersPage />
+    <MemoryRouter initialEntries={["/commercial?tab=variationOrders"]}>
+      <BchQsPage />
     </MemoryRouter>,
   );
   fireEvent.click(await screen.findByRole("button", { name: "variationOrders.new" }));

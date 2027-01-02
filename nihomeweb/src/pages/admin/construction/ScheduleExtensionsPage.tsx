@@ -52,7 +52,7 @@ import {
 import { SCHEDULE_EXTENSION_STATUS_TONE } from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
-import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+import type { ConstructionProjectScope } from "./ConstructionWorkspaceShell";
 
 const MIN_RETURN_NOTE_LENGTH = 3;
 const MAX_EXTRA_DAYS = 365;
@@ -64,23 +64,11 @@ const addDays = (isoDate: string, days: number) => {
 };
 
 /** Phiếu gia hạn tiến độ (PH-09, M-08): CHT/KS hiện trường lập → PM của dự án duyệt. */
-export function ScheduleExtensionsPage() {
-  const { t } = useI18n();
-  return (
-    <ConstructionWorkspaceShell
-      title={t("scheduleExtension.title")}
-      description={t("scheduleExtension.description")}
-      testId="schedule-extensions-page"
-      touchFriendly
-    >
-      {({ projectId, browse }) =>
-        browse || projectId == null ? (
-          <ConstructionRegisterList register="scheduleExtensions" projectId={projectId} />
-        ) : (
-          <ScheduleExtensionsPanel key={projectId} projectId={projectId} />
-        )
-      }
-    </ConstructionWorkspaceShell>
+export function ScheduleExtensionsContent({ projectId, browse }: ConstructionProjectScope) {
+  return browse || projectId == null ? (
+    <ConstructionRegisterList register="scheduleExtensions" projectId={projectId} />
+  ) : (
+    <ScheduleExtensionsPanel key={projectId} projectId={projectId} />
   );
 }
 

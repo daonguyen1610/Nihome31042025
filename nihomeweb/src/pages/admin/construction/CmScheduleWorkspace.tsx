@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { RefreshCw } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from "recharts";
@@ -117,6 +117,7 @@ export function CmScheduleWorkspace({
   onChanged: () => void;
 }) {
   const planning = mode === "plan";
+  const { pathname } = useLocation();
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const { has } = usePermissions();
@@ -307,7 +308,7 @@ export function CmScheduleWorkspace({
           <li key={task.id}>
             <Link
               className="text-sm text-foreground underline decoration-border underline-offset-4 hover:decoration-current"
-              to={`/admin/construction/cm/schedule?tab=plan&projectId=${projectId}&taskId=${task.id}`}
+              to={`${pathname}?tab=plan&projectId=${projectId}&taskId=${task.id}`}
             >
               {task.taskCode} · {task.name}
             </Link>
@@ -354,7 +355,7 @@ export function CmScheduleWorkspace({
             >
               {t("cmSchedule.noPublished")}
               <Button asChild variant="outline" size="sm">
-                <Link to={`/admin/construction/cm/schedule?tab=plan&projectId=${projectId}`}>
+                <Link to={`${pathname}?tab=plan&projectId=${projectId}`}>
                   {t("cmAreas.tab.plan")}
                 </Link>
               </Button>

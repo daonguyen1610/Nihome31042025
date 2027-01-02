@@ -452,7 +452,7 @@ test("BCH loads all projects by default and sends pagination and project filters
     (route) => route.fulfill({ json: { siteUsers: [], procurementUsers: [], boqLines: [] } }),
   );
 
-  await page.goto("/admin/construction/bch/operations");
+  await page.goto("/admin/construction/bch/operations?tab=resources");
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
   const firstRow = page.getByTestId("construction-register-resources").locator("tbody tr").first();
   await expect(firstRow.getByText(/Mã đề xuất nguồn lực|Resource request code/i)).toBeVisible();
@@ -548,7 +548,7 @@ test("resource search and filters reset the server page and keep the project opt
   loginInBrowserAs,
 }) => {
   await loginInBrowserAs(page, TEST_USERS.qs);
-  await page.goto("/admin/construction/bch/operations");
+  await page.goto("/admin/construction/bch/operations?tab=resources");
   const register = page.getByTestId("construction-register-resources");
   const search = register.getByRole("searchbox");
   await search.fill("RR-");
@@ -615,7 +615,7 @@ test("shop drawing register pairs each status label with its construction tone",
       },
     }),
   );
-  await page.goto("/admin/construction/site-submittals");
+  await page.goto("/admin/construction/bch/qa-qc?tab=siteSubmittals");
   const labels = page.getByTestId("construction-register-siteSubmittals").locator(".status-pill");
   await expect(labels).toHaveCount(items.length);
   for (const [index, tone] of Object.values(tones).entries()) {

@@ -44,26 +44,14 @@ import { rfisApi, type Rfi, type RfiDraft, type RfiResponders } from "@/services
 import { RFI_STATUS_TONE } from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
-import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+import type { ConstructionProjectScope } from "./ConstructionWorkspaceShell";
 
 /** Yêu cầu cung cấp thông tin (RFI, NICON PH-08): the TC-M16 register of a project. */
-export function RfisPage() {
-  const { t } = useI18n();
-  return (
-    <ConstructionWorkspaceShell
-      title={t("rfis.title")}
-      description={t("rfis.description")}
-      testId="rfis-page"
-      touchFriendly
-    >
-      {({ projectId, browse }) =>
-        browse || projectId == null ? (
-          <ConstructionRegisterList register="rfis" projectId={projectId} />
-        ) : (
-          <RfisPanel key={projectId} projectId={projectId} />
-        )
-      }
-    </ConstructionWorkspaceShell>
+export function RfisContent({ projectId, browse }: ConstructionProjectScope) {
+  return browse || projectId == null ? (
+    <ConstructionRegisterList register="rfis" projectId={projectId} />
+  ) : (
+    <RfisPanel key={projectId} projectId={projectId} />
   );
 }
 

@@ -2,21 +2,24 @@ import { Navigate, useLocation } from "react-router-dom";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 
+import { bchSections } from "./bchNavigation";
+
 interface Destination {
   path: string;
   tab?: string;
+  dropArea?: boolean;
 }
 
-function RedirectTo({ path, tab }: Destination) {
+function RedirectTo({ path, tab, dropArea }: Destination) {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  params.delete("area");
+  if (dropArea) params.delete("area");
   if (tab) params.set("tab", tab);
   const search = params.toString();
   return <Navigate to={`${path}${search ? `?${search}` : ""}${location.hash}`} replace />;
 }
 
-/** Keeps every query param except `area`, so project/task/record deep links survive. */
+/** Keeps project, record, and filter deep links intact. */
 export function LegacyConstructionRedirect(destination: Destination) {
   return <RedirectTo {...destination} />;
 }
@@ -66,7 +69,7 @@ export function LegacyCmAreaRedirect() {
     (requestedEntry && allowed(requestedEntry) ? requestedEntry : undefined) ??
     CM_AREAS.find(allowed) ??
     CM_AREAS[0];
-  return <RedirectTo path={destination.path} tab={destination.tab} />;
+  return <RedirectTo path={destination.path} tab={destination.tab} dropArea />;
 }
 
 export function LegacyPunchRedirect() {
@@ -74,7 +77,7 @@ export function LegacyPunchRedirect() {
   return has(ADMIN_PERMS.constructionPunchVerify) ? (
     <RedirectTo path="/admin/construction/cm/quality" tab="punchlist" />
   ) : (
-    <RedirectTo path="/admin/construction/bch/qa-qc" tab="punchlist" />
+    <RedirectTo path={bchSections.quality.path} tab="punchlist" />
   );
 }
 
@@ -83,7 +86,7 @@ export function LegacyAcceptanceRedirect() {
   return has(ADMIN_PERMS.constructionAcceptanceApprove) ? (
     <RedirectTo path="/admin/construction/cm/quality" tab="acceptance" />
   ) : (
-    <RedirectTo path="/admin/construction/bch/qa-qc" tab="acceptance" />
+    <RedirectTo path={bchSections.quality.path} tab="acceptance" />
   );
 }
 
@@ -92,6 +95,6 @@ export function LegacyHseRedirect() {
   return has(ADMIN_PERMS.constructionHseConfirm) || has(ADMIN_PERMS.constructionHseClose) ? (
     <RedirectTo path="/admin/construction/cm/safety" />
   ) : (
-    <RedirectTo path="/admin/construction/bch/qa-qc" tab="hse" />
+    <RedirectTo path={bchSections.safety.path} tab="hse" />
   );
 }
