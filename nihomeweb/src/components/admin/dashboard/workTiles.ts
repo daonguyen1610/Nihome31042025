@@ -233,7 +233,7 @@ const blocks: readonly WorkBlockDefinition[] = [
       },
       {
         labelKey: "dash.work.rfisOpen",
-        to: "/admin/construction/rfis?status=Open",
+        to: "/admin/construction/bch/qa-qc?tab=rfis&status=Open",
         permission: ADMIN_PERMS.rfis,
         request: "rfisOpen",
       },

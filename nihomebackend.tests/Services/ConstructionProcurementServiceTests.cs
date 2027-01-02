@@ -35,6 +35,7 @@ public sealed class ConstructionProcurementServiceTests
         var copy = new ProjectDocument { OperationalProjectId = 1, SourceSlot = sourceSlot, Category = category };
         var item = new ConstructionResourceRequest
         {
+            Lines = [new ConstructionResourceRequestLine { Quantity = 1m, Unit = "set" }],
             OperationalProjectId = 1,
             Type = ConstructionResourceType.Equipment,
             Status = ConstructionReviewStatus.ResourceApproved,

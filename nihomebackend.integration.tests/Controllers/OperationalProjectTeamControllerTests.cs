@@ -13,6 +13,45 @@ public sealed class OperationalProjectTeamControllerTests : IntegrationTestBase
     public OperationalProjectTeamControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
+    public async Task TeamPhoneNumbers_AreScopedToActiveMembersAndOmittedFromCandidates()
+    {
+        await AuthenticateAsync("SUPER_ADMIN");
+        var projectId = await CreateProjectAsync();
+        var architectId = await UserIdAsync("ARCHITECT");
+        var inactiveId = await UserIdAsync("MEP_ENGINEER");
+        using var created = await PostMemberAsync(projectId, architectId, "Architect", "Architect");
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        using var ended = await PostMemberAsync(projectId, inactiveId, "MEP Engineer", "MepEngineer");
+        ended.StatusCode.Should().Be(HttpStatusCode.Created);
+        await WithDbAsync(async db =>
+        {
+            var member = await db.OperationalProjectMembers.SingleAsync(item =>
+                item.OperationalProjectId == projectId && item.UserId == inactiveId);
+            member.EndedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+
+        var url = $"/api/operational-projects/{projectId}/team";
+        using var response = await Client.GetAsync(url);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var members = (await ReadJsonAsync(response)).GetProperty("members");
+        members.EnumerateArray().Single(item => item.GetProperty("userId").GetInt32() == architectId)
+            .GetProperty("phoneNumber").GetString().Should().Be(TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]);
+        var inactive = members.EnumerateArray().Single(item => item.GetProperty("userId").GetInt32() == inactiveId);
+        (inactive.TryGetProperty("phoneNumber", out var phone) && phone.ValueKind != JsonValueKind.Null).Should().BeFalse();
+
+        using var candidatesResponse = await Client.GetAsync(url + "/candidates");
+        candidatesResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var candidates = (await ReadJsonAsync(candidatesResponse)).EnumerateArray().ToArray();
+        candidates.Should().NotBeEmpty();
+        candidates.Any(item => item.TryGetProperty("phoneNumber", out _)).Should().BeFalse();
+
+        await AuthenticateAsync("SALE");
+        using var outside = await Client.GetAsync(url);
+        outside.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Get_AuthenticatedManager_ReturnsProjectTeam()
     {
         await AuthenticateAsync("SUPER_ADMIN");

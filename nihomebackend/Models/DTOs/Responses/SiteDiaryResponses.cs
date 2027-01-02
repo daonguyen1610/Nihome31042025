@@ -1,8 +1,15 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
 /// <summary>Wire shape for a single <c>SiteDiary</c>.</summary>
+public sealed record SiteDiaryPhotoResponse(int Id, string FileName, string? Caption, int? ConstructionTaskId, string? TaskName);
+public sealed record SiteDiaryReportProgress(decimal? PlanPercent, decimal? ActualPercent);
+public sealed record SiteDiaryReportDay(DateOnly Date, string Status, SiteDiaryResponse? Diary);
+public sealed record SiteDiaryReportResponse(DateOnly Start, DateOnly End, int Confirmed, int Unconfirmed, int Missing,
+    SiteDiaryReportProgress? Progress, IReadOnlyList<SiteDiaryReportDay> Days);
+
 public class SiteDiaryResponse
 {
+    public IReadOnlyList<SiteDiaryPhotoResponse> Photos { get; set; } = [];
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectCode { get; set; }

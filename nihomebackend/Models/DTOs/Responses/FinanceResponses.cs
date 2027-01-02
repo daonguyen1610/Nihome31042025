@@ -1,4 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace NihomeBackend.Models.DTOs.Responses;
+
+public sealed record SitePaymentProjectOption(int Id, string Code, string Name);
 
 public sealed class PaymentRequestResponse
 {
@@ -7,6 +11,8 @@ public sealed class PaymentRequestResponse
     public string? BatchCode { get; set; }
     public DateOnly? BatchPayDate { get; set; }
     public int Id { get; set; }
+    public int CreatedByUserId { get; set; }
+    public bool IsSiteRequest { get; set; }
     public string Code { get; set; } = string.Empty;
     public int ContractId { get; set; }
     public string ContractNumber { get; set; } = string.Empty;
@@ -102,6 +108,7 @@ public sealed class PaymentRequestEventResponse
 public sealed class PaymentAttachmentResponse
 {
     public int Id { get; set; }
+    public long? ProjectDocumentId { get; set; }
     public string FileName { get; set; } = string.Empty;
     public string FilePath { get; set; } = string.Empty;
 }
@@ -160,11 +167,16 @@ public sealed record PaymentReferencesResponse(
     IReadOnlyList<PaymentContractOption> Contracts,
     IReadOnlyList<PaymentVendorOption> Vendors,
     IReadOnlyList<PaymentAccountantOption> Accountants,
-    IReadOnlyList<PaymentQsOption> QsBatches);
+    IReadOnlyList<PaymentQsOption> QsBatches)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PaymentPendingQsOption>? PendingQs { get; init; }
+}
 public sealed record PaymentContractOption(int Id, string ContractNumber, int VendorId,
     string VendorName, bool RequiresQs, IReadOnlyList<PaymentMilestoneOption> PaymentMilestones);
 public sealed record PaymentMilestoneOption(int Id, int Order, string Name);
 public sealed record PaymentQsOption(int Id, int ContractId, string Code, decimal CertifiedAmount);
+public sealed record PaymentPendingQsOption(int Id, int ContractId, string Code, string Status);
 public sealed record PaymentVendorOption(int Id, string VendorCode, string CompanyName);
 public sealed record PaymentAccountantOption(int Id, string? FullName,
     string RoleCode = "", string RoleName = "", string? RoleLabelKey = null,

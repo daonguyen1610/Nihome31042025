@@ -786,6 +786,9 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.constructionResources", DeletionImpactActions.Delete,
             db.ConstructionResourceRequests.Where(item => item.OperationalProjectId == projectId),
             item => item.Id, item => item.Code, ct);
+        await AddAsync(items, "construction.resourceLines", DeletionImpactActions.Delete,
+            db.ConstructionResourceRequestLines.Where(item => item.Request.OperationalProjectId == projectId),
+            item => item.Id, item => item.Request.Code, ct);
         await AddAsync(items, "operations.siteSubmittals", DeletionImpactActions.Delete,
             db.SiteSubmittals.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.WorkItem, ct);
@@ -847,6 +850,11 @@ internal static class DeletionImpactPlanner
                 item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
                 item.Status != PaymentRequestStatus.Reversed), item => item.Id,
             item => item.Code, ct);
+        await AddAsync(items, "operations.financePaymentDocuments", DeletionImpactActions.Block,
+            db.ProjectDocuments.Where(item => item.OperationalProjectId == projectId && item.DeletedAt == null &&
+                item.SourceEntityType == nameof(PaymentRequestAttachment) &&
+                db.PaymentRequests.Any(payment => payment.Id == item.SourceRecordId)), item => item.Id,
+            item => item.OriginalFileName, ct);
         await AddAsync(items, "operations.financeCommittedPayments", DeletionImpactActions.Block,
             db.PaymentRequests.Where(item => (item.Contract.OperationalProjectId == projectId ||
                     item.ConstructionQsBatch != null && item.ConstructionQsBatch.OperationalProjectId == projectId) &&
@@ -904,11 +912,15 @@ internal static class DeletionImpactPlanner
             project.Code, items);
     }
 
-    /// <summary>An archived site diary owns only its translations. The project is loaded by the caller.</summary>
+    /// <summary>Lists the evidence and translations owned by an archived diary.</summary>
     public static async Task<DeletionImpactResponse> ForSiteDiaryAsync(AppDbContext db, SiteDiary diary,
         IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
     {
         var items = new List<PlanItem>();
+        var photos = await db.SiteDiaryPhotos.AsNoTracking().Where(x => x.SiteDiaryId == diary.Id)
+            .Select(x => new { x.Id, x.ProjectDocument.OriginalFileName }).ToListAsync(ct);
+        AddRaw(items, "siteDiary.photos", DeletionImpactActions.Delete,
+            photos.Select(x => x.Id.ToString()), photos.Select(x => x.OriginalFileName));
         var files = await LockedRecordPdfs.PathsAsync(db, nameof(SiteDiary), diary.Id, ct);
         await AddRecordFilesAsync(items, db, files, ct);
         await AddConstructionDocumentsAsync(items, db, nameof(SiteDiary), diary.Id, files, driveSettings, ct);

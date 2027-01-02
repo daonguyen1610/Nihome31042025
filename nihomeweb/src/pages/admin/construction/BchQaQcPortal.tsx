@@ -1,26 +1,24 @@
 import { useSyncExternalStore } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { AcceptanceRecordsPanel } from "./AcceptanceRecordsPage";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
-import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-import { HseViolationsPanel } from "./HseViolationsPage";
+import { BchWorkspaceShell, useBchTab } from "./BchWorkspaceShell";
+import { useMaterialSamplesWorkspace } from "./MaterialSamplesPage";
+import { SiteSubmittalsContent } from "./SiteSubmittalsPage";
+import { RfisContent } from "./RfisPage";
 import { PunchListPanel } from "./PunchListPage";
 import { ProjectPhotos } from "./OfflinePunch";
 import { QaQcDossiersPanel } from "./QaQcWorkspacePage";
-
-type Tab = "dossiers" | "punchlist" | "acceptance" | "hse";
 
 const finePointer = "(pointer: fine)";
 
 export function BchQaQcPortal() {
   const { t } = useI18n();
   const { has } = usePermissions();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const active = useBchTab("quality");
+  const materialSamples = useMaterialSamplesWorkspace();
   const listFirst = useSyncExternalStore(
     (notify) => {
       const media = window.matchMedia(finePointer);
@@ -30,42 +28,57 @@ export function BchQaQcPortal() {
     () => window.matchMedia(finePointer).matches,
   );
 
-  const allowed: { value: Tab; label: string }[] = [];
-  if (has(ADMIN_PERMS.constructionQaQc))
-    allowed.push({ value: "dossiers", label: t("nav.constructionQaQc") });
-  if (has(ADMIN_PERMS.constructionPunch))
-    allowed.push({ value: "punchlist", label: t("nav.constructionPunch") });
-  if (has(ADMIN_PERMS.constructionAcceptance))
-    allowed.push({ value: "acceptance", label: t("nav.constructionAcceptance") });
-  if (has(ADMIN_PERMS.constructionHse))
-    allowed.push({ value: "hse", label: t("nav.constructionHse") });
-
-  const requested = searchParams.get("tab") as Tab | null;
-  const active =
-    requested && allowed.some((tab) => tab.value === requested) ? requested : allowed[0]?.value;
-
-  const changeTab = (value: string) =>
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.set("tab", value);
-        // A filter opened from the home page belongs to the tab it was opened on.
-        next.delete("overdue");
-        next.delete("status");
-        return next;
-      },
-      { replace: true },
-    );
+  const materialTab = active === "materialSamples";
+  const pages: Record<string, { testId: string; description: string }> = {
+    materialSamples: {
+      testId: "material-samples-page",
+      description: "materialSamples.description",
+    },
+    siteSubmittals: { testId: "site-submittals-page", description: "siteSubmittals.description" },
+    rfis: { testId: "rfis-page", description: "rfis.description" },
+  };
+  const page = active ? pages[active] : undefined;
 
   return (
-    <ConstructionWorkspaceShell
-      title={t("construction.bch.qaQc.title")}
-      description={t("construction.bch.qaQc.description")}
-      testId="qa-qc-page"
+    <BchWorkspaceShell
+      section="quality"
+      title={t("construction.bch.quality")}
+      description={t(page?.description ?? "construction.bch.qaQc.description")}
+      testId={page?.testId ?? "qa-qc-page"}
+      headerActions={materialTab ? materialSamples.headerActions : undefined}
+      recordView={materialTab ? materialSamples.recordView : undefined}
       touchFriendly
     >
-      {({ projectId: operationalProjectId, label, designProjectId, designProjects, browse }) => {
+      {(scope) => {
+        if (materialTab) return materialSamples.children(scope);
+        if (active === "siteSubmittals") return <SiteSubmittalsContent {...scope} />;
+        if (active === "rfis") return <RfisContent {...scope} />;
+
+        const {
+          projectId: operationalProjectId,
+          label,
+          designProjectId,
+          designProjects,
+          browse,
+        } = scope;
         const effectiveDesignProjectId = designProjectId ?? designProjects[0]?.id ?? null;
+        if (active === "dossiers") {
+          return browse || operationalProjectId == null ? (
+            <ConstructionRegisterList register="dossiers" projectId={operationalProjectId} />
+          ) : (
+            <QaQcDossiersPanel projectId={operationalProjectId} scope="execute" />
+          );
+        }
+        if (active === "acceptance") {
+          return (
+            <AcceptanceRecordsPanel
+              designProjectId={effectiveDesignProjectId}
+              designProjects={designProjects}
+              operationalProjectId={operationalProjectId}
+              scope="execute"
+            />
+          );
+        }
         const photos = label && has(ADMIN_PERMS.constructionPunchManage) && (
           <ProjectPhotos key={operationalProjectId} projectId={operationalProjectId} name={label} />
         );
@@ -78,51 +91,8 @@ export function BchQaQcPortal() {
             scope="execute"
           />
         );
-        return (
-          <Tabs value={active} onValueChange={changeTab} className="space-y-4">
-            <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
-              {allowed.map((tab) => (
-                <TabsTrigger key={tab.value} value={tab.value}>
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </ScrollableTabsList>
-            {has(ADMIN_PERMS.constructionQaQc) && (
-              <TabsContent value="dossiers">
-                {browse || operationalProjectId == null ? (
-                  <ConstructionRegisterList register="dossiers" projectId={operationalProjectId} />
-                ) : (
-                  <QaQcDossiersPanel projectId={operationalProjectId} scope="execute" />
-                )}
-              </TabsContent>
-            )}
-            {has(ADMIN_PERMS.constructionPunch) && (
-              <TabsContent value="punchlist">
-                {listFirst ? [list, photos] : [photos, list]}
-              </TabsContent>
-            )}
-            {has(ADMIN_PERMS.constructionAcceptance) && (
-              <TabsContent value="acceptance">
-                <AcceptanceRecordsPanel
-                  designProjectId={effectiveDesignProjectId}
-                  designProjects={designProjects}
-                  operationalProjectId={operationalProjectId}
-                  scope="execute"
-                />
-              </TabsContent>
-            )}
-            {has(ADMIN_PERMS.constructionHse) && (
-              <TabsContent value="hse">
-                {browse || operationalProjectId == null ? (
-                  <ConstructionRegisterList register="hse" projectId={operationalProjectId} />
-                ) : (
-                  <HseViolationsPanel projectId={operationalProjectId} scope="execute" />
-                )}
-              </TabsContent>
-            )}
-          </Tabs>
-        );
+        return listFirst ? [list, photos] : [photos, list];
       }}
-    </ConstructionWorkspaceShell>
+    </BchWorkspaceShell>
   );
 }

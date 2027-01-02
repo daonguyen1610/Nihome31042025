@@ -1,5 +1,29 @@
 [
   {
+    "key": "construction.bch.quality",
+    "category": "construction",
+    "vi": "Chất lượng (QA/QC)",
+    "en": "Quality (QA/QC)",
+    "zh": "质量（QA/QC）",
+    "ja": "品質（QA/QC）"
+  },
+  {
+    "key": "construction.bch.schedule.control",
+    "category": "construction",
+    "vi": "Kiểm soát tiến độ",
+    "en": "Schedule control",
+    "zh": "进度控制",
+    "ja": "工程管理"
+  },
+  {
+    "key": "construction.bch.safety.description",
+    "category": "construction",
+    "vi": "Ghi nhận vi phạm an toàn và theo dõi khắc phục tại công trường.",
+    "en": "Record safety violations and track corrections on site.",
+    "zh": "记录现场安全违规并跟踪整改。",
+    "ja": "現場の安全違反を記録し、是正状況を確認します。"
+  },
+  {
     "key": "construction.qs.plan.notice.approval",
     "category": "construction",
     "vi": "Kế hoạch khối lượng chờ bạn duyệt",
@@ -350,6 +374,14 @@
     "en": "Resource type",
     "zh": "资源类型",
     "ja": "リソース種別"
+  },
+  {
+    "key": "construction.resource.type.Sample",
+    "category": "construction",
+    "vi": "Mẫu vật tư",
+    "en": "Material sample",
+    "zh": "材料样品",
+    "ja": "資材サンプル"
   },
   {
     "key": "construction.resource.type.Material",
@@ -1816,6 +1848,14 @@
     "ja": "調整対象の承認済み記録"
   },
   {
+    "key": "construction.resource.noBoqLeft",
+    "category": "construction",
+    "vi": "Không còn dòng BOQ thực hiện đã duyệt nào để chọn.",
+    "en": "No approved Execution BOQ line is left to select.",
+    "zh": "没有可选择的已批准执行 BOQ 明细了。",
+    "ja": "選択できる承認済み実行BOQ明細はもうありません。"
+  },
+  {
     "key": "construction.resource.materialReferencesRequired",
     "category": "construction",
     "vi": "Đề xuất vật tư phải chọn dòng BOQ thực hiện, người phụ trách công trường và người phụ trách mua sắm.",
@@ -1896,10 +1936,10 @@
   {
     "key": "construction.bch.qaQc.description",
     "category": "construction",
-    "vi": "BCH lập hồ sơ chất lượng, punchlist, nghiệm thu và ghi nhận an toàn. Việc phê duyệt thuộc Phòng CM.",
-    "en": "The site team prepares quality dossiers, punch lists, acceptance records, and safety entries. Approval belongs to the CM office.",
-    "zh": "现场编制质量资料、缺陷清单、验收记录和安全记录，审批由CM办公室负责。",
-    "ja": "現場は品質資料・パンチリスト・検収記録・安全記録を作成し、承認はCMオフィスが行います。"
+    "vi": "BCH lập hồ sơ chất lượng, danh mục lỗi và hồ sơ nghiệm thu. Việc phê duyệt thuộc Phòng CM.",
+    "en": "The site team prepares quality dossiers, punch lists, and acceptance records. Approval belongs to the CM office.",
+    "zh": "现场编制质量资料、缺陷清单和验收记录，审批由CM办公室负责。",
+    "ja": "現場は品質資料・パンチリスト・検収記録を作成し、承認はCMオフィスが行います。"
   },
   {
     "key": "construction.bch.qs.title",
@@ -4450,5 +4490,111 @@
   {"key":"finance.action.paymentValidateFine","category":"finance","vi":"Xác nhận hợp lệ","en":"Confirm as valid","zh":"确认有效","ja":"有効と確認"},
   {"key":"finance.fine.due","category":"finance","vi":"Tiền phạt trừ vào kỳ này","en":"Fine deducted from this payment","zh":"本期扣除的罚款","ja":"今回の支払いから差し引く罰金"},
   {"key":"finance.fine.refund","category":"finance","vi":"Tiền phạt hoàn lại kỳ này","en":"Fine refunded with this payment","zh":"本期退还的罚款","ja":"今回の支払いで返金する罰金"},
-  {"key":"finance.fine.reduce","category":"finance","vi":"Trừ ít hơn trong kỳ này","en":"Deduct less this time","zh":"本期少扣","ja":"今回は控除を減らす"}
+  {"key":"finance.fine.reduce","category":"finance","vi":"Trừ ít hơn trong kỳ này","en":"Deduct less this time","zh":"本期少扣","ja":"今回は控除を減らす"},
+  {
+    "key": "construction.resource.lineCount",
+    "category": "construction",
+    "vi": "Số dòng",
+    "en": "Lines",
+    "zh": "明细行数",
+    "ja": "明細行数"
+  },
+  {
+    "key": "construction.resource.lineNumber",
+    "category": "construction",
+    "vi": "Dòng {{number}}",
+    "en": "Line {{number}}",
+    "zh": "第 {{number}} 行",
+    "ja": "明細 {{number}}"
+  },
+  {
+    "key": "construction.resource.lineLocation",
+    "category": "construction",
+    "vi": "Hạng mục hoặc vị trí",
+    "en": "Work item or location",
+    "zh": "工项或位置",
+    "ja": "工事項目または場所"
+  },
+  {
+    "key": "construction.resource.lineNote",
+    "category": "construction",
+    "vi": "Ghi chú dòng",
+    "en": "Line note",
+    "zh": "明细备注",
+    "ja": "明細の備考"
+  },
+  {
+    "key": "construction.resource.addLine",
+    "category": "construction",
+    "vi": "Thêm dòng",
+    "en": "Add line",
+    "zh": "添加明细",
+    "ja": "明細を追加"
+  },
+  {
+    "key": "construction.resource.removeLine",
+    "category": "construction",
+    "vi": "Bỏ dòng",
+    "en": "Remove line",
+    "zh": "移除明细",
+    "ja": "明細を削除"
+  },
+  {
+    "key": "construction.resource.issuedQuantity",
+    "category": "construction",
+    "vi": "Đã cấp {{quantity}} {{unit}}",
+    "en": "Issued {{quantity}} {{unit}}",
+    "zh": "已发放 {{quantity}} {{unit}}",
+    "ja": "支給済み {{quantity}} {{unit}}"
+  },
+  {
+    "key": "construction.resource.planDates",
+    "category": "construction",
+    "vi": "Kế hoạch từ {{start}} đến {{end}}",
+    "en": "Planned from {{start}} to {{end}}",
+    "zh": "计划从 {{start}} 到 {{end}}",
+    "ja": "計画期間 {{start}} ～ {{end}}"
+  },
+  {
+    "key": "construction.resource.afterPlanEnd",
+    "category": "construction",
+    "vi": "Ngày cần sau ngày kết thúc kế hoạch.",
+    "en": "The need date is after the planned finish.",
+    "zh": "需求日期晚于计划结束日期。",
+    "ja": "必要日は計画終了日より後です。"
+  },
+  {
+    "key": "construction.resource.overdue",
+    "category": "construction",
+    "vi": "Quá ngày cần",
+    "en": "Past need date",
+    "zh": "已过需求日期",
+    "ja": "必要日超過"
+  },
+  {
+    "key": "construction.resource.invalidLines",
+    "category": "construction",
+    "vi": "Kiểm tra số dòng, khối lượng và độ dài các trường.",
+    "en": "Check the line count, quantities, and field lengths.",
+    "zh": "请检查行数、数量和字段长度。",
+    "ja": "明細行数、数量、入力文字数を確認してください。"
+  },
+  {
+    "key": "construction.resource.duplicateBoq",
+    "category": "construction",
+    "vi": "Mỗi hạng mục BOQ chỉ được chọn một lần.",
+    "en": "Select each BOQ item once.",
+    "zh": "每个 BOQ 项只能选择一次。",
+    "ja": "各 BOQ 項目は一度だけ選択してください。"
+  },
+  {
+    "key": "construction.resource.currentBoqRequired",
+    "category": "construction",
+    "vi": "Chọn dòng BOQ hiện hành đúng loại nguồn lực và đơn vị trước khi gửi.",
+    "en": "Choose a current BOQ line with the matching resource type and unit.",
+    "zh": "请选择当前 BOQ 中类型和单位匹配的明细。",
+    "ja": "資源種別と単位が一致する現行 BOQ 明細を選んでください。"
+  },
+  {"key": "construction.resource.exportSlip", "category": "construction", "vi": "Tải phiếu Excel", "en": "Download Excel slip", "zh": "下载 Excel 申请单", "ja": "Excel 申請書をダウンロード"},
+  {"key": "construction.resource.exportError", "category": "construction", "vi": "Không tải được phiếu vật tư.", "en": "Could not download the material slip.", "zh": "无法下载材料申请单。", "ja": "資材申請書をダウンロードできませんでした。"}
 ]

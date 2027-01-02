@@ -530,6 +530,7 @@ export interface OperationalProjectMemberResponse {
   userId: number;
   userName: string;
   email: string;
+  phoneNumber?: string | null;
   position: string;
   reportsToMemberId?: number | null;
   reportsToName?: string | null;

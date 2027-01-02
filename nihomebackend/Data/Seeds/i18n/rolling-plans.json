@@ -2,10 +2,10 @@
   {
     "key": "nav.rollingPlans",
     "category": "nav",
-    "vi": "Kế hoạch 2 tuần",
-    "en": "Two-week plan",
-    "zh": "两周滚动计划",
-    "ja": "2週間ローリング計画"
+    "vi": "Kế hoạch công việc",
+    "en": "Work plan",
+    "zh": "工作计划",
+    "ja": "作業計画"
   },
   {
     "key": "rbac.perm.construction.rolling-plans.view.label",

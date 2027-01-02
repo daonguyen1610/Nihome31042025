@@ -6,9 +6,17 @@ import api from "@/lib/api";
 import { saveBlob } from "@/lib/boqWorkbook";
 import type { MaterialSample } from "@/services/materialSamplesApi";
 import { MaterialSampleList } from "./MaterialSampleList";
-import { MaterialSamplesPage } from "./MaterialSamplesPage";
+import { BchQaQcPortal } from "./BchQaQcPortal";
 
 HTMLElement.prototype.scrollIntoView = vi.fn();
+vi.stubGlobal("matchMedia", () => ({
+  matches: false,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+}));
+vi.mock("@/components/ui/scrollable-tabs-list", async () => ({
+  ScrollableTabsList: (await import("@/components/ui/tabs")).TabsList,
+}));
 vi.mock("@/lib/boqWorkbook", () => ({ saveBlob: vi.fn() }));
 
 vi.mock("@/lib/i18n", () => ({
@@ -133,8 +141,8 @@ function openSample(item: MaterialSample | null) {
     return { data: item };
   });
   render(
-    <MemoryRouter initialEntries={["/?id=1"]}>
-      <MaterialSamplesPage />
+    <MemoryRouter initialEntries={["/?tab=materialSamples&id=1"]}>
+      <BchQaQcPortal />
     </MemoryRouter>,
   );
   return get;
@@ -167,7 +175,7 @@ it("shows the passed line count from the material sample register", async () => 
     },
   });
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={["/qa-qc?tab=materialSamples"]}>
       <MaterialSampleList projectId={null} browse />
     </MemoryRouter>,
   );

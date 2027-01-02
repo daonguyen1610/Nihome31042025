@@ -14,7 +14,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/finance")]
 [Route("api/v1/finance")]
 [Authorize]
-public sealed class FinanceController(IFinanceService service, IAuditLogger audit) : ControllerBase
+public sealed partial class FinanceController(IFinanceService service, IAuditLogger audit) : ControllerBase
 {
     [HttpGet("payment-references")]
     [RequirePermission("finance.payments", "manage")]
@@ -224,7 +224,7 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
     }
 
     private async Task<ActionResult<T>> ExecuteNullable<T>(
-        int id, string resourceType, string action, Func<int, Task<T?>> operation) where T : class
+        int? id, string resourceType, string action, Func<int, Task<T?>> operation, bool created = false) where T : class
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
@@ -233,9 +233,17 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
             var result = await operation(userId.Value);
             if (result is null) return NotFound();
             Audit(action, resourceType, result, id);
-            return Ok(result);
+            return created ? StatusCode(StatusCodes.Status201Created, result) : Ok(result);
         }
         catch (FinanceOperationException exception) { return Refused(exception); }
+        catch (ProjectDocumentValidationException exception)
+        {
+            return BadRequest(new { code = exception.Code ?? "PAYMENT_FILE_INVALID", message = exception.Message });
+        }
+        catch (ProjectDocumentConflictException exception)
+        {
+            return Conflict(new { code = SqlErrors.RetryCode, message = exception.Message });
+        }
         catch (Exception exception) when (SqlErrors.IsDeadlock(exception)) { return Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage }); }
     }
 

@@ -11,6 +11,10 @@ public interface ISiteDiaryService
 {
     Task<SiteDiaryListResponse> ListAsync(SiteDiaryListParams parameters, CancellationToken ct = default,
         IReadOnlySet<int>? accessibleProjectIds = null);
+    Task<SiteDiaryPhotoResponse?> UploadPhotoAsync(int id, UploadSiteDiaryPhotoRequest request, int actor, CancellationToken ct);
+    Task<ProjectDocumentDownload?> DownloadPhotoAsync(int id, int photoId, int actor, CancellationToken ct);
+    Task<bool> RemovePhotoAsync(int id, int photoId, int actor, CancellationToken ct);
+    Task<SiteDiaryReportResponse> ReportAsync(int projectId, string period, DateOnly? anchor, bool showProgress, CancellationToken ct);
     Task<SiteDiaryResponse?> GetAsync(int id, CancellationToken ct = default);
     Task<SiteDiaryResponse> CreateAsync(CreateSiteDiaryRequest request, int callerUserId, CancellationToken ct = default);
     Task<SiteDiaryResponse?> UpdateAsync(int id, UpdateSiteDiaryRequest request, int callerUserId, CancellationToken ct = default);

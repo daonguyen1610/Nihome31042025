@@ -1,4 +1,10 @@
 import {
+  bchSections,
+  bchTabs,
+  cmScheduleMenuPermissions,
+  type BchSection,
+} from "@/pages/admin/construction/bchNavigation";
+import {
   baseControlPermissions,
   catalogTabs,
   procurementControlPath,
@@ -66,13 +72,8 @@ import {
   Banknote,
   Wallet,
   Boxes,
-  FileCheck,
   FileCheck2,
-  PackageCheck,
   CircleDollarSign,
-  FileDiff,
-  CalendarClock,
-  MessageCircleQuestion,
   MessageSquareWarning,
   MonitorCheck,
   Search,
@@ -119,6 +120,7 @@ type NavItem = {
   permission?: string | readonly string[];
   /** A finance page with tabs: it links to the first tab the user may open. */
   section?: FinanceSectionId;
+  bchSection?: BchSection;
   /** Further addresses that keep this entry active. */
   also?: string[];
   /** Tabs inside the page, as [permission, name], for page search. */
@@ -128,6 +130,14 @@ type NavItem = {
 };
 type NavGroup = { id: string; label: string; icon: LucideIcon; items: NavItem[] };
 const overviewAreas = Object.keys(departmentAreas) as DepartmentAreaId[];
+
+const bchIcons = {
+  operations: HardHat,
+  schedule: ChartNoAxesCombined,
+  commercial: CircleDollarSign,
+  quality: FileCheck2,
+  safety: ShieldCheck,
+};
 
 function matchesNavRoute(to: string, pathname: string, search: string, end = false) {
   const [routePath, routeSearch] = to.split("?");
@@ -436,72 +446,13 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         id: "construction-bch",
         label: t("nav.constructionBch"),
         icon: HardHat,
-        items: [
-          {
-            to: "/admin/construction/cm/schedule",
-            label: t("nav.constructionProgress"),
-            icon: ChartNoAxesCombined,
-            permission: ADMIN_PERMS.constructionTasks,
-            hideWhen: [ADMIN_PERMS.constructionCmPreparation, ADMIN_PERMS.constructionTasksManage],
-          },
-          {
-            to: "/admin/construction/bch/operations",
-            label: t("nav.constructionBchOperations"),
-            icon: HardHat,
-            permission: [
-              ADMIN_PERMS.constructionResourceRequests,
-              ADMIN_PERMS.constructionDiary,
-              ADMIN_PERMS.rollingPlans,
-            ],
-          },
-          {
-            to: "/admin/construction/bch/qa-qc",
-            label: t("nav.constructionQaQc"),
-            icon: FileCheck2,
-            permission: [
-              ADMIN_PERMS.constructionQaQc,
-              ADMIN_PERMS.constructionPunch,
-              ADMIN_PERMS.constructionAcceptance,
-              ADMIN_PERMS.constructionHse,
-            ],
-          },
-          {
-            to: "/admin/construction/bch/qs",
-            label: t("nav.constructionQs"),
-            icon: CircleDollarSign,
-            permission: ADMIN_PERMS.constructionQs,
-          },
-          {
-            to: "/admin/construction/variation-orders",
-            label: t("nav.variationOrders"),
-            icon: FileDiff,
-            permission: ADMIN_PERMS.variationOrders,
-          },
-          {
-            to: "/admin/construction/schedule-extensions",
-            label: t("nav.scheduleExtensions"),
-            icon: CalendarClock,
-            permission: ADMIN_PERMS.scheduleExtensions,
-          },
-          {
-            to: "/admin/construction/rfis",
-            label: t("nav.rfis"),
-            icon: MessageCircleQuestion,
-            permission: ADMIN_PERMS.rfis,
-          },
-          {
-            to: "/admin/construction/site-submittals",
-            label: t("nav.siteSubmittals"),
-            icon: FileCheck,
-            permission: ADMIN_PERMS.shopDrawings,
-          },
-          {
-            to: "/admin/construction/material-samples",
-            label: t("nav.materialSamples"),
-            icon: PackageCheck,
-            permission: ADMIN_PERMS.materialSamples,
-          },
-        ],
+        items: (Object.keys(bchSections) as BchSection[]).map((section) => ({
+          to: bchSections[section].path,
+          label: t(bchSections[section].labelKey),
+          icon: bchIcons[section],
+          bchSection: section,
+          also: section === "quality" ? ["/admin/construction/rfis/queue"] : undefined,
+        })),
       },
       {
         id: "construction-cm",
@@ -512,10 +463,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             to: "/admin/construction/cm/schedule",
             label: t("construction.cm.area.schedule"),
             icon: ChartNoAxesCombined,
-            permission: [
-              ADMIN_PERMS.constructionCmPreparation,
-              ADMIN_PERMS.constructionTasksManage,
-            ],
+            permission: cmScheduleMenuPermissions,
           },
           {
             to: "/admin/construction/cm/commercial",
@@ -797,6 +745,17 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             if (g.id === "procurement" && it.to === "/admin/vendors") {
               const [first, ...rest] = catalogTabs.filter((tab) => permissions.has(tab.permission));
               return first ? [{ ...it, to: first.to, also: rest.map((tab) => tab.to) }] : [];
+            }
+            if (it.bchSection) {
+              const tabs = bchTabs(it.bchSection, (code) => permissions.has(code));
+              return tabs.length
+                ? [
+                    {
+                      ...it,
+                      tabs: tabs.map((tab): [string, string] => [tab.permission, t(tab.labelKey)]),
+                    },
+                  ]
+                : [];
             }
             if (!it.section) return [it];
             const [first, ...rest] = permittedTabs(it.section, (code) => permissions.has(code));

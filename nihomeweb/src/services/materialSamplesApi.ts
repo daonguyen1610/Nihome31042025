@@ -22,6 +22,12 @@ export interface MaterialSampleLineInput {
 }
 export interface MaterialSampleDetails {
   lines: MaterialSampleLineInput[];
+  sampleBuyerUserId?: number | null;
+  sampleNeededOn?: string | null;
+}
+export interface MaterialSampleBuyerOption {
+  id: number;
+  name: string;
 }
 export interface MaterialSampleUpdate extends MaterialSampleDetails {
   rowVersion: string;
@@ -107,6 +113,10 @@ export interface MaterialSample {
   rowVersion: string;
   lines: MaterialSampleLine[];
   rounds: MaterialSampleRound[];
+  sampleBuyerUserId?: number | null;
+  sampleBuyerName?: string | null;
+  sampleNeededOn?: string | null;
+  sampleOverdue?: boolean;
 }
 export interface MaterialSampleSummary {
   id: number;
@@ -122,6 +132,7 @@ export interface MaterialSampleSummary {
   lateDays: number;
   recipient: MaterialSampleRecipient | null;
   resultDate: string | null;
+  sampleOverdue?: boolean;
 }
 export interface MaterialSampleWarning {
   sampleId: number;
@@ -159,6 +170,7 @@ interface MaterialSampleRegisterRow {
     resultDate: string | null;
     recipient: MaterialSampleRecipient | null;
     daysUntilReply: number | null;
+    sampleOverdue?: boolean;
   };
 }
 
@@ -212,6 +224,8 @@ export const materialSamplesApi = {
     api.get<Blob>(`${base(projectId)}/export`, { params: { format }, responseType: "blob" }),
   boqLines: (projectId: number) =>
     api.get<MaterialSampleBoqLineOption[]>(`${base(projectId)}/boq-lines`),
+  buyers: (projectId: number, signal?: AbortSignal) =>
+    api.get<MaterialSampleBuyerOption[]>(`${base(projectId)}/buyers`, { signal }),
   create: (projectId: number, details: MaterialSampleDetails, idempotencyKey: string) =>
     api.post<MaterialSample>(base(projectId), details, withIdempotencyKey(idempotencyKey)),
   update: (

@@ -221,6 +221,8 @@ public sealed class MaterialRequestBoqLineOptionResponse
 
 public sealed class MaterialRequestLineResponse
 {
+    public string? SiteLocation { get; set; }
+    public string? SiteNote { get; set; }
     public BoqUsageLevel? BoqUsageLevel { get; set; }
     public int Id { get; set; }
     public int ProjectBoqLineId { get; set; }

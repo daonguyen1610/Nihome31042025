@@ -9,7 +9,15 @@ using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
-public sealed class FinanceService(AppDbContext db, IProjectAccessService projectAccess, IPermissionService permissions)
+public sealed partial class FinanceService(
+    AppDbContext db,
+    IProjectAccessService projectAccess,
+    IPermissionService permissions,
+    IProjectDocumentService? projectDocuments = null,
+    IProjectDocumentStorageService? documentStorage = null,
+    SiteSettingsService? siteSettings = null,
+    IProjectDocumentStagingService? documentStaging = null,
+    ILogger<FinanceService>? logger = null)
     : IFinanceService
 {
     /// <summary>Whoever holds it can be named the accountant in charge of a payment or milestone.</summary>
@@ -27,8 +35,13 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
 
     public async Task<PaymentReferencesResponse> GetPaymentReferencesAsync(int userId, CancellationToken ct = default)
     {
-        var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        var eligibleContracts = PaymentContracts(accessibleProjectIds);
+        return await BuildPaymentReferencesAsync(userId, (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray(), null, ct);
+    }
+
+    private async Task<PaymentReferencesResponse> BuildPaymentReferencesAsync(
+        int userId, IReadOnlyCollection<int> projectIds, int? siteProjectId, CancellationToken ct)
+    {
+        var eligibleContracts = PaymentContracts(projectIds);
         var contracts = await eligibleContracts.OrderBy(item => item.ContractNumber).ThenBy(item => item.Id)
             .Select(item => new PaymentContractOption(item.Id, item.ContractNumber, item.VendorId!.Value,
                 item.Vendor!.CompanyName, PaymentQsRules.Applies(item.Type), db.ContractPaymentMilestones.Where(m => m.ContractId == item.Id).OrderBy(m => m.Order).ThenBy(m => m.Id)
@@ -36,8 +49,10 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         var vendors = await db.Vendors.AsNoTracking().Where(vendor => eligibleContracts.Any(contract => contract.VendorId == vendor.Id))
             .OrderBy(vendor => vendor.CompanyName).ThenBy(vendor => vendor.Id)
             .Select(vendor => new PaymentVendorOption(vendor.Id, vendor.VendorCode, vendor.CompanyName)).ToListAsync(ct);
-        var accountantIds = await permissions.ActiveHoldersAsync(db, AccountantPermission, ct);
-        var accountants = await db.Users.AsNoTracking().Where(user => accountantIds.Contains(user.Id))
+        var accountantIds = siteProjectId is int projectId
+            ? await SiteAccountantsAsync(projectId, ct)
+            : await permissions.ActiveHoldersAsync(db, AccountantPermission, ct);
+        var accountants = await db.Users.AsNoTracking().Where(user => accountantIds.Contains(user.Id) && (!siteProjectId.HasValue || user.Id != userId))
             .OrderBy(user => user.FullName).ThenBy(user => user.Id)
             .Select(user => new PaymentAccountantOption(user.Id, user.FullName,
                 user.RoleEntity!.Code, user.RoleEntity.Name, user.RoleEntity.LabelKey,
@@ -54,7 +69,17 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             .OrderBy(item => item.Code).ThenBy(item => item.Id)
             .Select(item => new PaymentQsOption(item.Id, item.ContractId, item.Code, item.CertifiedAmount))
             .ToListAsync(ct);
-        return new(contracts, vendors, accountants, qsBatches);
+        var result = new PaymentReferencesResponse(contracts, vendors, accountants, qsBatches);
+        if (siteProjectId is null) return result;
+        return result with
+        {
+            PendingQs = await PaymentQsRules.ForContracts(db, contractIds)
+                .Where(item => item.Status == ConstructionReviewStatus.PendingCmReview ||
+                    item.Status == ConstructionReviewStatus.PendingQsPmApproval)
+                .OrderBy(item => item.Code)
+                .Select(item => new PaymentPendingQsOption(item.Id, item.ContractId, item.Code, item.Status.ToString()))
+                .ToListAsync(ct),
+        };
     }
 
     public async Task<IReadOnlyList<PaymentRequestResponse>> ListPaymentRequestsAsync(int userId, CancellationToken ct = default)
@@ -75,14 +100,19 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     public async Task<IReadOnlyList<AccountingCorrectionResponse>> ListCorrectionsAsync(CancellationToken ct = default) =>
         (await CorrectionQuery().OrderByDescending(item => item.CreatedAt).ToListAsync(ct)).Select(MapCorrection).ToList();
 
-    public async Task<PaymentRequestResponse> CreatePaymentRequestAsync(
-        PaymentRequestUpsertRequest request, int userId, CancellationToken ct = default)
+    public Task<PaymentRequestResponse> CreatePaymentRequestAsync(
+        PaymentRequestUpsertRequest request, int userId, CancellationToken ct = default) =>
+        CreatePaymentAsync(request, userId, null, ct);
+
+    private async Task<PaymentRequestResponse> CreatePaymentAsync(
+        PaymentRequestUpsertRequest request, int userId, int? siteProjectId, CancellationToken ct)
     {
         await using var transaction = await BeginPaymentWriteAsync(null, request.ContractId, userId, ct);
-        await ValidatePaymentAsync(request, null, userId, ct);
+        await ValidatePaymentAsync(request, null, userId, ct, siteProjectId);
         var entity = new PaymentRequest
         {
             Code = await AllocatePaymentCodeAsync(ct),
+            IsSiteRequest = siteProjectId.HasValue,
             Currency = await SystemCurrency.ResolveAsync(db, ct),
             CreatedByUserId = userId,
             CreatedAt = DateTime.UtcNow,
@@ -96,21 +126,35 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         return (await GetPaymentAsync(entity.Id, ct))!;
     }
 
-    public async Task<PaymentRequestResponse?> UpdatePaymentRequestAsync(
-        int id, PaymentRequestUpsertRequest request, int userId, CancellationToken ct = default)
+    public Task<PaymentRequestResponse?> UpdatePaymentRequestAsync(
+        int id, PaymentRequestUpsertRequest request, int userId, CancellationToken ct = default) =>
+        UpdatePaymentAsync(id, request, userId, null, ct);
+
+    private async Task<PaymentRequestResponse?> UpdatePaymentAsync(
+        int id, PaymentRequestUpsertRequest request, int userId, int? siteProjectId, CancellationToken ct)
     {
         await using var transaction = await BeginPaymentWriteAsync(id, request.ContractId, userId, ct);
         var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        var entity = await db.PaymentRequests.Include(item => item.Attachments).SingleOrDefaultAsync(item =>
+        var entity = await db.PaymentRequests.Include(item => item.Contract).Include(item => item.Attachments).SingleOrDefaultAsync(item =>
             item.Id == id && item.Contract.OperationalProjectId.HasValue &&
             accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value), ct);
-        if (entity is null) return null;
+        if (entity is null || siteProjectId.HasValue && entity.Contract.OperationalProjectId != siteProjectId) return null;
+        var site = siteProjectId.HasValue || entity.IsSiteRequest;
+        if (site && !await CanMutateSitePaymentAsync(entity, userId, ct)) return null;
         if (entity.Status != PaymentRequestStatus.Draft)
             throw new FinanceOperationException("Chỉ được sửa đề nghị thanh toán ở trạng thái Nháp.");
-        await ValidatePaymentAsync(request, id, userId, ct);
+        await ValidatePaymentAsync(request, id, userId, ct, site ? entity.Contract.OperationalProjectId : null);
+        if (request.ContractId != entity.ContractId &&
+            (entity.Attachments.Any(item => item.ProjectDocumentId.HasValue) ||
+                PaymentEvidence.Revisions(entity).Any(revision => revision.Attachments.Any(item => item.ProjectDocumentId.HasValue))) &&
+            !await db.Contracts.AnyAsync(item => item.Id == request.ContractId &&
+                item.OperationalProjectId == entity.Contract.OperationalProjectId, ct))
+            throw new FinanceOperationException("Keep the contract in the project that owns the uploaded evidence.", "PAYMENT_FILE_PROJECT_CHANGE");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
-        db.PaymentRequestAttachments.RemoveRange(entity.Attachments);
-        entity.Attachments.Clear();
+        var legacy = entity.Attachments.Where(item => !site && !item.ProjectDocumentId.HasValue).ToList();
+        db.PaymentRequestAttachments.RemoveRange(legacy);
+        foreach (var attachment in legacy) entity.Attachments.Remove(attachment);
+        entity.IsSiteRequest = site;
         ApplyPayment(entity, request);
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -181,6 +225,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
                 Id = item.Id,
                 FileName = item.FileName,
                 FilePath = item.FilePath,
+                ProjectDocumentId = item.ProjectDocumentId,
             }).ToList(),
         });
         entity.RevisionHistoryJson = JsonSerializer.Serialize(history);
@@ -511,7 +556,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     }
 
     private async Task<PaymentRequestResponse?> TransitionPaymentAsync(
-        int id, FinanceTransitionRequest request, int userId, PaymentRequestStatus target, CancellationToken ct)
+        int id, FinanceTransitionRequest request, int userId, PaymentRequestStatus target, CancellationToken ct, int? siteProjectId = null)
     {
         // The ceiling check and the status change must not interleave with another payment of the contract.
         await using var transaction = await BeginPaymentWriteAsync(id, null, userId, ct);
@@ -520,7 +565,9 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             .Include(item => item.Contract).Include(item => item.Events).SingleOrDefaultAsync(item =>
             item.Id == id && item.Contract.OperationalProjectId.HasValue &&
             accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value), ct);
-        if (entity is null) return null;
+        if (entity is null || siteProjectId.HasValue && entity.Contract.OperationalProjectId != siteProjectId) return null;
+        var siteSubmission = target == PaymentRequestStatus.UnderValidation && (siteProjectId.HasValue || entity.IsSiteRequest);
+        if (siteSubmission && !await CanMutateSitePaymentAsync(entity, userId, ct)) return null;
         if (entity.Status == target) return await GetPaymentAsync(id, ct);
         if (target == PaymentRequestStatus.UnderValidation && entity.Status != PaymentRequestStatus.Draft)
             throw new FinanceOperationException("Chỉ đề nghị Nháp mới được gửi kiểm tra.");
@@ -534,6 +581,11 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
                 throw new FinanceOperationException("Đề nghị phải có ít nhất một chứng từ trước khi xác nhận hợp lệ.");
             if (entity.ConstructionQsBatchId is int qsBatchId && !await ValidPaymentQsAsync(qsBatchId, entity.ContractId, ct))
                 throw new FinanceOperationException("Đợt QS đầu vào đã liên kết không còn hiệu lực hoặc không thuộc hợp đồng.", "QS_BATCH_INACTIVE");
+        }
+        if (siteSubmission)
+        {
+            await EnsureSiteSubmissionAsync(entity, userId, ct);
+            entity.IsSiteRequest = true;
         }
         EnsureQsOrReason(entity, request.Reason, target);
         if (target == PaymentRequestStatus.ReadyForApproval)
@@ -573,12 +625,13 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     }
 
     private async Task ValidatePaymentAsync(
-        PaymentRequestUpsertRequest request, int? excludeId, int userId, CancellationToken ct)
+        PaymentRequestUpsertRequest request, int? excludeId, int userId, CancellationToken ct, int? siteProjectId)
     {
         var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
         var contract = await PaymentContracts(accessibleProjectIds)
             .SingleOrDefaultAsync(item => item.Id == request.ContractId, ct);
-        if (contract is null || contract.VendorId != request.VendorId)
+        if (contract is null || contract.VendorId != request.VendorId ||
+            siteProjectId.HasValue && contract.OperationalProjectId != siteProjectId)
             throw new FinanceOperationException("Đề nghị thanh toán phải liên kết với hợp đồng đầu vào đang hiệu lực và đúng nhà cung cấp.");
         if (request.ContractPaymentMilestoneId.HasValue && !await db.ContractPaymentMilestones.AsNoTracking().AnyAsync(item =>
                 item.Id == request.ContractPaymentMilestoneId && item.ContractId == request.ContractId, ct))
@@ -591,7 +644,15 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
                 ? new FinanceOperationException("PM phải duyệt đợt QS trước khi dùng làm căn cứ thanh toán.", "QS_PM_APPROVAL_REQUIRED")
                 : new FinanceOperationException("Chọn đợt QS đầu vào đã duyệt, còn hiệu lực và thuộc hợp đồng này.", "QS_BATCH_INACTIVE");
         }
-        await ValidateAccountantAsync(request.AssignedAccountantUserId, ct);
+        if (siteProjectId.HasValue)
+        {
+            if (PaymentQsRules.Applies(contract) && request.ConstructionQsBatchId is null)
+                throw SiteQsRequired();
+            if (request.AssignedAccountantUserId == userId ||
+                !(await SiteAccountantsAsync(siteProjectId.Value, ct)).Contains(request.AssignedAccountantUserId))
+                throw SiteAccountantInvalid();
+        }
+        else await ValidateAccountantAsync(request.AssignedAccountantUserId, ct);
         var invoice = request.SupplierInvoiceNumber.Trim();
         if (await db.PaymentRequests.AsNoTracking().AnyAsync(item => item.VendorId == request.VendorId &&
                 item.SupplierInvoiceNumber == invoice && item.Status != PaymentRequestStatus.Reversed && item.Id != excludeId, ct))
@@ -604,6 +665,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             throw new FinanceOperationException("Ngày hóa đơn không được sau thời điểm nhận.");
         foreach (var attachment in request.Attachments)
             ValidateAttachment(attachment);
+        if (siteProjectId.HasValue && request.Attachments.Count != 0)
+            throw InternalAttachment();
         if (request.Attachments.Select(item => item.FilePath).Distinct(StringComparer.OrdinalIgnoreCase).Count() != request.Attachments.Count)
             throw new FinanceOperationException("Đường dẫn chứng từ không được trùng lặp.");
     }
@@ -650,6 +713,12 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     private static void ValidateAttachment(PaymentAttachmentRequest attachment)
     {
         var path = attachment.FilePath.Trim();
+        var decoded = Uri.UnescapeDataString(path).Replace('\\', '/');
+        if (attachment.Id.HasValue || attachment.ProjectDocumentId.HasValue ||
+            decoded.Contains(ProjectDocumentStorageService.ManagedPrefix, StringComparison.OrdinalIgnoreCase) ||
+            decoded.Contains("/payment-requests/", StringComparison.OrdinalIgnoreCase) && decoded.Contains("/attachments/", StringComparison.OrdinalIgnoreCase) ||
+            decoded.Contains("/documents/", StringComparison.OrdinalIgnoreCase) && decoded.Contains("/content", StringComparison.OrdinalIgnoreCase))
+            throw InternalAttachment();
         if (!path.StartsWith('/') || path.StartsWith("//", StringComparison.Ordinal) || path.Contains('\\') ||
             path.Contains("..", StringComparison.Ordinal) || path.Contains("://", StringComparison.Ordinal))
             throw new FinanceOperationException("Đường dẫn chứng từ phải là đường dẫn tương đối theo máy chủ.");
@@ -666,11 +735,11 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         entity.InvoiceAmount = request.InvoiceAmount;
         entity.ReceivedAt = request.ReceivedAt!.Value.ToUniversalTime();
         entity.AssignedAccountantUserId = request.AssignedAccountantUserId;
-        entity.Attachments = request.Attachments.Select(item => new PaymentRequestAttachment
+        entity.Attachments.AddRange(request.Attachments.Select(item => new PaymentRequestAttachment
         {
             FileName = item.FileName.Trim(),
             FilePath = item.FilePath.Trim(),
-        }).ToList();
+        }));
     }
 
     private static void ApplyCorrection(AccountingCorrection entity, AccountingCorrectionUpsertRequest request)
@@ -829,6 +898,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     {
         Id = item.Id,
         Code = item.Code,
+        CreatedByUserId = item.CreatedByUserId,
+        IsSiteRequest = item.IsSiteRequest,
         ContractId = item.ContractId,
         ContractNumber = item.Contract.ContractNumber,
         VendorId = item.VendorId,
@@ -871,6 +942,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             Id = attachment.Id,
             FileName = attachment.FileName,
             FilePath = attachment.FilePath,
+            ProjectDocumentId = attachment.ProjectDocumentId,
         }).ToList(),
         Events = item.Events.Select(entry => new PaymentRequestEventResponse
         {

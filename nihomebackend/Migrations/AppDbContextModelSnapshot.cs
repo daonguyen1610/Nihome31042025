@@ -2583,15 +2583,8 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("ProcurementContractId")
                         .HasColumnType("int");
 
-                    b.Property<int?>("ProjectBoqLineId")
-                        .HasColumnType("int");
-
                     b.Property<Guid?>("ProjectScheduleNodeId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("Quantity")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("decimal(18,6)");
 
                     b.Property<string>("Reason")
                         .IsRequired()
@@ -2645,11 +2638,6 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("Unit")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -2676,6 +2664,49 @@ namespace nihomebackend.Migrations
                     b.HasIndex("OperationalProjectId", "Status");
 
                     b.ToTable("construction_resource_requests", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionResourceRequestLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConstructionResourceRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("ProjectBoqLineId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConstructionResourceRequestId");
+
+                    b.HasIndex("ProjectBoqLineId");
+
+                    b.ToTable("construction_resource_request_lines", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ConstructionTask", b =>
@@ -9240,6 +9271,12 @@ namespace nihomebackend.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int?>("SampleBuyerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SampleNeededOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -9251,6 +9288,8 @@ namespace nihomebackend.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("SampleBuyerUserId");
 
                     b.HasIndex("OperationalProjectId", "Number")
                         .IsUnique();
@@ -10834,6 +10873,11 @@ namespace nihomebackend.Migrations
                     b.Property<DateOnly>("InvoiceDate")
                         .HasColumnType("date");
 
+                    b.Property<bool>("IsSiteRequest")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("datetime2");
 
@@ -10973,10 +11017,27 @@ namespace nihomebackend.Migrations
                     b.Property<int>("PaymentRequestId")
                         .HasColumnType("int");
 
+                    b.Property<long?>("ProjectDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("RetryKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("ProjectDocumentId");
+
                     b.HasIndex("PaymentRequestId", "FilePath")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[ProjectDocumentId] IS NULL");
+
+                    b.HasIndex("PaymentRequestId", "ProjectDocumentId")
+                        .IsUnique()
+                        .HasFilter("[ProjectDocumentId] IS NOT NULL");
+
+                    b.HasIndex("PaymentRequestId", "RetryKey")
+                        .IsUnique()
+                        .HasFilter("[RetryKey] IS NOT NULL");
 
                     b.ToTable("payment_request_attachments", (string)null);
                 });
@@ -15648,6 +15709,43 @@ namespace nihomebackend.Migrations
                     b.ToTable("site_diaries", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.SiteDiaryPhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("ConstructionTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("ProjectDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("RetryKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SiteDiaryId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConstructionTaskId");
+
+                    b.HasIndex("ProjectDocumentId")
+                        .IsUnique();
+
+                    b.HasIndex("SiteDiaryId", "RetryKey")
+                        .IsUnique();
+
+                    b.ToTable("site_diary_photos", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.SiteSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -18920,6 +19018,24 @@ namespace nihomebackend.Migrations
                     b.Navigation("SupplyDocument");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionResourceRequestLine", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ProjectBoqLine", "ProjectBoqLine")
+                        .WithMany()
+                        .HasForeignKey("ProjectBoqLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NihomeBackend.Models.ConstructionResourceRequest", "Request")
+                        .WithMany("Lines")
+                        .HasForeignKey("ConstructionResourceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProjectBoqLine");
+
+                    b.Navigation("Request");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ConstructionTask", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", null)
@@ -20963,9 +21079,16 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "SampleBuyer")
+                        .WithMany()
+                        .HasForeignKey("SampleBuyerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("CreatedBy");
 
                     b.Navigation("OperationalProject");
+
+                    b.Navigation("SampleBuyer");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.MaterialSampleBoqLine", b =>
@@ -21453,7 +21576,14 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.ProjectDocument", "ProjectDocument")
+                        .WithMany()
+                        .HasForeignKey("ProjectDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("PaymentRequest");
+
+                    b.Navigation("ProjectDocument");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.PaymentRequestEvent", b =>
@@ -22934,6 +23064,32 @@ namespace nihomebackend.Migrations
                     b.Navigation("SubmittedBy");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.SiteDiaryPhoto", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ConstructionTask", "ConstructionTask")
+                        .WithMany()
+                        .HasForeignKey("ConstructionTaskId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("NihomeBackend.Models.ProjectDocument", "ProjectDocument")
+                        .WithMany()
+                        .HasForeignKey("ProjectDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.SiteDiary", "SiteDiary")
+                        .WithMany()
+                        .HasForeignKey("SiteDiaryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ConstructionTask");
+
+                    b.Navigation("ProjectDocument");
+
+                    b.Navigation("SiteDiary");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.SiteSubmittal", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedBy")
@@ -23739,6 +23895,8 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.ConstructionResourceRequest", b =>
                 {
                     b.Navigation("HandoffEvents");
+
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ConstructionTask", b =>

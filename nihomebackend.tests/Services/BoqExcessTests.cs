@@ -83,11 +83,11 @@ public sealed class BoqExcessTests
         var waiting = ResourceApprovalChain.Record(null, 7, BoqExcess.WaitingState, "RR-1", DateTime.UtcNow);
         ConstructionResourceRequest Request(string code, int lineId) => new()
         {
+            Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = lineId }],
             Code = code,
             OperationalProjectId = 5,
             Type = ConstructionResourceType.Material,
             Status = ConstructionReviewStatus.Draft,
-            ProjectBoqLineId = lineId,
             CreatedByUserId = 7,
             ApprovalHistoryJson = waiting,
         };
@@ -98,8 +98,8 @@ public sealed class BoqExcessTests
 
         var released = await BoqExcess.RelinkAsync(db, 5, 2, CancellationToken.None);
 
-        Assert.Equal(3, moved.ProjectBoqLineId);
-        Assert.Equal(2, unitChanged.ProjectBoqLineId);
+        Assert.Equal(3, moved.Lines.Single().ProjectBoqLineId);
+        Assert.Equal(2, unitChanged.Lines.Single().ProjectBoqLineId);
         Assert.Equal("RR-2", Assert.Single(released).Code);
     }
 
@@ -126,11 +126,11 @@ public sealed class BoqExcessTests
         var waiting = Material("MR-2", held);
         var site = new ConstructionResourceRequest
         {
+            Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = 1 }],
             Code = "RR-1",
             OperationalProjectId = 5,
             Type = ConstructionResourceType.Material,
             Status = ConstructionReviewStatus.ResourceReturned,
-            ProjectBoqLineId = 1,
             CreatedByUserId = 7,
             ApprovalHistoryJson = typed,
         };
@@ -140,7 +140,7 @@ public sealed class BoqExcessTests
         var released = await BoqExcess.RelinkAsync(db, 5, 2, CancellationToken.None);
 
         Assert.Equal(1, plain.Lines.Single().ProjectBoqLineId);
-        Assert.Equal(1, site.ProjectBoqLineId);
+        Assert.Equal(1, site.Lines.Single().ProjectBoqLineId);
         Assert.Equal(2, waiting.Lines.Single().ProjectBoqLineId);
         Assert.Equal("MR-2", Assert.Single(released).Code);
     }

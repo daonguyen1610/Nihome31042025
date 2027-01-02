@@ -104,6 +104,23 @@ public class OperationalProjectsController(
         return Ok(result);
     }
 
+    [HttpGet("safety-directory")]
+    [RequirePermission("construction.hse", "view")]
+    public async Task<IActionResult> ListSafetyProjects([FromQuery] OperationalProjectListParams parameters, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var canSeeAll = await projectAccess.HasAdministrativeBypassAsync(userId.Value, ct);
+        var result = await service.ListAsync(parameters, userId.Value, canSeeAll, ct);
+        return Ok(new
+        {
+            result.Total,
+            result.Page,
+            result.PageSize,
+            Items = result.Items.Select(project => new { project.Id, project.Code, project.Name, project.Status, project.UpdatedAt }),
+        });
+    }
+
     [HttpGet("{id:int}/timeline")]
     [RequirePermission("operations.projects", "view")]
     public async Task<ActionResult<IReadOnlyList<OperationalProjectTimelineItemResponse>>> GetTimeline(

@@ -783,6 +783,18 @@ export interface ResourceRequestRecordInfo {
   boqLine: string | null;
 }
 
+export interface ConstructionResourceLine {
+  id: number;
+  projectBoqLineId?: number | null;
+  quantity: number;
+  unit: string;
+  location?: string | null;
+  note?: string | null;
+  sortOrder: number;
+  itemCode?: string | null;
+  description?: string | null;
+}
+
 export interface ConstructionResourceRequestResponse {
   record?: ResourceRequestRecordInfo | null;
   archivedAt?: string | null;
@@ -797,10 +809,10 @@ export interface ConstructionResourceRequestResponse {
   wbsCode: string;
   projectScheduleNodeId?: string | null;
   needByDate: string;
-  quantity: number;
-  unit: string;
+  lines: ConstructionResourceLine[];
+  plannedStart?: string | null;
+  plannedEnd?: string | null;
   reason: string;
-  projectBoqLineId?: number | null;
   responsibleSiteUserId?: number | null;
   assignedProcurementUserId?: number | null;
   status:
@@ -847,6 +859,9 @@ export interface ConstructionResourceReferenceDataResponse {
     unit: string;
     approvedQuantity: number;
     remainingQuantity: number;
+    issuedQuantity: number;
+    brand?: string | null;
+    isMaterial?: boolean | null;
   }>;
   siteUsers: Array<{
     userId: number;
@@ -873,10 +888,8 @@ export interface CreateConstructionResourceRequest {
   projectScheduleNodeId?: string | null;
   wbsCode: string;
   needByDate: string;
-  quantity: number;
-  unit: string;
+  lines: Array<Omit<ConstructionResourceLine, "id"> & { id?: number }>;
   reason: string;
-  projectBoqLineId?: number | null;
   responsibleSiteUserId?: number | null;
   assignedProcurementUserId?: number | null;
 }

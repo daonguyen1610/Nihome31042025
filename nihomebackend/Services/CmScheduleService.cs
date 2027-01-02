@@ -328,6 +328,26 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         return MapSnapshot(snapshot);
     }
 
+    internal static async Task<NihomeBackend.Models.DTOs.Responses.SiteDiaryReportProgress> DiaryPeriodProgressAsync(
+        AppDbContext db, int projectId, DateOnly end, CancellationToken ct)
+    {
+        var endUtc = DisplaySettings.UtcEndOf(end, await DisplaySettings.ZoneAsync(db, ct));
+        var baseline = await db.CmScheduleBaselines.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == "Published" && x.PublishedAt < endUtc)
+            .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
+        if (baseline is null) return new(null, null);
+        var lines = Lines(baseline);
+        if (!lines.Any(x => x.IsLeaf && !x.IsMilestone)) return new(null, null);
+        var inputs = lines.Where(x => x.IsLeaf && !x.IsMilestone)
+            .Select(x => new CmActualInput(x.TaskId, 0, default, "")).ToList();
+        var plan = CmScheduleMath.Calculate(lines, inputs, end, Calendar(baseline)).Plan;
+        var actual = await db.CmProgressSnapshots.AsNoTracking()
+            .Where(x => x.BaselineId == baseline.Id && x.AsOfDate == end)
+            .OrderByDescending(x => x.CapturedAt).ThenByDescending(x => x.Id)
+            .Select(x => (decimal?)x.ActualPercent).FirstOrDefaultAsync(ct);
+        return new(plan, actual);
+    }
+
     public async Task<object> ReportAsync(int projectId, int baselineId, string period, DateOnly? throughDate, int actor, CancellationToken ct)
     {
         Require(period is "day" or "month" or "year", "periodInvalid");

@@ -598,6 +598,11 @@ export const operationalProjectsApi = {
       body,
       withIfMatch(body.rowVersion),
     ),
+  exportConstructionResourceSlip: (projectId: number, id: number) =>
+    api.get<Blob>(`/operational-projects/${projectId}/construction/resource-requests/${id}/slip`, {
+      responseType: "blob",
+    }),
+
   constructionResourceApprovalCandidates: (projectId: number, id: number) =>
     api.get<QuoteApprovalChainStep[]>(
       `/operational-projects/${projectId}/construction/resource-requests/${id}/approval-candidates`,

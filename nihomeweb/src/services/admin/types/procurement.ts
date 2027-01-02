@@ -272,6 +272,8 @@ export interface ProjectBoqRevisionListParams {
 }
 
 export interface MaterialRequestLineResponse {
+  siteLocation?: string | null;
+  siteNote?: string | null;
   id: number;
   projectBoqLineId: number;
   itemCode: string;

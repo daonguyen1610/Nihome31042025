@@ -208,23 +208,37 @@ internal sealed class ResourceRequestArchivePolicy(AppDbContext db, IProcurement
 
     protected override async Task EnsureRestorableAsync(ConstructionResourceRequest row, CancellationToken ct)
     {
-        if (!RecordArchiving.ReservesResourceBoq(row.Status) || row.ProjectBoqLineId is not int originalId) return;
         var currentRevision = await BoqLineage.CurrentApprovedRevisionIdAsync(db, row.OperationalProjectId, ct);
-        var siblings = (await BoqLineage.SameItemLinesAsync(db, [originalId], ct)).Keys.ToList();
-        var line = await db.ProjectBoqLines.AsNoTracking().FirstOrDefaultAsync(x =>
-            x.ProjectBoqRevisionId == currentRevision && siblings.Contains(x.Id), ct);
-        if (line is null || !string.Equals(line.Unit.Trim(), row.Unit.Trim(), StringComparison.OrdinalIgnoreCase))
-            throw new RecordArchiveException("Dòng BOQ đã thay đổi.", "RECORD_RESTORE_BOQ_CHANGED",
-                StatusCodes.Status409Conflict);
-        var committed = await ResourceBoqCommitments.ReadAsync(db, [line.Id], ct, excludeResourceRequestId: row.Id);
-        if (committed.GetValueOrDefault(line.Id) + row.Quantity > line.ApprovedQuantity)
-            throw new RecordArchiveException("Khối lượng còn lại của BOQ không đủ.", "RECORD_RESTORE_BOQ_EXCEEDED",
-                StatusCodes.Status409Conflict);
+        var lines = await db.ConstructionResourceRequestLines.AsNoTracking()
+            .Where(x => x.ConstructionResourceRequestId == row.Id).ToListAsync(ct);
+        var reserve = RecordArchiving.ReservesResourceBoq(row.Status) ||
+            (row.Type != ConstructionResourceType.Material &&
+             row.Status is ConstructionReviewStatus.CmApproved or ConstructionReviewStatus.ResourceApproved);
+        foreach (var child in lines)
+        {
+            if (child.ProjectBoqLineId is null && !reserve) continue;
+            var siblings = child.ProjectBoqLineId is int id
+                ? (await BoqLineage.SameItemLinesAsync(db, [id], ct)).Keys.ToList() : [];
+            var line = await db.ProjectBoqLines.AsNoTracking().FirstOrDefaultAsync(x =>
+                x.ProjectBoqRevisionId == currentRevision && siblings.Contains(x.Id), ct);
+            if (line is null || row.Type != ConstructionResourceType.Material && line.IsMaterial == true ||
+                !string.Equals(line.Unit.Trim(), child.Unit.Trim(), StringComparison.OrdinalIgnoreCase))
+                throw new RecordArchiveException("Dòng BOQ đã thay đổi.", "RECORD_RESTORE_BOQ_CHANGED",
+                    StatusCodes.Status409Conflict);
+            if (!reserve) continue;
+            var committed = await ResourceBoqCommitments.ReadAsync(db, [line.Id], ct, excludeResourceRequestId: row.Id);
+            if (committed.GetValueOrDefault(line.Id) + child.Quantity > line.ApprovedQuantity)
+                throw new RecordArchiveException("Khối lượng còn lại của BOQ không đủ.", "RECORD_RESTORE_BOQ_EXCEEDED",
+                    StatusCodes.Status409Conflict);
+        }
     }
 
     protected override async Task AddImpactAsync(ConstructionResourceRequest row, List<PlanItem> items, CancellationToken ct)
     {
         Block(items, Blockers, await ArchiveBlockersAsync(row, ct));
+        await AddAsync(items, "construction.resourceLines", DeletionImpactActions.Delete,
+            db.ConstructionResourceRequestLines.Where(x => x.ConstructionResourceRequestId == row.Id),
+            x => x.Id, x => string.Empty, ct);
         await AddAsync(items, "construction.resourceHandoffEvents", DeletionImpactActions.Delete,
             db.Set<ConstructionResourceHandoffEvent>().Where(x => x.ConstructionResourceRequestId == row.Id),
             x => x.Id, x => string.Empty, ct);

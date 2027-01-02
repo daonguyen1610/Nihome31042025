@@ -10,7 +10,8 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { adminApi, type OperationalProjectListItemResponse } from "@/services/adminApi";
+import { adminApi } from "@/services/adminApi";
+import { sitePaymentApi } from "@/services/admin/financeApi";
 import { myWorkApi } from "@/services/admin/myWorkApi";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { delegatedProjectFrom } from "./constructionProjectSelection";
@@ -26,15 +27,31 @@ export interface ConstructionProjectScope {
   closed?: boolean;
 }
 
-interface ConstructionWorkspaceShellProps {
+export interface ConstructionWorkspaceShellProps {
   title: string;
   description: string;
   children: (scope: ConstructionProjectScope) => ReactNode;
   testId: string;
   touchFriendly?: boolean;
+  safetyProjects?: boolean;
+  paymentProjects?: boolean;
+  showProjectPickerInBrowse?: boolean;
   headerActions?: (scope: ConstructionProjectScope) => ReactNode;
   recordView?: (scope: ConstructionProjectScope, projectLabel: string) => ReactNode;
 }
+
+export const constructionRecordKeys = [
+  "id",
+  "rfiId",
+  "voId",
+  "requestId",
+  "resourceId",
+  "dossierId",
+  "batchId",
+  "planId",
+  "taskId",
+  "violationId",
+];
 
 const allProjects: ConstructionProjectScope = {
   projectId: null,
@@ -51,6 +68,9 @@ export function ConstructionWorkspaceShell({
   touchFriendly,
   recordView,
   headerActions,
+  safetyProjects = false,
+  paymentProjects = false,
+  showProjectPickerInBrowse = false,
 }: ConstructionWorkspaceShellProps) {
   const uiError = useUiError();
   const { t } = useI18n();
@@ -59,7 +79,7 @@ export function ConstructionWorkspaceShell({
   const projectId = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null;
   const [search, setSearch] = useState("");
   const term = useDebouncedValue(search);
-  const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
+  const [projects, setProjects] = useState<Parameters<typeof ProjectBar>[0]["projects"]>([]);
   const [lookupLoading, setLookupLoading] = useState(true);
   const [lookupError, setLookupError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -78,8 +98,19 @@ export function ConstructionWorkspaceShell({
     let active = true;
     setLookupLoading(true);
     setLookupError(false);
-    void adminApi
-      .listOperationalProjects({ page: 1, pageSize: 20, search: term.trim() || undefined })
+    const query = { page: 1, pageSize: 20, search: term.trim() || undefined };
+    const loadProjects = paymentProjects
+      ? sitePaymentApi.projects().then(({ data }) => ({
+          data: {
+            items: data.filter((project) =>
+              `${project.code} ${project.name}`.toLowerCase().includes(term.trim().toLowerCase()),
+            ),
+          },
+        }))
+      : safetyProjects
+        ? adminApi.listSafetyProjects(query)
+        : adminApi.listOperationalProjects(query);
+    void loadProjects
       .then(({ data }) => {
         if (active) setProjects(data.items ?? []);
       })
@@ -95,16 +126,42 @@ export function ConstructionWorkspaceShell({
     return () => {
       active = false;
     };
-  }, [reload, term, showsRecord]);
+  }, [reload, term, showsRecord, safetyProjects, paymentProjects]);
 
   useEffect(() => {
     if (projectId == null) return;
     let active = true;
     setSelection(null);
-    void adminApi
-      .getOperationalProject(projectId)
+    const loadProject = paymentProjects
+      ? sitePaymentApi.projects().then(({ data }) => {
+          const project = data.find((item) => item.id === projectId);
+          return {
+            data: project && {
+              ...project,
+              designProjectId: null,
+              designProjects: [],
+              status: undefined,
+            },
+          };
+        })
+      : safetyProjects
+        ? adminApi.listSafetyProjects({ projectId, page: 1, pageSize: 1 }).then(({ data }) => ({
+            data: data.items[0] && { ...data.items[0], designProjectId: null, designProjects: [] },
+          }))
+        : adminApi.getOperationalProject(projectId);
+    void loadProject
       .then(({ data }) => {
         if (!active) return;
+        if (!data) {
+          setSelection({
+            id: projectId,
+            project: { id: projectId, code: "", name: String(projectId) },
+            scope: null,
+            notFound: true,
+            error: t("constructionTasks.projectAccessLost"),
+          });
+          return;
+        }
         setSelection({
           id: projectId,
           project: data,
@@ -144,27 +201,15 @@ export function ConstructionWorkspaceShell({
     return () => {
       active = false;
     };
-  }, [projectId, reload, t, uiError]);
+  }, [projectId, reload, safetyProjects, paymentProjects, t, uiError]);
 
   const selected = selection?.id === projectId ? selection : null;
   const projectOptions = selected
     ? [selected.project, ...projects.filter((project) => project.id !== selected.id)]
     : projects;
 
-  const recordKeys = [
-    "id",
-    "rfiId",
-    "voId",
-    "requestId",
-    "resourceId",
-    "dossierId",
-    "batchId",
-    "planId",
-    "taskId",
-    "violationId",
-  ];
   const backToList = new URLSearchParams(searchParams);
-  for (const key of recordKeys) {
+  for (const key of constructionRecordKeys) {
     backToList.delete(key);
   }
   backToList.set("browse", "1");
@@ -193,7 +238,7 @@ export function ConstructionWorkspaceShell({
         "contractId",
         "boqContractId",
         "boqMonth",
-        ...recordKeys,
+        ...constructionRecordKeys,
       ])
         next.delete(key);
       return next;
@@ -225,7 +270,7 @@ export function ConstructionWorkspaceShell({
           description={description}
           actions={selected?.scope && !browse ? headerActions?.(selected.scope) : undefined}
         />
-        {!browse && (
+        {(!browse || showProjectPickerInBrowse) && (
           <ProjectBar
             id={projectPickerId}
             testId={projectPickerId}
@@ -237,7 +282,7 @@ export function ConstructionWorkspaceShell({
             search={pickerSearch}
             onChange={selectProject}
             actions={
-              selected?.scope && recordKeys.some((key) => searchParams.has(key)) ? (
+              selected?.scope && constructionRecordKeys.some((key) => searchParams.has(key)) ? (
                 <Button variant="outline" asChild>
                   <Link to={`?${backToList.toString()}`}>{t("common.back")}</Link>
                 </Button>

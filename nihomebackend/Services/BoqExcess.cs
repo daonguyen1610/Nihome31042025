@@ -112,27 +112,30 @@ public static class BoqExcess
                     BoqLimitNotices.MaterialViewPermission));
         }
 
-        var resources = await db.ConstructionResourceRequests
+        var resources = await db.ConstructionResourceRequests.Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
             .Where(x => x.ArchivedAt == null && x.OperationalProjectId == projectId && x.Type == ConstructionResourceType.Material &&
-                x.ProjectBoqLineId != null && x.ApprovalHistoryJson != null && x.ApprovalHistoryJson.Contains(MarkerPrefix) &&
+                x.HandoffStatus == ConstructionHandoffStatus.NotReady && x.ApprovalHistoryJson != null &&
+                x.ApprovalHistoryJson.Contains(MarkerPrefix) &&
                 (x.Status == ConstructionReviewStatus.Draft || x.Status == ConstructionReviewStatus.ResourceReturned ||
                  x.Status == ConstructionReviewStatus.CmRejected || x.Status == ConstructionReviewStatus.PendingResourceSiteCheck ||
                  x.Status == ConstructionReviewStatus.PendingResourceApproval))
             .ToListAsync(ct);
-        resources.RemoveAll(x => !WasSplit(x.ApprovalHistoryJson));
-        var oldIds = resources.Select(x => x.ProjectBoqLineId!.Value).Distinct().ToList();
-        var old = await db.ProjectBoqLines.AsNoTracking().Where(x => oldIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-        foreach (var row in resources)
+        foreach (var row in resources.Where(x => WasSplit(x.ApprovalHistoryJson)))
         {
-            var line = old[row.ProjectBoqLineId!.Value];
-            if (SameItem(line) is not { } next) continue;
-            row.ProjectBoqLineId = next.Id;
-            if (next.ApprovedQuantity > line.ApprovedQuantity &&
-                row.Status is ConstructionReviewStatus.Draft or ConstructionReviewStatus.ResourceReturned
+            var grew = false;
+            foreach (var child in row.Lines)
+            {
+                if (child.ProjectBoqLine is not { } line || SameItem(line) is not { } next)
+                    continue;
+                child.ProjectBoqLineId = next.Id;
+                row.UpdatedAt = DateTime.UtcNow;
+                grew |= next.ApprovedQuantity > line.ApprovedQuantity;
+            }
+            if (grew && row.Status is ConstructionReviewStatus.Draft or ConstructionReviewStatus.ResourceReturned
                     or ConstructionReviewStatus.CmRejected &&
                 WaitingSource(row.ApprovalHistoryJson) is not null)
                 released.Add(new Released(row.Code, row.CreatedByUserId, EntityTypes.ConstructionResourceRequest, row.Id,
-                    $"/admin/construction/bch/resource-requests?projectId={projectId}",
+                    $"/admin/construction/bch/resource-requests?projectId={projectId}&resourceId={row.Id}",
                     BoqLimitNotices.ResourceViewPermission));
         }
         return released;

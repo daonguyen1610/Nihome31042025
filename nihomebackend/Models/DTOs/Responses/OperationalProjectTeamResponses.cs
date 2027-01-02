@@ -32,6 +32,7 @@ public sealed class OperationalProjectMemberResponse
     public int UserId { get; set; }
     public string UserName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string? PhoneNumber { get; set; }
     public string Position { get; set; } = string.Empty;
     public int? ReportsToMemberId { get; set; }
     public string? ReportsToName { get; set; }

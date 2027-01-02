@@ -21,8 +21,8 @@ public sealed record ConstructionBlockingPermitResponse(
 
 public sealed record ConstructionResourceRequestResponse(
     int Id, string Code, ConstructionResourceType Type, ConstructionReviewStatus Status,
-    string WbsCode, DateTime NeedByDate, decimal Quantity, string Unit, string Reason,
-    int? ProjectBoqLineId, int? ResponsibleSiteUserId, int? AssignedProcurementUserId,
+    string WbsCode, DateTime NeedByDate, IReadOnlyList<ConstructionResourceLineResponse> Lines, string Reason,
+    int? ResponsibleSiteUserId, int? AssignedProcurementUserId,
     int CreatedByUserId, int LastEditedByUserId, string? CmDecisionReason,
     string? HandoffEntityType, long? HandoffEntityId, ConstructionHandoffStatus HandoffStatus,
     string RowVersion, int? ProcurementContractId = null, DateTime? SuppliedAt = null,
@@ -35,7 +35,12 @@ public sealed record ConstructionResourceRequestResponse(
     // #740: the excess of this request waits for a variation order; the source is the request it was split from.
     bool WaitingForVariation = false, string? WaitingSourceCode = null,
     ResourceRequestRecordInfo? Record = null,
-    DateTime? ArchivedAt = null, int? ArchivedByUserId = null, string? ArchiveReason = null, DateTime? RestoreUntil = null);
+    DateTime? ArchivedAt = null, int? ArchivedByUserId = null, string? ArchiveReason = null, DateTime? RestoreUntil = null,
+    DateOnly? PlannedStart = null, DateOnly? PlannedEnd = null);
+
+public sealed record ConstructionResourceLineResponse(
+    int Id, int? ProjectBoqLineId, decimal Quantity, string Unit, string? Location, string? Note, int SortOrder,
+    string? ItemCode = null, string? Description = null);
 
 
 /// <summary>Names and dates the record page shows; a reviewer cannot read the pickers' user lists.</summary>
@@ -51,7 +56,8 @@ public sealed record ConstructionResourceReferenceDataResponse(
 
 public sealed record ConstructionResourceBoqLineReferenceResponse(
     int Id, string ItemCode, string Description, string Unit,
-    decimal ApprovedQuantity, decimal RemainingQuantity);
+    decimal ApprovedQuantity, decimal RemainingQuantity, decimal IssuedQuantity = 0,
+    string? Brand = null, bool? IsMaterial = null);
 
 public sealed record ConstructionResourceUserReferenceResponse(int UserId, string UserName,
     string RoleCode = "", string RoleName = "", string? RoleLabelKey = null,

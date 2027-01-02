@@ -2,7 +2,8 @@ namespace NihomeBackend.Models.DTOs.Responses;
 
 public sealed record MaterialSampleSummaryResponse(
     int Id, string Code, string Summary, int LineCount, string Brand, string Origin, string Status,
-    DateOnly? NeedByDate, int? DaysUntilReply, int LateDays, string? Recipient, DateOnly? ResultDate, int? PassedCount);
+    DateOnly? NeedByDate, int? DaysUntilReply, int LateDays, string? Recipient, DateOnly? ResultDate, int? PassedCount,
+    bool SampleOverdue = false);
 
 public sealed record MaterialSampleResponse(
     int Id, int OperationalProjectId, int Number, string Code, string Summary,
@@ -10,7 +11,11 @@ public sealed record MaterialSampleResponse(
     string? CancelReason,
     DateTime? CancelledAt, int CreatedByUserId, string CreatedByName, DateTime CreatedAt,
     DateTime UpdatedAt, string RowVersion, IReadOnlyList<MaterialSampleLineResponse> Lines,
-    IReadOnlyList<MaterialSampleRoundResponse> Rounds);
+    IReadOnlyList<MaterialSampleRoundResponse> Rounds,
+    int? SampleBuyerUserId = null, string? SampleBuyerName = null, DateOnly? SampleNeededOn = null,
+    bool SampleOverdue = false);
+
+public sealed record MaterialSampleBuyerOption(int Id, string Name);
 
 public sealed record MaterialSampleLineResponse(
     int Id, int LineNumber, string? MaterialCode, string Name,

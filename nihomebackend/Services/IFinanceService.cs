@@ -5,6 +5,16 @@ namespace NihomeBackend.Services;
 
 public interface IFinanceService
 {
+    Task<IReadOnlyList<SitePaymentProjectOption>> ListSitePaymentProjectsAsync(int userId, CancellationToken ct);
+    Task<PaymentReferencesResponse?> GetSitePaymentReferencesAsync(int projectId, int userId, CancellationToken ct);
+    Task<IReadOnlyList<PaymentRequestResponse>?> ListSitePaymentsAsync(int projectId, int userId, CancellationToken ct);
+    Task<PaymentRequestResponse?> GetSitePaymentAsync(int projectId, int id, int userId, CancellationToken ct);
+    Task<PaymentRequestResponse?> CreateSitePaymentAsync(int projectId, PaymentRequestUpsertRequest request, int userId, CancellationToken ct);
+    Task<PaymentRequestResponse?> UpdateSitePaymentAsync(int projectId, int id, PaymentRequestUpsertRequest request, int userId, CancellationToken ct);
+    Task<PaymentRequestResponse?> SubmitSitePaymentAsync(int projectId, int id, FinanceTransitionRequest request, int userId, CancellationToken ct);
+    Task<PaymentRequestResponse?> UploadSitePaymentAttachmentAsync(int projectId, int id, PaymentAttachmentUploadRequest request, int userId, CancellationToken ct);
+    Task<PaymentRequestResponse?> RemoveSitePaymentAttachmentAsync(int projectId, int id, int attachmentId, string rowVersion, int userId, CancellationToken ct);
+    Task<ProjectDocumentDownload?> DownloadPaymentAttachmentAsync(int id, int attachmentId, int? revisionNumber, int userId, CancellationToken ct);
     Task<PaymentReferencesResponse> GetPaymentReferencesAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlyList<PaymentRequestResponse>> ListPaymentRequestsAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlyList<AccountingPeriodResponse>> ListPeriodsAsync(CancellationToken ct = default);

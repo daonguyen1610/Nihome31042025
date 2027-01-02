@@ -819,16 +819,14 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         db.MaterialRequests.Add(request);
         db.ConstructionResourceRequests.Add(new ConstructionResourceRequest
         {
+            Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = line.Id, Quantity = 100, Unit = "kg" }],
             OperationalProjectId = project.Id,
             Code = UniqueSlug("RR").ToUpperInvariant(),
             Type = ConstructionResourceType.Material,
             Status = ConstructionReviewStatus.Draft,
             WbsCode = "WBS-1",
             NeedByDate = DateTime.UtcNow.Date.AddDays(10),
-            Quantity = 100,
-            Unit = "kg",
             Reason = "Thép cho cột tầng 3",
-            ProjectBoqLineId = line.Id,
             CreatedByUserId = Id("SITE_COMMANDER"),
             LastEditedByUserId = Id("SITE_COMMANDER"),
         });

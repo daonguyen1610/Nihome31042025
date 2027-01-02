@@ -17,6 +17,8 @@ public sealed class MaterialSampleReminderService(
     ILogger<MaterialSampleReminderService> logger)
 {
     public const string TemplateCode = "construction.materialSample.overdue";
+    public const string PreparationAssignedTemplate = "construction.materialSample.preparationAssigned";
+    public const string PreparationOverdueTemplate = "construction.materialSample.preparationOverdue";
     public const string ViewPermission = "construction.material-samples.view";
 
     public async Task SendOverdueAsync(CancellationToken ct)
@@ -86,6 +88,61 @@ public sealed class MaterialSampleReminderService(
             {
                 logger.LogWarning(exception,
                     "Material sample {Id} overdue reminder was recorded but the notification failed. Remind the creator.", item.SampleId);
+            }
+        }
+        await SendPreparationOverdueAsync(today, ct);
+    }
+
+    private async Task SendPreparationOverdueAsync(DateTime today, CancellationToken ct)
+    {
+        var late = await db.MaterialSamples.AsNoTracking()
+            .Where(sample => sample.Status == MaterialSampleStatus.Draft && sample.SampleNeededOn < today &&
+                sample.SampleBuyer != null && sample.SampleBuyer.IsActive &&
+                sample.OperationalProject.Status != OperationalProjectStatus.Completed &&
+                sample.OperationalProject.Status != OperationalProjectStatus.Cancelled)
+            .Select(sample => new
+            {
+                sample.Id, sample.Number, sample.OperationalProjectId,
+                BuyerId = sample.SampleBuyerUserId!.Value, NeededOn = sample.SampleNeededOn!.Value,
+            }).ToListAsync(ct);
+        if (late.Count == 0) return;
+        var buyers = await permissions.FilterByRolePermissionsAsync(
+            late.Select(item => item.BuyerId).Distinct().ToArray(), MaterialSampleService.BuyerPermissions, ct);
+        foreach (var item in late.Where(item => buyers.Contains(item.BuyerId)))
+        {
+            if (!await access.CanViewOperationalProjectAsync(item.BuyerId, item.OperationalProjectId, ct))
+                continue;
+            var record = new CrmDueReminder
+            {
+                Kind = CrmDueReminderKinds.MaterialSampleNeededOverdue,
+                EntityId = item.Id,
+                DueDate = DateOnly.FromDateTime(item.NeededOn),
+            };
+            if (await db.CrmDueReminders.AnyAsync(sent => sent.Kind == record.Kind &&
+                    sent.EntityId == record.EntityId && sent.DueDate == record.DueDate, ct)) continue;
+            db.CrmDueReminders.Add(record);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                // The same reminder can be claimed by several workers.
+                db.Entry(record).State = EntityState.Detached;
+                continue;
+            }
+            try
+            {
+                await notifications.TryNotifyFromTemplateAsync(item.BuyerId, PreparationOverdueTemplate, new Dictionary<string, string>
+                {
+                    ["code"] = MaterialSampleService.Code(item.Number),
+                    ["sampleNeededOn"] = item.NeededOn.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
+                }, refEntityType: nameof(MaterialSample), refEntityId: item.Id,
+                    linkUrl: $"/admin/construction/material-samples?projectId={item.OperationalProjectId}&id={item.Id}");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Material sample {SampleId} preparation reminder was recorded but the notification failed.", item.Id);
             }
         }
     }

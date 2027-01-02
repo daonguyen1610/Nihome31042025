@@ -45,13 +45,22 @@ public sealed class UpsertConstructionResourceRequest : IConcurrencyRequest
     public Guid? ProjectScheduleNodeId { get; set; }
     [Required, MaxLength(100)] public string WbsCode { get; set; } = string.Empty;
     [Required] public DateTime? NeedByDate { get; set; }
-    [Range(typeof(decimal), "0.000001", "999999999999.999999")] public decimal Quantity { get; set; }
-    [Required, MaxLength(50)] public string Unit { get; set; } = string.Empty;
+    [Required, MinLength(1), MaxLength(50)] public List<ConstructionResourceLineRequest> Lines { get; set; } = [];
     [Required, MaxLength(2000)] public string Reason { get; set; } = string.Empty;
-    [Range(1, int.MaxValue)] public int? ProjectBoqLineId { get; set; }
     [Range(1, int.MaxValue)] public int? ResponsibleSiteUserId { get; set; }
     [Range(1, int.MaxValue)] public int? AssignedProcurementUserId { get; set; }
     public string? RowVersion { get; set; }
+}
+
+public sealed class ConstructionResourceLineRequest
+{
+    [Range(1, int.MaxValue)] public int? Id { get; set; }
+    [Range(1, int.MaxValue)] public int? ProjectBoqLineId { get; set; }
+    [Range(typeof(decimal), "0.000001", "999999999999.999999")] public decimal Quantity { get; set; }
+    [Required, MaxLength(50)] public string Unit { get; set; } = string.Empty;
+    [MaxLength(300)] public string? Location { get; set; }
+    [MaxLength(2000)] public string? Note { get; set; }
+    [Range(0, int.MaxValue)] public int SortOrder { get; set; }
 }
 
 /// <summary>The site commander (CHT) checks a QA/QC dossier. A reason is needed to return it.</summary>

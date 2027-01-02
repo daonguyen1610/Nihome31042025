@@ -346,8 +346,10 @@ internal static class AggregateDeletionService
 
         db.ProjectClosureGates.RemoveRange(
             await db.ProjectClosureGates.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
-        db.ConstructionResourceRequests.RemoveRange(await db.ConstructionResourceRequests
-            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
+        var resources = await db.ConstructionResourceRequests.Include(item => item.Lines)
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
+        db.ConstructionResourceRequestLines.RemoveRange(resources.SelectMany(item => item.Lines));
+        db.ConstructionResourceRequests.RemoveRange(resources);
         await ReturnEquipmentAsync(db, project, userId, ct);
 
         var materialAlerts = await db.MaterialAlerts
@@ -714,6 +716,8 @@ internal static class AggregateDeletionService
         db.ScheduleExtensionRequests.RemoveRange(await db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         db.ConstructionTasks.RemoveRange(tasks);
         var diaries = await db.SiteDiaries.Where(diary => diary.OperationalProjectId == projectId).ToListAsync(ct);
+        db.SiteDiaryPhotos.RemoveRange(await db.SiteDiaryPhotos
+            .Where(photo => photo.SiteDiary.OperationalProjectId == projectId).ToListAsync(ct));
         db.SiteDiaries.RemoveRange(diaries);
         var punchItems = await db.PunchItems.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
         db.PunchEvidence.RemoveRange(await db.PunchEvidence

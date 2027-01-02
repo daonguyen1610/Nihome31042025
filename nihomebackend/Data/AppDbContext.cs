@@ -275,6 +275,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ConstructionTaskDependency> ConstructionTaskDependencies => Set<ConstructionTaskDependency>();
     public DbSet<AcceptanceRecord> AcceptanceRecords => Set<AcceptanceRecord>();
 
+    public DbSet<SiteDiaryPhoto> SiteDiaryPhotos => Set<SiteDiaryPhoto>();
     public DbSet<SiteDiary> SiteDiaries => Set<SiteDiary>();
 
     public DbSet<PunchItem> PunchItems => Set<PunchItem>();
@@ -290,6 +291,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ConstructionPreparationChange> ConstructionPreparationChanges =>
         Set<ConstructionPreparationChange>();
     public DbSet<ConstructionPreparation> ConstructionPreparations => Set<ConstructionPreparation>();
+    public DbSet<ConstructionResourceRequestLine> ConstructionResourceRequestLines => Set<ConstructionResourceRequestLine>();
     public DbSet<ConstructionResourceRequest> ConstructionResourceRequests => Set<ConstructionResourceRequest>();
     public DbSet<QaQcTemplate> QaQcTemplates => Set<QaQcTemplate>();
     public DbSet<ProjectRequiredQaQcTemplate> ProjectRequiredQaQcTemplates => Set<ProjectRequiredQaQcTemplate>();
@@ -2385,6 +2387,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.FineReductionReason).HasMaxLength(2000);
             b.Property(item => item.Currency).HasMaxLength(3).IsRequired();
             b.Property(item => item.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(item => item.IsSiteRequest).HasDefaultValue(false);
             b.Property(item => item.RevisionNumber).HasDefaultValue(1);
             b.Property(item => item.RevisionHistoryJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]");
             b.Property(item => item.DecisionReason).HasMaxLength(2000);
@@ -2447,7 +2450,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.FilePath).HasMaxLength(500).IsRequired();
             b.HasOne(item => item.PaymentRequest).WithMany(request => request.Attachments)
                 .HasForeignKey(item => item.PaymentRequestId).OnDelete(DeleteBehavior.Cascade);
-            b.HasIndex(item => new { item.PaymentRequestId, item.FilePath }).IsUnique();
+            b.HasOne(item => item.ProjectDocument).WithMany()
+                .HasForeignKey(item => item.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(item => new { item.PaymentRequestId, item.FilePath }).IsUnique()
+                .HasFilter("[ProjectDocumentId] IS NULL");
+            b.HasIndex(item => new { item.PaymentRequestId, item.ProjectDocumentId }).IsUnique()
+                .HasFilter("[ProjectDocumentId] IS NOT NULL");
+            b.HasIndex(item => new { item.PaymentRequestId, item.RetryKey }).IsUnique()
+                .HasFilter("[RetryKey] IS NOT NULL");
         });
 
         modelBuilder.Entity<PaymentRequestEvent>(b =>
@@ -2554,8 +2564,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable("construction_resource_requests"); b.HasKey(x => x.Id);
             b.Property(x => x.Code).HasMaxLength(60).IsRequired(); b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(30); b.Property(x => x.HandoffStatus).HasConversion<string>().HasMaxLength(40);
-            b.Property(x => x.WbsCode).HasMaxLength(100).IsRequired(); b.Property(x => x.Quantity).HasPrecision(18, 6);
-            b.Property(x => x.Unit).HasMaxLength(50).IsRequired(); b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.WbsCode).HasMaxLength(100).IsRequired(); b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
             b.Property(x => x.CmDecisionReason).HasMaxLength(2000); b.Property(x => x.HandoffEntityType).HasMaxLength(100);
             b.Property(x => x.ApprovalLimit).HasPrecision(18, 2);
             b.Property(x => x.SubmittedAmount).HasPrecision(24, 4);
@@ -2568,6 +2577,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(x => new { x.OperationalProjectId, x.Code }).IsUnique();
             b.HasIndex(x => new { x.OperationalProjectId, x.Status });
             b.HasIndex(x => x.ProjectScheduleNodeId);
+        });
+
+        modelBuilder.Entity<ConstructionResourceRequestLine>(b =>
+        {
+            b.ToTable("construction_resource_request_lines");
+            b.Property(x => x.Quantity).HasPrecision(18, 6);
+            b.Property(x => x.Unit).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Location).HasMaxLength(300);
+            b.Property(x => x.Note).HasMaxLength(2000);
+            b.HasOne(x => x.Request).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.ConstructionResourceRequestId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.ProjectBoqLine).WithMany()
+                .HasForeignKey(x => x.ProjectBoqLineId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ConstructionResourceHandoffEvent>(b =>
@@ -4218,6 +4240,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(d => d.DesignProjectId);
             b.HasIndex(d => new { d.OperationalProjectId, d.DiaryDate }).IsUnique().HasFilter("[ArchivedAt] IS NULL");
             b.HasIndex(d => d.Status);
+        });
+
+        modelBuilder.Entity<SiteDiaryPhoto>(b =>
+        {
+            b.ToTable("site_diary_photos");
+            b.Property(x => x.Caption).HasMaxLength(500);
+            b.HasIndex(x => x.ProjectDocumentId).IsUnique();
+            b.HasIndex(x => new { x.SiteDiaryId, x.RetryKey }).IsUnique();
+            b.HasOne(x => x.SiteDiary).WithMany().HasForeignKey(x => x.SiteDiaryId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.ProjectDocument).WithMany().HasForeignKey(x => x.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.ConstructionTask).WithMany().HasForeignKey(x => x.ConstructionTaskId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<PunchEvidence>(b =>

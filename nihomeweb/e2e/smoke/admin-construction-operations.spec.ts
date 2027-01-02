@@ -94,10 +94,8 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
             status: "Draft",
             wbsCode: "WBS-STR-01",
             needByDate: "2026-10-30T00:00:00Z",
-            quantity: 2,
-            unit: "set",
+            lines: [{ id: 1, quantity: 2, unit: "set", projectBoqLineId: null }],
             reason: "Tower cranes for structural works",
-            projectBoqLineId: null,
             createdByUserId: 1,
             cmDecisionReason: null,
             handoffEntityType: null,
@@ -123,6 +121,7 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
               description: "Reinforcement steel",
               unit: "kg",
               approvedQuantity: 1000,
+              issuedQuantity: 0,
               remainingQuantity: 1000,
             },
           ],
@@ -159,7 +158,7 @@ test("BCH resource workspace renders the assigned project on mobile", async ({
   await page.getByTestId("resource-save").click();
   await expect
     .poll(() => createPayload)
-    .toMatchObject({ type: "Material", quantity: 1200, projectBoqLineId: 1101 });
+    .toMatchObject({ type: "Material", lines: [{ quantity: 1200, projectBoqLineId: 1101 }] });
   await expect(page.getByTestId("resource-save")).toBeHidden();
   expect(errors).toEqual([]);
 });
@@ -436,8 +435,7 @@ test("BCH loads all projects by default and sends pagination and project filters
             reason: "Detail reason",
             wbsCode: "WBS-01",
             needByDate: "2027-01-01",
-            quantity: 2,
-            unit: "set",
+            lines: [{ id: 2, quantity: 2, unit: "set", projectBoqLineId: null }],
             status: "Draft",
             handoffStatus: "NotReady",
             createdByUserId: -1,
@@ -452,7 +450,7 @@ test("BCH loads all projects by default and sends pagination and project filters
     (route) => route.fulfill({ json: { siteUsers: [], procurementUsers: [], boqLines: [] } }),
   );
 
-  await page.goto("/admin/construction/bch/operations");
+  await page.goto("/admin/construction/bch/operations?tab=resources");
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
   const firstRow = page.getByTestId("construction-register-resources").locator("tbody tr").first();
   await expect(firstRow.getByText(/Mã đề xuất nguồn lực|Resource request code/i)).toBeVisible();
@@ -479,7 +477,7 @@ test("BCH loads all projects by default and sends pagination and project filters
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveAttribute(
     "href",
-    new RegExp(`\\?projectId=${projectId}&resourceId=1$`),
+    new RegExp(`[?&]projectId=${projectId}&resourceId=1$`),
   );
   expect(requests).toEqual([
     { page: 1, projectId: null },
@@ -548,7 +546,7 @@ test("resource search and filters reset the server page and keep the project opt
   loginInBrowserAs,
 }) => {
   await loginInBrowserAs(page, TEST_USERS.qs);
-  await page.goto("/admin/construction/bch/operations");
+  await page.goto("/admin/construction/bch/operations?tab=resources");
   const register = page.getByTestId("construction-register-resources");
   const search = register.getByRole("searchbox");
   await search.fill("RR-");
@@ -615,7 +613,7 @@ test("shop drawing register pairs each status label with its construction tone",
       },
     }),
   );
-  await page.goto("/admin/construction/site-submittals");
+  await page.goto("/admin/construction/bch/qa-qc?tab=siteSubmittals");
   const labels = page.getByTestId("construction-register-siteSubmittals").locator(".status-pill");
   await expect(labels).toHaveCount(items.length);
   for (const [index, tone] of Object.values(tones).entries()) {
@@ -632,7 +630,7 @@ test("construction registers use the workflow tone for each status", async ({
   for (const [path, register, status, tone] of [
     ["bch/operations?tab=rollingPlan", "rollingPlan", "open", "info"],
     ["bch/qa-qc?tab=dossiers", "dossiers", "OwnerAccepted", "success"],
-    ["bch/qa-qc?tab=hse", "hse", "Remediated", "indigo"],
+    ["bch/qa-qc?tab=hse&status=Remediated", "hse", "Remediated", "indigo"],
     ["rfis", "rfis", "Answered", "warning"],
     ["variation-orders", "variationOrders", "Checked", "warning"],
     ["schedule-extensions", "scheduleExtensions", "Returned", "danger"],

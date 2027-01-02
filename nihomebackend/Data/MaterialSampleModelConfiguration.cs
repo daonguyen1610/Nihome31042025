@@ -14,11 +14,13 @@ internal static class MaterialSampleModelConfiguration
             b.Property(x => x.CancelReason).HasMaxLength(500);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.NeedByDate).HasColumnType("date");
+            b.Property(x => x.SampleNeededOn).HasColumnType("date");
             b.Property(x => x.RowVersion).IsRowVersion();
             b.HasIndex(x => new { x.OperationalProjectId, x.Number }).IsUnique();
             b.HasIndex(x => new { x.OperationalProjectId, x.Status });
             b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.SampleBuyer).WithMany().HasForeignKey(x => x.SampleBuyerUserId).OnDelete(DeleteBehavior.Restrict);
             b.HasMany(x => x.Lines).WithOne(x => x.MaterialSample).HasForeignKey(x => x.MaterialSampleId).OnDelete(DeleteBehavior.Cascade);
             b.HasMany(x => x.Rounds).WithOne(x => x.MaterialSample).HasForeignKey(x => x.MaterialSampleId).OnDelete(DeleteBehavior.Cascade);
         });

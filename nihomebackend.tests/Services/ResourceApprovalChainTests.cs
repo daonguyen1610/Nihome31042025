@@ -106,27 +106,24 @@ public class ResourceApprovalChainTests
         await db.SaveChangesAsync();
         var machine = new ConstructionResourceRequest
         {
+            Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = line.Id, Quantity = 3 }],
             OperationalProjectId = 1,
-            ProjectBoqLineId = line.Id,
             Type = ConstructionResourceType.Equipment,
-            Quantity = 3,
             Status = ConstructionReviewStatus.PendingResourceSiteCheck
         };
         db.ConstructionResourceRequests.AddRange(machine,
             new ConstructionResourceRequest
             {
+                Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = line.Id, Quantity = 2 }],
                 OperationalProjectId = 1,
-                ProjectBoqLineId = line.Id,
                 Type = ConstructionResourceType.Labour,
-                Quantity = 2,
                 Status = ConstructionReviewStatus.ResourceApproved
             },
             new ConstructionResourceRequest
             {
+                Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = line.Id, Quantity = 4 }],
                 OperationalProjectId = 1,
-                ProjectBoqLineId = line.Id,
                 Type = ConstructionResourceType.Material,
-                Quantity = 4,
                 Status = ConstructionReviewStatus.MaterialRequestSubmitted
             });
         await db.SaveChangesAsync();
@@ -183,10 +180,9 @@ public class ResourceApprovalChainTests
         Request(other, 60, MaterialRequestStatus.Submitted);
         db.ConstructionResourceRequests.Add(new ConstructionResourceRequest
         {
+            Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = current.Id, Quantity = 10 }],
             OperationalProjectId = 1,
-            ProjectBoqLineId = current.Id,
             Type = ConstructionResourceType.Material,
-            Quantity = 10,
             Status = ConstructionReviewStatus.PendingResourceSiteCheck
         });
         await db.SaveChangesAsync();

@@ -1,7 +1,6 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
-import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { personOption } from "@/lib/people";
 import { FinanceTabs } from "@/components/admin/finance/FinanceTabs";
@@ -13,7 +12,6 @@ import {
   RegisterTable,
 } from "@/components/admin/RegisterTable";
 import { PersonChip } from "@/components/admin/PersonChip";
-import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Banknote,
@@ -67,6 +65,9 @@ import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { BudgetPosition } from "./BudgetPosition";
+import { PaymentAttachmentLink } from "./PaymentAttachmentLink";
+import { IdChoice, PaymentForm } from "./PaymentForm";
+import { editPaymentDraft, emptyPayment, paymentDraftPayload } from "./paymentDraft";
 import { PaymentBatchPanel } from "@/pages/admin/finance/PaymentBatchPanel";
 import {
   adminApi,
@@ -74,7 +75,6 @@ import {
   type AccountingPeriodResponse,
   type ContractResponse,
   type OperationalProjectListItemResponse,
-  type PaymentAttachmentRequest,
   type PaymentRequestResponse,
   type PaymentReferencesResponse,
   type UserDirectoryItemResponse,
@@ -85,10 +85,7 @@ import {
   formatDate as formatCalendarDate,
   formatDateTime,
   formatMoney,
-  normalizeCurrency,
   todayIsoDate,
-  toDateTimeLocalValue,
-  formatNumber,
   useDisplaySettings,
 } from "@/lib/displaySettings";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -125,29 +122,11 @@ const waitsForPayDay = (row: PaymentRequestResponse) =>
 
 type UserOption = Pick<UserDirectoryItemResponse, "id" | "fullName" | "email">;
 
-const currentLocalDateTime = () => toDateTimeLocalValue(new Date());
-
-const toLocalDateTime = (value: string) => toDateTimeLocalValue(value);
-
 const currentPeriod = () => {
   const [year, month] = todayIsoDate().split("-").map(Number);
   return { year, month };
 };
 
-const emptyAttachment = (): PaymentAttachmentRequest => ({ fileName: "", filePath: "" });
-const emptyPayment = () => ({
-  contractId: 0,
-  vendorId: 0,
-  contractPaymentMilestoneId: 0,
-  constructionQsBatchId: 0,
-  supplierInvoiceNumber: "",
-  invoiceDate: todayIsoDate(),
-  invoiceAmount: 0,
-  currency: getActiveCurrency(),
-  receivedAt: currentLocalDateTime(),
-  assignedAccountantUserId: 0,
-  attachments: [emptyAttachment()],
-});
 const emptyCorrection = () => ({
   operationalProjectId: 0,
   accountingPeriodId: 0,
@@ -189,13 +168,6 @@ const PAYMENT_STATUSES = [
 
 const SOURCE_TYPES = ["PaymentRequest", "ContractPaymentMilestone", "Contract"];
 type CorrectionSource = Pick<AccountingCorrectionResponse, "sourceEntityType" | "sourceEntityId">;
-
-const hostRelativePath = (value: string) =>
-  value.startsWith("/") &&
-  !value.startsWith("//") &&
-  !value.includes("\\") &&
-  !value.includes("..") &&
-  !value.includes("://");
 
 const FinanceControlPage = () => {
   const uiError = useUiError();
@@ -436,58 +408,16 @@ const FinanceControlPage = () => {
   const openEditPayment = (row: PaymentRequestResponse) => {
     setFormError(null);
     setEditingPayment(row);
-    setPaymentForm({
-      contractId: row.contractId,
-      vendorId: row.vendorId,
-      contractPaymentMilestoneId: row.contractPaymentMilestoneId ?? 0,
-      constructionQsBatchId: row.constructionQsBatchId ?? 0,
-      supplierInvoiceNumber: row.supplierInvoiceNumber,
-      invoiceDate: row.invoiceDate.slice(0, 10),
-      invoiceAmount: row.invoiceAmount,
-      // Edits stay in the record's own currency; the API keeps it on save.
-      currency: normalizeCurrency(row.currency),
-      receivedAt: toLocalDateTime(row.receivedAt),
-      assignedAccountantUserId: row.assignedAccountantUserId,
-      attachments: row.attachments.map((item) => ({
-        fileName: item.fileName,
-        filePath: item.filePath,
-      })),
-    });
+    setPaymentForm(editPaymentDraft(row));
     setDialog("payment");
   };
 
   const savePayment = () => {
-    const attachments = paymentForm.attachments.filter(
-      (item) => item.fileName.trim() || item.filePath.trim(),
-    );
-    const valid =
-      paymentForm.contractId > 0 &&
-      paymentForm.vendorId > 0 &&
-      paymentForm.supplierInvoiceNumber.trim().length > 0 &&
-      paymentForm.invoiceDate &&
-      paymentForm.invoiceAmount > 0 &&
-      /^[A-Z]{3}$/.test(paymentForm.currency) &&
-      paymentForm.receivedAt &&
-      paymentForm.assignedAccountantUserId > 0 &&
-      attachments.every(
-        (item) => item.fileName.trim().length > 0 && hostRelativePath(item.filePath.trim()),
-      );
-    const receivedAt = dateTimeLocalToIso(paymentForm.receivedAt);
-    if (!valid || !receivedAt) {
+    const payload = paymentDraftPayload(paymentForm);
+    if (!payload) {
       setFormError(t("finance.validation.payment"));
       return;
     }
-    const payload = {
-      ...paymentForm,
-      supplierInvoiceNumber: paymentForm.supplierInvoiceNumber.trim(),
-      receivedAt,
-      contractPaymentMilestoneId: paymentForm.contractPaymentMilestoneId || null,
-      constructionQsBatchId: paymentForm.constructionQsBatchId || null,
-      attachments: attachments.map((item) => ({
-        fileName: item.fileName.trim(),
-        filePath: item.filePath.trim(),
-      })),
-    };
     void runMutation(
       () =>
         editingPayment
@@ -1272,15 +1202,7 @@ const PaymentsPanel = ({
                     {t("finance.field.attachments")}
                   </span>
                   {row.attachments.map((item) => (
-                    <a
-                      className="text-primary underline-offset-4 hover:underline"
-                      href={item.filePath}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      key={item.id}
-                    >
-                      {item.fileName}
-                    </a>
+                    <PaymentAttachmentLink key={item.id} paymentId={row.id} attachment={item} />
                   ))}
                 </div>
               )}
@@ -1311,15 +1233,12 @@ const PaymentsPanel = ({
                           {formatDate(revision.capturedAt)} · {revision.revisionReason}
                         </p>
                         {revision.attachments.map((attachment) => (
-                          <a
+                          <PaymentAttachmentLink
                             key={attachment.id}
-                            href={attachment.filePath}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            className="mr-3 text-primary underline-offset-4 hover:underline"
-                          >
-                            {attachment.fileName}
-                          </a>
+                            paymentId={row.id}
+                            attachment={attachment}
+                            revisionNumber={revision.revisionNumber}
+                          />
                         ))}
                       </li>
                     ))}
@@ -1804,335 +1723,6 @@ const CorrectionsPanel = ({
     />
   </RegisterPanel>
 );
-
-const IdChoice = ({
-  id,
-  label,
-  value,
-  onChange,
-  available,
-  options,
-  placeholder,
-  fallbackPlaceholder,
-}: {
-  id: string;
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-  available: boolean;
-  options: Array<{
-    id: number;
-    label: string;
-    hint?: string;
-    department?: SearchableSelectOption["department"];
-  }>;
-  placeholder: string;
-  fallbackPlaceholder: string;
-}) => (
-  <div className="space-y-2">
-    <Label htmlFor={id}>{label}</Label>
-    {available ? (
-      <SearchableSelect
-        id={id}
-        ariaLabel={label}
-        value={value ? String(value) : undefined}
-        onChange={(next) => onChange(Number(next))}
-        placeholder={placeholder}
-        options={options.map((option) => ({ ...option, value: String(option.id) }))}
-      />
-    ) : (
-      <Input
-        id={id}
-        type="number"
-        grouping={false}
-        min={1}
-        value={value || ""}
-        onChange={(event) => onChange(Number(event.target.value))}
-        placeholder={fallbackPlaceholder}
-      />
-    )}
-  </div>
-);
-
-const PaymentForm = ({
-  form,
-  setForm,
-  contracts,
-  vendors,
-  accountants,
-  qsBatches,
-  unavailableQsCode,
-  t,
-}: {
-  form: ReturnType<typeof emptyPayment>;
-  setForm: React.Dispatch<React.SetStateAction<ReturnType<typeof emptyPayment>>>;
-  contracts: PaymentReferencesResponse["contracts"];
-  vendors: PaymentReferencesResponse["vendors"];
-  accountants: PaymentReferencesResponse["accountants"];
-  qsBatches: PaymentReferencesResponse["qsBatches"];
-  unavailableQsCode?: string | null;
-  t: Translate;
-}) => {
-  const selectedContract = contracts.find((contract) => contract.id === form.contractId);
-  const showNoQsWarning = selectedContract?.requiresQs && !form.constructionQsBatchId;
-  const vendorOptions = selectedContract?.vendorId
-    ? vendors.filter((vendor) => vendor.id === selectedContract.vendorId)
-    : vendors;
-  return (
-    <div className="min-w-0 space-y-5">
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-        <IdChoice
-          id="finance-contract"
-          label={t("finance.field.payableContract")}
-          value={form.contractId}
-          available={true}
-          options={contracts.map((contract) => ({
-            id: contract.id,
-            label: `${contract.contractNumber}${contract.vendorName ? ` · ${contract.vendorName}` : ""}`,
-          }))}
-          placeholder={t("finance.lookup.payableContract")}
-          fallbackPlaceholder={t("finance.lookup.contractId")}
-          onChange={(value) => {
-            const contract = contracts.find((item) => item.id === value);
-            setForm((current) => ({
-              ...current,
-              contractId: value,
-              vendorId: contract?.vendorId ?? 0,
-              contractPaymentMilestoneId: 0,
-              constructionQsBatchId: 0,
-            }));
-          }}
-        />
-        <IdChoice
-          id="finance-vendor"
-          label={t("finance.field.vendor")}
-          value={form.vendorId}
-          available={true}
-          options={vendorOptions.map((vendor) => ({
-            id: vendor.id,
-            label: `${vendor.vendorCode} · ${vendor.companyName}`,
-          }))}
-          placeholder={t("finance.lookup.vendor")}
-          fallbackPlaceholder={t("finance.lookup.vendorId")}
-          onChange={(value) => setForm((current) => ({ ...current, vendorId: value }))}
-        />
-        {selectedContract?.paymentMilestones.length ? (
-          <div className="space-y-2">
-            <Label htmlFor="finance-milestone">{t("finance.field.milestone")}</Label>
-            <Select
-              value={
-                form.contractPaymentMilestoneId ? String(form.contractPaymentMilestoneId) : "none"
-              }
-              onValueChange={(value) =>
-                setForm((current) => ({
-                  ...current,
-                  contractPaymentMilestoneId: value === "none" ? 0 : Number(value),
-                }))
-              }
-            >
-              <SelectTrigger id="finance-milestone">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("finance.lookup.noMilestone")}</SelectItem>
-                {selectedContract.paymentMilestones.map((item) => (
-                  <SelectItem key={item.id} value={String(item.id)}>
-                    {item.order}. {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
-        <div className="space-y-2">
-          <Label htmlFor="finance-downstream-qs">{t("finance.field.downstreamQs")}</Label>
-          <Select
-            value={form.constructionQsBatchId ? String(form.constructionQsBatchId) : "none"}
-            onValueChange={(value) =>
-              setForm((current) => ({
-                ...current,
-                constructionQsBatchId: value === "none" ? 0 : Number(value),
-              }))
-            }
-          >
-            <SelectTrigger
-              id="finance-downstream-qs"
-              aria-describedby={showNoQsWarning ? "finance-downstream-qs-warning" : undefined}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">{t("finance.lookup.noDownstreamQs")}</SelectItem>
-              {form.constructionQsBatchId &&
-                !qsBatches.some(
-                  (item) =>
-                    item.id === form.constructionQsBatchId && item.contractId === form.contractId,
-                ) && (
-                  <SelectItem value={String(form.constructionQsBatchId)} disabled>
-                    {unavailableQsCode ?? `#${form.constructionQsBatchId}`} ·{" "}
-                    {t("finance.lookup.qsUnavailable")}
-                  </SelectItem>
-                )}
-              {qsBatches
-                .filter((item) => item.contractId === form.contractId)
-                .map((item) => (
-                  <SelectItem key={item.id} value={String(item.id)}>
-                    {item.code} · {formatNumber(item.certifiedAmount)}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-          {showNoQsWarning && (
-            <div id="finance-downstream-qs-warning">
-              <InlineWarning message={t("finance.qs.draftWarning")} />
-            </div>
-          )}
-          <p className="text-sm text-muted-foreground">{t("finance.lookup.qsApprovalHint")}</p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="finance-invoice-number">{t("finance.field.invoiceNumber")}</Label>
-          <Input
-            id="finance-invoice-number"
-            maxLength={120}
-            value={form.supplierInvoiceNumber}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, supplierInvoiceNumber: event.target.value }))
-            }
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="finance-invoice-date">{t("finance.field.invoiceDate")}</Label>
-          <Input
-            id="finance-invoice-date"
-            type="date"
-            value={form.invoiceDate}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, invoiceDate: event.target.value }))
-            }
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="finance-invoice-amount">{t("finance.field.amount")}</Label>
-          <Input
-            id="finance-invoice-amount"
-            type="number"
-            min={0.01}
-            step="any"
-            value={form.invoiceAmount || ""}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, invoiceAmount: Number(event.target.value) }))
-            }
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="finance-currency">{t("finance.field.currency")}</Label>
-          <p id="finance-currency" className="pt-2 text-sm font-medium">
-            {form.currency}
-          </p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="finance-received">{t("finance.field.receivedAt")}</Label>
-          <Input
-            id="finance-received"
-            type="datetime-local"
-            value={form.receivedAt}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, receivedAt: event.target.value }))
-            }
-          />
-        </div>
-        <IdChoice
-          id="finance-accountant"
-          label={t("finance.field.accountant")}
-          value={form.assignedAccountantUserId}
-          available={true}
-          options={accountants.map((user) => ({
-            id: user.id,
-            ...personOption(user, t),
-          }))}
-          placeholder={t("finance.lookup.accountant")}
-          fallbackPlaceholder={t("finance.lookup.userId")}
-          onChange={(value) =>
-            setForm((current) => ({ ...current, assignedAccountantUserId: value }))
-          }
-        />
-      </div>
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <span>{t("finance.field.attachments")}</span>
-            <p className="text-xs text-muted-foreground">{t("finance.attachment.help")}</p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={form.attachments.length >= 20}
-            onClick={() =>
-              setForm((current) => ({
-                ...current,
-                attachments: [...current.attachments, emptyAttachment()],
-              }))
-            }
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t("finance.action.addAttachment")}
-          </Button>
-        </div>
-        {form.attachments.map((attachment, index) => (
-          <div className="grid gap-3 border-t pt-3 sm:grid-cols-[1fr_2fr_auto]" key={index}>
-            <FieldScope className="space-y-2">
-              <Label>{t("finance.field.fileName")}</Label>
-              <Input
-                maxLength={260}
-                value={attachment.fileName}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    attachments: current.attachments.map((item, itemIndex) =>
-                      itemIndex === index ? { ...item, fileName: event.target.value } : item,
-                    ),
-                  }))
-                }
-              />
-            </FieldScope>
-            <FieldScope className="space-y-2">
-              <Label>{t("finance.field.filePath")}</Label>
-              <Input
-                maxLength={500}
-                value={attachment.filePath}
-                placeholder="/documents/invoice.pdf"
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    attachments: current.attachments.map((item, itemIndex) =>
-                      itemIndex === index ? { ...item, filePath: event.target.value } : item,
-                    ),
-                  }))
-                }
-              />
-            </FieldScope>
-            <Button
-              className="self-end"
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("finance.action.removeAttachment")}
-              onClick={() =>
-                setForm((current) => ({
-                  ...current,
-                  attachments: current.attachments.filter((_, itemIndex) => itemIndex !== index),
-                }))
-              }
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
 
 const PeriodForm = ({
   form,

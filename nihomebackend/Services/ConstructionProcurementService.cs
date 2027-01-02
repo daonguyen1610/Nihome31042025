@@ -40,7 +40,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
         }, actor, canReassignOwner: true, ct);
     }
     private IQueryable<ConstructionResourceRequest> Requests(int projectId) => db.ConstructionResourceRequests
-        .Include(x => x.ProcurementContract).Include(x => x.HandoffEvents)
+        .Include(x => x.ProcurementContract).Include(x => x.HandoffEvents).Include(x => x.Lines)
         .Where(x => x.OperationalProjectId == projectId && (x.Status == ConstructionReviewStatus.CmApproved || x.Status == ConstructionReviewStatus.ResourceApproved) &&
             (x.Type == ConstructionResourceType.Equipment || x.Type == ConstructionResourceType.Labour));
 
@@ -149,7 +149,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
             (allowDraft && contract.Status == ContractStatus.Draft));
 
     private static ConstructionProcurementResponse Map(ConstructionResourceRequest x) => new(
-        x.Id, x.OperationalProjectId, x.Code, x.Type, x.WbsCode, x.NeedByDate, x.Quantity, x.Unit, x.Reason,
+        x.Id, x.OperationalProjectId, x.Code, x.Type, x.WbsCode, x.NeedByDate, x.Lines.Single().Quantity, x.Lines.Single().Unit, x.Reason,
         x.ProcurementContractId, x.ProcurementContract?.ContractNumber,
         ValidContract(x.ProcurementContract, x.OperationalProjectId, allowDraft: false), x.SuppliedAt,
         x.SuppliedByUserId, x.SupplyDocumentId, CrmConcurrency.Encode(x.RowVersion),

@@ -20,8 +20,17 @@ public sealed class PaymentRequestUpsertRequest : IConcurrencyRequest
 
 public sealed class PaymentAttachmentRequest
 {
+    public int? Id { get; set; }
+    public long? ProjectDocumentId { get; set; }
     [Required, MaxLength(260)] public string FileName { get; set; } = string.Empty;
     [Required, MaxLength(500)] public string FilePath { get; set; } = string.Empty;
+}
+
+public sealed class PaymentAttachmentUploadRequest : IConcurrencyRequest
+{
+    [Required] public IFormFile? File { get; set; }
+    public Guid RetryKey { get; set; }
+    public string? RowVersion { get; set; }
 }
 
 public sealed class FinanceTransitionRequest : IConcurrencyRequest

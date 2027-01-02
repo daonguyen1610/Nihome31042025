@@ -68,3 +68,14 @@ public class ArchiveSiteDiaryRequest
 {
     public string Reason { get; set; } = string.Empty;
 }
+
+public sealed class UploadSiteDiaryPhotoRequest
+{
+    public IFormFile? File { get; set; }
+
+    [System.ComponentModel.DataAnnotations.MaxLength(500)]
+    public string? Caption { get; set; }
+
+    public int? ConstructionTaskId { get; set; }
+    public Guid RetryKey { get; set; }
+}

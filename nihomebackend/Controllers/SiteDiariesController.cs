@@ -48,6 +48,64 @@ public class SiteDiariesController(
         return found is null ? NotFound() : Ok(found);
     }
 
+    [HttpGet("report")]
+    [RequirePermission("construction.diary", "view")]
+    public async Task<IActionResult> Report(int operationalProjectId, string period, DateOnly? anchor, CancellationToken ct)
+    {
+        if (GetUserId() is not int actor) return Unauthorized();
+        var projects = await projectAccess.GetAccessibleOperationalProjectIdsAsync(actor, ct);
+        if (!projects.Contains(operationalProjectId)) return NotFound();
+        var showProgress = await permissions.HasAsync(actor, "construction.tasks.view", ct);
+        try { return Ok(await svc.ReportAsync(operationalProjectId, period, anchor, showProgress, ct)); }
+        catch (SiteDiaryOperationException ex) { return Rejected(ex); }
+    }
+
+    [HttpPost("{id:int}/photos")]
+    [RequirePermission("construction.diary", "manage")]
+    [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MultipartBodyLengthLimit)]
+    public Task<IActionResult> UploadPhoto(int id, [FromForm] UploadSiteDiaryPhotoRequest request, CancellationToken ct) =>
+        RunPhotoMutation(id, async actor => await svc.UploadPhotoAsync(id, request, actor, ct) is { } photo
+            ? Ok(photo) : NotFound(), ct);
+
+    [HttpGet("{id:int}/photos/{photoId:int}/content")]
+    [RequirePermission("construction.diary", "view")]
+    public async Task<IActionResult> PhotoContent(int id, int photoId, CancellationToken ct)
+    {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        try
+        {
+            var file = await svc.DownloadPhotoAsync(id, photoId, GetUserId()!.Value, ct);
+            if (file is null) return NotFound();
+            Response.ContentType = file.ContentType;
+            Response.Headers["Cache-Control"] = "private, no-store";
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            await file.WriteToAsync(Response.Body, ct);
+            return new EmptyResult();
+        }
+        catch (ProjectDocumentFileMissingException ex)
+        {
+            return Conflict(new { code = "DRIVE_FILE_MISSING", message = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:int}/photos/{photoId:int}")]
+    [RequirePermission("construction.diary", "manage")]
+    public Task<IActionResult> RemovePhoto(int id, int photoId, CancellationToken ct) =>
+        RunPhotoMutation(id, async actor => await svc.RemovePhotoAsync(id, photoId, actor, ct)
+            ? NoContent() : NotFound(), ct);
+
+    private async Task<IActionResult> RunPhotoMutation(int id, Func<int, Task<IActionResult>> action, CancellationToken ct)
+    {
+        if (GetUserId() is not int actor) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
+        try { return await action(actor); }
+        catch (SiteDiaryOperationException ex) { return Rejected(ex); }
+        catch (ProjectDocumentValidationException ex) { return BadRequest(new { code = "SITE_DIARY_PHOTO_INVALID", message = ex.Message }); }
+        catch (ProjectDocumentConflictException) { return Retry(); }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex)) { return Retry(); }
+    }
+
     [HttpPost]
     [RequirePermission("construction.diary", "manage")]
     public async Task<ActionResult<SiteDiaryResponse>> Create(

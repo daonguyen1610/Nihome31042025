@@ -48,7 +48,7 @@ import {
   type SiteSubmittalStatus,
 } from "@/services/siteSubmittalsApi";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
-import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+import type { ConstructionProjectScope } from "./ConstructionWorkspaceShell";
 import { SITE_SUBMITTAL_STATUS_TONE } from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
 
@@ -89,23 +89,11 @@ interface Values {
 const latestRound = (item: SiteSubmittal) => item.submissions[item.submissions.length - 1] ?? null;
 
 /** Sổ shop drawing (NICON PH-07): the TC-M04 register of drawings a site submits for approval. */
-export function SiteSubmittalsPage() {
-  const { t } = useI18n();
-  return (
-    <ConstructionWorkspaceShell
-      title={t("siteSubmittals.title")}
-      description={t("siteSubmittals.description")}
-      testId="site-submittals-page"
-      touchFriendly
-    >
-      {({ projectId, browse }) =>
-        browse || projectId == null ? (
-          <ConstructionRegisterList register="siteSubmittals" projectId={projectId} />
-        ) : (
-          <SiteSubmittalsPanel key={projectId} projectId={projectId} />
-        )
-      }
-    </ConstructionWorkspaceShell>
+export function SiteSubmittalsContent({ projectId, browse }: ConstructionProjectScope) {
+  return browse || projectId == null ? (
+    <ConstructionRegisterList register="siteSubmittals" projectId={projectId} />
+  ) : (
+    <SiteSubmittalsPanel key={projectId} projectId={projectId} />
   );
 }
 

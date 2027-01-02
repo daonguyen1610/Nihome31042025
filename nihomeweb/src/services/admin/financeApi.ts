@@ -1,6 +1,56 @@
-import api, { withIfMatch } from "@/lib/api";
+import api, { newIdempotencyKey, withIdempotencyKey, withIfMatch } from "@/lib/api";
 import type { TaskPriority } from "@/lib/taskPriority";
 import type { WorkTaskStatus } from "@/services/admin/types/operationalProjects";
+import { postIdempotent } from "./helpers";
+import type {
+  PaymentReferencesResponse,
+  PaymentRequestResponse,
+  PaymentRequestUpsertRequest,
+} from "./types/finance";
+
+const sitePaymentPath = (projectId: number) =>
+  `/operational-projects/${projectId}/finance/payment-requests`;
+
+export const sitePaymentApi = {
+  projects: () =>
+    api.get<Array<{ id: number; code: string; name: string }>>("/finance/site-payment-projects"),
+  list: (projectId: number) => api.get<PaymentRequestResponse[]>(sitePaymentPath(projectId)),
+  references: (projectId: number) =>
+    api.get<PaymentReferencesResponse>(`${sitePaymentPath(projectId)}/references`),
+  create: (projectId: number, body: PaymentRequestUpsertRequest) =>
+    postIdempotent<PaymentRequestResponse>(sitePaymentPath(projectId), body),
+  update: (projectId: number, id: number, body: PaymentRequestUpsertRequest) =>
+    api.put<PaymentRequestResponse>(
+      `${sitePaymentPath(projectId)}/${id}`,
+      body,
+      withIdempotencyKey(newIdempotencyKey()),
+    ),
+  submit: (projectId: number, id: number, rowVersion: string) =>
+    postIdempotent<PaymentRequestResponse>(`${sitePaymentPath(projectId)}/${id}/submit`, {
+      rowVersion,
+    }),
+  upload: (projectId: number, id: number, file: File, retryKey: string, rowVersion: string) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("retryKey", retryKey);
+    body.append("rowVersion", rowVersion);
+    return api.post<PaymentRequestResponse>(
+      `${sitePaymentPath(projectId)}/${id}/attachments`,
+      body,
+    );
+  },
+  remove: (projectId: number, id: number, attachmentId: number, rowVersion: string) =>
+    api.delete<PaymentRequestResponse>(
+      `${sitePaymentPath(projectId)}/${id}/attachments/${attachmentId}`,
+      withIfMatch(rowVersion),
+    ),
+};
+
+export const getPaymentAttachment = (id: number, attachmentId: number, revisionNumber?: number) =>
+  api.get<Blob>(`/finance/payment-requests/${id}/attachments/${attachmentId}/content`, {
+    params: { revisionNumber },
+    responseType: "blob",
+  });
 
 export type FinanceContractRow = {
   contractId: number;

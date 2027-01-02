@@ -48,27 +48,15 @@ import {
 import { VARIATION_ORDER_STATUS_TONE } from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
-import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+import type { ConstructionProjectScope } from "./ConstructionWorkspaceShell";
 import { VariationOrderClientConfirmation } from "./VariationOrderClientConfirmation";
 
 /** Phát sinh (VO, NICON PH-05 / M-10): CHT/QS lập → Phòng CM kiểm tra → PM ≤ B / BGĐ > B. */
-export function VariationOrdersPage() {
-  const { t } = useI18n();
-  return (
-    <ConstructionWorkspaceShell
-      title={t("variationOrders.title")}
-      description={t("variationOrders.description")}
-      testId="variation-orders-page"
-      touchFriendly
-    >
-      {({ projectId, browse }) =>
-        browse || projectId == null ? (
-          <ConstructionRegisterList register="variationOrders" projectId={projectId} />
-        ) : (
-          <VariationOrdersPanel key={projectId} projectId={projectId} />
-        )
-      }
-    </ConstructionWorkspaceShell>
+export function VariationOrdersContent({ projectId, browse }: ConstructionProjectScope) {
+  return browse || projectId == null ? (
+    <ConstructionRegisterList register="variationOrders" projectId={projectId} />
+  ) : (
+    <VariationOrdersPanel key={projectId} projectId={projectId} />
   );
 }
 

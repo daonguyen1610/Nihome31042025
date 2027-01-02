@@ -1,6 +1,29 @@
 export type SiteDiaryStatus = "Draft" | "Submitted" | "Confirmed";
 
+export interface SiteDiaryPhoto {
+  id: number;
+  fileName: string;
+  caption?: string | null;
+  constructionTaskId?: number | null;
+  taskName?: string | null;
+}
+
+export interface SiteDiaryReport {
+  start: string;
+  end: string;
+  confirmed: number;
+  unconfirmed: number;
+  missing: number;
+  progress?: { planPercent?: number | null; actualPercent?: number | null } | null;
+  days: Array<{
+    date: string;
+    status: "Missing" | "Unconfirmed" | "Confirmed";
+    diary?: SiteDiaryResponse | null;
+  }>;
+}
+
 export interface SiteDiaryResponse {
+  photos?: SiteDiaryPhoto[];
   id: number;
   operationalProjectId: number;
   operationalProjectCode?: string | null;

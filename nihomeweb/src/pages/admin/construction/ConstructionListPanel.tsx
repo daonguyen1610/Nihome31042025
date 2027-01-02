@@ -61,6 +61,7 @@ export function ConstructionListPanel({
   onChange,
   statuses,
   statusPrefix,
+  statusLabel,
   resourceTypes,
   projectFilter,
   clearProject,
@@ -72,6 +73,7 @@ export function ConstructionListPanel({
   onChange: (next: ConstructionListFilters) => void;
   statuses: readonly string[];
   statusPrefix: string;
+  statusLabel?: (status: string) => string;
   resourceTypes?: readonly string[];
   projectFilter?: ReactNode;
   clearProject?: () => void;
@@ -134,7 +136,7 @@ export function ConstructionListPanel({
             value={filters.status}
             options={statuses.map((status) => ({
               key: status,
-              text: t(`${statusPrefix}.${status}`),
+              text: statusLabel?.(status) ?? t(`${statusPrefix}.${status}`),
             }))}
             onChange={(status) => onChange({ ...filters, status })}
           />

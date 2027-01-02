@@ -154,14 +154,39 @@ export function ResourceRequestRecord({
           </div>
         )}
       </section>
+      {row && (
+        <>
+          {row.plannedEnd && row.needByDate.slice(0, 10) > row.plannedEnd.slice(0, 10) && (
+            <p className="rounded-lg border p-3 text-sm text-warning-strong">
+              {t("construction.resource.afterPlanEnd")}
+            </p>
+          )}
+          <ul className="divide-y rounded-lg border">
+            {row.lines.map((line) => (
+              <li key={line.id} className="space-y-1 break-words p-3 text-sm">
+                {line.itemCode && (
+                  <p className="font-medium">
+                    {line.itemCode} · {line.description}
+                  </p>
+                )}
+                <p>
+                  {formatNumber(line.quantity)} {line.unit}
+                </p>
+                {line.location && <p>{line.location}</p>}
+                {line.note && <p>{line.note}</p>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {referencesError}
       {!row ? (
         fallback
       ) : (
         <>
           <dl className="erp-surface grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
-            <Figure label={t("construction.resource.quantity")}>
-              {formatNumber(row.quantity)} {row.unit}
+            <Figure label={t("construction.resource.lineCount")}>
+              {formatNumber(row.lines.length)}
             </Figure>
             <Figure label={t("construction.resource.needBy")}>
               {formatDate(row.needByDate, lang)}
@@ -185,8 +210,8 @@ export function ResourceRequestRecord({
               <Facts
                 title={t("construction.resource.section.request")}
                 items={[
-                  row.type === "Material"
-                    ? [t("construction.resource.boqLine"), info?.boqLine]
+                  row.type === "Material" && info?.boqLine
+                    ? [t("construction.resource.boqLine"), info.boqLine]
                     : null,
                   row.submittedAmount != null
                     ? [
@@ -201,6 +226,17 @@ export function ResourceRequestRecord({
                         </>,
                       ]
                     : null,
+                  ...(row.plannedStart && row.plannedEnd
+                    ? [
+                        [
+                          t("construction.common.wbs"),
+                          t("construction.resource.planDates", {
+                            start: formatDate(row.plannedStart, lang, { timeZone: "UTC" }),
+                            end: formatDate(row.plannedEnd, lang, { timeZone: "UTC" }),
+                          }),
+                        ] as const,
+                      ]
+                    : []),
                   [t("construction.resource.createdBy"), info?.createdByName],
                   [t("construction.resource.siteUser"), info?.responsibleSiteUserName],
                   [t("construction.resource.procurementUser"), info?.assignedProcurementUserName],

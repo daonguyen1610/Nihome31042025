@@ -523,6 +523,8 @@ public sealed class ProjectDocumentService(
     private static async Task<bool> IsConstructionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>
         await db.QaQcDossierEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
         await db.PunchEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
+        await db.SiteDiaryPhotos.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
+        await PaymentEvidence.IsLinkedAsync(db, documentId, ct) ||
         await db.HseViolationEvidences.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
         await db.ConstructionQsBatchEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
         await IsPreparationChangeEvidenceAsync(db, projectId, documentId, ct) ||
@@ -626,6 +628,8 @@ public sealed class ProjectDocumentService(
             .Include(item => item.OperationalProject).ThenInclude(project => project.Customer)
             .Where(item => item.OperationalProjectId == projectId &&
             (includeDeleted || item.SyncStatus != ProjectDocumentSyncStatus.Deleted));
+        if (!linkedRecord) query = query.Where(item => item.SourceEntityType != nameof(SiteDiaryPhoto) &&
+            item.SourceEntityType != nameof(PaymentRequestAttachment));
         var codes = await permissionService.GetForUserAsync(userId, ct);
         if (!HseFineService.CanRead(codes))
             query = query.Where(item => !db.HseViolationEvidences.Any(e => e.ProjectDocumentId == item.Id &&

@@ -1,4 +1,11 @@
 [
+  {"key":"construction.bch.organization.title","category":"construction","vi":"Tổ chức công trường","en":"Site organization","zh":"现场组织","ja":"現場組織"},
+  {"key":"construction.bch.organization.chart","category":"construction","vi":"Sơ đồ tổ chức","en":"Organization chart","zh":"组织架构图","ja":"組織図"},
+  {"key":"construction.bch.organization.directory","category":"construction","vi":"Danh bạ dự án","en":"Project directory","zh":"项目通讯录","ja":"プロジェクト連絡先"},
+  {"key":"construction.bch.organization.missingChart","category":"construction","vi":"Chưa có sơ đồ trong bản chuẩn bị đã công bố. Nhờ Phòng CM tải sơ đồ lên và công bố bản chuẩn bị.","en":"The published preparation has no organization chart. Ask Construction Management to upload the chart and publish the preparation.","zh":"已发布的准备资料中没有组织架构图。请施工管理部门上传架构图并发布准备资料。","ja":"公開済みの準備資料に組織図がありません。施工管理部門に組織図のアップロードと準備資料の公開を依頼してください。"},
+  {"key":"construction.bch.organization.missingDirectory","category":"construction","vi":"Chưa có thành viên đang tham gia. Thêm người ở phần Đội dự án.","en":"There are no active members. Add people in Project team.","zh":"没有在岗成员。请在项目团队中添加成员。","ja":"活動中のメンバーがいません。プロジェクトチームで追加してください。"},
+  {"key":"construction.bch.preparation.openCm","category":"construction","vi":"Mở phần chuẩn bị","en":"Open preparation","zh":"打开准备资料","ja":"準備資料を開く"},
+  {"key":"construction.bch.preparation.openError","category":"construction","vi":"Không mở được tệp. Hãy tải lại trang và thử lại.","en":"The file could not be opened. Reload the page and try again.","zh":"无法打开文件。请重新加载页面后重试。","ja":"ファイルを開けませんでした。ページを再読み込みしてお試しください。"},
   {
     "key": "operationalProjects.managerPickHint",
     "category": "operationalProjects",

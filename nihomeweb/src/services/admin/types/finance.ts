@@ -5,6 +5,7 @@ export interface PaymentAttachmentRequest {
 
 export interface PaymentAttachmentResponse extends PaymentAttachmentRequest {
   id: number;
+  projectDocumentId?: number | null;
 }
 
 export interface PaymentRequestEventResponse {
@@ -37,6 +38,7 @@ export interface PaymentReferencesResponse {
     departmentLabelKey?: string | null;
   }>;
   qsBatches: Array<{ id: number; contractId: number; code: string; certifiedAmount: number }>;
+  pendingQs?: Array<{ id: number; contractId: number; code: string; status: string }>;
 }
 
 export interface PaymentRequestResponse {
@@ -45,6 +47,8 @@ export interface PaymentRequestResponse {
   batchPayDate?: string | null;
   id: number;
   code: string;
+  createdByUserId?: number;
+  isSiteRequest?: boolean;
   contractId: number;
   contractNumber: string;
   vendorId: number;
