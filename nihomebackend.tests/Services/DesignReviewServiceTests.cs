@@ -473,7 +473,10 @@ public sealed class DesignReviewServiceTests : IDisposable
         });
         db.MasterDataOptions.Add(new MasterDataOption
         {
-            Category = "drawing_revision_reason", Code = "client-request", Name = "Customer request", IsActive = true,
+            Category = "drawing_revision_reason",
+            Code = "client-request",
+            Name = "Customer request",
+            IsActive = true,
         });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();

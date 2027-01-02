@@ -25,7 +25,9 @@ public sealed class ProcurementIfcConcurrencyTests
         var user = await editor.Users.SingleAsync();
         user.RoleEntity = new Role
         {
-            Code = "TEST_IFC_APPROVER", Name = "IFC approver", IsActive = true,
+            Code = "TEST_IFC_APPROVER",
+            Name = "IFC approver",
+            IsActive = true,
             RolePermissions = [new RolePermission
             {
                 Permission = new Permission { Module = "design.ifc", Action = "release", IsActive = true },
@@ -38,21 +40,30 @@ public sealed class ProcurementIfcConcurrencyTests
             [new QuoteApprovalStep(1, "Approve", "approve", 24, user.Id, user.FullName!, DateTime.UtcNow, null)]);
         var drawing = new ShopDrawing
         {
-            DesignProjectId = release.DesignProjectId, DrawingCode = "KC-SD-01", Status = ShopDrawingStatus.Approved,
+            DesignProjectId = release.DesignProjectId,
+            DrawingCode = "KC-SD-01",
+            Status = ShopDrawingStatus.Approved,
         };
         release.Items.Add(new IfcReleaseItem { ShopDrawing = drawing });
         await editor.SaveChangesAsync();
         var file = new ProjectDocument
         {
-            OperationalProjectId = database.ProjectId, SourceEntityType = nameof(ShopDrawing),
-            SourceRecordId = drawing.Id, Sha256 = new string('a', 64), SyncStatus = ProjectDocumentSyncStatus.Synced,
+            OperationalProjectId = database.ProjectId,
+            SourceEntityType = nameof(ShopDrawing),
+            SourceRecordId = drawing.Id,
+            Sha256 = new string('a', 64),
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
         };
         editor.DesignReviews.Add(new DesignReview
         {
-            DesignProjectId = release.DesignProjectId, Stage = DesignReviewStage.ShopDrawing,
-            DesignManagerUserId = user.Id, RevisionNumber = 1, Status = DesignReviewStatus.ClientApproved,
+            DesignProjectId = release.DesignProjectId,
+            Stage = DesignReviewStage.ShopDrawing,
+            DesignManagerUserId = user.Id,
+            RevisionNumber = 1,
+            Status = DesignReviewStatus.ClientApproved,
             ClientAcceptanceDocument = new ProjectDocument { OperationalProjectId = database.ProjectId, SyncStatus = ProjectDocumentSyncStatus.Synced },
-            ClientAcceptanceSignedAt = DateTime.UtcNow.AddDays(-1), ClientAcceptanceSignedBy = "Customer",
+            ClientAcceptanceSignedAt = DateTime.UtcNow.AddDays(-1),
+            ClientAcceptanceSignedBy = "Customer",
             Documents = [new DesignReviewDocument
             {
                 ProjectDocument = file, SourceRecordIdSnapshot = drawing.Id,
@@ -73,8 +84,11 @@ public sealed class ProcurementIfcConcurrencyTests
                 .WaitAsync(TimeSpan.FromSeconds(10));
             editor.DesignReviews.Add(new DesignReview
             {
-                DesignProjectId = release.DesignProjectId, Stage = DesignReviewStage.ShopDrawing,
-                DesignManagerUserId = user.Id, RevisionNumber = 2, Status = DesignReviewStatus.Rejected,
+                DesignProjectId = release.DesignProjectId,
+                Stage = DesignReviewStage.ShopDrawing,
+                DesignManagerUserId = user.Id,
+                RevisionNumber = 2,
+                Status = DesignReviewStatus.Rejected,
             });
             await editor.SaveChangesAsync();
             await transaction.CommitAsync();
