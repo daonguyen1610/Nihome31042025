@@ -146,7 +146,7 @@ for (const interruption of scenarios) {
       await expect(page.getByTestId("punch-prepared")).toContainText("Other site");
     }
     await page.goto(url);
-    await expect(page).toHaveURL(new RegExp(`/bch/qa-qc\?tab=punchlist&projectId=${projectId}$`));
+    await expect(page).toHaveURL(new RegExp(`/bch/qa-qc\\?tab=punchlist&projectId=${projectId}$`));
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await page.getByTestId("prepare-punch").click();
     await expect(page.getByTestId("punch-prepared")).toBeVisible();

@@ -29,6 +29,8 @@ export function BchWorkspaceShell({
   const active = activeBchTab(tabs, new URLSearchParams(search).get("tab"));
 
   function changeTab(value: string) {
+    // The tab list reports the choice on press and again on focus; one history entry is enough.
+    if (new URLSearchParams(window.location.search).get("tab") === value) return;
     const next = new URLSearchParams(search);
     next.set("tab", value);
     // Record and dashboard filters belong to the register that opened them.

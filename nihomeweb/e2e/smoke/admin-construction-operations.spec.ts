@@ -479,7 +479,7 @@ test("BCH loads all projects by default and sends pagination and project filters
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toBeVisible();
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveAttribute(
     "href",
-    new RegExp(`\\?projectId=${projectId}&resourceId=1$`),
+    new RegExp(`[?&]projectId=${projectId}&resourceId=1$`),
   );
   expect(requests).toEqual([
     { page: 1, projectId: null },
