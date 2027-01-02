@@ -28,7 +28,7 @@ public partial class SiteWorkPlan : Migration
             INSERT INTO role_permissions (RoleId, PermissionId, RoleGroupId, CreatedAt)
             SELECT r.Id, p.Id, NULL, '{GrantTimestamp}'
             FROM roles r CROSS JOIN permissions p
-            WHERE r.Code = 'SITE_QS' AND r.IsSystem = 1
+            WHERE r.Code = 'SITE_QS'
                 AND p.Module = 'construction.rolling-plans' AND p.Action = 'view'
                 AND NOT EXISTS (SELECT 1 FROM role_permissions x
                     WHERE x.RoleId = r.Id AND x.PermissionId = p.Id AND x.RoleGroupId IS NULL);
@@ -42,7 +42,7 @@ public partial class SiteWorkPlan : Migration
             DELETE x FROM role_permissions x
             JOIN roles r ON r.Id = x.RoleId
             JOIN permissions p ON p.Id = x.PermissionId
-            WHERE r.Code = 'SITE_QS' AND r.IsSystem = 1
+            WHERE r.Code = 'SITE_QS'
                 AND p.Module = 'construction.rolling-plans' AND p.Action = 'view'
                 AND x.RoleGroupId IS NULL AND x.CreatedAt = '{GrantTimestamp}';
             """);
