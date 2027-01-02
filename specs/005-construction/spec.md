@@ -216,8 +216,8 @@ flowchart TD
   A["Gửi phiếu Vật tư và kiểm tra từng dòng BOQ"] --> B{"Có dòng vượt?"}
   B -->|"Có, chưa xác nhận tách"| J["Hiện phần vượt từng dòng để người lập xác nhận"]
   J -->|"Gửi lại có xác nhận"| A
-  B -->|"Có, xác nhận tách"| C["Gom mọi phần vượt vào một phiếu chờ VO"]
-  C -->|"VO đã duyệt, người lập trình lại"| A
+  B -->|"Có, xác nhận tách"| C["Gom phần vượt và chuyển nguyên dòng vượt hết vào một phiếu chờ VO"]
+  C -->|"VO đã mở thêm hạn mức, người lập nhận tin và trình lại"| A
   B -->|"Không"| G["Chọn Chỉ huy trưởng và người duyệt theo A"]
   C -->|"Còn phần trong BOQ"| G
   G --> D["Phần trong BOQ chờ Chỉ huy trưởng kiểm tra"]
@@ -278,6 +278,8 @@ flowchart TD
   C --> A
   B -->|"Đủ, người lập gửi"| D["Đang kiểm tra"]
   D --> E["Kế toán phụ trách kiểm tra theo quy trình Tài chính kế toán"]
+  E -->|"Bị từ chối"| F["Chờ kế toán tạo bản sửa"]
+  F -->|"Kế toán tạo bản sửa"| A
 ```
 
 ### Biên bản nghiệm thu từng phần
@@ -1216,7 +1218,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Tham khảo. Procore for Government ở FR-083. Không có trang nào tả riêng cách chia Kế hoạch và Kiểm soát, nên phần ghép trong bảng là lựa chọn của quyết định này.
   - Quyết định. Điều chỉnh. Giữ cách chia của NICON, không tạo thêm trang Tổng quan hay một loại kế hoạch mới cho từng mục, vì một số liệu nhập ở hai nơi sẽ lệch nhau.
   - Quyền. `construction.hse.view` để xem và mở tài liệu kế hoạch an toàn của dự án mình được xem. Các tab khác không đổi.
-  - Dữ liệu. Không đổi. Cần một API chỉ đọc trả tài liệu sơ đồ tổ chức (FR-087) và kế hoạch an toàn, vì Chỉ huy trưởng không có `construction.cm-preparation.view`.
+  - Dữ liệu. API chỉ đọc cho sơ đồ tổ chức và kế hoạch an toàn lấy bản chuẩn bị có số phiên bản cao nhất trong các bản đã công bố. Khi có Nháp mới, BCH vẫn thấy bản đã công bố gần nhất. Nếu chỉ có Nháp hoặc bản đã công bố thiếu tệp, hiện hướng dẫn bổ sung và ẩn nút mở. Giữ quyền riêng của từng mục.
 
 - **FR-085** (Target, #958). RFI nằm trong Chất lượng (QA/QC)
 
@@ -1248,7 +1250,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
     - [Procore, Directory](https://v2.support.procore.com/product-manuals/directory-project): danh bạ dự án giữ thông tin liên hệ của thành viên và nhà cung cấp, gọi hoặc nhắn được từ điện thoại.
   - Quyết định. Điều chỉnh. Danh bạ lấy từ đội dự án đang có. Không làm công cụ vẽ sơ đồ, vì cột người quản lý trực tiếp đã cho biết ai báo cáo ai và tệp sơ đồ đã được duyệt ở bước chuẩn bị. Danh bạ nhà cung cấp vẫn ở phân hệ Cung ứng.
   - Quyền. `operations.projects.view` và quyền xem dự án đó.
-  - Dữ liệu. Không đổi bảng. API đội dự án trả thêm số điện thoại.
+  - Dữ liệu. Không đổi bảng. API đội dự án trả thêm số điện thoại. Sơ đồ dùng phiên bản chuẩn bị theo FR-084.
 
 - **FR-088** (Target, #958). Kế hoạch công việc là kế hoạch cuốn chiếu 2 tuần
 
@@ -1260,7 +1262,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
     - [Procore, Create a Lookahead Schedule](https://v2.support.procore.com/product-manuals/schedule-project/tutorials/create-a-lookahead-schedule): kế hoạch nhìn trước lấy công việc từ tiến độ tổng theo ngày bắt đầu và thời lượng đã chọn.
   - Quyết định. Theo, tính bằng quyền. Kỹ sư hiện trường vẫn có quyền lập mặc định vì họ nắm việc hằng ngày. ADMIN thu quyền này nếu chỉ muốn Chỉ huy trưởng lập.
   - Quyền. Dùng hai mã quyền trên.
-  - Dữ liệu. Không đổi bảng. Thêm một lần cấp quyền.
+  - Dữ liệu. Cấp quyền xem cho QS đang có bằng migration dữ liệu theo mẫu `20261230151633_GrantConstructionHeadTaskRights`. Seed chỉ cấp mặc định lúc khởi tạo vai trò QS. Với FR-051 và FR-057, cập nhật văn bản và kiểm thử quyền, phạm vi và tuần. API giữ các điều kiện đang áp dụng.
 
 - **FR-089** (Target, #958). Ảnh trong nhật ký công trường
 
@@ -1274,7 +1276,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
     - [Procore, Approve or Reject Daily Log Entries](https://v2.support.procore.com/product-manuals/daily-log-project/tutorials/approve-or-reject-daily-log-entries): người gửi chỉ sửa, xóa được mục của mình cho tới khi mục đó được duyệt.
   - Quyết định. Theo phần tải ảnh. Hiện nhật ký chưa nhận ảnh.
   - Quyền. `construction.diary.view` để xem, `construction.diary.manage` để sửa.
-  - Dữ liệu. Thêm bảng ảnh nhật ký, trỏ tới tài liệu dự án, nhật ký và công việc thi công.
+  - Dữ liệu. Thêm bảng ảnh nhật ký, trỏ tới tài liệu dự án, nhật ký và công việc thi công. Chú thích tối đa 500 ký tự. Chặn xóa tài liệu dự án còn liên kết ảnh nhật ký, kể cả ảnh của nhật ký đã lưu trữ.
 
 - **FR-090** (Target, #958). Báo cáo ngày, tuần, tháng
 
@@ -1307,8 +1309,10 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
     - Hợp đồng Cung cấp không cần QS, như hiện nay.
     - Người lập MUST chọn kế toán phụ trách từ danh sách. Hệ thống để trống ô chọn ban đầu. Người lập MUST NOT chọn chính mình.
     - Số hóa đơn, ngày hóa đơn, ngày nhận và số tiền theo đúng kiểm tra hiện có của `007-finance`.
-    - Chứng từ MUST được tải lên thành tệp của hệ thống và có ít nhất một tệp trước khi gửi. Người lập và kế toán phụ trách MUST mở được tệp đó. Màn hình thanh toán hiện nay bắt gõ tên và đường dẫn tệp, cách này MUST NOT dùng ở công trường.
-  - Kế toán kiểm tra, duyệt trong đợt chi tuần, ghi đã chi và đảo khoản chi không đổi. Quyền mới MUST NOT mở các bước đó, kể cả khi gọi thẳng API.
+    - Người lập MUST lưu được Nháp chưa có chứng từ. Khi gửi, đề nghị MUST có ít nhất một chứng từ tải qua API. Chỉ người lập có quyền lập được tải lên hoặc bỏ chứng từ khỏi Nháp của mình. Khi bỏ, máy chủ MUST kiểm phiên bản của đề nghị.
+    - Tệp thuộc nhóm Tài chính của dự án. Trong phạm vi dự án, người lập, kế toán phụ trách và người có `finance.payments.view` MUST mở được chứng từ qua API kiểm quyền. Màn hình Finance và lịch sử các bản sửa MUST dùng cùng API cho tệp tải lên. Quyền mở thư mục Tài chính của dự án không tự cấp quyền mở chứng từ.
+  - Kế toán kiểm tra, duyệt trong đợt chi tuần, ghi đã chi và đảo khoản chi theo luồng hiện có. API các bước đó giữ quyền Finance tương ứng.
+  - Khi bị từ chối, tab MUST hiện bước “Chờ kế toán tạo bản sửa” và lý do. Kế toán có quyền `finance.payments.manage` dùng thao tác tạo bản sửa hiện có của Finance. Đề nghị trở về Nháp và giữ người lập ban đầu để người đó sửa, gửi lại.
   - Khi dự án chưa có đợt QS đủ điều kiện, tab MUST nói rõ đợt nào đang chờ duyệt và ở bước nào.
   - Góp ý NICON. Phản hồi dòng 74. Ô C21. Ảnh image3. Quy trình dòng 220: QS duyệt khối lượng thầu phụ rồi chuyển Kế toán. TC-M29 tính lũy kế đến kỳ trước, kỳ này và số đề nghị.
   - Tham khảo.
@@ -1316,7 +1320,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
     - [Procore, Invoicing permissions](https://v2.support.procore.com/product-manuals/invoicing-project/permissions): quyền trên hóa đơn đi theo quyền trên hợp đồng của dự án.
   - Quyết định. Theo, kèm quyền riêng. Cấp `finance.payments.manage` cho công trường sẽ mở luôn phần việc của kế toán.
   - Quyền. Thêm `finance.payments.request`, nhãn "Lập đề nghị thanh toán từ công trường", cấp mặc định một lần cho QS công trường và Chỉ huy trưởng. Trong phạm vi dự án, người có quyền lập xem được đề nghị của mình. Người có `finance.payments.view` xem được các đề nghị thuộc hợp đồng trong phạm vi họ được phép đọc.
-  - Dữ liệu. Không đổi bảng. Tệp tải lên lưu qua dịch vụ tài liệu dự án và ghi vào danh sách chứng từ sẵn có. Xem [Thanh toán đầu vào](../007-finance/spec.md#functional-requirements), FR-012 và FR-052.
+  - Dữ liệu. Thêm FK `ProjectDocumentId` cho phép trống trên `payment_request_attachments`, dùng `Restrict`. Chỉ API tải tệp ghi FK. Máy chủ từ chối ID tài liệu, đường dẫn nội bộ hoặc đường dẫn API chứng từ do người dùng nhập. Chặn xóa tài liệu còn làm chứng từ trong đề nghị hoặc lịch sử. Xem [Thanh toán đầu vào](../007-finance/spec.md#functional-requirements), FR-012 và FR-052.
 
 - **FR-093** (Target, #958). Tổng quan đề xuất nguồn lực của mọi dự án
 
@@ -1346,13 +1350,16 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
 
 - **FR-095** (Target, #958). Yêu cầu vật tư có nhiều dòng theo phiếu mẫu
 
-  - Đề xuất loại Vật tư MUST nhận một hoặc nhiều dòng. Mỗi dòng gồm vật tư chọn từ BOQ thi công đã duyệt, khối lượng yêu cầu đợt này, hạng mục hoặc vị trí thi công, ghi chú. Hai ô cuối không bắt buộc. Một vật tư MUST NOT xuất hiện hai lần trong cùng đề xuất. Thiết bị và Nhân công giữ đúng một dòng.
-  - Khi chọn vật tư, dòng MUST hiện mã, tên và quy cách, nhãn hiệu, đơn vị, khối lượng dự toán và khối lượng đã cấp. Dự toán là khối lượng của bản BOQ thi công đã duyệt đang hiệu lực. Đã cấp là tổng khối lượng trên phiếu nhập kho đã ghi sổ của dòng BOQ đó.
+  - Đề xuất Vật tư MUST có từ 1 đến 50 dòng và mỗi hạng mục BOQ xuất hiện tối đa một lần. Thiết bị và Nhân công MUST có đúng một dòng. Khi gửi, mọi loại MUST có dòng BOQ đã duyệt đang hiệu lực, đúng loại và đơn vị.
+  - Mỗi dòng có khối lượng dương, đơn vị tối đa 50 ký tự, hạng mục hoặc vị trí tối đa 300 ký tự và ghi chú tối đa 2,000 ký tự. Vị trí và ghi chú có thể trống.
+  - Khi chọn vật tư, dòng MUST hiện mã, tên và quy cách, nhãn hiệu, đơn vị, khối lượng dự toán và khối lượng đã cấp. Dự toán là khối lượng của bản BOQ thi công đã duyệt đang hiệu lực. Đã cấp là khối lượng nhập đã ghi sổ trừ khối lượng đảo đã ghi sổ của cùng hạng mục qua các phiên bản BOQ đã duyệt.
   - Các quy tắc hiện có MUST áp dụng như sau:
     - Giá trị để so với hạn mức duyệt là tổng giá trị các dòng.
-    - Phần vượt BOQ được tách theo từng dòng. Mọi phần vượt của một lần gửi MUST nằm trong một đề xuất chờ phát sinh, giữ vị trí và ghi chú của dòng gốc.
+    - Phần vượt BOQ được tách theo từng dòng vào cùng một phiếu chờ VO. Nếu một dòng vượt toàn bộ trong phiếu hỗn hợp, chuyển nguyên dòng sang phiếu chờ. Giữ vị trí và ghi chú. Nếu cả phiếu vượt, dùng chính phiếu đó để chờ VO.
+    - Khi VO duyệt, liên kết lại các dòng khớp mã và đơn vị ở cả phiếu chờ và phần trong BOQ của lần tách, khi phiếu còn ở bước cho phép sửa hoặc duyệt và chưa chuyển Cung ứng hay lưu trữ. Báo người lập một lần mỗi phiếu chờ sau khi lưu thành công nếu phiếu đã về bước cho sửa và ít nhất một dòng được tăng hạn mức. Khi gửi lại, máy chủ tính lại phần vượt.
+    - Mọi lần thêm, sửa, bỏ, đổi thứ tự hoặc đổi liên kết dòng MUST cập nhật ngày sửa và phiên bản của đầu phiếu. Khi khôi phục phiếu, kiểm tra mọi dòng và kiểm lại hạn mức cho trạng thái có giữ BOQ. Một dòng sai MUST dừng khôi phục cả phiếu.
     - Cảnh báo mẫu chưa đạt (FR-041, FR-043e) nêu rõ từng dòng.
-    - Duyệt xong tạo một yêu cầu vật tư với cùng số dòng. Một dòng không hợp lệ MUST dừng cả lần duyệt, không tạo yêu cầu thiếu dòng.
+    - Duyệt xong tạo một yêu cầu vật tư với đủ dòng. Cung ứng đọc vị trí và ghi chú từng dòng từ đề xuất nguồn. Một dòng sai MUST dừng cả lần duyệt.
   - Mỗi đề xuất có một ngày cần. Vật tư cần ở ngày khác thì lập đề xuất khác.
   - Góp ý NICON. Phản hồi dòng 76. Phiếu mẫu hàng 7 và 8 có các cột trên, khoảng 35 dòng vật tư chia theo khu vực. Cột Ngày cấp để trống ở mọi dòng.
   - Tham khảo.
@@ -1360,7 +1367,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
     - [Procore Materials, Ordering overview](https://v2.support.procore.com/en-gb/process-guides/materials-user-guide-with-project-financials/ordering-overview): đơn hàng có một ngày giao dự kiến và nhiều dòng vật tư.
   - Quyết định. Theo. Hiện mỗi đề xuất chỉ có một vật tư, nên phiếu như mẫu phải lập và duyệt khoảng 35 lần.
   - Quyền. Không đổi.
-  - Dữ liệu. Thêm bảng dòng đề xuất. Xem mục Dữ liệu chung.
+  - Dữ liệu. Thêm bảng dòng đề xuất với `ProjectBoqLineId` cho cả ba loại. Chuyển mỗi phiếu cũ thành đúng một dòng và giữ liên kết BOQ, khối lượng, đơn vị. Sau chuyển đổi, đề xuất thiết bị đã duyệt MUST tiếp tục trừ khối lượng BOQ còn lại.
 
 - **FR-096** (Target, #958). Đề xuất khớp với kế hoạch
 
