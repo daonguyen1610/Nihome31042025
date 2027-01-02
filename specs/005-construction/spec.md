@@ -268,7 +268,7 @@ stateDiagram-v2
   state "Đã lưu trữ" as LuuTru
 ```
 
-**Target, FR-089 đến FR-091 và FR-098.** Thêm, bỏ ảnh trong bước Nháp. Muốn sửa ảnh của nhật ký Đã gửi hoặc Đã xác nhận, đi qua bước Mở lại trong sơ đồ. Phòng CM giữ nơi xác nhận. Báo cáo tuần và tháng đọc nhật ký Đã xác nhận chưa lưu trữ. Dòng “Sẽ ra mắt” nằm trên màn hình nhật ký.
+**Implemented, FR-089 đến FR-091 và FR-098.** Thêm, bỏ ảnh trong bước Nháp. Muốn sửa ảnh của nhật ký Đã gửi hoặc Đã xác nhận, đi qua bước Mở lại trong sơ đồ. Phòng CM giữ nơi xác nhận. Báo cáo tuần và tháng đọc nhật ký Đã xác nhận chưa lưu trữ. Dòng “Sẽ ra mắt” nằm trên màn hình nhật ký.
 
 ```mermaid
 flowchart TD
@@ -1278,7 +1278,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. Dùng hai mã quyền trên.
   - Dữ liệu. Cấp quyền xem cho QS đang có bằng migration dữ liệu theo mẫu `20261230151633_GrantConstructionHeadTaskRights`. Seed chỉ cấp mặc định lúc khởi tạo vai trò QS. Với FR-051 và FR-057, cập nhật văn bản và kiểm thử quyền, phạm vi và tuần. API giữ các điều kiện đang áp dụng.
 
-- **FR-089** (Target, #958). Ảnh trong nhật ký công trường
+- **FR-089** (Implemented, #958). Ảnh trong nhật ký công trường
 
   - Người có `construction.diary.manage` MUST thêm và bỏ được ảnh JPG, PNG khi nhật ký còn Nháp. Nhật ký Đã gửi và Đã xác nhận MUST chỉ xem ảnh. Muốn sửa thì mở lại theo quy tắc hiện có.
   - Mỗi ảnh có chú thích và công việc thi công liên quan, cả hai không bắt buộc. Công việc MUST thuộc cùng dự án.
@@ -1292,12 +1292,12 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. `construction.diary.view` để xem, `construction.diary.manage` để sửa.
   - Dữ liệu. Thêm bảng ảnh nhật ký, trỏ tới tài liệu dự án, nhật ký và công việc thi công. Chú thích tối đa 500 ký tự. Chặn xóa tài liệu dự án còn liên kết ảnh nhật ký, kể cả ảnh của nhật ký đã lưu trữ.
 
-- **FR-090** (Target, #958). Báo cáo ngày, tuần, tháng
+- **FR-090** (Implemented, #958). Báo cáo ngày, tuần, tháng
 
   - Tab Nhật ký và Báo cáo MUST cho chọn Ngày, Tuần hoặc Tháng. Ngày là nhật ký hiện có. Tuần (Thứ Hai đến Chủ nhật) và Tháng là báo cáo hệ thống tính khi mở.
   - Báo cáo tuần và tháng MUST chỉ lấy nhật ký Đã xác nhận và chưa lưu trữ. Đầu báo cáo MUST ghi số ngày có nhật ký Đã xác nhận, số ngày chưa xác nhận và số ngày không có nhật ký.
   - Nội dung gồm: % kế hoạch và % thực tế ở ngày cuối kỳ, công việc đã làm, nhân lực theo ngày, máy, vật tư nhận, sự cố và ảnh. Số % chỉ hiện với người xem được tiến độ.
-  - Ngày thiếu nhật ký MUST hiện "Chưa có nhật ký" và MUST NOT tính là 0 người.
+  - Ngày thiếu nhật ký MUST hiện "Chưa có nhật ký" và MUST NOT tính là 0 người. Ngày sau hôm nay MUST NOT bị đếm là thiếu.
   - Báo cáo in được từ trình duyệt. Hệ thống MUST NOT lưu báo cáo thành hồ sơ phải duyệt.
   - Góp ý NICON. Phản hồi dòng 74. Ảnh image3 ghi "tóm tắt công việc 1 ngày/báo cáo tuần/tháng". Biểu mẫu TC-M07 và TC-M08.
   - Tham khảo.
@@ -1306,7 +1306,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. `construction.diary.view`. Phần % cần thêm `construction.tasks.view`.
   - Dữ liệu. Không đổi bảng.
 
-- **FR-091** (Target, #958). Ước tính tiến độ từ ảnh có nhãn "Sẽ ra mắt"
+- **FR-091** (Implemented, #958). Ước tính tiến độ từ ảnh có nhãn "Sẽ ra mắt"
 
   - Màn hình nhật ký MUST có dòng "Ước tính tiến độ từ ảnh bằng AI" kèm nhãn "Sẽ ra mắt", đủ bốn ngôn ngữ.
   - Dòng này MUST NOT bấm được, MUST NOT gửi ảnh hay dữ liệu đi đâu và MUST NOT hiện con số giả.
@@ -1394,7 +1394,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. Không đổi.
   - Dữ liệu. Không đổi.
 
-- **FR-097** (Target, #958). Tải phiếu yêu cầu vật tư theo mẫu NICON
+- **FR-097** (Implemented, #958). Tải phiếu yêu cầu vật tư theo mẫu NICON
 
   - Đề xuất loại Vật tư MUST tải được tệp Excel theo bố cục Phiếu mẫu: dự án, ngày, mã đề xuất. Các dòng của FR-095 chia theo nhóm BOQ. Cột Ngày cấp ghi ngày cần của đề xuất. Ghi chú hồ sơ CO, CQ, kiểm tra và hợp quy. Bốn ô ký để trống.
   - Dưới phần ký MUST có bảng người đã kiểm tra, người đã duyệt trên hệ thống và thời điểm. Đề xuất chưa duyệt xong MUST ghi rõ trạng thái trên phiếu. Phiếu MUST ghi thời điểm lấy số Dự toán và Đã cấp.

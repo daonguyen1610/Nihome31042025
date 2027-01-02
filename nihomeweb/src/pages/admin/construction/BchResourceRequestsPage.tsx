@@ -5,6 +5,7 @@ import {
   SiteRecordArchiveActions,
 } from "@/components/admin/RecordArchive";
 import { siteOperationsArchiveApi } from "@/services/admin/constructionApi";
+import { saveBlob } from "@/lib/boqWorkbook";
 import { Link, useLocation } from "react-router-dom";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ConstructionListPanel } from "./ConstructionListPanel";
@@ -720,6 +721,18 @@ export function ResourceRequestsPanel({
         };
   const backState = movedList ? { constructionList: movedList } : location.state;
   const backSearch = movedList?.search ?? returnState?.search;
+  const [exporting, setExporting] = useState(false);
+  const exportSlip = async (request: ConstructionResourceRequestResponse) => {
+    setExporting(true);
+    try {
+      const { data } = await adminApi.exportConstructionResourceSlip(projectId, request.id);
+      saveBlob(data, `${request.code}.xlsx`);
+    } catch (cause) {
+      toast({ variant: "destructive", title: resourceError(cause, t("construction.resource.exportError")) });
+    } finally {
+      setExporting(false);
+    }
+  };
   const detailContent = detail && (
     <ResourceRequestRecord
       row={loading || error ? undefined : row}
@@ -742,7 +755,18 @@ export function ResourceRequestsPanel({
           </>
         )
       }
-      actions={row && renderActions(row)}
+      actions={
+        row && (
+          <>
+            {row.type === "Material" && has(ADMIN_PERMS.constructionResourceRequests) && (
+              <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportSlip(row)}>
+                {t("construction.resource.exportSlip")}
+              </Button>
+            )}
+            {renderActions(row)}
+          </>
+        )
+      }
       fallback={
         loading ? (
           <PageLoading />

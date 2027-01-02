@@ -21,7 +21,7 @@ export const bchSections = {
       { value: "rollingPlan", labelKey: "nav.rollingPlans", permission: ADMIN_PERMS.rollingPlans },
       {
         value: "diary",
-        labelKey: "nav.constructionDiary",
+        labelKey: "siteDiary.diaryAndReports",
         permission: ADMIN_PERMS.constructionDiary,
         legacy: `${construction}/diary`,
       },

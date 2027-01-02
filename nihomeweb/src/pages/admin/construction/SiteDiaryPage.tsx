@@ -1,3 +1,5 @@
+import { SiteDiaryPhotos } from "./SiteDiaryPhotos";
+import { SiteDiaryReportPanel } from "./SiteDiaryReportPanel";
 import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
@@ -190,6 +192,8 @@ export const SiteDiaryPanel = ({
   const isOwnDiary = (row: SiteDiaryResponse) =>
     currentUserId != null &&
     (row.createdByUserId === currentUserId || row.submittedByUserId === currentUserId);
+
+  const [period, setPeriod] = useState<"day" | "week" | "month">("day");
 
   // list state
   const [rows, setRows] = useState<SiteDiaryResponse[]>([]);
@@ -636,6 +640,33 @@ export const SiteDiaryPanel = ({
   return (
     <>
       <div className="space-y-4" data-testid="site-diary-page">
+        {scope !== "review" && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t("siteDiary.diaryAndReports")}>
+              {(["day", "week", "month"] as const).map((option) => (
+                <Button
+                  key={option}
+                  size="sm"
+                  variant={period === option ? "secondary" : "ghost"}
+                  aria-pressed={period === option}
+                  onClick={() => setPeriod(option)}
+                >
+                  {t(`siteDiary.period.${option}`)}
+                </Button>
+              ))}
+            </div>
+            <section className="flex flex-wrap items-baseline gap-x-2 rounded-md border border-border p-3">
+              <h3 className="text-sm font-medium">{t("siteDiary.aiProgress")}</h3>
+              <p className="text-sm text-muted-foreground">{t("siteDiary.comingSoon")}</p>
+            </section>
+          </div>
+        )}
+        {period !== "day" ? (
+          <SiteDiaryReportPanel
+            projectId={operationalProjectId ?? projectFilter?.projectId ?? null}
+            period={period}
+          />
+        ) : (
         <ListPanel
           views={
             <ListTabs
@@ -1068,6 +1099,7 @@ export const SiteDiaryPanel = ({
             </>
           )}
         </ListPanel>
+        )}
 
         {/* create dialog */}
         <Dialog open={creating} onOpenChange={setCreating}>
@@ -1345,6 +1377,7 @@ export const SiteDiaryPanel = ({
                     />
                   </FieldScope>
 
+                  <SiteDiaryPhotos key={detail.id} diary={detail} editable={canEditDetail} />
                   {detail.status !== "Draft" && (
                     <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
                       <p className="mb-2 font-medium text-foreground">

@@ -4586,5 +4586,7 @@
     "en": "Choose a current BOQ line with the matching resource type and unit.",
     "zh": "请选择当前 BOQ 中类型和单位匹配的明细。",
     "ja": "資源種別と単位が一致する現行 BOQ 明細を選んでください。"
-  }
+  },
+  {"key": "construction.resource.exportSlip", "category": "construction", "vi": "Tải phiếu Excel", "en": "Download Excel slip", "zh": "下载 Excel 申请单", "ja": "Excel 申請書をダウンロード"},
+  {"key": "construction.resource.exportError", "category": "construction", "vi": "Không tải được phiếu vật tư.", "en": "Could not download the material slip.", "zh": "无法下载材料申请单。", "ja": "資材申請書をダウンロードできませんでした。"}
 ]

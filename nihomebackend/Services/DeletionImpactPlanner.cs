@@ -907,11 +907,15 @@ internal static class DeletionImpactPlanner
             project.Code, items);
     }
 
-    /// <summary>An archived site diary owns only its translations. The project is loaded by the caller.</summary>
+    /// <summary>Lists the evidence and translations owned by an archived diary.</summary>
     public static async Task<DeletionImpactResponse> ForSiteDiaryAsync(AppDbContext db, SiteDiary diary,
         IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
     {
         var items = new List<PlanItem>();
+        var photos = await db.SiteDiaryPhotos.AsNoTracking().Where(x => x.SiteDiaryId == diary.Id)
+            .Select(x => new { x.Id, x.ProjectDocument.OriginalFileName }).ToListAsync(ct);
+        AddRaw(items, "siteDiary.photos", DeletionImpactActions.Delete,
+            photos.Select(x => x.Id.ToString()), photos.Select(x => x.OriginalFileName));
         var files = await LockedRecordPdfs.PathsAsync(db, nameof(SiteDiary), diary.Id, ct);
         await AddRecordFilesAsync(items, db, files, ct);
         await AddConstructionDocumentsAsync(items, db, nameof(SiteDiary), diary.Id, files, driveSettings, ct);

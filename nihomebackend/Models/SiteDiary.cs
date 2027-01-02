@@ -9,8 +9,7 @@ namespace NihomeBackend.Models;
 ///
 /// Slice 1 (NIH-142): three-step lifecycle Draft → Submitted → Confirmed
 /// with the strict "confirm" permission gate. Edits are only allowed in
-/// Draft. Photos + attachments land in slice 2 (they hang off the same
-/// row when the Digital Assets module is ready).
+/// Draft.
 /// </summary>
 public class SiteDiary
 {
@@ -89,4 +88,17 @@ public enum SiteDiaryStatus
     /// <summary>PM has confirmed the entry — becomes the source of truth
     /// for weekly / monthly progress reports.</summary>
     Confirmed = 2,
+}
+
+public sealed class SiteDiaryPhoto
+{
+    public int Id { get; set; }
+    public int SiteDiaryId { get; set; }
+    public SiteDiary SiteDiary { get; set; } = null!;
+    public long ProjectDocumentId { get; set; }
+    public ProjectDocument ProjectDocument { get; set; } = null!;
+    public int? ConstructionTaskId { get; set; }
+    public ConstructionTask? ConstructionTask { get; set; }
+    public string? Caption { get; set; }
+    public Guid RetryKey { get; set; }
 }

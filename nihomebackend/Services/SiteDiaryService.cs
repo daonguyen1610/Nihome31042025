@@ -17,11 +17,15 @@ namespace NihomeBackend.Services;
 /// diary is out of Draft. A diary in any status is archived and can be restored (010-platform FR-022);
 /// only an archived one can be deleted for good.
 /// </summary>
-public class SiteDiaryService(
+public partial class SiteDiaryService(
     AppDbContext db,
     ILogger<SiteDiaryService> logger,
     ILockedRecordPdfService? lockedPdfs = null,
-    IGoogleDriveSettingsStore? driveSettings = null) : ISiteDiaryService
+    IGoogleDriveSettingsStore? driveSettings = null,
+    IProjectDocumentService? projectDocuments = null,
+    IProjectDocumentStorageService? documentStorage = null,
+    SiteSettingsService? siteSettings = null,
+    IProjectDocumentStagingService? documentStaging = null) : ISiteDiaryService
 {
     private const int MaxPageSize = 200;
     private const int MaxBulkArchive = 100;
@@ -146,7 +150,10 @@ public class SiteDiaryService(
         var lookup = label is null
             ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [entity.WeatherCode] = label };
-        return Map(entity, lookup);
+        var response = Map(entity, lookup);
+        var photos = await PhotoResponses(db.SiteDiaryPhotos.Where(x => x.SiteDiaryId == id)).ToListAsync(ct);
+        response.Photos = photos.Select(x => x.Photo).ToList();
+        return response;
     }
 
     public async Task<SiteDiaryResponse> CreateAsync(CreateSiteDiaryRequest request, int callerUserId, CancellationToken ct = default)
@@ -444,10 +451,12 @@ public class SiteDiaryService(
         var deletePdfs = lockedPdfs is null
             ? null
             : await lockedPdfs.StageDeleteAsync(nameof(SiteDiary), id, callerUserId, ct);
+        var removedPhotos = await RemovePhotosAsync(id, null, callerUserId, ct);
         db.SiteDiaries.Remove(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         deletePdfs?.Invoke();
+        DeleteLocalPhotoCopies(removedPhotos);
         logger.LogInformation("SiteDiary {Id} permanently deleted", id);
         return true;
     }

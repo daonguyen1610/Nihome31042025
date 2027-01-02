@@ -5793,3 +5793,5 @@ Lịch khởi tạo dùng lịch Tết và Quốc khánh do Bộ Nội vụ côn
 ## Vị trí tuyển dụng công khai (issue #859)
 
 `GET /api/job-positions` và `GET /api/job-positions/{id}` không cần đăng nhập. `applicationCount` chỉ có giá trị với người có `recruitment.applications.view`, người khác nhận `null`. Vị trí đã tắt chỉ trả cho người có `recruitment.positions.view` hoặc `recruitment.applications.view`: danh sách `includeInactive=true` của người khác chỉ gồm vị trí đang mở, và `GET /{id}` trả `404`. Request gửi token đã hết hạn hoặc sai nhận `401` ở cả hai API, để client làm mới phiên; không gửi token thì vẫn là khách.
+
+API thi công trả XLSX ở `GET /api/operational-projects/{projectId}/construction/resource-requests/{id}/slip`. Gửi ảnh multipart ở `POST /api/site-diaries/{id}/photos`. Lấy báo cáo ở `GET /api/site-diaries/report?operationalProjectId={id}&period=week&anchor=YYYY-MM-DD`.

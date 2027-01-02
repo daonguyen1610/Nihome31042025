@@ -112,6 +112,52 @@ public class SiteDiariesControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task DiaryPhoto_RetryKeepsOneLink_AndSubmittedDiaryRejectsRemoval()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
+        var projectId = await CreateProjectAsync();
+        var id = await CreateDiaryAsync(projectId, "2026-07-02");
+        var key = Guid.NewGuid();
+        var url = $"/api/site-diaries/{id}/photos";
+        async Task<int> Upload()
+        {
+            var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XJ2kAAAAASUVORK5CYII=");
+            using var form = new MultipartFormDataContent
+            {
+                { new ByteArrayContent(png), "file", "diary.png" },
+                { new StringContent(key.ToString()), "retryKey" },
+            };
+            using var response = await Client.PostAsync(url, form);
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            return (await response.Content.ReadFromJsonAsync<NihomeBackend.Models.DTOs.Responses.SiteDiaryPhotoResponse>())!.Id;
+        }
+        var photoId = await Upload();
+        (await Upload()).Should().Be(photoId);
+        (await Client.GetAsync($"{url}/{photoId}/content")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.PostAsync($"/api/site-diaries/{id}/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.DeleteAsync($"{url}/{photoId}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task WeeklyReport_CountsMissingDaysAndOmitsDraftContents()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
+        var designId = await CreateProjectAsync();
+        var id = await CreateDiaryAsync(designId, "2026-07-02");
+        var projectId = await WithDbAsync(db => db.SiteDiaries.Where(x => x.Id == id)
+            .Select(x => x.OperationalProjectId).SingleAsync());
+        using var response = await Client.GetAsync(
+            $"/api/site-diaries/report?operationalProjectId={projectId}&period=week&anchor=2026-07-02");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var report = (await response.Content.ReadFromJsonAsync<NihomeBackend.Models.DTOs.Responses.SiteDiaryReportResponse>())!;
+        report.Start.Should().Be(new DateOnly(2026, 6, 29));
+        report.Missing.Should().Be(6);
+        report.Unconfirmed.Should().Be(1);
+        report.Confirmed.Should().Be(0);
+        report.Days.Should().OnlyContain(day => day.Diary == null);
+    }
+
+    [Fact]
     public async Task Create_DuplicateDate_IsBadRequest()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));

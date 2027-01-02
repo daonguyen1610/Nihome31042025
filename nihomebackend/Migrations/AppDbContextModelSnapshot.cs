@@ -15679,6 +15679,43 @@ namespace nihomebackend.Migrations
                     b.ToTable("site_diaries", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.SiteDiaryPhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("ConstructionTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("ProjectDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("RetryKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SiteDiaryId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConstructionTaskId");
+
+                    b.HasIndex("ProjectDocumentId")
+                        .IsUnique();
+
+                    b.HasIndex("SiteDiaryId", "RetryKey")
+                        .IsUnique();
+
+                    b.ToTable("site_diary_photos", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.SiteSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -22981,6 +23018,32 @@ namespace nihomebackend.Migrations
                     b.Navigation("OperationalProject");
 
                     b.Navigation("SubmittedBy");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.SiteDiaryPhoto", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ConstructionTask", "ConstructionTask")
+                        .WithMany()
+                        .HasForeignKey("ConstructionTaskId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("NihomeBackend.Models.ProjectDocument", "ProjectDocument")
+                        .WithMany()
+                        .HasForeignKey("ProjectDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.SiteDiary", "SiteDiary")
+                        .WithMany()
+                        .HasForeignKey("SiteDiaryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ConstructionTask");
+
+                    b.Navigation("ProjectDocument");
+
+                    b.Navigation("SiteDiary");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.SiteSubmittal", b =>

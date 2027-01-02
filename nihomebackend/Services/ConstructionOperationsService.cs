@@ -36,6 +36,7 @@ public interface IConstructionOperationsService
     Task EnsureQsRestorableAsync(ConstructionQsBatch item, CancellationToken ct);
     Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null, ConstructionProjectPage? page = null);
     Task<ConstructionResourceReferenceDataResponse> GetResourceReferencesAsync(int projectId, CancellationToken ct);
+    Task<MaterialSampleRegisterExport?> ExportMaterialResourceAsync(int projectId, int id, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> GetResourceAsync(int projectId, int id, CancellationToken ct);
     Task<ConstructionResourceRequestResponse> CreateResourceAsync(int projectId, UpsertConstructionResourceRequest request, int userId, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> UpdateResourceAsync(int projectId, int id, UpsertConstructionResourceRequest request, int userId, CancellationToken ct, bool supervisor = false);
@@ -283,17 +284,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
                 .ToListAsync(ct);
             var lineIds = lines.Select(x => x.Id).ToList();
             var committed = await ResourceBoqCommitments.ReadAsync(db, lineIds, ct);
-            var lineage = await BoqLineage.SameItemLinesAsync(db, lineIds, ct);
-            var siblings = lineage.Keys.ToList();
-            var receipts = await db.WarehouseReceiptLines.AsNoTracking()
-                .Where(x => siblings.Contains(x.MaterialRequestLine.ProjectBoqLineId) &&
-                    x.MaterialRequestLine.ProjectBoqLine.ProjectBoqRevision.Status == ProjectBoqRevisionStatus.Approved &&
-                    (x.WarehouseReceipt.Status == WarehouseLedgerStatus.Posted ||
-                     x.WarehouseReceipt.Status == WarehouseLedgerStatus.Reversed))
-                .Select(x => new { x.MaterialRequestLine.ProjectBoqLineId,
-                    Quantity = x.WarehouseReceipt.ReversalOfReceiptId.HasValue ? -x.ReceivedQuantity : x.ReceivedQuantity })
-                .ToListAsync(ct);
-            var issued = BoqLineage.Fold(receipts.Select(x => (x.ProjectBoqLineId, x.Quantity)), lineage);
+            var issued = await ResourceIssuedQuantitiesAsync(lineIds, ct);
             boqLines.AddRange(lines.Select(x => new ConstructionResourceBoqLineReferenceResponse(
                 x.Id, x.ItemCode, x.Description, x.Unit, x.ApprovedQuantity,
                 Math.Max(x.ApprovedQuantity - committed.GetValueOrDefault(x.Id), 0m),
@@ -331,6 +322,21 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             .Select(x => new ConstructionResourceUserReferenceResponse(x.Id, x.Name, x.RoleCode, x.RoleName, x.RoleLabelKey, x.DepartmentId, x.DepartmentLabelKey)).ToList();
         return new ConstructionResourceReferenceDataResponse(boqLines, siteUsers, procurementUsers);
     }
+    private async Task<Dictionary<int, decimal>> ResourceIssuedQuantitiesAsync(List<int> lineIds, CancellationToken ct)
+    {
+    var lineage = await BoqLineage.SameItemLinesAsync(db, lineIds, ct);
+    var siblings = lineage.Keys.ToList();
+    var receipts = await db.WarehouseReceiptLines.AsNoTracking()
+        .Where(x => siblings.Contains(x.MaterialRequestLine.ProjectBoqLineId) &&
+            x.MaterialRequestLine.ProjectBoqLine.ProjectBoqRevision.Status == ProjectBoqRevisionStatus.Approved &&
+            (x.WarehouseReceipt.Status == WarehouseLedgerStatus.Posted ||
+             x.WarehouseReceipt.Status == WarehouseLedgerStatus.Reversed))
+        .Select(x => new { x.MaterialRequestLine.ProjectBoqLineId,
+            Quantity = x.WarehouseReceipt.ReversalOfReceiptId.HasValue ? -x.ReceivedQuantity : x.ReceivedQuantity })
+        .ToListAsync(ct);
+    return BoqLineage.Fold(receipts.Select(x => (x.ProjectBoqLineId, x.Quantity)), lineage);
+    }
+
     public async Task<ConstructionResourceRequestResponse?> GetResourceAsync(int projectId, int id, CancellationToken ct)
     {
         var item = await db.ConstructionResourceRequests.AsNoTracking().Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)

@@ -113,6 +113,43 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task MaterialResourceSlip_ExportsGroupedRowsAndRejectsOtherResourceTypes()
+    {
+        var project = await CreateProjectAsync();
+        var id = await WithDbAsync(async db =>
+        {
+            var row = new ConstructionResourceRequest
+            {
+                OperationalProjectId = project.ProjectId, Code = "RR-SLIP", Type = ConstructionResourceType.Material,
+                CreatedByUserId = project.PmUserId, LastEditedByUserId = project.PmUserId,
+                NeedByDate = new DateTime(2027, 1, 5),
+                Lines = [new() { SortOrder = 1, Quantity = 1.5m, Unit = "kg" }, new() { SortOrder = 2, Quantity = 3, Unit = "m" }],
+            };
+            db.ConstructionResourceRequests.Add(row);
+            await db.SaveChangesAsync();
+            return row.Id;
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
+        var path = $"/api/operational-projects/{project.ProjectId}/construction/resource-requests/{id}/slip";
+        using var response = await Client.GetAsync(path);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var stream = new MemoryStream(await response.Content.ReadAsByteArrayAsync());
+        using var workbook = new ClosedXML.Excel.XLWorkbook(stream);
+        var sheet = workbook.Worksheet("MH-M01");
+        sheet.Cell("B3").GetString().Should().Be("RR-SLIP");
+        sheet.Cell("B4").GetString().Should().Be("Nháp");
+        sheet.Cell("F9").GetDouble().Should().Be(1.5);
+        sheet.Cell("G10").GetDateTime().Should().Be(new DateTime(2027, 1, 5));
+        await WithDbAsync(async db =>
+        {
+            (await db.ConstructionResourceRequests.SingleAsync(x => x.Id == id)).Type = ConstructionResourceType.Equipment;
+            await db.SaveChangesAsync();
+            return true;
+        });
+        (await Client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task ResourceRegister_PaginatesMatchingRowsAcrossAccessibleProjects()
     {
         var first = await CreateProjectAsync();

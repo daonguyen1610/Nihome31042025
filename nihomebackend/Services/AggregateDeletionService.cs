@@ -716,6 +716,8 @@ internal static class AggregateDeletionService
         db.ScheduleExtensionRequests.RemoveRange(await db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         db.ConstructionTasks.RemoveRange(tasks);
         var diaries = await db.SiteDiaries.Where(diary => diary.OperationalProjectId == projectId).ToListAsync(ct);
+        db.SiteDiaryPhotos.RemoveRange(await db.SiteDiaryPhotos
+            .Where(photo => photo.SiteDiary.OperationalProjectId == projectId).ToListAsync(ct));
         db.SiteDiaries.RemoveRange(diaries);
         var punchItems = await db.PunchItems.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
         db.PunchEvidence.RemoveRange(await db.PunchEvidence

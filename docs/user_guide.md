@@ -3916,3 +3916,5 @@ Tệp lớn hơn 8 MB ở mọi màn hình được gửi từng phần, tiến 
 ## 14. Tài liệu kỹ thuật
 
 Phần tham chiếu API (endpoint, ví dụ request/response) và mô hình dữ liệu dành cho lập trình viên, nằm trong `application_developer.md`. Khi chạy môi trường phát triển, tài liệu API tương tác ở Swagger (`/swagger`). Quyền trên API kiểm tra theo mã quyền, giống như trên giao diện.
+
+Trong mục Nhật ký và Báo cáo, mở bản nháp để thêm hoặc bỏ từng ảnh JPG hoặc PNG. Chọn Tuần hoặc Tháng để xem và in báo cáo từ nhật ký đã xác nhận. Trong chi tiết đề xuất vật tư, chọn Tải phiếu Excel để tải mẫu NICON.

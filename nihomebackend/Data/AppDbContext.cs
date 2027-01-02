@@ -275,6 +275,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ConstructionTaskDependency> ConstructionTaskDependencies => Set<ConstructionTaskDependency>();
     public DbSet<AcceptanceRecord> AcceptanceRecords => Set<AcceptanceRecord>();
 
+    public DbSet<SiteDiaryPhoto> SiteDiaryPhotos => Set<SiteDiaryPhoto>();
     public DbSet<SiteDiary> SiteDiaries => Set<SiteDiary>();
 
     public DbSet<PunchItem> PunchItems => Set<PunchItem>();
@@ -4231,6 +4232,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(d => d.DesignProjectId);
             b.HasIndex(d => new { d.OperationalProjectId, d.DiaryDate }).IsUnique().HasFilter("[ArchivedAt] IS NULL");
             b.HasIndex(d => d.Status);
+        });
+
+        modelBuilder.Entity<SiteDiaryPhoto>(b =>
+        {
+            b.ToTable("site_diary_photos");
+            b.Property(x => x.Caption).HasMaxLength(500);
+            b.HasIndex(x => x.ProjectDocumentId).IsUnique();
+            b.HasIndex(x => new { x.SiteDiaryId, x.RetryKey }).IsUnique();
+            b.HasOne(x => x.SiteDiary).WithMany().HasForeignKey(x => x.SiteDiaryId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.ProjectDocument).WithMany().HasForeignKey(x => x.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.ConstructionTask).WithMany().HasForeignKey(x => x.ConstructionTaskId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<PunchEvidence>(b =>

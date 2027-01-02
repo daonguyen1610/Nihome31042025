@@ -28,6 +28,8 @@ import type {
 import type {
   SiteDiaryListParams,
   SiteDiaryListResponse,
+  SiteDiaryPhoto,
+  SiteDiaryReport,
   SiteDiaryResponse,
   CreateSiteDiaryRequest,
   UpdateSiteDiaryRequest,
@@ -368,6 +370,14 @@ export const constructionApi = {
     const qs = q.toString();
     return api.get<SiteDiaryListResponse>(`/site-diaries${qs ? `?${qs}` : ""}`);
   },
+  getSiteDiaryReport: (operationalProjectId: number, period: "week" | "month", anchor: string) =>
+    api.get<SiteDiaryReport>("/site-diaries/report", { params: { operationalProjectId, period, anchor } }),
+  uploadSiteDiaryPhoto: (id: number, form: FormData) =>
+    api.post<SiteDiaryPhoto>(`/site-diaries/${id}/photos`, form),
+  removeSiteDiaryPhoto: (id: number, photoId: number) =>
+    api.delete(`/site-diaries/${id}/photos/${photoId}`),
+  getSiteDiaryPhoto: (id: number, photoId: number) =>
+    api.get<Blob>(`/site-diaries/${id}/photos/${photoId}/content`, { responseType: "blob" }),
   getSiteDiary: (id: number) => api.get<SiteDiaryResponse>(`/site-diaries/${id}`),
   createSiteDiary: (body: CreateSiteDiaryRequest) =>
     api.post<SiteDiaryResponse>("/site-diaries", body),

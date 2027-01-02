@@ -113,6 +113,15 @@ public sealed class ConstructionOperationsController(
         Run(projectId, uid => service.GetResourceReferencesAsync(projectId, ct));
     [HttpGet("resource-requests/{id:int}"), RequirePermission("construction.resource-request", "view")]
     public Task<IActionResult> Resource(int projectId, int id, CancellationToken ct) => Run(projectId, uid => service.GetResourceAsync(projectId, id, ct));
+    [HttpGet("resource-requests/{id:int}/slip"), RequirePermission("construction.resource-request", "view")]
+    public async Task<IActionResult> ExportResourceSlip(int projectId, int id, CancellationToken ct)
+    {
+        var result = await Run(projectId, _ => service.ExportMaterialResourceAsync(projectId, id, ct));
+        return result is OkObjectResult { Value: MaterialSampleRegisterExport slip }
+            ? File(slip.Content, slip.ContentType, slip.FileName)
+            : result;
+    }
+
     [HttpPost("resource-requests"), RequirePermission("construction.resource-request", "view"), Idempotency("construction.resource-request.create", requireKey: true)]
     public Task<IActionResult> CreateResource(int projectId, UpsertConstructionResourceRequest request, CancellationToken ct) => RunManage(projectId, "construction.resource-request", (uid, _) => service.CreateResourceAsync(projectId, request, uid, ct), true);
     [HttpPut("resource-requests/{id:int}"), RequirePermission("construction.resource-request", "view"), Idempotency("construction.resource-request.update", requireKey: true)]
