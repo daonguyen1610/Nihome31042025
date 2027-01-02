@@ -28,7 +28,7 @@ test("BCH sections and the available operations and quality tabs follow spec ord
   ]);
   assert.deepEqual(
     bchTabs("operations", () => true).map(({ value }) => value),
-    ["organization", "rollingPlan", "diary", "resources"],
+    ["organization", "rollingPlan", "diary", "resources", "payments"],
   );
   assert.deepEqual(
     bchTabs("safety", (code) => code === ADMIN_PERMS.constructionHse).map(({ value }) => value),
