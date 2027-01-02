@@ -1,3 +1,8 @@
+import {
+  baseControlPermissions,
+  purchasingPath,
+  purchasingPermissions,
+} from "@/pages/admin/procurement/procurementNavigation";
 import { Suspense } from "react";
 import { lazyWithReload } from "@/lib/lazyWithReload";
 import { PageLoadBoundary } from "@/components/PageLoadBoundary";
@@ -54,6 +59,11 @@ const AdminNews = lazyWithReload(() => import("./pages/admin/News.tsx"));
 const AdminProjects = lazyWithReload(() => import("./pages/admin/Projects.tsx"));
 const AdminContacts = lazyWithReload(() => import("./pages/admin/Contacts.tsx"));
 const VendorPage = lazyWithReload(() => import("./pages/admin/procurement/VendorPage.tsx"));
+function LegacyPurchasingRoute() {
+  const { search } = useLocation();
+  return <Navigate replace to={{ pathname: purchasingPath, search }} />;
+}
+
 const EquipmentPage = lazyWithReload(() => import("./pages/admin/equipment/EquipmentPage.tsx"));
 const VendorDetail = lazyWithReload(() => import("./pages/admin/procurement/VendorDetail.tsx"));
 const RfqPage = lazyWithReload(() => import("./pages/admin/procurement/RfqPage.tsx"));
@@ -357,12 +367,9 @@ const App = () => (
                         element={
                           <RequirePermission
                             code={[
-                              ADMIN_PERMS.procurement,
-                              ADMIN_PERMS.procurementMaterialRequests,
-                              ADMIN_PERMS.procurementResources,
-                              ADMIN_PERMS.procurementIfc,
+                              ...baseControlPermissions,
+                              ADMIN_PERMS.workPackages,
                               ADMIN_PERMS.procurementWarehouse,
-                              ADMIN_PERMS.procurementMaterialAlerts,
                             ]}
                           />
                         }
@@ -372,23 +379,14 @@ const App = () => (
                           element={<ProcurementControlPage />}
                         />
                       </Route>
-                      <Route
-                        element={
-                          <RequirePermission
-                            code={[
-                              ADMIN_PERMS.procurement,
-                              ADMIN_PERMS.procurementMaterialRequests,
-                              ADMIN_PERMS.procurementResources,
-                              ADMIN_PERMS.procurementIfc,
-                              ADMIN_PERMS.procurementWarehouse,
-                              ADMIN_PERMS.procurementMaterialAlerts,
-                            ]}
-                          />
-                        }
-                      >
+                      <Route element={<RequirePermission code={purchasingPermissions} />}>
+                        <Route
+                          path={purchasingPath}
+                          element={<ProcurementControlPage group="execution" />}
+                        />
                         <Route
                           path="/admin/procurement-control/execution"
-                          element={<ProcurementControlPage group="execution" />}
+                          element={<LegacyPurchasingRoute />}
                         />
                       </Route>
                       <Route

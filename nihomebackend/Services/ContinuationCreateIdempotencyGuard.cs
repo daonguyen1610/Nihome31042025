@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
+using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
 
@@ -13,6 +14,8 @@ public sealed class ContinuationCreateIdempotencyGuard(AppDbContext db, IPermiss
     {
         if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return new UnauthorizedResult();
         context.Request.EnableBuffering();
+        var isContract = context.Request.Path.Value!.Contains("/contracts", StringComparison.OrdinalIgnoreCase);
+        var downstream = false;
         int? sourceId = null;
         int? opportunityId = null;
         int? quoteId = null;
@@ -22,6 +25,10 @@ public sealed class ContinuationCreateIdempotencyGuard(AppDbContext db, IPermiss
             if (body.RootElement.ValueKind != JsonValueKind.Object) return null;
             foreach (var property in body.RootElement.EnumerateObject())
             {
+                if (property.Name.Equals("direction", StringComparison.OrdinalIgnoreCase))
+                    downstream = property.Value.ValueKind == JsonValueKind.String
+                        ? Enum.TryParse<ContractDirection>(property.Value.GetString(), true, out var direction) && direction == ContractDirection.Downstream
+                        : property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetInt32(out var raw) && raw == (int)ContractDirection.Downstream;
                 if (property.Value.ValueKind != JsonValueKind.Number || !property.Value.TryGetInt32(out var id)) continue;
                 if (property.Name.Equals("sourceContractId", StringComparison.OrdinalIgnoreCase)) sourceId = id;
                 if (property.Name.Equals("opportunityId", StringComparison.OrdinalIgnoreCase)) opportunityId = id;
@@ -30,9 +37,11 @@ public sealed class ContinuationCreateIdempotencyGuard(AppDbContext db, IPermiss
         }
         catch (JsonException) { return null; }
         finally { context.Request.Body.Position = 0; }
-        if (!opportunityId.HasValue && quoteId.HasValue && context.Request.Path.Value!.Contains("/contracts", StringComparison.OrdinalIgnoreCase))
+        if (isContract && !downstream && !await permissions.HasAsync(userId, ContractDraftAccess.ManagePermission, ct))
+            return new ForbidResult();
+        if (!opportunityId.HasValue && quoteId.HasValue && isContract)
             opportunityId = await db.Quotes.AsNoTracking().Where(x => x.Id == quoteId).Select(x => (int?)x.OpportunityId).SingleOrDefaultAsync(ct);
-        if (opportunityId.HasValue && context.Request.Path.Value!.Contains("/contracts", StringComparison.OrdinalIgnoreCase))
+        if (opportunityId.HasValue && isContract)
         {
             var opportunity = await db.Opportunities.AsNoTracking().SingleOrDefaultAsync(x => x.Id == opportunityId, ct);
             if (opportunity?.SourceContractId is not null)

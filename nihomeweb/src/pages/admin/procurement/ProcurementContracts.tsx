@@ -25,6 +25,7 @@ export default function ProcurementContracts({
 }) {
   const { t } = useI18n();
   const { has } = usePermissions();
+  const canCreate = has(ADMIN_PERMS.contractsManage) || has(ADMIN_PERMS.contractsManageDownstream);
   const downstream = rows.filter((row) => row.direction === "Downstream");
   const registry = `/admin/contracts?direction=Downstream&operationalProjectId=${projectId}`;
   return (
@@ -40,9 +41,7 @@ export default function ProcurementContracts({
             </h2>
             <HelpButton>
               <p>{t("cmAreas.supplierContractGuide")}</p>
-              {has(ADMIN_PERMS.contractsManage) && (
-                <p>{t("procurement.contractRegistry.createHint")}</p>
-              )}
+              {canCreate && <p>{t("procurement.contractRegistry.createHint")}</p>}
             </HelpButton>
           </div>
           <p className="text-sm text-muted-foreground">{t("procurement.contractRegistry.hint")}</p>
@@ -52,6 +51,13 @@ export default function ProcurementContracts({
             <Button asChild variant="outline" size="sm">
               <Link to={`/admin/procurement-control/rfqs?projectId=${projectId}`}>
                 {t("cmAreas.openRfq")}
+              </Link>
+            </Button>
+          )}
+          {canCreate && (
+            <Button asChild size="sm">
+              <Link to={`${registry}&createSupplier=1`}>
+                {t("procurement.contractRegistry.createSupplier")}
               </Link>
             </Button>
           )}

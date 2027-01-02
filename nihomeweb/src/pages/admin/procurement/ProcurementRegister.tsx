@@ -1,8 +1,9 @@
+import { RequestSource } from "./components/ProcurementPanels";
 import { ControlCode } from "./components/ControlRecord";
 import { contractStatusTone } from "@/lib/contractStatus";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { PageHeader } from "@/components/admin/ListLayout";
@@ -30,8 +31,15 @@ import {
   type ProcurementGroup,
 } from "./components/procurementValues";
 
+import { procurementWorkQueues, purchasingTabHref, purchasingTabs } from "./procurementNavigation";
+
+const workspaceLabels = {
+  overview: "nav.overview",
+  resourceControl: "procurement.tabs.resourceControl",
+} as const;
+
 const registers = {
-  rfqs: ["rfq.title", "rfq.status", ADMIN_PERMS.procurementRfqs],
+  rfqs: ["procurement.tabs.rfqs", "rfq.status", ADMIN_PERMS.procurementRfqs],
   boq: ["procurement.tabs.boq", "procurement.status", ADMIN_PERMS.procurement],
   requests: [
     "procurement.tabs.requests",
@@ -60,7 +68,13 @@ const registers = {
 
 type Register = keyof typeof registers;
 
-export function ProcurementTabList({ tabs, title }: { tabs: readonly Register[]; title: string }) {
+export function ProcurementTabList({
+  tabs,
+  title,
+}: {
+  tabs: readonly (Register | keyof typeof workspaceLabels)[];
+  title: string;
+}) {
   const { t } = useI18n();
   return (
     <WorkspaceTabList
@@ -70,7 +84,11 @@ export function ProcurementTabList({ tabs, title }: { tabs: readonly Register[];
     >
       {tabs.map((tab) => (
         <TabsTrigger key={tab} value={tab} className={workspaceTabClass}>
-          {t(registers[tab][0])}
+          {t(
+            tab === "overview" || tab === "resourceControl"
+              ? workspaceLabels[tab]
+              : registers[tab][0],
+          )}
         </TabsTrigger>
       ))}
     </WorkspaceTabList>
@@ -85,6 +103,9 @@ interface Row {
   projectName: string;
   code: string;
   title?: string;
+  fromSiteProposal?: boolean;
+  siteProposalId?: number | null;
+  siteProposalCode?: string | null;
   status: string;
   kind?: "receipt" | "issue";
   updatedAt: string;
@@ -159,14 +180,54 @@ export function ProcurementRegister({ group }: { group: Group }) {
   const { t } = useI18n();
   const { has } = usePermissions();
   const [params, setParams] = useSearchParams();
-  const candidates: readonly Register[] = group === "rfqs" ? ["rfqs"] : procurementTabGroups[group];
-  const tabs = candidates.filter((register) => has(registers[register][2]));
+  const navigate = useNavigate();
   const requested = params.get("tab");
-  const active = tabs.find((tab) => tab === requested) ?? (tabs.includes("boq") ? "boq" : tabs[0]);
+  const tabs: readonly Register[] =
+    group === "control"
+      ? (["boq", "requests"] as const).filter((tab) => has(registers[tab][2]))
+      : purchasingTabs(has);
+  const queue =
+    requested && Object.hasOwn(procurementWorkQueues, requested)
+      ? (requested as keyof typeof procurementWorkQueues)
+      : group === "control" && tabs.length === 0
+        ? (Object.keys(procurementWorkQueues) as (keyof typeof procurementWorkQueues)[]).find(
+            (tab) => has(procurementWorkQueues[tab].permission),
+          )
+        : undefined;
+  const active = group === "rfqs" ? "rfqs" : (tabs.find((tab) => tab === requested) ?? tabs[0]);
+  if (group === "execution" && active === "rfqs")
+    return <Navigate replace to={purchasingTabHref(active, params)} />;
+  if (queue && group === "control") {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title={t(registers[queue][0])}
+          actions={
+            <Button asChild variant="outline">
+              <Link
+                to={
+                  params.get("scope") && (tabs.length > 0 || has(ADMIN_PERMS.workPackages))
+                    ? `/admin/procurement-control?projectId=${params.get("scope")}`
+                    : "/admin/overview/procurement"
+                }
+              >
+                {t("nav.overview")}
+              </Link>
+            </Button>
+          }
+        />
+        {has(procurementWorkQueues[queue].permission) ? (
+          <RegisterList key={queue} register={queue} />
+        ) : (
+          <PageEmpty message={t("forbidden.title")} />
+        )}
+      </div>
+    );
+  }
   if (group !== "rfqs") {
     const other = group === "control" ? "execution" : "control";
     if (
-      procurementTabGroups[other].some(
+      (other === "execution" ? purchasingTabs(has) : procurementTabGroups.control).some(
         (tab) => (!active || requested === tab) && has(registers[tab][2]),
       )
     ) {
@@ -180,7 +241,7 @@ export function ProcurementRegister({ group }: { group: Group }) {
   }
   const title = t(
     group === "rfqs"
-      ? "rfq.title"
+      ? "procurement.execution.title"
       : group === "control"
         ? "procurement.title"
         : "procurement.execution.title",
@@ -196,15 +257,20 @@ export function ProcurementRegister({ group }: { group: Group }) {
   return (
     <div className="space-y-4">
       <PageHeader title={title} description={description} />
+      {active === "requests" && (
+        <p className="text-sm text-muted-foreground">{t("procurement.request.intakeHint")}</p>
+      )}
       {!active ? (
         <PageEmpty message={t("common.noResults")} />
-      ) : group === "rfqs" ? (
-        <RegisterList register={active} />
       ) : (
         <Tabs
           value={active}
           activationMode="manual"
           onValueChange={(value) => {
+            if (group !== "control") {
+              navigate(purchasingTabHref(value, params));
+              return;
+            }
             const next = new URLSearchParams(params);
             next.set("tab", value);
             next.delete("page");
@@ -240,6 +306,7 @@ function RegisterList({ register }: { register: Register }) {
   const lookupTerm = useDebouncedValue(projectSearch.trim());
   const registerTones: Partial<Record<string, StatusTone>> =
     register === "contracts" ? contractTones : register === "alerts" ? alertStatusTone : tones;
+  const canReadProjects = has(ADMIN_PERMS.operationalProjects);
   const canList = register !== "contracts" || has(ADMIN_PERMS.contracts);
 
   useEffect(() => {
@@ -260,6 +327,7 @@ function RegisterList({ register }: { register: Register }) {
   }
 
   const projects = useQuery({
+    enabled: canReadProjects,
     queryKey: ["procurement-project-options", userId, lookupTerm],
     queryFn: async () =>
       (await adminApi.listOperationalProjects({ search: lookupTerm, page: 1, pageSize: 20 })).data
@@ -271,7 +339,7 @@ function RegisterList({ register }: { register: Register }) {
       adminApi
         .listOperationalProjects({ projectId: projectId!, page: 1, pageSize: 1 })
         .then(({ data }) => data.items[0] ?? null),
-    enabled: Boolean(projectId),
+    enabled: canReadProjects && Boolean(projectId),
   });
   const list = useQuery({
     queryKey: ["procurement-register", userId, register, projectId, status, search, page],
@@ -380,6 +448,11 @@ function RegisterList({ register }: { register: Register }) {
                     <span className="line-clamp-2 min-w-0 break-words">{row.title}</span>
                   )}
                 </Link>
+                {register === "requests" && (
+                  <p className="relative z-10 text-xs text-muted-foreground">
+                    <RequestSource row={{ ...row, operationalProjectId: row.projectId }} t={t} />
+                  </p>
+                )}
                 {row.kind && (
                   <p className="text-xs text-muted-foreground">
                     {t(`procurement.warehouse.${row.kind}`)}

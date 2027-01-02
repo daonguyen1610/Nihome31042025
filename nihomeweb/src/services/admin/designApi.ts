@@ -611,10 +611,12 @@ export const designApi = {
     api.get<{ userId: number; name: string }[]>(
       `/ifc-releases/procurement-recipients?designProjectId=${designProjectId}`,
     ),
-  listProcurementIfc: (projectId: number, page: number) =>
-    api.get<{ items: import("./types/ifcReleases").ProcurementIfcPacket[]; total: number }>(
-      `/operational-projects/${projectId}/procurement/ifc?page=${page}`,
-    ),
+  listProcurementIfc: (projectId: number, page: number, status?: string) =>
+    api.get<{
+      items: import("./types/ifcReleases").ProcurementIfcPacket[];
+      total: number;
+      page: number;
+    }>(`/operational-projects/${projectId}/procurement/ifc`, { params: { page, status } }),
   acknowledgeProcurementIfc: (projectId: number, recipientId: number, rowVersion: string) =>
     api.post<import("./types/ifcReleases").ProcurementIfcPacket>(
       `/operational-projects/${projectId}/procurement/ifc/${recipientId}/acknowledge`,

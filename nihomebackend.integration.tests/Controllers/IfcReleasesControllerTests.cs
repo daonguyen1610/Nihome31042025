@@ -157,6 +157,8 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
         var inbox = await Client.GetAsync(path);
         inbox.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(await Client.GetAsync($"{path}?status=pending"))).GetProperty("total").GetInt32().Should().Be(1);
+        (await ReadJsonAsync(await Client.GetAsync($"{path}?status=received"))).GetProperty("total").GetInt32().Should().Be(0);
         var packet = (await ReadJsonAsync(inbox)).GetProperty("items").EnumerateArray().Single();
         packet.GetProperty("releaseId").GetInt32().Should().Be(releaseId);
         var recipientId = packet.GetProperty("recipientId").GetInt32();
@@ -222,6 +224,8 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
         });
         var ack = await Client.PostAsJsonAsync($"{path}/{recipientId}/acknowledge", new { rowVersion = packet.GetProperty("rowVersion").GetString() });
+        (await ReadJsonAsync(await Client.GetAsync($"{path}?status=pending"))).GetProperty("total").GetInt32().Should().Be(0);
+        (await ReadJsonAsync(await Client.GetAsync($"{path}?status=received"))).GetProperty("total").GetInt32().Should().Be(1);
         ack.StatusCode.Should().Be(HttpStatusCode.OK);
         var received = await ReadJsonAsync(ack);
         received.GetProperty("acknowledgedByUserId").GetInt32().Should().Be(context.ReceiverId);

@@ -141,6 +141,68 @@ const overviews = [
   ["cmHead", "cm", "CM overview", /\/admin\/construction\/cm\/schedule\?projectId=/],
 ] as const;
 
+test("Supply navigation groups purchasing and catalogs under four entries", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await loginInBrowserAs(page, TEST_USERS.procurement);
+  await page.goto("/admin/overview/procurement");
+  const supply = page.locator("#admin-nav-group-procurement");
+  await expect(supply.getByRole("link")).toHaveText([
+    "Overview",
+    "Procurement management",
+    "Purchasing",
+    "Resource management",
+  ]);
+  await supply.getByRole("link", { name: "Purchasing", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/procurement-control\/rfqs(?:\?|$)/);
+  await expect(page.getByRole("tablist", { name: "Purchasing" })).toBeVisible();
+  await supply.getByRole("link", { name: "Resource management" }).click();
+  await expect(page).toHaveURL(/\/admin\/vendors$/);
+  const catalogs = page.getByRole("tablist", { name: "Resource management" });
+  await expect(catalogs.getByRole("tab")).toHaveCount(2);
+  await catalogs.getByRole("tab").last().click();
+  await expect(page).toHaveURL(/\/admin\/equipment$/);
+});
+
+for (const width of [1440, 390]) {
+  test(`Design Manager reaches RFQ through Purchasing at ${width}px`, async ({
+    page,
+    loginInBrowserAs,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+    await loginInBrowserAs(page, TEST_USERS.designManager);
+    await page.goto("/admin/procurement-control/purchasing");
+    await expect(page).toHaveURL(/\/admin\/procurement-control\/rfqs(?:\?|$)/);
+    const tabs = page.getByRole("tablist", { name: "Purchasing" });
+    await expect(tabs.getByRole("tab")).toHaveCount(1);
+    await expect(tabs.getByRole("tab", { name: "RFQs & bid comparison" })).toBeVisible();
+  });
+}
+
+for (const [tab, title] of [
+  ["resources", "Approved equipment and labour"],
+  ["alerts", "Material alerts"],
+  ["ifc", "Received IFC dossiers"],
+] as const) {
+  test(`Supply can still open the ${tab} register by its old link`, async ({
+    page,
+    loginInBrowserAs,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+    await loginInBrowserAs(page, TEST_USERS.procurement);
+    const url = `/admin/procurement-control?tab=${tab}`;
+    await page.goto(url);
+    await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await expect(main.getByRole("link", { name: "Overview", exact: true })).toBeVisible();
+    await expect(main.getByRole("tablist", { name: "Procurement management" })).toHaveCount(0);
+  });
+}
+
 for (const [actor, area, heading, rowHref] of overviews) {
   test(`the ${area} overview is first in its group for ${actor}`, async ({
     page,

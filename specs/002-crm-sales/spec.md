@@ -708,6 +708,8 @@ Người quản lý gói thêm việc, giao người, đặt hạn và theo dõi
 
 - **FR-024a** (Implemented, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Máy chủ MUST từ chối tạo hợp đồng hoặc chuyển hợp đồng vào dự án Đã hủy, kể cả khi dự án được lấy từ Cơ hội, Báo giá hoặc dự án duy nhất của Khách hàng. Kiểm tra dự án đã xác định trong cùng giao dịch với việc tạo hoặc đổi liên kết, theo `001-projects` FR-100. Hợp đồng đã gắn với dự án Đã hủy từ trước tiếp tục theo quy tắc sửa và chuyển trạng thái của chính nó nếu vẫn giữ dự án đó. Thông báo hướng dẫn chọn dự án hợp lệ.
 
+- **FR-024b** (Implemented, #957). Quyền `crm.contracts.manage.downstream` cho lập hợp đồng mua vào. Người phụ trách được sửa, tải tài liệu, gửi xem xét và chuyển đến Đã ký. Máy chủ kiểm chiều đã lưu, chiều gửi lên và người phụ trách. Chi tiết ghi nguồn lập trực tiếp nếu hợp đồng chưa qua RFQ. Luồng xem xét theo FR-024. Xem `006-procurement-boq` FR-080.
+
   Xem phần đối chiếu nguồn ngoài cho FR-100 trong `001-projects`.
 
   Quyết định ủy quyền ngày 28/12/2026 áp dụng điều kiện cho mọi cách xác định dự án. Đã loại phương án chỉ kiểm tra trường dự án nhập trực tiếp. Nguồn gồm Góp ý v2 dòng 49, PRD v2 dòng 347 và `ContractService.cs:2107–2184`.

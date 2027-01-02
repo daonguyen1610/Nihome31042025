@@ -2,7 +2,7 @@
 
 **Module**: 006-procurement-boq (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-17
+**Cập nhật**: 2027-01-01
 
 **Nguồn**: `docs/user_guide.md` mục 2.5.3, 3.0.2, 3.5; `docs/application_developer.md` mục 10, 11
 
@@ -10,17 +10,17 @@
 
 ## Phạm vi
 
-Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), giá đầu vào của báo giá, RFQ và so sánh giá, trao thầu, yêu cầu vật tư (MR), kho, cảnh báo vật tư, máy móc và thiết bị (lý lịch máy, điều chuyển, sửa chữa, bảo trì), nhận IFC phía Cung ứng. Màn hình theo dự án nằm ở **Cung ứng, Kiểm soát cung ứng**. Báo giá đầu ra ở `002-crm-sales`. Thanh toán ở `007-finance`. Yêu cầu máy và nhân công ở `005-construction`.
+Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), giá đầu vào của báo giá, RFQ và so sánh giá, trao thầu, yêu cầu vật tư (MR), kho, cảnh báo vật tư, máy móc và thiết bị (lý lịch máy, điều chuyển, sửa chữa, bảo trì), nhận IFC phía Cung ứng. Màn hình theo dự án nằm ở **Cung ứng, Quản lý cung ứng**. Báo giá đầu ra ở `002-crm-sales`. Thanh toán ở `007-finance`. Yêu cầu máy và nhân công ở `005-construction`.
 
-RFQ & So sánh giá, Kiểm soát cung ứng và Thực hiện mua hàng mặc định mở danh sách trên tất cả dự án thuộc phạm vi người dùng. Máy chủ áp dụng quyền, từ khóa, dự án và trạng thái trước khi đếm và lấy từng trang. Chọn hồ sơ để mở chi tiết hoặc vào nghiệp vụ của dự án (Implemented).
+Quản lý cung ứng và Mua hàng mặc định mở danh sách trên mọi dự án người dùng được xem. RFQ và so sánh giá là tab đầu của Mua hàng. Máy chủ áp dụng quyền, từ khóa, dự án và trạng thái trước khi đếm và lấy từng trang. Chọn hồ sơ để mở chi tiết hoặc vào nghiệp vụ của dự án (Implemented).
 
 Chi tiết BOQ hiển thị tổng dự toán, trạng thái và số dòng của phiên bản. Tìm theo mã hoặc mô tả giữ nguyên tổng dự toán. Tỷ trọng của dòng có giá tính theo tổng phiên bản, kể cả khi tìm kiếm hoặc đổi sheet. Ẩn tỷ trọng nếu tổng không dương hoặc dòng chưa có giá (Implemented).
 
-Kiểm soát cung ứng dùng chung cách hiển thị mã, dự án, trạng thái và ngày cập nhật trên năm thẻ. Danh sách yêu cầu cho phép lọc cả phiếu chờ Chỉ huy trưởng kiểm tra và phiếu bị trả về để sửa. Chi tiết yêu cầu vật tư ưu tiên giá trị, hạn cần và người phụ trách. Tìm theo mã hoặc mô tả trong phiếu giữ nguyên giá trị và số dòng của phiếu. Cảnh báo hiển thị mức chênh lệch và trạng thái xử lý. Người dùng chọn lại trạng thái đang lọc để xem tất cả. Máy và nhân công, hồ sơ IFC hiển thị trạng thái bên cạnh mã hồ sơ (Implemented).
+Quản lý cung ứng hiển thị mã, dự án, trạng thái và ngày cập nhật trong các danh sách. Danh sách yêu cầu cho phép lọc cả phiếu chờ Chỉ huy trưởng kiểm tra và phiếu bị trả về để sửa. Chi tiết yêu cầu vật tư ưu tiên giá trị, hạn cần và người phụ trách. Tìm theo mã hoặc mô tả trong phiếu giữ nguyên giá trị và số dòng của phiếu. Cảnh báo hiển thị mức chênh lệch và trạng thái xử lý. Người dùng chọn lại trạng thái đang lọc để xem tất cả. Máy và nhân công, hồ sơ IFC hiển thị trạng thái bên cạnh mã hồ sơ (Implemented).
 
 **Implemented**: Danh sách liên dự án ghi rõ mã hoặc tên hồ sơ theo từng loại, dự án vận hành, trạng thái và ngày tương ứng. Điện thoại hiển thị nhãn ngay cạnh dữ liệu. Bảng trên máy tính giữ tiêu đề kể cả khi không có kết quả. Danh sách máy tách nơi đang giữ và người giữ thành hai cột.
 
-Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ tải danh sách và dữ liệu hỗ trợ cho thẻ đang mở. Khi đổi thẻ hoặc bộ lọc, trang bỏ qua kết quả cũ đến muộn. Thứ tự và tên thẻ giữ nguyên khi mở dự án (Implemented).
+Trong một dự án, Quản lý cung ứng và Mua hàng chỉ tải danh sách và dữ liệu hỗ trợ cho thẻ đang mở. Khi đổi thẻ hoặc bộ lọc, trang bỏ qua kết quả cũ đến muộn. Thứ tự và tên thẻ giữ nguyên khi mở dự án (Implemented).
 
 ## Trạng thái giao hàng
 
@@ -97,6 +97,25 @@ flowchart LR
   D --> S["Màn Dự chi: tỷ lệ đã mua, cảnh báo vượt, xuất Excel"]
   M --> S
   P --> S
+```
+
+### Quản lý cung ứng và Mua hàng (#957)
+
+```mermaid
+flowchart LR
+    A["Tổng quan Cung ứng"] --> B["Việc của tôi"]
+    A --> C["Kế hoạch cung ứng có bộ lọc bỏ được"]
+    A --> D["Tổng quan dự án"]
+    D --> E["Ngày cần giao từ phiếu vật tư"]
+    D --> F["Việc cần xử lý"]
+    F --> G["Máy và nhân công, cảnh báo, IFC"]
+    D --> H["Kiểm soát nguồn lực và Dự chi"]
+    H --> I["Cùng bảng số liệu và hộp thoại hợp đồng"]
+    J["Mua hàng"] --> K["RFQ và so sánh giá"]
+    J --> L["Dòng hợp đồng, kho, đánh giá"]
+    L --> M["Tạo hợp đồng mua vào"]
+    M --> N["Kiểm quyền, chủ hồ sơ, nhà cung cấp và mức trần BOQ"]
+    N --> O["Xem xét theo FR-024 rồi ký"]
 ```
 
 ### Máy móc và thiết bị
@@ -624,7 +643,7 @@ Cung ứng, Phòng CM và PM mở một dự án và thấy từng hạng mục 
 - Dòng BOQ không có khối lượng không thành dòng BOQ. Dòng diễn giải không có STT không phải hạng mục, điền giá vào dòng đó báo lỗi.
 - Báo giá cũ lập từ bảng đơn giá hoặc dòng gõ tay vẫn xem được nhưng phải áp dụng BOQ dự án trước khi lưu hoặc gửi duyệt lại.
 - Khối lượng đã yêu cầu trên BOQ cũ vẫn tính cho cùng hạng mục khi có phiên bản BOQ mới từ VO.
-- BOQ upload ở nhóm giá đầu vào không gửi duyệt hay duyệt được từ Kiểm soát cung ứng. Kiểm soát cung ứng không có nút upload.
+- BOQ upload ở nhóm giá đầu vào không gửi duyệt hay duyệt được từ Quản lý cung ứng. Quản lý cung ứng không có nút upload.
 - Tệp bỏ dở của nhà cung cấp tự hết hạn sau 24 giờ. Tệp lỗi giữ lại để thử lại.
 - Nhà cung cấp cần giữ cho báo cáo lịch sử chuyển ngừng hoạt động, không xóa.
 - Hợp đồng đầu vào chọn nhà cung cấp đúng loại: Nhà cung cấp hoặc Cả hai cho cung cấp, Thầu phụ hoặc Cả hai cho thầu phụ.
@@ -1010,3 +1029,132 @@ Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám p
 
 - Module liên quan: `001-projects` (nhóm công việc yêu cầu giá đầu vào), `002-crm-sales` (báo giá), `003-design` (IFC), `005-construction`, `007-finance`, `009-reports-kpi`.
 - Hợp đồng kỹ thuật: `docs/application_developer.md` mục 10 và 11.
+
+## Quản lý cung ứng và Mua hàng
+
+### FR-072. Tên mục, Việc của tôi và Kế hoạch cung ứng cho mọi dự án (Implemented, #957)
+
+- Mục menu và tiêu đề trang "Kiểm soát cung ứng" MUST đổi thành "Quản lý cung ứng" ở cả bốn ngôn ngữ. Địa chỉ `/admin/procurement-control` giữ nguyên.
+- Nhóm Cung ứng MUST còn đúng bốn mục: Tổng quan, Quản lý cung ứng, Mua hàng, Quản lý nguồn lực. Tổng quan là trang đã giao ở #952, không làm trang mới.
+- Trang Tổng quan Cung ứng MUST có hai nút, hiện khi có `work.packages.view`:
+  - "Việc của tôi" mở `/admin/my-work`, gồm mọi việc của người dùng, không chỉ việc Cung ứng.
+  - "Kế hoạch cung ứng" mở `/admin/work-packages/projects` với bộ lọc phòng ban đặt sẵn là Cung ứng. Người dùng bỏ được bộ lọc. Không tìm thấy nhóm Cung ứng thì mở danh sách không lọc. Bộ lọc này MUST NOT quyết định quyền xem.
+- NICON: dòng 64; image4 ghi "Bổ sung mục tổng quan: Giống P.Thiết kế".
+- Tham khảo:
+  - [Procore, My Open Items](https://v2.support.procore.com/faq-what-is-my-open-items): một danh sách mọi việc giao cho mình từ nhiều công cụ, lọc theo dự án và loại việc.
+- Kết luận: điều chỉnh. Người mua hàng có việc ở hai phòng phải thấy đủ tại một nơi; danh sách riêng cho Cung ứng sẽ giấu việc còn lại. Kế hoạch dùng nhóm công việc theo `001-projects` FR-105, không thêm loại bản ghi.
+- Quyền: không đổi. Dữ liệu: sửa nhãn đã lưu, xem mục Dữ liệu chung.
+
+### FR-073. Ngày cần vật tư không thay ngày trong kế hoạch (Implemented, #957)
+
+- Tình huống: nhóm công việc có hạn 20/01, yêu cầu vật tư đã duyệt cần hàng ngày 15/01.
+- Kế hoạch cung ứng MUST lấy ngày và % từ nhóm công việc. Ngày cần của yêu cầu vật tư MUST hiện thành danh sách riêng, chỉ đọc, cạnh kế hoạch trên tab Tổng quan của dự án (FR-076). Hệ thống MUST NOT tự sửa ngày của bên nào và MUST NOT cộng yêu cầu vật tư vào %.
+- NICON: dòng 64 (kế hoạch) và 76 (thời gian cần để Cung ứng theo dõi).
+- Tham khảo:
+  - [Procore Materials, Overview](https://v2.support.procore.com/en-gb/process-guides/materials-user-guide-with-project-financials/ordering-overview): ngày giao dự kiến nằm trên đơn hàng.
+- Kết luận: theo, hiện cả hai và giữ nguồn của từng ngày. FR-105 đã chốt yêu cầu vật tư không có %.
+- Quyền: `work.packages.view` cho kế hoạch, `proc.material-requests.view` cho ngày cần. Dữ liệu: không đổi.
+
+### FR-074. Bỏ ba tab nhưng giữ chỗ xử lý (Implemented, #957)
+
+- Thanh tab của Quản lý cung ứng, khi chọn và chưa chọn dự án, MUST NOT còn Máy và nhân công đã duyệt, Cảnh báo vật tư, Hồ sơ IFC nhận.
+- Ba màn hình cũ MUST vẫn mở được tại `?tab=resources`, `?tab=alerts`, `?tab=ifc` với quyền, phạm vi và thao tác như hiện nay, có tiêu đề riêng và nút về Tổng quan. Liên kết cũ MUST NOT rơi sang tab khác.
+- Lối vào thay thế là ô "Việc cần xử lý" ở hai nơi: tab Tổng quan của dự án, và khối Cung ứng dùng chung của trang chủ với Tổng quan phòng ban. Có ba ô, mỗi ô chỉ hiện khi có quyền xem:
+  - Máy và nhân công chờ gắn hợp đồng (`AwaitingContract`), `proc.resource-requests.view`.
+  - Cảnh báo vật tư đang mở (`Open`, ô này đã có ở khối dùng chung), `proc.material-alerts.view`.
+  - Hồ sơ IFC chờ tôi xác nhận (`pending`), `proc.ifc.view`.
+- Số trên ô MUST bằng số dòng của danh sách mở ra (`009-reports-kpi` FR-021). Trong danh sách, người dùng đổi được bộ lọc để thấy hồ sơ đã gắn hợp đồng hoặc đã xác nhận.
+- Người chỉ có quyền của một trong ba màn hình này, khi bấm Quản lý cung ứng, MUST vào thẳng màn hình đó, không gặp trang trống.
+- NICON: dòng 65; image4 gạch ba tab, ghi "Bỏ".
+- Tham khảo:
+  - [Procore, My Open Items](https://v2.support.procore.com/faq-what-is-my-open-items): việc chờ xử lý được dẫn từ danh sách việc.
+  - Không tìm được trang Procore nào nói về bỏ một công cụ khi còn hồ sơ mở, nên phần giữ màn hình dựa vào mã nguồn.
+- Kết luận: điều chỉnh. Menu gọn như NICON muốn. Không gỡ màn hình vì đây là nơi duy nhất Cung ứng gắn hợp đồng cho máy và nhân công, xử lý cảnh báo và xác nhận IFC. Thông báo phát hành IFC (`IfcReleaseService.cs:522`) và ô trang chủ (`workTiles.ts:181`) đang dẫn tới đó.
+- Quyền, API, dữ liệu: không đổi. Số đếm dùng API danh sách có sẵn (`ProcurementRegisterService`).
+
+### FR-075. Nguồn của yêu cầu vật tư (Implemented, #957)
+
+- Tab Yêu cầu vật tư MUST ghi nguồn của từng phiếu: "Từ đề xuất công trường" kèm mã và liên kết khi người xem có `construction.resource-request.view`, hoặc "Lập trực tiếp".
+- Phòng CM phát hiện thiếu vật tư thì dùng một trong hai đường đã có: đề xuất nguồn lực (cần `construction.resource-request.create`) hoặc phiếu trực tiếp (cần `proc.material-requests.manage`, PM đang có). Cả hai qua Chỉ huy trưởng kiểm tra rồi người duyệt chi (FR-010a). Không có luồng thứ ba cho Phòng CM.
+- Giữ nút lập phiếu trực tiếp cho người có quyền, hiện là nút phụ. Hướng dẫn trên tab MUST nói phiếu thường đến từ công trường và Phòng CM. ADMIN thu quyền trong ma trận vai trò nếu muốn Cung ứng không tự lập phiếu.
+- NICON: dòng 65; image4 "Link từ BCH công trường/CM".
+- Tham khảo:
+  - [Procore Materials, Request and Issue Overview](https://en-gb.support.procore.com/products/online/user-guide/project-level/materials/reuse): yêu cầu vật tư cho công trường được duyệt, lấy từ kho hoặc phải đặt mua.
+- Kết luận: điều chỉnh. Nguồn chính đúng như NICON nêu. Đóng đường trực tiếp sẽ khóa phiếu Nháp và phiếu bị trả về, vì sửa và gửi lại dùng cùng quyền đó.
+- Dữ liệu: thêm trường chỉ đọc vào phản hồi API (mã và ID đề xuất gốc, tìm qua `HandoffEntityType` và `HandoffEntityId` đã lưu trên đề xuất). Không cần migration.
+
+## B18. Trang của từng dự án
+
+### FR-076. Bốn tab: Tổng quan, Kiểm soát nguồn lực, Dự chi, Yêu cầu vật tư (Implemented, #957)
+
+- Khi đã chọn dự án, Quản lý cung ứng MUST có bốn tab theo thứ tự trên. Mở dự án không kèm `tab` thì vào Tổng quan. `?tab=boq` và `?tab=requests` giữ nghĩa cũ, gồm cả liên kết từ Phòng CM.
+- Tổng quan MUST gồm bốn khối, mỗi khối theo quyền riêng:
+  - Kế hoạch cung ứng: nhóm công việc của Cung ứng trong dự án, với hạn, %, trễ hạn và nút mở kế hoạch.
+  - Việc của tôi: đầu việc giao cho người đăng nhập thuộc các nhóm công việc đó. Việc mình giao cho người khác không hiện.
+  - Yêu cầu vật tư cần giao: phiếu Đã duyệt hoặc đã nhập một phần, xếp theo ngày cần, ghi chữ "Quá hạn" khi qua ngày, có lựa chọn "Giao cho tôi".
+  - Việc cần xử lý: các ô ở FR-074.
+- Khối tải lỗi MUST báo lỗi và cho thử lại riêng, không làm hỏng khối khác. Khách hàng và quản lý dự án đã có trên thanh dự án, không lặp lại.
+- Kiểm soát nguồn lực MUST dùng cùng số liệu, API và bộ lọc của Dự chi (sheet, nhóm, mã hoặc tên, chỉ mục vượt), nhưng chỉ hiện mã, tên, đơn vị, Dự chi hiện hành, đã mua, đang làm hợp đồng, tỷ lệ % và cảnh báo vượt. Bấm một dòng mở hộp thoại hợp đồng như FR-067. Tab này không có cột tiền, nút xuất Excel hay lịch sử BOQ.
+- Dự chi MUST giữ nguyên bảng đủ cột, xuất Excel và lịch sử BOQ theo FR-066 đến FR-071. Cùng một dòng, hai tab MUST cho cùng khối lượng, tỷ lệ và cờ vượt.
+- NICON: dòng 66.
+- Tham khảo:
+  - [Procore, Standard Budget View](https://v2.support.procore.com/faq-what-are-procores-standard-budget-views): cam kết đã duyệt tách khỏi phần đang chờ; cách xem ngân sách tùy chỉnh được trên cùng ngân sách.
+  - [Odoo 19, Budgets](https://www.odoo.com/documentation/19.0/applications/finance/accounting/reporting/budget.html): dòng mua vượt ngân sách được tô đỏ.
+- Kết luận: theo. Một phép tính, hai cách xem. Không bỏ cột đã mua khỏi Dự chi vì Phòng CM dùng cùng màn hình để đánh dấu mục vượt (B24).
+- Quyền: `proc.boq.view` cho hai tab số liệu, các quyền khác như FR-070. Người không có `proc.boq.view` vẫn mở được Tổng quan với khối mình có quyền. Dữ liệu và API: không đổi.
+
+## B19. Mua hàng và Quản lý nguồn lực
+
+### FR-077. Quản lý nguồn lực (Implemented, #957)
+
+- Hai mục menu Nhà cung cấp / Thầu phụ và Máy móc, thiết bị MUST gộp thành mục "Quản lý nguồn lực" ngang hàng trong nhóm Cung ứng. Trang có hai tab, mỗi tab giữ địa chỉ cũ: `/admin/vendors` và `/admin/equipment`.
+- Mỗi tab MUST theo quyền riêng: `proc.vendors.view`, `proc.equipment.view`. Chỉ có một quyền thì mục menu mở thẳng danh mục đó. Không có quyền nào thì mục không hiện. Không cần chọn dự án.
+- Liên kết chi tiết nhà cung cấp và `/admin/equipment?id=` MUST mở đúng hồ sơ như trước.
+- NICON: dòng 67; image2 gạch hai mục menu, ghi "Bổ sung tab Quản lý nguồn lực".
+- Tham khảo:
+  - [Procore, Equipment permissions](https://v2.support.procore.com/product-manuals/equipment-company/permissions) và [Directory permissions](https://v2.support.procore.com/product-manuals/directory-company/permissions): hai danh mục cấp công ty, phân quyền tách nhau.
+- Kết luận: theo, đặt thành mục menu thay vì tab trong Mua hàng. Chỉ huy trưởng có quyền xem máy nhưng không làm mua hàng, và hai danh mục không thuộc dự án nào (`010-platform` FR-063).
+- Dữ liệu: không đổi. Dùng lại cơ chế gộp tab của nhóm Tài chính (`permittedTabs`, `FinanceTabs`).
+
+### FR-078. Mua hàng (Implemented, #957)
+
+- "Thực hiện mua hàng" MUST đổi thành "Mua hàng" ở menu, tiêu đề và đường dẫn trang. Mục menu RFQ và so sánh giá MUST bỏ khỏi menu trong cùng thay đổi.
+- Mua hàng MUST có bốn tab: RFQ và so sánh giá, Dòng hợp đồng, Nhập / xuất kho, Đánh giá nhà cung cấp. Tab RFQ mở trang `/admin/procurement-control/rfqs` hiện có và giữ dự án đang chọn. Mọi tham số cũ của trang RFQ giữ nguyên.
+- Mục Mua hàng MUST hiện khi người dùng mở được ít nhất một tab, và mở tab đầu tiên họ có quyền. Người chỉ có `proc.rfqs.view` MUST vào được RFQ. Điều kiện của ba tab còn lại giữ như hiện nay.
+- NICON: dòng 64, 67, 68; image1, image2.
+- Tham khảo:
+  - [Odoo 19, Requests for quotation](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/purchase/manage_deals/rfq.html): RFQ và đơn mua nằm trong cùng ứng dụng Purchase; RFQ được xác nhận thành đơn mua.
+- Kết luận: theo. Theo quyền mặc định, Design Manager có quyền RFQ nhưng không có `proc.contract-lines.view`, nên đặt RFQ sau điều kiện cũ của trang sẽ khóa người này.
+- Quyền và dữ liệu: không đổi.
+
+## B20. Báo giá và hợp đồng nhà cung cấp
+
+### FR-079. Tệp báo giá và so sánh (Implemented, #957)
+
+- Giữ cách nhập hiện có: đính kèm tệp báo giá rồi nhập đơn giá từng dòng. Báo giá chỉ có tệp MUST NOT vào bảng so sánh và MUST NOT được chọn.
+- Nhà cung cấp chỉ gửi một tổng tiền: Cung ứng lưu tệp, yêu cầu tách giá theo dòng rồi nhập. Hệ thống MUST NOT tự chia tổng tiền. Biểu mẫu MUST nói rõ điều này cạnh ô tải tệp.
+- Bảng so sánh MUST cho mở tệp của báo giá hiện hành ngay tại cột của nhà cung cấp đó. Hiện tệp chỉ nằm ở danh sách tài liệu phía dưới.
+- Nút "Mở RFQ và so sánh báo giá" MUST ở đúng vị trí hiện tại trên thẻ hợp đồng.
+- NICON: dòng 68; image1 "Giữ mục này ở đây".
+- Tham khảo:
+  - [Procore, Submit a Bid on Behalf of a Bidder](https://support.procore.com/products/online/user-guide/project-level/bidding/tutorials/submit-a-bid-on-behalf-of-a-bidder): điền bảng giá, báo giá gốc là tệp đính kèm.
+  - [BuildingConnected, Bid Leveling](https://support.buildingconnected.com/hc/en-us/articles/47949854611219-Bid-Leveling-Overview): mỗi nhà thầu một cột, chia theo dòng.
+  - [Odoo 19, Calls for tenders](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/purchase/manage_deals/calls_for_tenders.html): so sánh theo dòng sản phẩm.
+- Kết luận: theo phần tải tệp để đối chiếu, bác phần hiểu là chỉ cần tệp. Trao thầu tạo dòng hợp đồng và kiểm mức trần BOQ theo đơn giá (FR-038), nên phải có giá từng dòng.
+- Quyền: `proc.rfqs.view` để xem, `proc.rfqs.manage` để nhập. Dữ liệu: không đổi.
+
+### FR-080. Tạo hợp đồng nhà cung cấp trong Mua hàng (Implemented, #957)
+
+- Thẻ "Hợp đồng nhà cung cấp và thầu phụ" MUST có nút "Tạo hợp đồng nhà cung cấp". Nút mở biểu mẫu hợp đồng hiện có với chiều mua vào, loại Cung ứng, dự án và khách hàng của dự án điền sẵn. Nhà cung cấp và người duyệt không chọn sẵn. "Tạo dòng hợp đồng" là thao tác khác, giữ nguyên.
+- Biểu mẫu MUST dùng được khi người lập không có `crm.customers.view`: khách hàng lấy từ dự án, hiện dạng chỉ đọc. Hiện `Contracts.tsx:531` tải danh sách khách hàng trước dự án, nên tài khoản Cung ứng sẽ gặp lỗi tải và không chọn được dự án. Không cấp thêm quyền xem khách hàng.
+- Không bắt buộc có RFQ. Hợp đồng lập trực tiếp MUST vẫn qua nhà cung cấp đã duyệt, mức trần BOQ (FR-033 đến FR-038) và chuỗi xem xét của `002-crm-sales` FR-024. Chi tiết hợp đồng MUST ghi "Lập trực tiếp, không qua RFQ" để người xem xét biết.
+- Thêm quyền `crm.contracts.manage.downstream`, nhãn "Lập và sửa hợp đồng mua vào". Quyền này cho tạo, sửa, tải tài liệu, gửi xem xét và chuyển trạng thái đến Đã ký, chỉ với hợp đồng mua vào do mình phụ trách.
+  - Máy chủ MUST kiểm chiều của hợp đồng đã lưu và chiều trong yêu cầu. Tạo hợp đồng bán ra, hoặc đổi hợp đồng mua vào thành bán ra, MUST bị từ chối.
+  - `crm.contracts.manage` giữ nguyên nghĩa. Quyết toán, thanh lý, phụ lục, xóa và chăm sóc vẫn cần quyền đó.
+  - Cấp mặc định một lần cho vai trò Cung ứng và Trưởng bộ phận Cung ứng. ADMIN cấp cho vai trò khác trong ma trận. Màn hình chỉ xét quyền, không xét vai trò hay phòng ban.
+- NICON: dòng 68; image1 "Thêm mục tạo hợp đồng với nhà cung cấp". Dòng 84 (B27) lại giao việc này cho Phòng CM.
+- Tham khảo:
+  - [Procore, Commitments](https://v2.support.procore.com/process-guides/specialty-contractor-financial-management-user-guide/commitments-tool): hai cách tạo hợp đồng thầu phụ, từ báo giá trúng hoặc tạo thẳng.
+  - [Create Purchase Orders](https://v2.support.procore.com/product-manuals/commitments-project/tutorials/create-purchase-orders) và [Create Prime Contracts](https://v2.support.procore.com/product-manuals/prime-contracts-project/tutorials/create-prime-contracts): quyền hợp đồng mua vào và hợp đồng với chủ đầu tư là hai quyền khác nhau.
+- Kết luận: theo, kèm quyền mới. Theo quyền mặc định, Cung ứng không có `crm.contracts.manage`: nút sẽ không hiện, và bản nháp từ trao thầu RFQ do họ phụ trách cũng không tự gửi xem xét được. Cấp thẳng quyền đó lại cho họ lập hợp đồng bán ra, trái dòng 84 và trái chủ ý đã ghi ở `ConstructionProcurementService.cs:28`.
+- Dữ liệu: không đổi bảng hợp đồng. Danh mục quyền thêm một dòng, cấp một lần khi khởi động theo mẫu quyền mới trong `RbacSeeder`; ADMIN thu lại thì không bị cấp lại.

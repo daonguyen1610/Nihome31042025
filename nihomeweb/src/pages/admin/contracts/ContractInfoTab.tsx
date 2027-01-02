@@ -54,6 +54,14 @@ export const InfoTab = ({
     ],
     [t("contracts.field.direction"), t(`contracts.direction.${contract.direction}`)],
     [t("contracts.field.type"), t(`contracts.type.${contract.type}`)],
+    ...(contract.createdDirectlyWithoutRfq
+      ? [
+          [t("procurement.request.source"), t("procurement.contractRegistry.directSource")] as [
+            string,
+            React.ReactNode,
+          ],
+        ]
+      : []),
     [
       t("contracts.field.signedDate"),
       <span key="signed" className="font-mono text-xs tabular-nums">

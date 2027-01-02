@@ -27,6 +27,7 @@ export interface EditInfoTabProps {
   projects: OperationalProjectListItemResponse[];
   classification: ContractClassificationOptions | null;
   lockDirection: boolean;
+  projectCustomer?: { customer: string; project: string };
   /** The supplier already saved on the contract stays selectable after a revoke. */
   savedVendorId: number | null;
   error: string | null;
@@ -40,6 +41,7 @@ export const EditInfoTab = ({
   projects,
   classification,
   lockDirection,
+  projectCustomer,
   savedVendorId,
   error,
   currency,
@@ -61,58 +63,66 @@ export const EditInfoTab = ({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="contract-detail-customer">{t("contracts.field.customer")} *</Label>
-          <Select
-            value={String(form.customerId)}
-            onValueChange={(value) => {
-              const customerId = Number(value);
-              const customer = customers.find((item) => item.id === customerId);
-              onChange({
-                ...form,
-                customerId,
-                operationalProjectId: projects.some(
-                  (project) =>
-                    project.id === form.operationalProjectId && project.customerId === customerId,
-                )
-                  ? form.operationalProjectId
-                  : null,
-                ownerName: customer?.ownerName ?? "",
-              });
-            }}
-          >
-            <SelectTrigger id="contract-detail-customer">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              {customers.map((customer) => (
-                <SelectItem key={customer.id} value={String(customer.id)}>
-                  {customer.name}
-                  {customer.archivedAt && ` · ${t("recordArchive.status.archived")}`}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {projectCustomer ? (
+            <Input id="contract-detail-customer" readOnly value={projectCustomer.customer} />
+          ) : (
+            <Select
+              value={String(form.customerId)}
+              onValueChange={(value) => {
+                const customerId = Number(value);
+                const customer = customers.find((item) => item.id === customerId);
+                onChange({
+                  ...form,
+                  customerId,
+                  operationalProjectId: projects.some(
+                    (project) =>
+                      project.id === form.operationalProjectId && project.customerId === customerId,
+                  )
+                    ? form.operationalProjectId
+                    : null,
+                  ownerName: customer?.ownerName ?? "",
+                });
+              }}
+            >
+              <SelectTrigger id="contract-detail-customer">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {customers.map((customer) => (
+                  <SelectItem key={customer.id} value={String(customer.id)}>
+                    {customer.name}
+                    {customer.archivedAt && ` · ${t("recordArchive.status.archived")}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
       </div>
 
       <div className="space-y-1.5">
         <Label htmlFor="contract-detail-project">{t("contracts.field.operationalProject")} *</Label>
-        <Select
-          value={form.operationalProjectId == null ? "" : String(form.operationalProjectId)}
-          onValueChange={(value) => onChange({ ...form, operationalProjectId: Number(value) })}
-        >
-          <SelectTrigger id="contract-detail-project">
-            <SelectValue placeholder={t("contracts.selectOperationalProject")} />
-          </SelectTrigger>
-          <SelectContent className="max-h-72">
-            {projects
-              .filter((project) => project.customerId === form.customerId)
-              .map((project) => (
-                <SelectItem key={project.id} value={String(project.id)}>
-                  {project.code} · {project.name}
-                </SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
+        {projectCustomer ? (
+          <Input id="contract-detail-project" readOnly value={projectCustomer.project} />
+        ) : (
+          <Select
+            value={form.operationalProjectId == null ? "" : String(form.operationalProjectId)}
+            onValueChange={(value) => onChange({ ...form, operationalProjectId: Number(value) })}
+          >
+            <SelectTrigger id="contract-detail-project">
+              <SelectValue placeholder={t("contracts.selectOperationalProject")} />
+            </SelectTrigger>
+            <SelectContent className="max-h-72">
+              {projects
+                .filter((project) => project.customerId === form.customerId)
+                .map((project) => (
+                  <SelectItem key={project.id} value={String(project.id)}>
+                    {project.code} · {project.name}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

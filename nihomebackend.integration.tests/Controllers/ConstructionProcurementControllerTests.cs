@@ -7,6 +7,29 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 public sealed class ConstructionProcurementControllerTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
     [Fact]
+    public async Task AwaitingContract_ExcludesEquipmentAlreadySupplied()
+    {
+        var fixture = await SeedAsync();
+        await Login("PROCUREMENT");
+        var path = $"{Path(fixture.ProjectId)}?state=AwaitingContract";
+        var before = await Client.GetAsync(path);
+        before.EnsureSuccessStatusCode();
+        (await ReadJsonAsync(before)).EnumerateArray().Should().Contain(row =>
+            row.GetProperty("id").GetInt32() == fixture.RequestId);
+
+        await WithDbAsync(async db =>
+        {
+            var request = await db.ConstructionResourceRequests.SingleAsync(item => item.Id == fixture.RequestId);
+            request.SuppliedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        var after = await Client.GetAsync(path);
+        after.EnsureSuccessStatusCode();
+        (await ReadJsonAsync(after)).EnumerateArray().Should().NotContain(row =>
+            row.GetProperty("id").GetInt32() == fixture.RequestId);
+    }
+
+    [Fact]
     public async Task MultipleRequests_CanUseSameContractAndMissingTokenDoesNotMutate()
     {
         var f = await SeedAsync();

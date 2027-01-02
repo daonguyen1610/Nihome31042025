@@ -1,0 +1,55 @@
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
+
+type Has = (code: string) => boolean;
+
+export const procurementControlPath = "/admin/procurement-control";
+export const purchasingPath = `${procurementControlPath}/purchasing`;
+export const rfqPath = `${procurementControlPath}/rfqs`;
+
+export const catalogTabs = [
+  { to: "/admin/vendors", labelKey: "nav.vendors", permission: ADMIN_PERMS.vendors },
+  { to: "/admin/equipment", labelKey: "nav.equipment", permission: ADMIN_PERMS.equipment },
+];
+
+export const procurementWorkQueues = {
+  resources: { permission: ADMIN_PERMS.procurementResources },
+  alerts: { permission: ADMIN_PERMS.procurementMaterialAlerts },
+  ifc: { permission: ADMIN_PERMS.procurementIfc },
+} as const;
+
+export const baseControlPermissions = [
+  ADMIN_PERMS.procurement,
+  ADMIN_PERMS.procurementMaterialRequests,
+  ...Object.values(procurementWorkQueues).map((queue) => queue.permission),
+];
+
+const purchasingViews = [
+  { tab: "rfqs", permission: ADMIN_PERMS.procurementRfqs },
+  { tab: "contracts", permission: ADMIN_PERMS.procurementContractLines, needsBoq: true },
+  { tab: "warehouse", permission: ADMIN_PERMS.procurementWarehouse },
+  { tab: "ratings", permission: ADMIN_PERMS.procurementRatings, needsBoq: true },
+] as const;
+
+export const purchasingPermissions = purchasingViews.map((view) => view.permission);
+
+export function purchasingTabs(has: Has) {
+  return purchasingViews
+    .filter(
+      (view) => has(view.permission) && (!("needsBoq" in view) || has(ADMIN_PERMS.procurement)),
+    )
+    .map((view) => view.tab);
+}
+
+export function purchasingTabHref(tab: string, params: URLSearchParams) {
+  const next = new URLSearchParams(params);
+  if (tab === "rfqs") {
+    next.delete("tab");
+    return { pathname: rfqPath, search: next.toString() };
+  }
+  next.set("tab", tab);
+  next.delete("rfqId");
+  next.delete("sourceTenderId");
+  next.delete("page");
+  next.delete("status");
+  return { pathname: purchasingPath, search: next.toString() };
+}

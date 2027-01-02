@@ -135,7 +135,8 @@ public sealed partial class ProcurementService(
     public async Task<MaterialRequestListResponse> ListMaterialRequestsAsync(
         int projectId,
         MaterialRequestListParams parameters,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool canReadSource = false)
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
         if (parameters.RequiredFrom > parameters.RequiredTo)
@@ -145,6 +146,9 @@ public sealed partial class ProcurementService(
         var query = RequestQuery().Where(item => item.OperationalProjectId == projectId);
         if (parameters.Status.HasValue)
             query = query.Where(item => item.Status == parameters.Status.Value);
+        if (parameters.PendingDelivery)
+            query = query.Where(item => item.Status == MaterialRequestStatus.Approved ||
+                item.Status == MaterialRequestStatus.PartiallyFulfilled);
         if (parameters.SiteRequesterUserId.HasValue)
             query = query.Where(item => item.SiteRequesterUserId == parameters.SiteRequesterUserId.Value);
         if (parameters.ResponsibleSiteUserId.HasValue)
@@ -196,6 +200,17 @@ public sealed partial class ProcurementService(
             .ToListAsync(ct);
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct);
         var mapped = await MapRequestsAsync(items, currentBoq, ct);
+        var requestIds = mapped.Select(item => item.Id).ToArray();
+        var proposalByRequest = await MaterialRequestSources.FindAsync(db, requestIds, ct);
+        foreach (var item in mapped)
+        {
+            var proposal = proposalByRequest[item.Id].FirstOrDefault();
+            if (proposal is null) continue;
+            item.FromSiteProposal = true;
+            if (!canReadSource) continue;
+            item.SiteProposalId = proposal.Id;
+            item.SiteProposalCode = proposal.Code;
+        }
         // A reduction to zero can still warn on a saved MR but cannot be selected for a new one.
         currentBoq?.Lines.RemoveAll(line => !BoqLimitRules.IsSelectable(line.ApprovedQuantity));
         return new MaterialRequestListResponse

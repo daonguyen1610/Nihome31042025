@@ -175,6 +175,15 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   // The header draws these greyed, with the reason, for a holder the record shuts out.
   const offersMaster = has(ADMIN_PERMS.contractsManage) && !isFinanceWorkspace;
   const canManageMaster = offersMaster && reachesContract;
+  const canManageDownstream =
+    !isFinanceWorkspace &&
+    !offersMaster &&
+    has(ADMIN_PERMS.contractsManageDownstream) &&
+    contract?.direction === "Downstream" &&
+    contract.ownerUserId === currentUserId;
+  const canDraft = canManageMaster || canManageDownstream;
+  const lockProjectCustomer =
+    contract?.direction === "Downstream" && (canManageDownstream || !has(ADMIN_PERMS.customers));
   const canChangeAppendices = reachesContract && !isFinanceWorkspace;
   const canCancelSigned = has(ADMIN_PERMS.contractsCancelSigned);
   // Milestones also open to people on the project (server rule), so the owner check stays out.
@@ -467,7 +476,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
     setForm(toEditForm(contract));
     setFormError(null);
     setTab("info");
-    if (customers.length === 0 || projects.length === 0) {
+    if (!lockProjectCustomer && (customers.length === 0 || projects.length === 0)) {
       try {
         const [customersResponse, projectsResponse] = await Promise.all([
           customers.length === 0
@@ -489,15 +498,15 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
       }
     }
     setEditing(true);
-  }, [contract, customers.length, projects.length, setTab, t, toast]);
+  }, [contract, customers.length, projects.length, lockProjectCustomer, setTab, toast, uiError]);
 
   useEffect(() => {
-    if (searchParams.get("edit") !== "true" || !contract || !canManageMaster || editing) return;
+    if (searchParams.get("edit") !== "true" || !contract || !canDraft || editing) return;
     const next = new URLSearchParams(searchParams);
     next.delete("edit");
     setSearchParams(next, { replace: true });
     void beginEdit();
-  }, [beginEdit, canManageMaster, contract, editing, searchParams, setSearchParams]);
+  }, [beginEdit, canDraft, contract, editing, searchParams, setSearchParams]);
 
   const cancelEdit = useCallback(() => {
     if (contract) setForm(toEditForm(contract));
@@ -700,12 +709,13 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           contract={contract}
           returnTo={returnTo}
           canEdit={
-            offersMaster &&
+            (offersMaster || canManageDownstream) &&
             contract.status !== "UnderReview" &&
             contract.status !== "Approved" &&
             contract.status !== "Liquidated"
           }
-          canTransition={offersMaster}
+          canTransition={offersMaster || canManageDownstream}
+          downstreamOnly={canManageDownstream}
           blocked={!reachesContract}
           editing={editing}
           saving={saving}
@@ -764,7 +774,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
             <ContractReviewPanel
               contract={contract}
               currentUserId={currentUserId}
-              canSubmit={canManageMaster}
+              canSubmit={canDraft}
               onChanged={setContract}
             />
             {contract.direction === "Upstream" && (
@@ -838,7 +848,20 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                       )}
                       projects={projects}
                       classification={classification}
-                      lockDirection={scopedDirection !== undefined}
+                      projectCustomer={
+                        lockProjectCustomer
+                          ? {
+                              customer: contract.customerName ?? "",
+                              project: [
+                                contract.operationalProjectCode,
+                                contract.operationalProjectName,
+                              ]
+                                .filter(Boolean)
+                                .join(" · "),
+                            }
+                          : undefined
+                      }
+                      lockDirection={canManageDownstream || scopedDirection !== undefined}
                       error={formError}
                       currency={contract.currency}
                       onChange={setForm}
@@ -969,6 +992,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                     return `?${next.toString()}`;
                   }}
                   canManage={canManageMaster}
+                  canUpload={canDraft}
                   error={attachmentsError}
                   uploadKind={documentUploadKind}
                   onUploadKindChange={setDocumentUploadKind}

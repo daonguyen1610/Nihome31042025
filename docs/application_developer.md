@@ -3082,6 +3082,14 @@ Máy chủ áp dụng quyền và bộ lọc trước khi đếm bản ghi, sắ
 và lấy trang. Danh sách IFC chỉ trả bản phát hành gửi đến người dùng còn trong
 nhóm dự án. Các API nghiệp vụ theo dự án tiếp tục phục vụ chi tiết và thao tác.
 
+Quản lý cung ứng giữ `/admin/procurement-control`. Liên kết `tab=resources`, `tab=alerts` và `tab=ifc` mở màn xử lý riêng. Ô đếm dùng cùng API danh sách với trạng thái `AwaitingContract`, `Open` hoặc `pending`. Tham số `scope` trên liên kết từ dự án đặt phạm vi danh sách. Màn IFC theo dự án nhận `status=pending|received` và lọc trước khi phân trang.
+
+Hai tab Dự chi và Kiểm soát nguồn lực dùng chung API cost plan. Ngày cần giao dùng `pendingDelivery=true` trên API danh sách yêu cầu vật tư để lấy phiếu đã duyệt hoặc nhập một phần. Cả hai danh sách yêu cầu vật tư trả `fromSiteProposal`. `siteProposalId` và `siteProposalCode` chỉ có giá trị khi người gọi có `construction.resource-request.view`. Máy chủ tìm hồ sơ gốc qua liên kết bàn giao đã lưu trong cùng dự án.
+
+`/admin/procurement-control/purchasing` thay địa chỉ `/execution`. RFQ giữ địa chỉ và tham số cũ. Mua hàng mở tab đầu tiên theo quyền. Hai danh mục Quản lý nguồn lực giữ địa chỉ `/admin/vendors` và `/admin/equipment`.
+
+Quyền `crm.contracts.manage.downstream` được cấp mặc định một lần. Hợp đồng mới do người lập phụ trách. Máy chủ kiểm chiều đã lưu và chiều yêu cầu, chủ hồ sơ và đích chuyển trạng thái. API chi tiết trả `createdDirectlyWithoutRfq` cho hợp đồng mua vào không có liên kết trao thầu. Biểu mẫu từ Mua hàng gửi `fromPurchasing` và lấy khách hàng từ dự án. Quyền xem khách hàng đi theo ma trận hiện hành.
+
 ### 11.1 Nhà cung cấp
 
 Bảng `procurement_vendors` lưu nhà cung cấp và thầu phụ. Mã vendor được trim và viết

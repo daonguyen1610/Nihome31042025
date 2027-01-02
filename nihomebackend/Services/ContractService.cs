@@ -571,8 +571,12 @@ public class ContractService(
         response.OpportunityStage = row.OpportunityStage;
         response.HasLegalSetup = hasLegalSetup;
         if (row.Contract.Direction == ContractDirection.Downstream)
+        {
+            response.CreatedDirectlyWithoutRfq = !await db.Rfqs.AnyAsync(rfq => rfq.ContractId == id, ct) &&
+                !await db.RfqAwards.AnyAsync(award => award.ContractId == id, ct);
             response.HasOutstandingHseFines = await HseFineLedger.HasOpenAsync(
                 HseFineLedger.WithHistory(db).Where(x => x.ContractId == id), ct);
+        }
         // The contract reads the project's site details rather than keeping copies (feedback row 25),
         // for callers who may open that project. Every contract response is built here, so the
         // rule holds for reads and for the result of each change alike.
@@ -631,8 +635,12 @@ public class ContractService(
     public async Task<string> PreviewNextNumberAsync(CancellationToken ct = default) =>
         await GenerateNumberAsync(await DisplaySettings.YearAsync(db, ct), ct);
 
-    public async Task<ContractResponse> CreateAsync(UpsertContractRequest req, int callerUserId, bool canReassignOwner, CancellationToken ct = default)
+    public async Task<ContractResponse> CreateAsync(UpsertContractRequest req, int callerUserId,
+        bool canReassignOwner, CancellationToken ct = default, bool downstreamOnly = false)
     {
+        var purchasingDraft = downstreamOnly || req.FromPurchasing;
+        if (purchasingDraft && !ContractDraftAccess.CanUseDirection(req.Direction))
+            throw new UnauthorizedAccessException();
         if (req.Status != ContractStatus.Draft)
         {
             throw new ContractValidationException(
@@ -694,7 +702,8 @@ public class ContractService(
         if (req.SourceContractId.HasValue && operationalProjectId.HasValue &&
             (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
-        if (!canReassignOwner && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
+        if (purchasingDraft) await EnsureDownstreamProjectAccessAsync(callerUserId, operationalProjectId, ct);
+        if (!purchasingDraft && !canReassignOwner && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
             throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
         await EnsureMayJoinProjectAsync(operationalProjectId, null, ct);
 
@@ -731,7 +740,7 @@ public class ContractService(
                 .Select(o => o.OwnerUserId).FirstOrDefaultAsync(ct)
             : null;
         // With nothing to inherit the author must pick; without reassign rights only themself.
-        var ownerUserId = (canReassignOwner ? req.OwnerUserId : null)
+        var ownerUserId = purchasingDraft ? callerUserId : (canReassignOwner ? req.OwnerUserId : null)
             ?? opportunityOwnerUserId
             ?? customerOwnerUserId
             ?? (canReassignOwner || req.OwnerUserId == callerUserId ? req.OwnerUserId : null)
@@ -787,7 +796,8 @@ public class ContractService(
     }
 
     public async Task<ContractResponse?> UpdateAsync(
-        int id, UpsertContractRequest req, int callerUserId, bool canSeeAll, bool canReassignOwner, CancellationToken ct = default)
+        int id, UpsertContractRequest req, int callerUserId, bool canSeeAll, bool canReassignOwner,
+        CancellationToken ct = default, bool downstreamOnly = false)
     {
         var current = await db.Contracts.AsNoTracking()
             .Where(c => c.Id == id && (canSeeAll || c.OwnerUserId == callerUserId))
@@ -802,6 +812,8 @@ public class ContractService(
         var entity = await db.Contracts.FindAsync(new object?[] { id }, ct);
         if (entity == null) return null;
         if (!canSeeAll && entity.OwnerUserId != callerUserId) return null;
+        if (downstreamOnly && (!ContractDraftAccess.CanManage(entity, callerUserId) ||
+            !ContractDraftAccess.CanUseDirection(req.Direction))) return null;
         if (entity.OperationalProjectId != current.OperationalProjectId) throw ContractProjectChanged();
         var projectLink = await ReadProjectLinkAsync(req, entity.OperationalProjectId, ct);
         if (projectLink != planned) throw ContractProjectChanged();
@@ -954,7 +966,9 @@ public class ContractService(
             (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
         var customerChanged = entity.CustomerId != req.CustomerId;
-        if (!canReassignOwner && customerChanged && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
+        if (downstreamOnly && operationalProjectId != entity.OperationalProjectId)
+            await EnsureDownstreamProjectAccessAsync(callerUserId, operationalProjectId, ct);
+        if (!downstreamOnly && !canReassignOwner && customerChanged && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
             throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
         await EnsureMayJoinProjectAsync(operationalProjectId, entity.OperationalProjectId, ct);
         var receipts = db.ContractReceipts.Where(x => x.Milestone.ContractId == id);
@@ -1042,11 +1056,11 @@ public class ContractService(
         // Same safeguard as CreateAsync: only manager-tier callers can
         // reassign ownership. Sales users have their attempt silently
         // ignored so they cannot lose their own record via the API.
-        if (canReassignOwner && req.OwnerUserId.HasValue)
+        if (!downstreamOnly && canReassignOwner && req.OwnerUserId.HasValue)
         {
             entity.OwnerUserId = req.OwnerUserId.Value;
         }
-        else if (canReassignOwner && customerChanged)
+        else if (!downstreamOnly && canReassignOwner && customerChanged)
         {
             entity.OwnerUserId = customerOwnerUserId ?? entity.OwnerUserId;
         }
@@ -1388,7 +1402,7 @@ public class ContractService(
 
     public async Task<ContractResponse?> TransitionStatusAsync(
         int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null,
-        string? reason = null)
+        string? reason = null, bool downstreamOnly = false)
     {
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
@@ -1397,6 +1411,8 @@ public class ContractService(
         if (entity == null) return null;
         if (!canSeeAll && entity.OwnerUserId != callerUserId) return null;
 
+        if (downstreamOnly && (!ContractDraftAccess.CanManage(entity, callerUserId) ||
+            !ContractDraftAccess.CanTransitionTo(newStatus))) return null;
         CrmConcurrency.Apply(db, entity, rowVersion);
         if (entity.Type == ContractType.Unclassified)
         {
@@ -2283,6 +2299,12 @@ public class ContractService(
             .OrderBy(item => item.Id).Select(item => item.Id).Take(2).ToListAsync(ct);
         return new(customerProjectIds.Count == 1 ? customerProjectIds[0] : null,
             request.CustomerId, opportunityId, opportunityProjectId, quoteProjectId);
+    }
+
+    private async Task EnsureDownstreamProjectAccessAsync(int userId, int? projectId, CancellationToken ct)
+    {
+        if (projectId is not int id || projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(userId, id, ct))
+            throw new UnauthorizedAccessException();
     }
 
     private async Task EnsureMayJoinProjectAsync(int? projectId, int? previousProjectId, CancellationToken ct)

@@ -39,7 +39,7 @@ const steel: CostPlanLine = {
   contracts: null,
 };
 
-function renderPlan(overrides: Partial<CostPlanReport>) {
+function renderPlan(overrides: Partial<CostPlanReport>, quantitiesOnly = false) {
   const data: CostPlanReport = {
     state: "Ready",
     projectCode: "PJ-01",
@@ -60,7 +60,7 @@ function renderPlan(overrides: Partial<CostPlanReport>) {
   render(
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient()}>
-        <CostPlanPanel projectId={1} />
+        <CostPlanPanel projectId={1} quantitiesOnly={quantitiesOnly} />
       </QueryClientProvider>
     </MemoryRouter>,
   );
@@ -129,4 +129,22 @@ it("hides expected totals and columns and explains quantity-only warnings", asyn
   expect(screen.queryByText("costPlan.column.projected")).toBeNull();
   fireEvent.click(screen.getByText("ST-01"));
   expect(within(await screen.findByRole("dialog")).getByText("costPlan.noAccess")).toBeTruthy();
+});
+
+it("uses the same cost-plan quantities and drill-down in Resource control", async () => {
+  renderPlan({ lines: [{ ...steel, overPlan: true }] }, true);
+  const table = within(
+    await screen.findByRole("table", { name: "procurement.tabs.resourceControl" }),
+  );
+  expect(table.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(
+    ["code", "description", "unit", "current", "bought", "pending", "percent"].map(
+      (key) => `costPlan.column.${key}`,
+    ),
+  );
+  const row = within(table.getByRole("row", { name: /ST-01/ }));
+  expect(row.getByText("54.5%")).toBeTruthy();
+  expect(row.getByText("costPlan.warning.over")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "costPlan.export" })).toBeNull();
+  fireEvent.click(row.getByRole("button", { name: "ST-01" }));
+  expect(await screen.findByRole("dialog")).toBeTruthy();
 });

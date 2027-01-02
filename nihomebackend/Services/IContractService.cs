@@ -52,10 +52,10 @@ public interface IContractService
     Task<string> PreviewNextNumberAsync(CancellationToken ct = default);
 
     Task<ContractResponse> CreateAsync(
-        UpsertContractRequest req, int callerUserId, bool canReassignOwner, CancellationToken ct = default);
+        UpsertContractRequest req, int callerUserId, bool canReassignOwner, CancellationToken ct = default, bool downstreamOnly = false);
 
     Task<ContractResponse?> UpdateAsync(
-        int id, UpsertContractRequest req, int callerUserId, bool canSeeAll, bool canReassignOwner, CancellationToken ct = default);
+        int id, UpsertContractRequest req, int callerUserId, bool canSeeAll, bool canReassignOwner, CancellationToken ct = default, bool downstreamOnly = false);
 
     Task<bool> DeleteAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null);
 
@@ -70,7 +70,7 @@ public interface IContractService
 
     Task<ContractResponse?> TransitionStatusAsync(
         int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null,
-        string? reason = null);
+        string? reason = null, bool downstreamOnly = false);
 
     /// <summary>Cancel a signed sale or purchase contract with a reason; a won opportunity that rests only on it goes back to Negotiation.</summary>
     Task<ContractResponse?> CancelSignedAsync(

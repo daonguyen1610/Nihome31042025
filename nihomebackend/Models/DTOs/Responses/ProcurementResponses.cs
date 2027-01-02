@@ -118,6 +118,9 @@ public sealed class ProjectBoqLineResponse
 
 public class MaterialRequestResponse
 {
+    public bool FromSiteProposal { get; set; }
+    public int? SiteProposalId { get; set; }
+    public string? SiteProposalCode { get; set; }
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public string Code { get; set; } = string.Empty;

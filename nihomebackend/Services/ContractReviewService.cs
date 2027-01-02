@@ -73,10 +73,11 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
     }
 
     public async Task<ContractResponse?> SubmitAsync(int id, SubmitContractReviewRequest req, int callerId,
-        bool canSeeAll, CancellationToken ct)
+        bool canSeeAll, CancellationToken ct, bool downstreamOnly = false)
     {
         var entity = await db.Contracts.FindAsync([id], ct);
         if (entity is null || !canSeeAll && entity.OwnerUserId != callerId) return null;
+        if (downstreamOnly && !ContractDraftAccess.CanManage(entity, callerId)) return null;
         CrmConcurrency.Apply(db, entity, req.RowVersion);
         if (entity.Status != ContractStatus.Draft)
             throw new ContractValidationException("Chỉ gửi xem xét Hợp đồng đang Nháp.", "CONTRACT_REVIEW_NOT_DRAFT");

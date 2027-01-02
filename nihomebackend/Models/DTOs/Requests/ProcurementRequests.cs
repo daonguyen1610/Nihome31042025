@@ -91,6 +91,7 @@ public sealed class ConfirmedBoqSplitLine
 
 public sealed class MaterialRequestListParams
 {
+    public bool PendingDelivery { get; set; }
     [MaxLength(200)]
     public string? Search { get; set; }
     public MaterialRequestStatus? Status { get; set; }

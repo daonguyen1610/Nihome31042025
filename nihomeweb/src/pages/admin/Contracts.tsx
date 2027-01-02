@@ -268,9 +268,14 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   const canManage = has(ADMIN_PERMS.contractsManage);
   const isFinanceWorkspace = mode !== "all";
   const canManageMaster = canManage && !isFinanceWorkspace;
+  const canReadCustomers = has(ADMIN_PERMS.customers);
   const canViewOperationalProjects = has(ADMIN_PERMS.operationalProjects);
   const canCreateOperationalProjects = has(ADMIN_PERMS.operationalProjectsManage);
   const [searchParams, setSearchParams] = useSearchParams();
+  const supplierCreate =
+    mode === "all" &&
+    searchParams.get("createSupplier") === "1" &&
+    (canManage || has(ADMIN_PERMS.contractsManageDownstream));
 
   // Number(null) is 0 and Number.isFinite(0) is true, so parsing straight from
   // searchParams turns a missing parameter into id zero. Read the raw string and
@@ -528,7 +533,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
 
   const [referenceRevision, setReferenceRevision] = useState(0);
   useEffect(() => {
-    if (!canManageMaster || customers.length > 0) return;
+    if (!canManageMaster && !supplierCreate) return;
     const loadCreateReferences = async () => {
       setReferenceError(null);
       try {
@@ -536,7 +541,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
         const allProjects: OperationalProjectListItemResponse[] = [];
         let nextPage = 1;
         let expectedCustomers = 1;
-        while (allCustomers.length < expectedCustomers) {
+        while (canReadCustomers && !supplierCreate && allCustomers.length < expectedCustomers) {
           const response = await adminApi.listCustomers({ page: nextPage, pageSize: 100 });
           allCustomers.push(...response.data.items);
           expectedCustomers = response.data.total;
@@ -565,7 +570,14 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       }
     };
     void loadCreateReferences();
-  }, [canManageMaster, canViewOperationalProjects, customers.length, referenceRevision, t]);
+  }, [
+    canManageMaster,
+    canReadCustomers,
+    canViewOperationalProjects,
+    supplierCreate,
+    referenceRevision,
+    t,
+  ]);
 
   useEffect(() => {
     if (mode === "all") {
@@ -774,8 +786,11 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   const ownerOptions = useResponsibleOptions(has(ADMIN_PERMS.contractsViewAll));
   const [creatingProject, setCreatingProject] = useState(false);
   const customerProjects = useMemo(
-    () => projects.filter((project) => project.customerId === form.customerId),
-    [projects, form.customerId],
+    () =>
+      projects.filter((project) =>
+        supplierCreate ? !project.customerArchived : project.customerId === form.customerId,
+      ),
+    [projects, form.customerId, supplierCreate],
   );
   // A prefilled project (from a quote, opportunity or tender) can sit outside the
   // loaded project list; name it instead of showing its database id.
@@ -853,11 +868,12 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   ]);
 
   const clearCreateParams = () => {
-    if (!sourceContractId && !prefillOpportunityId && !fromQuoteId) return;
+    if (!sourceContractId && !prefillOpportunityId && !fromQuoteId && !supplierCreate) return;
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
         for (const key of [
+          "createSupplier",
           "sourceContractId",
           "opportunityId",
           "fromQuote",
@@ -905,10 +921,38 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     void loadSuggestedContractNumber();
   };
 
+  useEffect(() => {
+    if (!supplierCreate) return;
+    createAttempt.current = { body: "", key: "" };
+    setForm({
+      ...emptyForm,
+      direction: "Downstream",
+      type: "Supply",
+      operationalProjectId: prefillOperationalProjectId,
+    });
+    setFormError(null);
+    setDialogOpen(true);
+    void loadSuggestedContractNumber();
+  }, [supplierCreate, prefillOperationalProjectId, loadSuggestedContractNumber]);
+
+  useEffect(() => {
+    if (!supplierCreate) return;
+    setForm((current) => {
+      if (current.direction !== "Downstream") return current;
+      const project = projects.find(
+        (row) => row.id === current.operationalProjectId && !row.customerArchived,
+      );
+      return current.customerId === (project?.customerId ?? null)
+        ? current
+        : { ...current, customerId: project?.customerId ?? null };
+    });
+  }, [supplierCreate, projects, form.operationalProjectId]);
+
   // Arriving from an opportunity or a quote opens the form; a file quote has no opportunity.
   // The form validates any missing details before saving.
   useEffect(() => {
-    if (mode !== "all" || (prefillOpportunityId === null && fromQuoteId === null)) return;
+    if (supplierCreate || mode !== "all" || (prefillOpportunityId === null && fromQuoteId === null))
+      return;
     setForm({
       ...emptyForm,
       direction: fixedDirection ?? emptyForm.direction,
@@ -934,6 +978,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     prefillOpportunityId,
     prefillType,
     prefillValue,
+    supplierCreate,
   ]);
   const patchMilestone = (index: number, patch: Partial<MilestoneDraft>) => {
     setForm((prev) => ({
@@ -1093,12 +1138,14 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       return;
     }
     // The owner comes from the opportunity or customer; with neither, the author picks one.
-    const needsOwnerPick = !customers.find((item) => item.id === form.customerId)?.ownerUserId;
+    const needsOwnerPick =
+      !supplierCreate && !customers.find((item) => item.id === form.customerId)?.ownerUserId;
     if (needsOwnerPick && !form.ownerUserId) {
       setFormError(t("people.ownerRequired"));
       return;
     }
     const payload: UpsertContractRequest = {
+      fromPurchasing: supplierCreate || undefined,
       ownerUserId: needsOwnerPick ? form.ownerUserId : null,
       ...continuation.payload,
       contractNumber:
@@ -1129,7 +1176,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       if (createAttempt.current.body !== serialized)
         createAttempt.current = { body: serialized, key: randomId() };
       const created = await adminApi.createContract(payload, createAttempt.current.key);
-      if (continuation.source) {
+      if (supplierCreate || continuation.source) {
         navigate(`/admin/contracts/${created.data.id}`);
         return;
       }
@@ -2307,7 +2354,13 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       >
         <DialogContent className="w-[95vw] max-w-xl max-h-[90vh] overflow-y-auto sm:w-full">
           <DialogHeader>
-            <DialogTitle>{t("contracts.createModalTitle")}</DialogTitle>
+            <DialogTitle>
+              {t(
+                supplierCreate
+                  ? "procurement.contractRegistry.createSupplier"
+                  : "contracts.createModalTitle",
+              )}
+            </DialogTitle>
             <DialogDescription>{t("contracts.numberHint")}</DialogDescription>
           </DialogHeader>
 
@@ -2359,31 +2412,42 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
               <Label htmlFor="c-customer-form" className="text-xs">
                 {t("contracts.field.customer")} *
               </Label>
-              <SearchableSelect
-                disabled={!!continuation.source}
-                value={form.customerId != null ? String(form.customerId) : ""}
-                onChange={(v) => {
-                  const customerId = Number(v);
-                  const customer = customers.find((item) => item.id === customerId);
-                  setForm({
-                    ...form,
-                    customerId,
-                    operationalProjectId: projects.some(
-                      (project) =>
-                        project.id === form.operationalProjectId &&
-                        project.customerId === customerId,
-                    )
-                      ? form.operationalProjectId
-                      : null,
-                    ownerUserId: customer?.ownerUserId ?? null,
-                    ownerName: customer?.ownerName ?? "",
-                  });
-                }}
-                options={customerChoices}
-                searchPlaceholder={t("customers.picker.search")}
-                id="c-customer-form"
-                placeholder={t("customers.picker.select")}
-              />
+              {supplierCreate ? (
+                <Input
+                  id="c-customer-form"
+                  value={
+                    projects.find((project) => project.id === form.operationalProjectId)
+                      ?.customerName ?? ""
+                  }
+                  readOnly
+                />
+              ) : (
+                <SearchableSelect
+                  disabled={!!continuation.source}
+                  value={form.customerId != null ? String(form.customerId) : ""}
+                  onChange={(v) => {
+                    const customerId = Number(v);
+                    const customer = customers.find((item) => item.id === customerId);
+                    setForm({
+                      ...form,
+                      customerId,
+                      operationalProjectId: projects.some(
+                        (project) =>
+                          project.id === form.operationalProjectId &&
+                          project.customerId === customerId,
+                      )
+                        ? form.operationalProjectId
+                        : null,
+                      ownerUserId: customer?.ownerUserId ?? null,
+                      ownerName: customer?.ownerName ?? "",
+                    });
+                  }}
+                  options={customerChoices}
+                  searchPlaceholder={t("customers.picker.search")}
+                  id="c-customer-form"
+                  placeholder={t("customers.picker.select")}
+                />
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -2393,7 +2457,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
               <Select
                 value={form.operationalProjectId == null ? "" : String(form.operationalProjectId)}
                 onValueChange={(value) => setForm({ ...form, operationalProjectId: Number(value) })}
-                disabled={form.customerId == null}
+                disabled={!supplierCreate && form.customerId == null}
               >
                 <SelectTrigger id="c-project-form" className="h-9">
                   <SelectValue placeholder={t("contracts.selectOperationalProject")} />
@@ -2429,7 +2493,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                     {t("contracts.quickProject.noProjects")}
                   </p>
                 )}
-              {canCreateOperationalProjects &&
+              {!supplierCreate &&
+                canCreateOperationalProjects &&
                 form.customerId != null &&
                 (quickProjectName === null ? (
                   <Button
@@ -2494,7 +2559,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              {fixedDirection === null ? (
+              {fixedDirection === null && !supplierCreate ? (
                 <div className="space-y-1.5">
                   <Label htmlFor="c-direction-form" className="text-xs">
                     {t("contracts.field.direction")} *
@@ -2524,7 +2589,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                 <div className="space-y-1.5 rounded-md border bg-muted/30 px-3 py-2">
                   <span className="text-xs">{t("contracts.field.direction")}</span>
                   <p className="text-sm font-medium">
-                    {t(`contracts.direction.${fixedDirection}`)}
+                    {t(`contracts.direction.${supplierCreate ? "Downstream" : fixedDirection}`)}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {t(
@@ -2611,28 +2676,30 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
               </div>
             )}
 
-            <div className="space-y-1.5 rounded-md border bg-muted/30 px-3 py-2.5">
-              <span className="text-xs">{t("contracts.field.owner")}</span>
-              {form.customerId != null &&
-              !customers.find((item) => item.id === form.customerId)?.ownerUserId ? (
-                <SearchableSelect
-                  value={form.ownerUserId ? String(form.ownerUserId) : ""}
-                  onChange={(value) =>
-                    setForm((current) => ({ ...current, ownerUserId: Number(value) }))
-                  }
-                  ariaLabel={t("contracts.field.owner")}
-                  placeholder={t("people.select")}
-                  options={ownerOptions}
-                />
-              ) : (
-                <>
-                  <p className="text-sm font-medium">{form.ownerName || "—"}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {t("contracts.ownerInheritedHint")}
-                  </p>
-                </>
-              )}
-            </div>
+            {!supplierCreate && (
+              <div className="space-y-1.5 rounded-md border bg-muted/30 px-3 py-2.5">
+                <span className="text-xs">{t("contracts.field.owner")}</span>
+                {form.customerId != null &&
+                !customers.find((item) => item.id === form.customerId)?.ownerUserId ? (
+                  <SearchableSelect
+                    value={form.ownerUserId ? String(form.ownerUserId) : ""}
+                    onChange={(value) =>
+                      setForm((current) => ({ ...current, ownerUserId: Number(value) }))
+                    }
+                    ariaLabel={t("contracts.field.owner")}
+                    placeholder={t("people.select")}
+                    options={ownerOptions}
+                  />
+                ) : (
+                  <>
+                    <p className="text-sm font-medium">{form.ownerName || "—"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {t("contracts.ownerInheritedHint")}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">

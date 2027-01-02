@@ -15,6 +15,7 @@ public sealed class RequirePermissionAttribute : Attribute
     public string Module { get; }
     public string Action { get; }
     public string? DescriptionKey { get; }
+    public string? AlternativeCode { get; set; }
 
     public RequirePermissionAttribute(string module, string action, string? descriptionKey = null)
     {
