@@ -123,6 +123,8 @@ const CODED_ERRORS: Record<string, string> = {
   OPPORTUNITY_ASSESSMENT_NOT_YOUR_TURN: "opportunities.assessment.error.notYourTurn",
   OPPORTUNITY_ASSESSMENT_NOT_ALLOWED: "opportunities.assessment.error.notEligible",
   CONTRACT_DIRECTION_LOCKED: "contracts.error.directionLocked",
+  CONTRACT_DOWNSTREAM_DRAFT_ONLY: "contracts.error.downstreamDraftOnly",
+  CONTRACT_REVIEWED_TERMS_LOCKED: "contracts.error.reviewedTermsLocked",
   CONTRACT_SCOPE_LOCKED: "contracts.error.scopeLocked",
   ACCEPTANCE_SELF_REVIEW: "acceptance.error.selfReview",
   ACCEPTANCE_REJECT_NEEDS_REVIEWER: "acceptance.error.rejectNeedsReviewer",

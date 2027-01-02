@@ -834,6 +834,12 @@ public class ContractService(
                 "Hợp đồng đang xem xét hoặc đã duyệt nên không sửa được. Chuyển về Nháp để sửa rồi gửi xem xét lại.",
                 "CONTRACT_REVIEW_LOCKED");
         }
+        if (downstreamOnly && entity.Status != ContractStatus.Draft)
+        {
+            throw new ContractValidationException(
+                "Hợp đồng đã qua Nháp nên bạn không sửa được. Cần đổi giá trị thì nhờ người có quyền quản lý hợp đồng lập phụ lục; đổi nhà cung cấp thì lập hợp đồng mới.",
+                "CONTRACT_DOWNSTREAM_DRAFT_ONLY");
+        }
 
         if ((req.VendorId != entity.VendorId || req.OperationalProjectId != entity.OperationalProjectId ||
              req.Direction != entity.Direction) && await db.HseFines.AnyAsync(x => x.ContractId == id, ct))
@@ -877,6 +883,14 @@ public class ContractService(
             throw new ContractValidationException(
                 "Hợp đồng mua vào đã qua Nháp không đổi được thành hợp đồng bán ra, vì hợp đồng bán phải được xem xét trước khi ký. Hãy tạo hợp đồng bán mới.",
                 "CONTRACT_DIRECTION_LOCKED");
+        }
+        // The value chose the approver and caps payments; the vendor decides who is paid.
+        if (entity.Direction == ContractDirection.Downstream && entity.Status != ContractStatus.Draft &&
+            (req.Value != entity.Value || entity.VendorId.HasValue && req.VendorId != entity.VendorId))
+        {
+            throw new ContractValidationException(
+                "Giá trị và nhà cung cấp của hợp đồng mua vào đã được duyệt nên không sửa trực tiếp được. Đổi giá trị bằng phụ lục; đổi nhà cung cấp thì lập hợp đồng mới.",
+                "CONTRACT_REVIEWED_TERMS_LOCKED");
         }
         if (req.Direction != entity.Direction && await db.ContractReminders.AsNoTracking()
             .AnyAsync(reminder => reminder.ContractId == id && reminder.AttemptedAt != null, ct))

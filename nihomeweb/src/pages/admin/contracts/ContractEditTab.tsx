@@ -27,6 +27,8 @@ export interface EditInfoTabProps {
   projects: OperationalProjectListItemResponse[];
   classification: ContractClassificationOptions | null;
   lockDirection: boolean;
+  /** A purchase contract past Draft keeps the value and vendor its review approved. */
+  lockReviewedTerms: boolean;
   projectCustomer?: { customer: string; project: string };
   /** The supplier already saved on the contract stays selectable after a revoke. */
   savedVendorId: number | null;
@@ -41,6 +43,7 @@ export const EditInfoTab = ({
   projects,
   classification,
   lockDirection,
+  lockReviewedTerms,
   projectCustomer,
   savedVendorId,
   error,
@@ -177,6 +180,7 @@ export const EditInfoTab = ({
           <Select
             value={form.vendorId == null ? "" : String(form.vendorId)}
             onValueChange={(value) => onChange({ ...form, vendorId: Number(value) })}
+            disabled={lockReviewedTerms && savedVendorId != null}
           >
             <SelectTrigger id="contract-detail-vendor">
               <SelectValue placeholder={t("contracts.selectVendor")} />
@@ -245,7 +249,11 @@ export const EditInfoTab = ({
           id="contract-detail-value"
           value={form.value}
           onChange={(value) => onChange({ ...form, value })}
+          disabled={lockReviewedTerms}
         />
+        {lockReviewedTerms && (
+          <p className="text-xs text-muted-foreground">{t("contracts.edit.reviewedTermsHint")}</p>
+        )}
         <p className="text-xs text-muted-foreground">{formatMoney(form.value, currency)}</p>
       </div>
       {form.direction === "Upstream" && (

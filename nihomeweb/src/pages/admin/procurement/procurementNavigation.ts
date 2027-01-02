@@ -43,6 +43,12 @@ export function purchasingTabs(has: Has) {
 export function purchasingTabHref(tab: string, params: URLSearchParams) {
   const next = new URLSearchParams(params);
   if (tab === "rfqs") {
+    // A filter from another tab means nothing to the RFQ list; an old RFQ link keeps its own.
+    const from = next.get("tab");
+    if (from && from !== "rfqs") {
+      next.delete("status");
+      next.delete("page");
+    }
     next.delete("tab");
     return { pathname: rfqPath, search: next.toString() };
   }

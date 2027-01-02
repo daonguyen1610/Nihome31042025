@@ -2263,6 +2263,11 @@
     "zh": "财务在此跟踪与业主/客户签订的销售合同；主数据在合同台账中管理。",
     "ja": "財務では発注者/顧客との販売契約を追跡し、マスターデータは契約台帳で管理します。"
   },
+  {"key": "contracts.error.downstreamDraftOnly", "category": "contracts", "vi": "Hợp đồng đã qua Nháp nên bạn không sửa được. Đổi giá trị bằng phụ lục; đổi nhà cung cấp thì lập hợp đồng mới.", "en": "This contract is past Draft, so you cannot edit it. Change the value with an appendix; for another supplier, create a new contract.", "zh": "合同已超过草稿状态，您无法修改。如需变更金额请做补充协议；如需更换供应商请新建合同。", "ja": "契約は下書きを過ぎているため編集できません。金額の変更は覚書で行い、仕入先を変える場合は新しい契約を作成してください。"},
+  {"key": "contracts.error.reviewedTermsLocked", "category": "contracts", "vi": "Giá trị và nhà cung cấp của hợp đồng mua vào đã được duyệt nên không sửa trực tiếp được. Đổi giá trị bằng phụ lục; đổi nhà cung cấp thì lập hợp đồng mới.", "en": "The value and supplier of this purchase contract were reviewed and cannot be edited directly. Change the value with an appendix; for another supplier, create a new contract.", "zh": "该采购合同的金额和供应商已通过审批，不能直接修改。如需变更金额请做补充协议；如需更换供应商请新建合同。", "ja": "この発注契約の金額と仕入先は承認済みのため直接編集できません。金額の変更は覚書で行い、仕入先を変える場合は新しい契約を作成してください。"},
+  {"key": "contracts.edit.downstreamBackToDraftHint", "category": "contracts", "vi": "Muốn sửa thì chuyển hợp đồng về Nháp rồi gửi xem xét lại.", "en": "To edit, move the contract back to Draft and send it for review again.", "zh": "如需修改，请将合同退回草稿后重新提交审核。", "ja": "編集するには契約を下書きに戻し、再度レビューに提出してください。"},
+  {"key": "contracts.edit.downstreamAppendixHint", "category": "contracts", "vi": "Hợp đồng đã ký nên không sửa được. Cần đổi giá trị thì nhờ người có quyền quản lý hợp đồng lập phụ lục.", "en": "A signed contract cannot be edited. Ask a contract manager to create an appendix to change the value.", "zh": "已签署的合同不能修改。如需变更金额，请联系合同管理员做补充协议。", "ja": "署名済みの契約は編集できません。金額を変更するには契約管理者に覚書の作成を依頼してください。"},
+  {"key": "contracts.edit.reviewedTermsHint", "category": "contracts", "vi": "Giá trị và nhà cung cấp đã được duyệt. Đổi giá trị bằng phụ lục; đổi nhà cung cấp thì lập hợp đồng mới.", "en": "The value and supplier were reviewed. Change the value with an appendix; for another supplier, create a new contract.", "zh": "金额和供应商已通过审批。变更金额请做补充协议；更换供应商请新建合同。", "ja": "金額と仕入先は承認済みです。金額の変更は覚書で、仕入先の変更は新しい契約で行ってください。"},
   {
     "key": "contracts.input.directionLockedHint",
     "category": "contracts",

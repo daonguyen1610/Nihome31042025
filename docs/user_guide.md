@@ -2449,6 +2449,8 @@ Khi báo giá chỉ có tổng tiền, lưu tệp và xin đơn giá từng dòn
 
 Trong **Mua hàng**, chọn dự án và mở Dòng hợp đồng. Bấm **Tạo hợp đồng nhà cung cấp** trên thẻ hợp đồng. Biểu mẫu điền dự án, khách hàng và loại Cung ứng. Chọn nhà cung cấp đã duyệt. Gửi bản nháp để chọn người xem xét. Chi tiết ghi nguồn lập trực tiếp. Khi được duyệt, người phụ trách có quyền ghi hợp đồng đã ký.
 
+Bạn sửa được hợp đồng mua vào khi nó còn Nháp. Khi đang xem xét hoặc đã duyệt, chuyển về Nháp để sửa rồi gửi xem xét lại. Sau khi ký, giá trị và nhà cung cấp không đổi trực tiếp được: người có quyền quản lý hợp đồng lập phụ lục để đổi giá trị, còn đổi nhà cung cấp thì lập hợp đồng mới.
+
 #### 3.5.1 Nhà cung cấp / Thầu phụ
 
 Mở **Cung ứng → Quản lý nguồn lực → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm theo mã, tên công ty, mã số thuế, người liên hệ, điện thoại, email hoặc ngành nghề. Lọc theo loại và trạng thái hoạt động. Bạn có thể xuất toàn bộ kết quả đã lọc. Người có quyền quản lý tạo, sửa và xóa hồ sơ.

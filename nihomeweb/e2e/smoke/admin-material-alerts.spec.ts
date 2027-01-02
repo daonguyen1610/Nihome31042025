@@ -183,7 +183,7 @@ test("material alert queue filters, reconciles, exports, and stays responsive", 
   await page.goto(`${appUrl}/admin/procurement-control?projectId=${projectId}&tab=alerts`, {
     waitUntil: "networkidle",
   });
-  await expect(page.getByRole("tab", { selected: true })).toHaveText("Material alerts");
+  await expect(page.getByRole("heading", { name: "Material alerts", exact: true })).toBeVisible();
   const open = page.getByRole("button", { name: /^Open\s*1$/ });
   await expect(open).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: /^Acknowledged\s*1$/ })).toBeVisible();

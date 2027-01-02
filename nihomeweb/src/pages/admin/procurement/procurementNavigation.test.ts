@@ -25,4 +25,11 @@ describe("procurement navigation", () => {
       search: "projectId=4&sourceTenderId=9&rfqId=12",
     });
   });
+
+  it("drops another tab's filter but keeps the one on an old RFQ link", () => {
+    const fromContracts = new URLSearchParams("tab=contracts&status=Signed&page=3");
+    expect(purchasingTabHref("rfqs", fromContracts).search).toBe("");
+    const oldLink = new URLSearchParams("tab=rfqs&status=Issued&page=3");
+    expect(purchasingTabHref("rfqs", oldLink).search).toBe("status=Issued&page=3");
+  });
 });

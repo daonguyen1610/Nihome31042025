@@ -188,15 +188,12 @@ function ProcurementWorkspace({
     (tab) =>
       (tab === "overview" && canViewOverview) ||
       (tab === "resourceControl" && canViewBoq) ||
-      (tab === "rfqs" && has(ADMIN_PERMS.procurementRfqs)) ||
+      purchasingTabs(has).some((view) => view === tab) ||
       (tab === "ifc" && canViewIfc) ||
       (tab === "alerts" && canViewAlerts) ||
       (tab === "resources" && canViewResources) ||
       (tab === "boq" && canViewBoq) ||
-      (tab === "requests" && canViewRequests) ||
-      (tab === "contracts" && canViewContracts) ||
-      (tab === "warehouse" && canViewWarehouse) ||
-      (tab === "ratings" && canViewRatings),
+      (tab === "requests" && canViewRequests),
   );
   const availableTabs =
     group === "execution"

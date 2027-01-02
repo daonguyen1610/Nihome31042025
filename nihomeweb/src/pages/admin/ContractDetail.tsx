@@ -709,10 +709,9 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           contract={contract}
           returnTo={returnTo}
           canEdit={
-            (offersMaster || canManageDownstream) &&
-            contract.status !== "UnderReview" &&
-            contract.status !== "Approved" &&
-            contract.status !== "Liquidated"
+            canManageDownstream
+              ? contract.status === "Draft"
+              : offersMaster && !["UnderReview", "Approved", "Liquidated"].includes(contract.status)
           }
           canTransition={offersMaster || canManageDownstream}
           downstreamOnly={canManageDownstream}
@@ -725,6 +724,15 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           onTransition={handleTransition}
           transitionBusy={transitionBusy}
         />
+        {canManageDownstream && contract.status !== "Draft" && (
+          <p className="text-sm text-muted-foreground">
+            {t(
+              contract.status === "UnderReview" || contract.status === "Approved"
+                ? "contracts.edit.downstreamBackToDraftHint"
+                : "contracts.edit.downstreamAppendixHint",
+            )}
+          </p>
+        )}
         {contract.direction === "Upstream" &&
           LEGAL_ATTACH_STATUSES.includes(contract.status) &&
           classification?.legalActivationTypes.includes(contract.type) && (
@@ -862,6 +870,9 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                           : undefined
                       }
                       lockDirection={canManageDownstream || scopedDirection !== undefined}
+                      lockReviewedTerms={
+                        contract.direction === "Downstream" && contract.status !== "Draft"
+                      }
                       error={formError}
                       currency={contract.currency}
                       onChange={setForm}

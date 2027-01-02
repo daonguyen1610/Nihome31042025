@@ -1987,6 +1987,42 @@ public class ContractServiceTests : IDisposable
         Assert.Equal(ContractDirection.Downstream, (await _db.Contracts.FindAsync(created.Id))!.Direction);
     }
 
+    [Theory]
+    [InlineData(true, "CONTRACT_DOWNSTREAM_DRAFT_ONLY")]
+    [InlineData(false, "CONTRACT_REVIEWED_TERMS_LOCKED")]
+    public async Task Update_ASignedPurchaseContract_KeepsTheReviewedValueAndVendor(bool downstreamOnly, string code)
+    {
+        var supplier = new Vendor
+        {
+            ApprovedAt = DateTime.UtcNow,
+            VendorCode = "SUP-TERMS-LOCK",
+            CompanyName = "Terms locked supplier",
+            VendorType = VendorType.Supplier,
+            IsActive = true,
+        };
+        _db.Vendors.Add(supplier);
+        await _db.SaveChangesAsync();
+        var request = Req();
+        request.Direction = ContractDirection.Downstream;
+        request.Type = ContractType.Supply;
+        request.VendorId = supplier.Id;
+        request.QuoteId = null;
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        await AddSignedScanAsync(created.Id);
+        await ApproveReviewAsync(created.Id);
+        var signed = await _sut.TransitionStatusAsync(created.Id, ContractStatus.Signed, 1, canSeeAll: true);
+
+        request.Status = ContractStatus.Signed;
+        request.Value *= 100;
+        request.RowVersion = signed!.RowVersion;
+        var error = await Assert.ThrowsAsync<ContractValidationException>(() => _sut.UpdateAsync(
+            created.Id, request, 1, canSeeAll: true, canReassignOwner: true, downstreamOnly: downstreamOnly));
+
+        Assert.Equal(code, error.Code);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(created.Value, (await _db.Contracts.FindAsync(created.Id))!.Value);
+    }
+
     [Fact]
     public async Task Transition_ApprovedToSigned_StampsSignedDateWhenMissing()
     {

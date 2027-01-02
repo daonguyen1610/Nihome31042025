@@ -1049,7 +1049,7 @@ Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám p
 - Tham khảo:
   - [Procore, My Open Items](https://v2.support.procore.com/faq-what-is-my-open-items): một danh sách mọi việc giao cho mình từ nhiều công cụ, lọc theo dự án và loại việc.
 - Kết luận: điều chỉnh. Người mua hàng có việc ở hai phòng phải thấy đủ tại một nơi; danh sách riêng cho Cung ứng sẽ giấu việc còn lại. Kế hoạch dùng nhóm công việc theo `001-projects` FR-105, không thêm loại bản ghi.
-- Quyền: không đổi. Dữ liệu: sửa nhãn đã lưu, xem mục Dữ liệu chung.
+- Quyền: không đổi. Dữ liệu: migration `ProcurementWorkspaceWording` sửa nhãn đã lưu, chỉ khi ADMIN chưa đổi.
 
 ### FR-073. Ngày cần vật tư không thay ngày trong kế hoạch (Implemented, #957)
 
@@ -1156,6 +1156,9 @@ Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám p
 - Không bắt buộc có RFQ. Hợp đồng lập trực tiếp MUST vẫn qua nhà cung cấp đã duyệt, mức trần BOQ (FR-033 đến FR-038) và chuỗi xem xét của `002-crm-sales` FR-024. Chi tiết hợp đồng MUST ghi "Lập trực tiếp, không qua RFQ" để người xem xét biết.
 - Thêm quyền `crm.contracts.manage.downstream`, nhãn "Lập và sửa hợp đồng mua vào". Quyền này cho tạo, sửa, tải tài liệu, gửi xem xét và chuyển trạng thái đến Đã ký, chỉ với hợp đồng mua vào do mình phụ trách.
   - Máy chủ MUST kiểm chiều của hợp đồng đã lưu và chiều trong yêu cầu. Tạo hợp đồng bán ra, hoặc đổi hợp đồng mua vào thành bán ra, MUST bị từ chối.
+  - Người chỉ có quyền `crm.contracts.manage.downstream` MUST chỉ sửa được hợp đồng ở trạng thái Nháp. Khi hợp đồng Đang xem xét hoặc Đã duyệt, họ chuyển về Nháp để sửa, rồi gửi xem xét lại từ đầu. Từ Đã ký trở đi, họ không sửa được trường nào, kể cả ghi chú và ngày ký; họ vẫn tải thêm được tài liệu. Bản scan đã ký được tải lên khi hợp đồng Đã duyệt. Ngày ký lấy theo ngày nhập ở bản Nháp; nếu để trống, máy chủ ghi ngày chuyển sang Đã ký.
+  - Với mọi hợp đồng mua vào đã qua Nháp, máy chủ MUST từ chối đổi giá trị và đổi nhà cung cấp, kể cả với người có `crm.contracts.manage`, vì chuỗi xem xét đã chọn theo giá trị so với hạn mức A và trần thanh toán đọc giá trị này. Muốn đổi giá trị sau khi ký thì lập phụ lục; muốn đổi nhà cung cấp thì hủy và lập hợp đồng mới. Các trường khác của người có `crm.contracts.manage` giữ quy tắc hiện hành. Hợp đồng bán ra giữ quy tắc của `007-finance` FR-046.
+  - Tham khảo cho hai điểm trên: [Procore, Contracts tool settings](https://en-ca.support.procore.com/products/online/user-guide/company-level/admin/tutorials/update-the-tool-settings-for-contracts) (khóa bên ký và dòng giá trị sau khi duyệt), [Procore, change order](https://support.procore.com/faq/why-cant-i-create-a-change-order) (đổi sau duyệt đi qua phát sinh), [Odoo 19, purchase_order.py](https://raw.githubusercontent.com/odoo/odoo/19.0/addons/purchase/models/purchase_order.py) (đơn đã khóa không sửa được). NICON không nêu quy tắc này; kết luận điều chỉnh: luôn khóa, vì bước duyệt phụ thuộc giá trị.
   - `crm.contracts.manage` giữ nguyên nghĩa. Quyết toán, thanh lý, phụ lục, xóa và chăm sóc vẫn cần quyền đó.
   - Cấp mặc định một lần cho vai trò Cung ứng và Trưởng bộ phận Cung ứng. ADMIN cấp cho vai trò khác trong ma trận. Màn hình chỉ xét quyền, không xét vai trò hay phòng ban.
 - NICON: dòng 68; image1 "Thêm mục tạo hợp đồng với nhà cung cấp". Dòng 84 (B27) lại giao việc này cho Phòng CM.

@@ -500,7 +500,7 @@ test("MR-only user creates from limited BOQ context without BOQ access", async (
       }),
   );
 
-  await page.goto(`${appUrl}/admin/procurement-control?projectId=${projectId}`, {
+  await page.goto(`${appUrl}/admin/procurement-control?projectId=${projectId}&tab=requests`, {
     waitUntil: "networkidle",
   });
 

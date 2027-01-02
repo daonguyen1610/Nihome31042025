@@ -200,17 +200,7 @@ public sealed partial class ProcurementService(
             .ToListAsync(ct);
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct);
         var mapped = await MapRequestsAsync(items, currentBoq, ct);
-        var requestIds = mapped.Select(item => item.Id).ToArray();
-        var proposalByRequest = await MaterialRequestSources.FindAsync(db, requestIds, ct);
-        foreach (var item in mapped)
-        {
-            var proposal = proposalByRequest[item.Id].FirstOrDefault();
-            if (proposal is null) continue;
-            item.FromSiteProposal = true;
-            if (!canReadSource) continue;
-            item.SiteProposalId = proposal.Id;
-            item.SiteProposalCode = proposal.Code;
-        }
+        await ApplySiteProposalsAsync(mapped, canReadSource, ct);
         // A reduction to zero can still warn on a saved MR but cannot be selected for a new one.
         currentBoq?.Lines.RemoveAll(line => !BoqLimitRules.IsSelectable(line.ApprovedQuantity));
         return new MaterialRequestListResponse
@@ -223,6 +213,21 @@ public sealed partial class ProcurementService(
         };
     }
 
+    private async Task ApplySiteProposalsAsync(
+        IReadOnlyCollection<MaterialRequestResponse> requests, bool canReadSource, CancellationToken ct)
+    {
+        var proposals = await MaterialRequestSources.FindAsync(db, requests.Select(item => item.Id).ToArray(), ct);
+        foreach (var item in requests)
+        {
+            var proposal = proposals[item.Id].FirstOrDefault();
+            if (proposal is null) continue;
+            item.FromSiteProposal = true;
+            if (!canReadSource) continue;
+            item.SiteProposalId = proposal.Id;
+            item.SiteProposalCode = proposal.Code;
+        }
+    }
+
     public async Task<MaterialRequestDetailResponse?> GetMaterialRequestAsync(
         int projectId, int id, int userId, CancellationToken ct = default)
     {
@@ -231,6 +236,8 @@ public sealed partial class ProcurementService(
         if (request is null) return null;
         var currentBoq = await GetMaterialRequestBoqContextAsync(projectId, ct, request);
         var response = MapRequestDetail(request, (await MapRequestsAsync([request], currentBoq, ct)).Single());
+        await ApplySiteProposalsAsync(
+            [response], await permissions.HasAsync(userId, MaterialRequestSources.ViewPermission, ct), ct);
         var context = await GetProjectContextAsync(projectId, await CanReadContractsAsync(userId, ct), ct);
         response.OperationalProjectCode = context.ProjectCode;
         response.OperationalProjectName = context.ProjectName;
