@@ -91,6 +91,13 @@ interface RegisterItem {
   status?: string;
   updatedAt?: string;
   weekStart?: string;
+  resource?: {
+    type: string;
+    lineCount: number;
+    needByDate: string;
+    buyer?: string | null;
+    overdue: boolean;
+  };
 }
 
 interface RegisterPage {
@@ -99,6 +106,7 @@ interface RegisterPage {
   page: number;
   pageSize: number;
   statusOptions?: string[];
+  statusCounts?: Record<string, number>;
 }
 
 const pageSize = 20;
@@ -288,6 +296,19 @@ export function ConstructionRegisterList({
           )
         }
       >
+        {register === "resources" && result?.statusCounts && (
+          <div className="flex flex-wrap gap-2 border-b p-3">
+            {Object.entries(result.statusCounts).map(([status, count]) => (
+              <Button key={status} size="sm" variant="outline" aria-pressed={filters.status === status}
+                onClick={() => {
+                  setFilters({ ...filters, status: filters.status === status ? "" : status });
+                  setPage(1);
+                }}>
+                {t(`construction.status.${status}`)} ({count})
+              </Button>
+            ))}
+          </div>
+        )}
         {loading ? (
           <PageLoading />
         ) : error ? (
@@ -297,6 +318,7 @@ export function ConstructionRegisterList({
             register={register}
             rows={result?.items ?? []}
             record={(row) => (
+              <div className="space-y-1">
               <Link
                 to={
                   register === "contracts"
@@ -309,7 +331,7 @@ export function ConstructionRegisterList({
                         constructionList: {
                           register,
                           filters,
-                          page: result.page,
+                          page: result?.page ?? 1,
                           search: location.search,
                         },
                       }
@@ -319,6 +341,15 @@ export function ConstructionRegisterList({
               >
                 {recordTitle(row)}
               </Link>
+              {row.resource && (
+                <div className="space-y-1 text-xs text-muted-foreground">
+                  <p>{t(`construction.resource.type.${row.resource.type}`)} · {t("construction.resource.lineCount")}: {row.resource.lineCount}</p>
+                  <p>{t("construction.resource.needBy")}: {formatDate(row.resource.needByDate, lang, { timeZone: "UTC" })}</p>
+                  <p>{t("construction.resource.procurementUser")}: {row.resource.buyer ?? "—"}</p>
+                  {row.resource.overdue && <p className="text-warning-strong">{t("construction.resource.overdue")}</p>}
+                </div>
+              )}
+              </div>
             )}
             status={(row) =>
               row.status && (

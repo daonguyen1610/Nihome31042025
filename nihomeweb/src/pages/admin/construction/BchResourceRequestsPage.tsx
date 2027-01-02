@@ -71,6 +71,15 @@ import { formatDate, formatNumber } from "@/lib/displaySettings";
 const TYPES: ConstructionResourceType[] = ["Material", "Equipment", "Labour"];
 const EDITABLE_STATUSES = ["Draft", "ResourceReturned", "CmRejected"];
 type UserOption = PersonIdentity & { userId: number; userName: string };
+const emptyLine = () => ({
+  id: undefined as number | undefined,
+  projectBoqLineId: "",
+  quantity: "",
+  unit: "",
+  location: "",
+  note: "",
+});
+
 type BoqLineOption = ConstructionResourceReferenceDataResponse["boqLines"][number];
 
 export function ResourceRequestsPanel({
@@ -135,10 +144,8 @@ export function ResourceRequestsPanel({
     projectScheduleNodeId: "",
     wbsCode: "",
     needByDate: "",
-    quantity: "",
-    unit: "",
+    lines: [emptyLine()],
     reason: "",
-    projectBoqLineId: "",
     responsibleSiteUserId: "",
     assignedProcurementUserId: "",
   });
@@ -206,12 +213,17 @@ export function ResourceRequestsPanel({
     };
   }, [canManage, projectId, reload, t, uiError]);
 
-  const selectedBoqLine = boqLines.find((line) => String(line.id) === form.projectBoqLineId);
-  const unit = selectedBoqLine?.unit ?? (form.type === "Material" ? "" : form.unit);
+  const selectedWbs = wbsItems.find((item) => item.nodeId === form.projectScheduleNodeId);
+  const updateLine = (index: number, changes: Partial<ReturnType<typeof emptyLine>>) =>
+    setForm((current) => ({
+      ...current,
+      lines: current.lines.map((line, position) => position === index ? { ...line, ...changes } : line),
+    }));
+
   const resourceError = (cause: unknown, fallback: string) => {
     const message = uiError(cause, fallback);
-    return message === "construction.resource.boqUnitMismatch"
-      ? t("construction.resource.boqUnitMismatch")
+    return message.startsWith("construction.resource.")
+      ? t(message)
       : message;
   };
 
@@ -220,10 +232,8 @@ export function ResourceRequestsPanel({
     projectScheduleNodeId: "",
     wbsCode: "",
     needByDate: "",
-    quantity: "",
-    unit: "",
+    lines: [emptyLine()],
     reason: "",
-    projectBoqLineId: "",
     responsibleSiteUserId: "",
     assignedProcurementUserId: "",
   });
@@ -241,14 +251,15 @@ export function ResourceRequestsPanel({
       projectScheduleNodeId: row.projectScheduleNodeId ?? "",
       wbsCode: row.wbsCode,
       needByDate: row.needByDate.slice(0, 10),
-      quantity:
-        row.type === "Material" &&
-        boqLines.some((line) => line.id === row.projectBoqLineId && line.unit !== row.unit)
-          ? ""
-          : String(row.quantity),
-      unit: row.unit,
+      lines: row.lines.map((line) => ({
+        id: line.id,
+        projectBoqLineId: line.projectBoqLineId ? String(line.projectBoqLineId) : "",
+        quantity: String(line.quantity),
+        unit: line.unit,
+        location: line.location ?? "",
+        note: line.note ?? "",
+      })),
       reason: row.reason,
-      projectBoqLineId: row.projectBoqLineId ? String(row.projectBoqLineId) : "",
       responsibleSiteUserId: row.responsibleSiteUserId ? String(row.responsibleSiteUserId) : "",
       assignedProcurementUserId: row.assignedProcurementUserId
         ? String(row.assignedProcurementUserId)
@@ -259,6 +270,7 @@ export function ResourceRequestsPanel({
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     const selectedWbs = wbsItems.find((item) => item.nodeId === form.projectScheduleNodeId);
     const keepsLegacyWbs =
       Boolean(editing && !editing.projectScheduleNodeId) &&
@@ -269,11 +281,21 @@ export function ResourceRequestsPanel({
     }
     if (
       form.type === "Material" &&
-      (!form.projectBoqLineId || !form.responsibleSiteUserId || !form.assignedProcurementUserId)
+      (!form.responsibleSiteUserId || !form.assignedProcurementUserId)
     ) {
       toast({
         variant: "destructive",
         title: t("construction.resource.materialReferencesRequired"),
+      });
+      return;
+    }
+    const unitless = form.lines
+      .map((line) => boqLines.find((option) => String(option.id) === line.projectBoqLineId))
+      .find((option) => option && !option.unit.trim());
+    if (unitless) {
+      toast({
+        variant: "destructive",
+        title: t("boqWorkbook.error.lineUnitMissing", { line: unitless.description }),
       });
       return;
     }
@@ -282,10 +304,14 @@ export function ResourceRequestsPanel({
       projectScheduleNodeId: form.projectScheduleNodeId || null,
       wbsCode: selectedWbs?.wbsCode ?? editing?.wbsCode ?? "",
       needByDate: form.needByDate,
-      quantity: Number(form.quantity),
-      unit: unit.trim(),
+      lines: form.lines.map((line, sortOrder) => ({
+        ...line,
+        projectBoqLineId: line.projectBoqLineId ? Number(line.projectBoqLineId) : null,
+        quantity: Number(line.quantity),
+        unit: line.unit.trim(),
+        sortOrder,
+      })),
       reason: form.reason.trim(),
-      projectBoqLineId: form.projectBoqLineId ? Number(form.projectBoqLineId) : null,
       responsibleSiteUserId: form.responsibleSiteUserId ? Number(form.responsibleSiteUserId) : null,
       assignedProcurementUserId: form.assignedProcurementUserId
         ? Number(form.assignedProcurementUserId)
@@ -334,7 +360,8 @@ export function ResourceRequestsPanel({
           ? () => adminApi.constructionResourceBoqExcess(projectId, row.id)
           : undefined,
       candidates: () => adminApi.constructionResourceApprovalCandidates(projectId, row.id),
-      sentLessThanRequested: (response) => response.quantity < row.quantity,
+      sentLessThanRequested: (response) => row.lines.some((line) =>
+        (response.lines.find((sent) => sent.id === line.id)?.quantity ?? 0) < line.quantity),
       submit: (approvers, confirmed, lateReason) =>
         adminApi.submitConstructionResourceRequest(
           projectId,
@@ -587,7 +614,7 @@ export function ResourceRequestsPanel({
             <span>{t("construction.resource.reason")}</span>
             <span>{t("construction.common.wbs")}</span>
             <span>{t("construction.resource.needBy")}</span>
-            <span>{t("construction.resource.quantity")}</span>
+            <span>{t("construction.resource.lineCount")}</span>
             <span>{t("construction.resource.handoff")}</span>
             <span className="text-right">{t("common.status")}</span>
           </div>
@@ -638,10 +665,10 @@ export function ResourceRequestsPanel({
                   </div>
                   <div className="whitespace-nowrap text-xs font-medium tabular-nums">
                     <span className="font-normal text-muted-foreground lg:hidden">
-                      {t("construction.resource.quantity")}:{" "}
+                      {t("construction.resource.lineCount")}:{" "}
                     </span>
                     <span>
-                      {formatNumber(row.quantity)} {row.unit}
+                      {formatNumber(row.lines.length)}
                     </span>
                   </div>
                   <div className="min-w-0 text-xs text-muted-foreground">
@@ -796,9 +823,7 @@ export function ResourceRequestsPanel({
                     setForm({
                       ...form,
                       type: value as ConstructionResourceType,
-                      quantity: "",
-                      unit: "",
-                      projectBoqLineId: "",
+                      lines: [emptyLine()],
                     })
                   }
                 >
@@ -842,74 +867,115 @@ export function ResourceRequestsPanel({
                   onChange={(e) => setForm({ ...form, needByDate: e.target.value })}
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="resource-quantity">{t("construction.resource.quantity")}</Label>
-                <Input
-                  id="resource-quantity"
-                  type="number"
-                  required
-                  min="0.000001"
-                  step="any"
-                  value={form.quantity}
-                  onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="resource-unit">{t("construction.resource.unit")}</Label>
-                <Input
-                  id="resource-unit"
-                  required
-                  maxLength={50}
-                  readOnly={form.type === "Material" || Boolean(selectedBoqLine)}
-                  value={unit}
-                  onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="resource-boq">{t("construction.resource.boqLine")}</Label>
-                <Select
-                  required={form.type === "Material"}
-                  value={form.projectBoqLineId}
-                  onValueChange={(value) => {
-                    const next = boqLines.find((line) => String(line.id) === value);
-                    setForm({
-                      ...form,
-                      projectBoqLineId: value,
-                      quantity: unit && next?.unit !== unit ? "" : form.quantity,
-                    });
-                  }}
-                >
-                  <SelectTrigger id="resource-boq" data-testid="resource-boq-line">
-                    <SelectValue placeholder={t("construction.resource.boqLine")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {boqLines.map((line) => (
-                      <SelectItem key={line.id} value={String(line.id)}>
-                        {line.itemCode} · {line.description}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {form.type === "Material" && selectedBoqLine && (
-                  <p
-                    className={
-                      Number(form.quantity) > selectedBoqLine.remainingQuantity
-                        ? "text-sm text-warning-strong"
-                        : "text-sm text-muted-foreground"
-                    }
-                    data-testid="resource-boq-remaining"
-                  >
-                    {t(
-                      Number(form.quantity) > selectedBoqLine.remainingQuantity
-                        ? "construction.resource.boqWaitsForVo"
-                        : "construction.resource.boqRemaining",
-                      {
-                        remaining: formatNumber(selectedBoqLine.remainingQuantity),
-                        approved: formatNumber(selectedBoqLine.approvedQuantity),
-                        unit: selectedBoqLine.unit,
-                      },
-                    )}
-                  </p>
+              {selectedWbs && (
+                <div className="space-y-1 text-sm sm:col-span-2">
+                  <p>{t("construction.resource.planDates", {
+                    start: formatDate(selectedWbs.plannedStart, lang, { timeZone: "UTC" }),
+                    end: formatDate(selectedWbs.plannedEnd, lang, { timeZone: "UTC" }),
+                  })}</p>
+                  {form.needByDate > selectedWbs.plannedEnd.slice(0, 10) && (
+                    <p className="text-warning-strong">{t("construction.resource.afterPlanEnd")}</p>
+                  )}
+                </div>
+              )}
+              <div className="space-y-3 sm:col-span-2">
+                {form.lines.map((line, index) => {
+                  const selected = boqLines.find((option) => String(option.id) === line.projectBoqLineId);
+                  const options = boqLines.filter((option) =>
+                    (form.type === "Material" || option.isMaterial !== true) &&
+                    !form.lines.some((other, position) => position !== index &&
+                      other.projectBoqLineId === String(option.id)));
+                  const key = `resource-line-${index}`;
+                  return (
+                    <fieldset key={key} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+                      <legend className="px-1 text-sm font-medium">
+                        {t("construction.resource.lineNumber", { number: index + 1 })}
+                      </legend>
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor={`${key}-boq`}>{t("construction.resource.boqLine")}</Label>
+                        <Select value={line.projectBoqLineId} onValueChange={(value) => {
+                          const option = boqLines.find((candidate) => String(candidate.id) === value);
+                          if (option) updateLine(index, {
+                            projectBoqLineId: value,
+                            unit: option.unit,
+                            quantity: line.unit && option.unit !== line.unit ? "" : line.quantity,
+                          });
+                        }}>
+                          <SelectTrigger id={`${key}-boq`} data-testid={index === 0 ? "resource-boq-line" : undefined}>
+                            <SelectValue placeholder={t("construction.resource.boqLine")} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {options.map((option) => (
+                              <SelectItem key={option.id} value={String(option.id)}>
+                                {option.itemCode} · {option.description}
+                              </SelectItem>
+                            ))}
+                            {options.length === 0 && (
+                              <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                                {t("construction.resource.noBoqLeft")}
+                              </p>
+                            )}
+                          </SelectContent>
+                        </Select>
+                        {selected && (
+                          <div className="space-y-1 text-sm text-muted-foreground">
+                            {selected.brand && <p>{selected.brand}</p>}
+                            {!selected.unit.trim() && (
+                              <p className="text-destructive">
+                                {t("boqWorkbook.error.lineUnitMissing", { line: selected.description })}
+                              </p>
+                            )}
+                            <p data-testid={index === 0 ? "resource-boq-remaining" : undefined}>
+                              {t(Number(line.quantity) > selected.remainingQuantity
+                                ? "construction.resource.boqWaitsForVo" : "construction.resource.boqRemaining", {
+                                approved: formatNumber(selected.approvedQuantity),
+                                remaining: formatNumber(selected.remainingQuantity),
+                                unit: selected.unit,
+                              })}
+                            </p>
+                            <p>{t("construction.resource.issuedQuantity", {
+                              quantity: formatNumber(selected.issuedQuantity),
+                              unit: selected.unit,
+                            })}</p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={index === 0 ? "resource-quantity" : `${key}-quantity`}>{t("construction.resource.quantity")}</Label>
+                        <Input id={index === 0 ? "resource-quantity" : `${key}-quantity`} type="number"
+                          required min="0.000001" step="0.000001" value={line.quantity}
+                          onChange={(event) => updateLine(index, { quantity: event.target.value })} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={index === 0 ? "resource-unit" : `${key}-unit`}>{t("construction.resource.unit")}</Label>
+                        <Input id={index === 0 ? "resource-unit" : `${key}-unit`} required maxLength={50}
+                          readOnly={Boolean(selected)} value={line.unit}
+                          onChange={(event) => updateLine(index, { unit: event.target.value })} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`${key}-location`}>{t("construction.resource.lineLocation")}</Label>
+                        <Input id={`${key}-location`} maxLength={300} value={line.location}
+                          onChange={(event) => updateLine(index, { location: event.target.value })} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`${key}-note`}>{t("construction.resource.lineNote")}</Label>
+                        <Textarea id={`${key}-note`} maxLength={2000} value={line.note}
+                          onChange={(event) => updateLine(index, { note: event.target.value })} />
+                      </div>
+                      {form.lines.length > 1 && (
+                        <Button type="button" variant="outline" className="justify-self-start"
+                          onClick={() => setForm({ ...form, lines: form.lines.filter((_, position) => position !== index) })}>
+                          {t("construction.resource.removeLine")}
+                        </Button>
+                      )}
+                    </fieldset>
+                  );
+                })}
+                {form.type === "Material" && (
+                  <Button type="button" variant="outline" disabled={form.lines.length >= 50}
+                    onClick={() => setForm({ ...form, lines: [...form.lines, emptyLine()] })}>
+                    {t("construction.resource.addLine")}
+                  </Button>
                 )}
               </div>
               {form.type === "Material" && (

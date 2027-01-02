@@ -142,6 +142,9 @@ internal sealed class SiteRecordArchiveService(
             document.SourceRecordId = null;
         }
         db.EntityTranslations.RemoveRange(await Translations(row).ToListAsync(ct));
+        if (row is ConstructionResourceRequest resource)
+            db.ConstructionResourceRequestLines.RemoveRange(await db.ConstructionResourceRequestLines
+                .Where(x => x.ConstructionResourceRequestId == resource.Id).ToListAsync(ct));
         db.Remove(row);
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);

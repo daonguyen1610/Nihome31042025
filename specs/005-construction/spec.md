@@ -1381,9 +1381,9 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
     - [Procore Materials, Ordering overview](https://v2.support.procore.com/en-gb/process-guides/materials-user-guide-with-project-financials/ordering-overview): đơn hàng có một ngày giao dự kiến và nhiều dòng vật tư.
   - Quyết định. Theo. Hiện mỗi đề xuất chỉ có một vật tư, nên phiếu như mẫu phải lập và duyệt khoảng 35 lần.
   - Quyền. Không đổi.
-  - Dữ liệu. Thêm bảng dòng đề xuất với `ProjectBoqLineId` cho cả ba loại. Chuyển mỗi phiếu cũ thành đúng một dòng và giữ liên kết BOQ, khối lượng, đơn vị. Sau chuyển đổi, đề xuất thiết bị đã duyệt MUST tiếp tục trừ khối lượng BOQ còn lại.
+  - Dữ liệu. Bảng dòng đề xuất giữ `ProjectBoqLineId` cho cả ba loại. API tạo và sửa nhận toàn bộ `lines[]`, và API đọc trả dòng theo thứ tự. Chuyển mỗi phiếu cũ thành đúng một dòng và giữ liên kết BOQ, khối lượng, đơn vị. Sau chuyển đổi, đề xuất thiết bị đã duyệt MUST tiếp tục trừ khối lượng BOQ còn lại.
 
-- **FR-096** (Target, #958). Đề xuất khớp với kế hoạch
+- **FR-096** (Implemented, #958). Đề xuất khớp với kế hoạch
 
   - Ngày cần tiếp tục bắt buộc và theo quy tắc báo trước của ADMIN. Biểu mẫu MUST hiện ngày bắt đầu và ngày kết thúc theo kế hoạch của hạng mục đã chọn cạnh ô ngày cần.
   - Ngày cần sau ngày kết thúc của hạng mục MUST hiện cảnh báo khi lập và cho người duyệt thấy, nhưng MUST NOT chặn gửi.

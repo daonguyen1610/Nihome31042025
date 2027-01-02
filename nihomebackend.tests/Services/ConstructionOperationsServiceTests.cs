@@ -881,7 +881,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     {
         var request = EquipmentRequest();
         request.Type = ConstructionResourceType.Material;
-        request.ProjectBoqLineId = 77;
+        request.Lines[0].ProjectBoqLineId = 77;
 
         var error = await Assert.ThrowsAsync<ConstructionOperationException>(
             () => _sut.CreateResourceAsync(ProjectId, request, BchUserId, default));
@@ -984,7 +984,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
             () => _sut.SubmitResourceAsync(ProjectId, over.Id, over.RowVersion, BchUserId, default));
         await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 30m), BchUserId, default);
 
-        var levels = (await _sut.ListResourcesAsync(ProjectId, default)).ToDictionary(x => x.Quantity, x => x.BoqUsageLevel);
+        var levels = (await _sut.ListResourcesAsync(ProjectId, default)).ToDictionary(x => x.Lines.Single().Quantity, x => x.BoqUsageLevel);
         Assert.Equal(BoqUsageLevel.Normal, levels[60m]); // its own 60, not 120
         Assert.Equal(BoqUsageLevel.Yellow, levels[30m]); // 60 pending + 30 draft = 90%
     }
@@ -1019,7 +1019,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     {
         var lineId = await SeedMaterialReferencesAsync(100m);
         var request = MaterialRequest(lineId, 10m);
-        request.Unit = "m2";
+        request.Lines[0].Unit = "m2";
         await Assert.ThrowsAsync<ConstructionOperationException>(
             () => _sut.CreateResourceAsync(ProjectId, request, BchUserId, default));
         Assert.Empty(_db.ConstructionResourceRequests);
@@ -1029,10 +1029,10 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         await Assert.ThrowsAsync<ConstructionOperationException>(
             () => _sut.UpdateResourceAsync(ProjectId, created.Id, request, BchUserId, default));
         var draft = Assert.Single(_db.ConstructionResourceRequests);
-        Assert.Equal("kg", draft.Unit);
+        Assert.Equal("kg", draft.Lines.Single().Unit);
 
         // A draft saved by an older client must be corrected before submission.
-        draft.Unit = "m2";
+        draft.Lines.Single().Unit = "m2";
         await _db.SaveChangesAsync();
         await Assert.ThrowsAsync<ConstructionOperationException>(
             () => _sut.SubmitResourceAsync(ProjectId, created.Id, created.RowVersion, BchUserId, default));
@@ -1155,28 +1155,73 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         _db.SaveChanges();
     }
 
+    [Theory]
+    [InlineData(50, 50, 300, 2000, true)]
+    [InlineData(51, 50, 300, 2000, false)]
+    [InlineData(1, 51, 300, 2000, false)]
+    [InlineData(1, 50, 301, 2000, false)]
+    [InlineData(1, 50, 300, 2001, false)]
+    public async Task Material_draft_validates_line_count_and_field_lengths(
+        int count, int unitLength, int locationLength, int noteLength, bool valid)
+    {
+        var request = MaterialRequest(await SeedMaterialReferencesAsync(100m), 1m);
+        request.Lines = Enumerable.Range(0, count).Select(index => new ConstructionResourceLineRequest
+        {
+            Quantity = 1m,
+            Unit = new string('u', unitLength),
+            Location = new string('l', locationLength),
+            Note = new string('n', noteLength),
+            SortOrder = index,
+        }).ToList();
+
+        if (valid)
+        {
+            var created = await _sut.CreateResourceAsync(ProjectId, request, BchUserId, default);
+            Assert.Equal(count, created.Lines.Count);
+            Assert.Equal(Enumerable.Range(0, count), created.Lines.Select(x => x.SortOrder));
+        }
+        else
+        {
+            var error = await Assert.ThrowsAsync<ConstructionOperationException>(
+                () => _sut.CreateResourceAsync(ProjectId, request, BchUserId, default));
+            Assert.Equal("construction.resource.invalidLines", error.Message);
+            Assert.Empty(_db.ConstructionResourceRequests);
+        }
+    }
+
+    [Fact]
+    public async Task Material_draft_rejects_the_same_boq_line_twice()
+    {
+        var boqId = await SeedMaterialReferencesAsync(100m);
+        var request = MaterialRequest(boqId, 2m);
+        request.Lines.Add(new ConstructionResourceLineRequest { ProjectBoqLineId = boqId, Quantity = 1m, Unit = "kg" });
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(
+            () => _sut.CreateResourceAsync(ProjectId, request, BchUserId, default));
+
+        Assert.Equal("construction.resource.duplicateBoq", error.Message);
+        Assert.Empty(_db.ConstructionResourceRequests);
+    }
+
     private static UpsertConstructionResourceRequest MaterialRequest(int boqLineId, decimal quantity) => new()
     {
+        Lines = [new ConstructionResourceLineRequest { ProjectBoqLineId = boqLineId, Quantity = quantity, Unit = "kg" }],
         Type = ConstructionResourceType.Material,
         ProjectScheduleNodeId = WbsNodeId,
         WbsCode = "1.2.1",
         NeedByDate = DateTime.UtcNow.AddDays(7),
-        Quantity = quantity,
-        Unit = "kg",
         Reason = "Reinforcement steel for the foundation pour.",
-        ProjectBoqLineId = boqLineId,
         ResponsibleSiteUserId = BchUserId,
         AssignedProcurementUserId = ProcurementUserId,
     };
 
     private static UpsertConstructionResourceRequest EquipmentRequest() => new()
     {
+        Lines = [new ConstructionResourceLineRequest { Quantity = 2, Unit = "machine" }],
         Type = ConstructionResourceType.Equipment,
         ProjectScheduleNodeId = WbsNodeId,
         WbsCode = "1.2.1",
         NeedByDate = DateTime.UtcNow.AddDays(7),
-        Quantity = 2,
-        Unit = "machine",
         Reason = "Two excavators are required for the approved earthwork sequence.",
     };
 

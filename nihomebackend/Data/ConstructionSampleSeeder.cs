@@ -860,41 +860,35 @@ public static class ConstructionSampleSeeder
         if (boqLines.TryGetValue("CT-02", out var rebarLine))
             samples.Add(new ConstructionResourceRequest
             {
+                Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = rebarLine.Id, Quantity = 12.5m, Unit = "tấn" }],
                 Code = "RR-SAMPLE-ANPHU-REBAR",
                 Type = ConstructionResourceType.Material,
                 Status = ConstructionReviewStatus.Draft,
                 WbsCode = "WBS-3.1-COL",
-                Quantity = 12.5m,
-                Unit = "tấn",
                 Reason = "Bổ sung thép D16 cho cột tầng 3 theo biên bản kiểm tra cốt thép.",
-                ProjectBoqLineId = rebarLine.Id,
                 HandoffStatus = ConstructionHandoffStatus.NotReady,
             });
         if (boqLines.TryGetValue("BT-01", out var concreteLine))
             samples.Add(new ConstructionResourceRequest
             {
+                Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = concreteLine.Id, Quantity = 45, Unit = "m3" }],
                 Code = "RR-SAMPLE-ANPHU-CONCRETE",
                 Type = ConstructionResourceType.Material,
                 Status = ConstructionReviewStatus.PendingCmReview,
                 WbsCode = "WBS-3.1-FORM",
-                Quantity = 45,
-                Unit = "m3",
                 Reason = "Bê tông C30 cho sàn tầng 2, đợt đổ tiếp theo.",
-                ProjectBoqLineId = concreteLine.Id,
                 SubmittedAt = now.AddDays(-1),
                 HandoffStatus = ConstructionHandoffStatus.NotReady,
             });
         if (boqLines.TryGetValue("MEP-01", out var ductLine))
             samples.Add(new ConstructionResourceRequest
             {
+                Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = ductLine.Id, Quantity = 86, Unit = "m2" }],
                 Code = "RR-SAMPLE-ANPHU-DUCT",
                 Type = ConstructionResourceType.Material,
                 Status = ConstructionReviewStatus.CmApproved,
                 WbsCode = "WBS-3.4-MEP",
-                Quantity = 86,
-                Unit = "m2",
                 Reason = "Ống gió tôn tráng kẽm cho tầng 1 khu vực xưởng may.",
-                ProjectBoqLineId = ductLine.Id,
                 SubmittedAt = now.AddDays(-6),
                 CmReviewedAt = now.AddDays(-5),
                 CmReviewedByUserId = reviewerId,
@@ -905,12 +899,11 @@ public static class ConstructionSampleSeeder
             });
         samples.Add(new ConstructionResourceRequest
         {
+            Lines = [new ConstructionResourceRequestLine { Quantity = 24, Unit = "bộ" }],
             Code = "RR-SAMPLE-ANPHU-SCAFFOLD",
             Type = ConstructionResourceType.Equipment,
             Status = ConstructionReviewStatus.CmRejected,
             WbsCode = "WBS-3.1-FORM",
-            Quantity = 24,
-            Unit = "bộ",
             Reason = "Giàn giáo di động phục vụ thi công sàn tầng 2.",
             SubmittedAt = now.AddDays(-4),
             CmReviewedAt = now.AddDays(-3),
@@ -920,12 +913,11 @@ public static class ConstructionSampleSeeder
         });
         samples.Add(new ConstructionResourceRequest
         {
+            Lines = [new ConstructionResourceRequestLine { Quantity = 8, Unit = "người" }],
             Code = "RR-SAMPLE-ANPHU-STEELCREW",
             Type = ConstructionResourceType.Labour,
             Status = ConstructionReviewStatus.CmApproved,
             WbsCode = "WBS-3.1-COL",
-            Quantity = 8,
-            Unit = "người",
             Reason = "Tổ thép bổ sung cho cột tầng 3 để bám tiến độ.",
             SubmittedAt = now.AddDays(-3),
             CmReviewedAt = now.AddDays(-2),
@@ -935,12 +927,11 @@ public static class ConstructionSampleSeeder
         });
         samples.Add(new ConstructionResourceRequest
         {
+            Lines = [new ConstructionResourceRequestLine { Quantity = 1, Unit = "bộ" }],
             Code = "RR-SAMPLE-ANPHU-EXCAVATOR",
             Type = ConstructionResourceType.Equipment,
             Status = ConstructionReviewStatus.Draft,
             WbsCode = "WBS-3.2",
-            Quantity = 1,
-            Unit = "bộ",
             Reason = "Máy đào phục vụ san lấp khu vực mở rộng nhà xưởng.",
             HandoffStatus = ConstructionHandoffStatus.NotReady,
         });

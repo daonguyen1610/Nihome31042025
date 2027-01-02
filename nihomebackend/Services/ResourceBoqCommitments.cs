@@ -23,14 +23,14 @@ internal static class ResourceBoqCommitments
             .GroupBy(x => x.ProjectBoqLineId)
             .Select(group => new { ProjectBoqLineId = group.Key, Quantity = group.Sum(x => x.RequestedQuantity) })
             .ToListAsync(ct);
-        var site = await db.ConstructionResourceRequests.AsNoTracking()
-            .Where(x => x.ArchivedAt == null && x.ProjectBoqLineId.HasValue && sameItemIds.Contains(x.ProjectBoqLineId.Value) &&
-                x.Id != excludeResourceRequestId &&
-                (x.Status == ConstructionReviewStatus.PendingCmReview ||
-                 x.Status == ConstructionReviewStatus.PendingResourceSiteCheck ||
-                 x.Status == ConstructionReviewStatus.PendingResourceApproval ||
-                 x.Type != ConstructionResourceType.Material &&
-                     (x.Status == ConstructionReviewStatus.ResourceApproved || x.Status == ConstructionReviewStatus.CmApproved)))
+        var site = await db.ConstructionResourceRequestLines.AsNoTracking()
+            .Where(x => x.Request.ArchivedAt == null && x.ProjectBoqLineId.HasValue && sameItemIds.Contains(x.ProjectBoqLineId.Value) &&
+                x.ConstructionResourceRequestId != excludeResourceRequestId &&
+                (x.Request.Status == ConstructionReviewStatus.PendingCmReview ||
+                 x.Request.Status == ConstructionReviewStatus.PendingResourceSiteCheck ||
+                 x.Request.Status == ConstructionReviewStatus.PendingResourceApproval ||
+                 x.Request.Type != ConstructionResourceType.Material &&
+                     (x.Request.Status == ConstructionReviewStatus.ResourceApproved || x.Request.Status == ConstructionReviewStatus.CmApproved)))
             .GroupBy(x => x.ProjectBoqLineId!.Value)
             .Select(group => new { ProjectBoqLineId = group.Key, Quantity = group.Sum(x => x.Quantity) })
             .ToListAsync(ct);

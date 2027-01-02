@@ -404,6 +404,8 @@ export const RequestPanel = ({
                       {t("procurement.field.boqRemainingQuantity")}:{" "}
                       {number.format(line.boqRemainingQuantity)}
                       <BoqUsageIndicator level={line.boqUsageLevel} />
+                      {line.siteLocation && <span className="block">{t("construction.resource.lineLocation")}: {line.siteLocation}</span>}
+                      {line.siteNote && <span className="block">{t("construction.resource.lineNote")}: {line.siteNote}</span>}
                     </span>
                   ))}
                 </span>

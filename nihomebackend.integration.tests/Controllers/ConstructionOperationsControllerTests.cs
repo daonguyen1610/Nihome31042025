@@ -128,17 +128,16 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             {
                 db.ConstructionResourceRequests.Add(new ConstructionResourceRequest
                 {
+                    Lines = [new ConstructionResourceRequestLine { Quantity = 1m, Unit = "set" }],
                     OperationalProjectId = projectId,
                     Code = $"RR-REGISTER-{index}",
                     Type = index == 2 ? ConstructionResourceType.Labour : ConstructionResourceType.Equipment,
                     Status = index == 2 ? ConstructionReviewStatus.ResourceApproved : ConstructionReviewStatus.Draft,
                     Reason = marker,
-                    Quantity = 1m,
-                    Unit = "set",
                     CreatedByUserId = first.PmUserId,
                     LastEditedByUserId = first.PmUserId,
-                    NeedByDate = DateTime.UtcNow.AddDays(14),
-                    UpdatedAt = DateTime.UtcNow.AddMinutes(index),
+                    NeedByDate = DateTime.UtcNow.Date.AddDays(index == 2 ? -2 : 14),
+                    UpdatedAt = DateTime.UtcNow.AddMinutes(-index),
                 });
             }
             await db.SaveChangesAsync();
@@ -152,6 +151,9 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         page.GetProperty("total").GetInt32().Should().Be(2);
         page.GetProperty("items").GetArrayLength().Should().Be(1);
         page.GetProperty("items")[0].GetProperty("projectId").GetInt32().Should().Be(second.ProjectId);
+        page.GetProperty("items")[0].GetProperty("resource").GetProperty("overdue").GetBoolean().Should().BeTrue();
+        page.GetProperty("statusCounts").GetProperty("Draft").GetInt32().Should().Be(1);
+        page.GetProperty("statusCounts").GetProperty("ResourceApproved").GetInt32().Should().Be(1);
 
         using var secondPage = await Client.GetAsync($"{url}&page=2");
         secondPage.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -162,6 +164,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         filteredPage.StatusCode.Should().Be(HttpStatusCode.OK);
         var filtered = await ReadJsonAsync(filteredPage);
         filtered.GetProperty("total").GetInt32().Should().Be(1);
+        filtered.GetProperty("statusCounts").TryGetProperty("ResourceApproved", out _).Should().BeFalse();
+        filtered.GetProperty("items")[0].GetProperty("resource").GetProperty("lineCount").GetInt32().Should().Be(1);
         var recordId = filtered.GetProperty("items")[0].GetProperty("id").GetInt32();
         filtered.GetProperty("items")[0].GetProperty("projectId").GetInt32().Should().Be(first.ProjectId);
 
@@ -230,10 +234,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             projectScheduleNodeId = fixture.WbsNodeId,
             wbsCode = "WBS-STR-01",
             needByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(dayOffset),
-            quantity = 2m,
-            unit = "set",
+            lines = new[] { new { quantity = 2m, unit = "set", projectBoqLineId = lineId } },
             reason = "Need date boundary",
-            projectBoqLineId = lineId,
             responsibleSiteUserId = commander,
             assignedProcurementUserId = buyer,
             rowVersion,
@@ -263,7 +265,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             (await ReadJsonAsync(sent)).GetProperty("code").GetString().Should().Be("MATERIAL_REQUEST_NEED_DATE_PAST");
             (await WithDbAsync(db => db.ConstructionResourceRequests.AsNoTracking()
                     .Where(x => x.OperationalProjectId == fixture.ProjectId)
-                    .Select(x => new { x.Status, x.Quantity }).ToListAsync()))
+                    .Select(x => new { x.Status, Quantity = x.Lines.Sum(line => line.Quantity) }).ToListAsync()))
                 .Should().ContainSingle().Which.Should().BeEquivalentTo(new { Status = ConstructionReviewStatus.Draft, Quantity = 2m });
 
             // A returned request whose date has passed can still be edited.
@@ -392,10 +394,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             projectScheduleNodeId = fixture.WbsNodeId,
             wbsCode = "WBS-STR-01",
             needByDate,
-            quantity = 2m,
-            unit = "set",
+            lines = new[] { new { quantity = 2m, unit = "set", projectBoqLineId = lineId } },
             reason = "Structural works",
-            projectBoqLineId = lineId,
             responsibleSiteUserId = commander,
             assignedProcurementUserId = buyer,
         });
@@ -454,10 +454,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             projectScheduleNodeId = fixture.WbsNodeId,
             wbsCode = "user-entered-value",
             needByDate = DateTime.UtcNow.AddDays(14),
-            quantity = 2m,
-            unit = "set",
+            lines = new[] { new { quantity = 2m, unit = "set", projectBoqLineId = lineId } },
             reason = "Approved structural resource plan",
-            projectBoqLineId = lineId,
             responsibleSiteUserId = commander,
             assignedProcurementUserId = buyer,
         };
@@ -482,8 +480,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var sent = await WithDbAsync(async db =>
         {
             (await db.ProjectBoqLines.SingleAsync(x => x.Id == lineId)).Unit = "";
-            var request = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == createdId);
-            request.Unit = "";
+            var request = await db.ConstructionResourceRequests.Include(x => x.Lines).SingleAsync(x => x.Id == createdId);
+            request.Lines.Single().Unit = "";
             await db.SaveChangesAsync();
             return request;
         });
@@ -567,13 +565,11 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             var requester = await PendingApprovalFixture.UserIdAsync(db, "SITE_QS");
             var row = new ConstructionResourceRequest
             {
+                Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = lineId, Quantity = 2m, Unit = "set" }],
                 OperationalProjectId = fixture.ProjectId,
                 Code = "RR-WITHDRAW",
                 Type = ConstructionResourceType.Equipment,
                 Status = ConstructionReviewStatus.PendingResourceApproval,
-                ProjectBoqLineId = lineId,
-                Quantity = 2m,
-                Unit = "set",
                 CreatedByUserId = requester,
                 LastEditedByUserId = requester,
                 ApprovalStepsJson = QuoteApprovalChain.Write([
@@ -619,8 +615,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             type = "Equipment",
             wbsCode = "WBS-STR-01",
             needByDate = DateTime.UtcNow.AddDays(14),
-            quantity = 2m,
-            unit = "set",
+            lines = new[] { new { quantity = 2m, unit = "set" } },
             reason = "Resource needed for the approved structural work sequence",
         };
 
@@ -642,13 +637,12 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         {
             var row = new ConstructionResourceRequest
             {
+                Lines = [new ConstructionResourceRequestLine { Quantity = 1, Unit = "set" }],
                 OperationalProjectId = fixture.ProjectId,
                 Code = "RR-SOD-001",
                 Type = ConstructionResourceType.Equipment,
                 WbsCode = "WBS-01",
                 NeedByDate = DateTime.UtcNow.AddDays(10),
-                Quantity = 1,
-                Unit = "set",
                 Reason = "Tower crane for structural works",
                 Status = ConstructionReviewStatus.PendingCmReview,
                 CreatedByUserId = fixture.PmUserId,
@@ -696,8 +690,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
                 projectScheduleNodeId = fixture.WbsNodeId,
                 wbsCode = "WBS-STR-01",
                 needByDate = DateTime.UtcNow.AddDays(21),
-                quantity = 3m,
-                unit = "set",
+                lines = new[] { new { quantity = 3m, unit = "set" } },
                 reason = "CM corrected the resource quantity before submission",
                 rowVersion = created.GetProperty("rowVersion").GetString(),
             });
@@ -975,8 +968,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         projectScheduleNodeId = wbsNodeId,
         wbsCode = "user-entered-value",
         needByDate = DateTime.UtcNow.AddDays(14),
-        quantity = 2m,
-        unit = "set",
+        lines = new[] { new { quantity = 2m, unit = "set" } },
         reason = "Tower cranes required by the approved structural resource plan",
     };
 
@@ -993,10 +985,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             projectScheduleNodeId = fixture.WbsNodeId,
             wbsCode = "WBS-STR-01",
             needByDate = DateTime.UtcNow.AddDays(14),
-            quantity = 9m,
-            unit = "set",
+            lines = new[] { new { quantity = 9m, unit = "set", projectBoqLineId = lineId } },
             reason = "Ninety percent of the line",
-            projectBoqLineId = lineId,
             responsibleSiteUserId = commander,
             assignedProcurementUserId = buyer,
         });
@@ -1019,9 +1009,22 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var fixture = await CreateProjectAsync();
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
         var (commander, buyer, lineId) = await SeedResourceApprovalAsync(fixture.ProjectId, fixture.PmUserId);
+        var secondLineId = await WithDbAsync(async db =>
+        {
+            var firstLine = await db.ProjectBoqLines.SingleAsync(x => x.Id == lineId);
+            var secondLine = new ProjectBoqLine
+            {
+                ProjectBoqRevisionId = firstLine.ProjectBoqRevisionId,
+                ItemCode = "RR-SECOND", Description = "Additional material", Unit = "set",
+                ApprovedQuantity = 5m, BudgetUnitPrice = 100_000m,
+            };
+            db.ProjectBoqLines.Add(secondLine);
+            await db.SaveChangesAsync();
+            return secondLine.Id;
+        });
         var path = $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests";
         var approvers = new[] { commander, fixture.PmUserId };
-        async Task<System.Text.Json.JsonElement> CreateAsync(string type, DateTime? needByDate = null)
+        async Task<System.Text.Json.JsonElement> CreateAsync(string type, DateTime? needByDate = null, bool multiLine = false)
         {
             using var created = await SendAsync(HttpMethod.Post, path, new
             {
@@ -1029,10 +1032,12 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
                 projectScheduleNodeId = fixture.WbsNodeId,
                 wbsCode = "WBS-STR-01",
                 needByDate = needByDate ?? DateTime.UtcNow.AddDays(14),
-                quantity = 12m,
-                unit = "set",
+                lines = new[]
+                {
+                    new { quantity = 12m, unit = "set", projectBoqLineId = lineId, location = "First floor" },
+                    new { quantity = 7m, unit = "set", projectBoqLineId = secondLineId, location = "Second floor" },
+                }.Take(multiLine ? 2 : 1).ToArray(),
                 reason = "Two more than the BOQ",
-                projectBoqLineId = lineId,
                 responsibleSiteUserId = commander,
                 assignedProcurementUserId = buyer,
             });
@@ -1066,13 +1071,13 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         // Refused before anything was split or reserved.
         (await WithDbAsync(db => db.ConstructionResourceRequests.AsNoTracking()
                 .Where(x => x.OperationalProjectId == fixture.ProjectId && x.Type == ConstructionResourceType.Material)
-                .Select(x => new { x.Status, x.Quantity }).ToListAsync()))
+                .Select(x => new { x.Status, Quantity = x.Lines.Sum(line => line.Quantity) }).ToListAsync()))
             .Should().ContainSingle().Which.Should().BeEquivalentTo(new { Status = ConstructionReviewStatus.Draft, Quantity = 12m });
 
-        var draft = await CreateAsync("Material");
+        var draft = await CreateAsync("Material", multiLine: true);
         var item = $"{path}/{draft.GetProperty("id").GetInt32()}";
         var rows = await ReadJsonAsync(await Client.GetAsync($"{item}/boq-excess"));
-        rows.EnumerateArray().Single().GetProperty("sent").GetDecimal().Should().Be(10m);
+        rows.EnumerateArray().Select(x => x.GetProperty("sent").GetDecimal()).Should().BeEquivalentTo([10m, 5m]);
         // Only the person who may submit the request sees its split.
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
         using (var preview = await Client.GetAsync($"{item}/boq-excess"))
@@ -1089,17 +1094,18 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         {
             rowVersion = draft.GetProperty("rowVersion").GetString(),
             approverUserIds = approvers,
-            confirmedBoqSplit = new[] { new { boqLineId = lineId, sent = 10m } },
+            confirmedBoqSplit = new[] { new { boqLineId = lineId, sent = 10m }, new { boqLineId = secondLineId, sent = 5m } },
         });
         submission.StatusCode.Should().Be(HttpStatusCode.OK, await submission.Content.ReadAsStringAsync());
         var sent = await ReadJsonAsync(submission);
         sent.GetProperty("status").GetString().Should().Be("PendingResourceSiteCheck");
-        sent.GetProperty("quantity").GetDecimal().Should().Be(10m);
-        sent.GetProperty("submittedAmount").GetDecimal().Should().Be(10_000_000m);
-        var waiting = await WithDbAsync(db => db.ConstructionResourceRequests.AsNoTracking()
+        sent.GetProperty("lines")[0].GetProperty("quantity").GetDecimal().Should().Be(10m);
+        sent.GetProperty("submittedAmount").GetDecimal().Should().Be(10_500_000m);
+        var waiting = await WithDbAsync(db => db.ConstructionResourceRequests.AsNoTracking().Include(x => x.Lines)
             .SingleAsync(x => x.OperationalProjectId == fixture.ProjectId && x.Type == ConstructionResourceType.Material &&
                 x.Id != draft.GetProperty("id").GetInt32() && x.Id != today.GetProperty("id").GetInt32()));
-        waiting.Quantity.Should().Be(2m);
+        waiting.Lines.Select(x => (x.Quantity, x.Location)).Should().BeEquivalentTo(
+            [(2m, "First floor"), (2m, "Second floor")]);
         waiting.Status.Should().Be(ConstructionReviewStatus.Draft);
         var red = await WithDbAsync(db => db.Notifications.AsNoTracking()
             .Where(x => x.TemplateCode == "procurement.boq-limit.red" && x.RefEntityId == waiting.Id)
@@ -1289,10 +1295,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             projectScheduleNodeId = fixture.WbsNodeId,
             wbsCode = "WBS-STR-01",
             needByDate = DateTime.UtcNow.AddDays(14),
-            quantity = 2m,
-            unit = "set",
+            lines = new[] { new { quantity = 2m, unit = "set", projectBoqLineId = lineId } },
             reason = "Approved structural resource plan",
-            projectBoqLineId = lineId,
             responsibleSiteUserId = commander,
             assignedProcurementUserId = buyer,
         });

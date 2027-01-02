@@ -64,10 +64,8 @@ public sealed class ConstructionResourceRequest : IConcurrencyTracked, ISiteArch
     public ProjectScheduleNode? ProjectScheduleNode { get; set; }
     public string WbsCode { get; set; } = string.Empty;
     public DateTime NeedByDate { get; set; }
-    public decimal Quantity { get; set; }
-    public string Unit { get; set; } = string.Empty;
+    public List<ConstructionResourceRequestLine> Lines { get; set; } = [];
     public string Reason { get; set; } = string.Empty;
-    public int? ProjectBoqLineId { get; set; }
     public int? ResponsibleSiteUserId { get; set; }
     public int? AssignedProcurementUserId { get; set; }
     public string? ApprovalStepsJson { get; set; }
@@ -100,6 +98,20 @@ public sealed class ConstructionResourceRequest : IConcurrencyTracked, ISiteArch
 }
 
 public enum ConstructionResourceType { Material, Equipment, Labour }
+
+public sealed class ConstructionResourceRequestLine
+{
+    public int Id { get; set; }
+    public int ConstructionResourceRequestId { get; set; }
+    public ConstructionResourceRequest Request { get; set; } = null!;
+    public int? ProjectBoqLineId { get; set; }
+    public ProjectBoqLine? ProjectBoqLine { get; set; }
+    public decimal Quantity { get; set; }
+    public string Unit { get; set; } = string.Empty;
+    public string? Location { get; set; }
+    public string? Note { get; set; }
+    public int SortOrder { get; set; }
+}
 
 public sealed class ConstructionResourceHandoffEvent
 {

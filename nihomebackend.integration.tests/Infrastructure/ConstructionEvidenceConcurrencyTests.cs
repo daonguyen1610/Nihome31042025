@@ -396,6 +396,7 @@ public sealed class ConstructionEvidenceConcurrencyTests
                 db.ProjectDocuments.Add(document);
                 db.ConstructionResourceRequests.Add(new ConstructionResourceRequest
                 {
+                    Lines = [new ConstructionResourceRequestLine { Quantity = 2, Unit = "set" }],
                     OperationalProjectId = project.Id,
                     Code = "RR-CRANE-01",
                     Type = ConstructionResourceType.Equipment,
@@ -404,8 +405,6 @@ public sealed class ConstructionEvidenceConcurrencyTests
                     CreatedByUserId = user.Id,
                     WbsCode = "STRUCTURE-02",
                     ProjectScheduleNodeId = database.WbsNodeId,
-                    Quantity = 2,
-                    Unit = "set",
                     Reason = "Cranes delivered for structural assembly"
                 });
                 await db.SaveChangesAsync(); database.DocumentId = document.Id;

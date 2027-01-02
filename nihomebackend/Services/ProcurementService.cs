@@ -238,6 +238,21 @@ public sealed partial class ProcurementService(
         var response = MapRequestDetail(request, (await MapRequestsAsync([request], currentBoq, ct)).Single());
         await ApplySiteProposalsAsync(
             [response], await permissions.HasAsync(userId, MaterialRequestSources.ViewPermission, ct), ct);
+        var sources = await MaterialRequestSources.FindAsync(db, [id], ct);
+        if (sources[id].FirstOrDefault() is { } source)
+        {
+            var sourceLines = await db.ConstructionResourceRequestLines.AsNoTracking()
+                .Where(x => x.ConstructionResourceRequestId == source.Id && x.ProjectBoqLine != null)
+                .Select(x => new { x.ProjectBoqLineId, x.ProjectBoqLine!.ItemCode, x.Unit, x.Location, x.Note })
+                .ToListAsync(ct);
+            foreach (var line in response.Lines)
+            {
+                var match = sourceLines.FirstOrDefault(x => x.ProjectBoqLineId == line.ProjectBoqLineId) ??
+                    sourceLines.FirstOrDefault(x => x.ItemCode == line.ItemCode && BoqLimitRules.SameUnit(x.Unit, line.Unit));
+                line.SiteLocation = match?.Location;
+                line.SiteNote = match?.Note;
+            }
+        }
         var context = await GetProjectContextAsync(projectId, await CanReadContractsAsync(userId, ct), ct);
         response.OperationalProjectCode = context.ProjectCode;
         response.OperationalProjectName = context.ProjectName;

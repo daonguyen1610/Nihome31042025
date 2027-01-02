@@ -290,6 +290,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ConstructionPreparationChange> ConstructionPreparationChanges =>
         Set<ConstructionPreparationChange>();
     public DbSet<ConstructionPreparation> ConstructionPreparations => Set<ConstructionPreparation>();
+    public DbSet<ConstructionResourceRequestLine> ConstructionResourceRequestLines => Set<ConstructionResourceRequestLine>();
     public DbSet<ConstructionResourceRequest> ConstructionResourceRequests => Set<ConstructionResourceRequest>();
     public DbSet<QaQcTemplate> QaQcTemplates => Set<QaQcTemplate>();
     public DbSet<ProjectRequiredQaQcTemplate> ProjectRequiredQaQcTemplates => Set<ProjectRequiredQaQcTemplate>();
@@ -2554,8 +2555,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable("construction_resource_requests"); b.HasKey(x => x.Id);
             b.Property(x => x.Code).HasMaxLength(60).IsRequired(); b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(30); b.Property(x => x.HandoffStatus).HasConversion<string>().HasMaxLength(40);
-            b.Property(x => x.WbsCode).HasMaxLength(100).IsRequired(); b.Property(x => x.Quantity).HasPrecision(18, 6);
-            b.Property(x => x.Unit).HasMaxLength(50).IsRequired(); b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.WbsCode).HasMaxLength(100).IsRequired(); b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
             b.Property(x => x.CmDecisionReason).HasMaxLength(2000); b.Property(x => x.HandoffEntityType).HasMaxLength(100);
             b.Property(x => x.ApprovalLimit).HasPrecision(18, 2);
             b.Property(x => x.SubmittedAmount).HasPrecision(24, 4);
@@ -2568,6 +2568,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(x => new { x.OperationalProjectId, x.Code }).IsUnique();
             b.HasIndex(x => new { x.OperationalProjectId, x.Status });
             b.HasIndex(x => x.ProjectScheduleNodeId);
+        });
+
+        modelBuilder.Entity<ConstructionResourceRequestLine>(b =>
+        {
+            b.ToTable("construction_resource_request_lines");
+            b.Property(x => x.Quantity).HasPrecision(18, 6);
+            b.Property(x => x.Unit).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Location).HasMaxLength(300);
+            b.Property(x => x.Note).HasMaxLength(2000);
+            b.HasOne(x => x.Request).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.ConstructionResourceRequestId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.ProjectBoqLine).WithMany()
+                .HasForeignKey(x => x.ProjectBoqLineId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ConstructionResourceHandoffEvent>(b =>

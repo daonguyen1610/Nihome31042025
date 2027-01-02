@@ -87,6 +87,7 @@ public sealed partial class MaterialRequestApprovalLimitTests
             {
                 var proposal = new ConstructionResourceRequest
                 {
+                    Lines = [new ConstructionResourceRequestLine { ProjectBoqLineId = fixture.BoqLineId, Quantity = 900m, Unit = "tấn" }],
                     OperationalProjectId = fixture.ProjectId,
                     Code = "RR-SPLIT-SOURCE",
                     Type = ConstructionResourceType.Material,
@@ -94,8 +95,6 @@ public sealed partial class MaterialRequestApprovalLimitTests
                     HandoffEntityType = "MaterialRequest",
                     HandoffEntityId = Id(draft),
                     WbsCode = "Materials",
-                    Quantity = 900m,
-                    Unit = "tấn",
                     Reason = "Site request",
                     NeedByDate = DateTime.UtcNow.AddDays(30),
                     CreatedByUserId = fixture.ProcurementUserId,

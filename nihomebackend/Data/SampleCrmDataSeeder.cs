@@ -143,8 +143,9 @@ public static class SampleCrmDataSeeder
         {
             new ConstructionResourceRequest
             {
+                Lines = [new ConstructionResourceRequestLine { Quantity = 2, Unit = "bộ" }],
                 Code = "RR-SAMPLE-ANPHU-CRANE", Type = ConstructionResourceType.Equipment,
-                WbsCode = "STRUCTURE-02", Quantity = 2, Unit = "bộ",
+                WbsCode = "STRUCTURE-02",
                 Reason = "Thuê cần cẩu phục vụ lắp dựng kết cấu nhà máy An Phú; chờ Cung ứng lựa chọn hợp đồng.",
                 Status = ConstructionReviewStatus.CmApproved, SubmittedAt = now.AddDays(-3),
                 CmReviewedAt = now.AddDays(-2), CmReviewedByUserId = cm.Id,
@@ -153,8 +154,9 @@ public static class SampleCrmDataSeeder
             },
             new ConstructionResourceRequest
             {
+                Lines = [new ConstructionResourceRequestLine { Quantity = 12, Unit = "người" }],
                 Code = "RR-SAMPLE-ANPHU-CREW", Type = ConstructionResourceType.Labour,
-                WbsCode = "STRUCTURE-03", Quantity = 12, Unit = "người",
+                WbsCode = "STRUCTURE-03",
                 Reason = "Tổ đội lắp dựng kết cấu nhà máy An Phú; chờ CM thẩm định nhu cầu.",
                 Status = ConstructionReviewStatus.PendingCmReview, SubmittedAt = now.AddDays(-1),
             },

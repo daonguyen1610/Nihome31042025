@@ -257,9 +257,9 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         });
         db.ConstructionResourceRequests.Add(new ConstructionResourceRequest
         {
+            Lines = [new ConstructionResourceRequestLine { Unit = "m3" }],
             OperationalProjectId = project.Id,
             Code = "RR-1",
-            Unit = "m3",
             Reason = "Đổ bê tông",
             CreatedByUserId = 1,
             LastEditedByUserId = 1,

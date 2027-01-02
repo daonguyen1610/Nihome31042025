@@ -2583,15 +2583,8 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("ProcurementContractId")
                         .HasColumnType("int");
 
-                    b.Property<int?>("ProjectBoqLineId")
-                        .HasColumnType("int");
-
                     b.Property<Guid?>("ProjectScheduleNodeId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("Quantity")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("decimal(18,6)");
 
                     b.Property<string>("Reason")
                         .IsRequired()
@@ -2645,11 +2638,6 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("Unit")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -2676,6 +2664,49 @@ namespace nihomebackend.Migrations
                     b.HasIndex("OperationalProjectId", "Status");
 
                     b.ToTable("construction_resource_requests", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionResourceRequestLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConstructionResourceRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("ProjectBoqLineId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConstructionResourceRequestId");
+
+                    b.HasIndex("ProjectBoqLineId");
+
+                    b.ToTable("construction_resource_request_lines", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ConstructionTask", b =>
@@ -18920,6 +18951,24 @@ namespace nihomebackend.Migrations
                     b.Navigation("SupplyDocument");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionResourceRequestLine", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ProjectBoqLine", "ProjectBoqLine")
+                        .WithMany()
+                        .HasForeignKey("ProjectBoqLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NihomeBackend.Models.ConstructionResourceRequest", "Request")
+                        .WithMany("Lines")
+                        .HasForeignKey("ConstructionResourceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProjectBoqLine");
+
+                    b.Navigation("Request");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ConstructionTask", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", null)
@@ -23739,6 +23788,8 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.ConstructionResourceRequest", b =>
                 {
                     b.Navigation("HandoffEvents");
+
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ConstructionTask", b =>

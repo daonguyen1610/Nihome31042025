@@ -17,7 +17,11 @@ public sealed class ConstructionRegisterQuery
 
 public sealed record ConstructionRegisterItem(int Id, int ProjectId, string ProjectCode, string ProjectName,
     string? Code, string? Title, string? Status, DateTime UpdatedAt, DateOnly? WeekStart = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MaterialSampleRegisterDetails? MaterialSample = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MaterialSampleRegisterDetails? MaterialSample = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResourceRegisterDetails? Resource = null);
+
+public sealed record ResourceRegisterDetails(ConstructionResourceType Type, int LineCount, DateTime NeedByDate,
+    string? Buyer, bool Overdue);
 
 public sealed record MaterialSampleRegisterDetails(string Brand, string Origin, DateOnly? NeedByDate,
     string? Recipient, int? DaysUntilReply, DateOnly? ResultDate, int LineCount, int? PassedCount);
@@ -70,7 +74,10 @@ public sealed class ConstructionRegisterService(
         if (register == "materialSamples")
             return await ListMaterialSamplesAsync(projects, parameters, ct);
 
-        var rows = from item in GetRegister(register, parameters.ResourceType)
+        if (register == "resources")
+            return await ListResourcesAsync(projects, parameters, ct);
+
+        var rows = from item in GetRegister(register)
                    join project in projects.AsNoTracking() on item.ProjectId equals project.Id
                    select new { item, project };
 
@@ -98,11 +105,53 @@ public sealed class ConstructionRegisterService(
             .ThenByDescending(row => row.item.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(row => new ConstructionRegisterItem(row.item.Id, row.item.ProjectId,
-                row.project.Code, row.project.Name, row.item.Code, row.item.Title, row.item.Status, row.item.UpdatedAt, row.item.WeekStart, null))
+                row.project.Code, row.project.Name, row.item.Code, row.item.Title, row.item.Status, row.item.UpdatedAt, row.item.WeekStart, null, null))
             .ToListAsync(ct);
 
         var contractTotals = register == "contracts" ? await GetContractTotalsAsync(projects, ct) : null;
         return new ConstructionRegisterPage(items, total, page, pageSize, contractTotals, StatusOptions(register));
+    }
+
+    private async Task<ConstructionRegisterPage> ListResourcesAsync(
+        IQueryable<OperationalProject> projects, ConstructionRegisterQuery parameters, CancellationToken ct)
+    {
+        var rows = from request in db.ConstructionResourceRequests.AsNoTracking()
+                   join project in projects.AsNoTracking() on request.OperationalProjectId equals project.Id
+                   where request.ArchivedAt == null && (parameters.ResourceType == null || request.Type == parameters.ResourceType)
+                   select new { request, project };
+        if (parameters.Search?.Trim() is { Length: > 0 } term)
+            rows = rows.Where(x => x.project.Code.Contains(term) || x.project.Name.Contains(term) ||
+                x.request.Code.Contains(term) || x.request.Reason.Contains(term));
+        var counts = (await rows.GroupBy(x => x.request.Status)
+            .Select(x => new { Status = x.Key, Count = x.Count() }).ToListAsync(ct))
+            .ToDictionary(x => x.Status.ToString(), x => x.Count);
+        if (!string.IsNullOrWhiteSpace(parameters.Status))
+            rows = Enum.TryParse<ConstructionReviewStatus>(parameters.Status, out var status) && Enum.IsDefined(status)
+                ? rows.Where(x => x.request.Status == status) : rows.Where(_ => false);
+        var total = await rows.CountAsync(ct);
+        var size = Math.Clamp(parameters.PageSize, 1, 100);
+        var page = Math.Clamp(parameters.Page, 1, total == 0 ? 1 : (total - 1) / size + 1);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+        var data = await rows.OrderBy(x => x.request.NeedByDate).ThenBy(x => x.request.Id)
+            .Skip((page - 1) * size).Take(size)
+            .Select(x => new
+            {
+                x.request.Id, ProjectId = x.project.Id, ProjectCode = x.project.Code, ProjectName = x.project.Name,
+                x.request.Code, x.request.Reason, x.request.Status, x.request.UpdatedAt, x.request.Type,
+                x.request.NeedByDate, LineCount = x.request.Lines.Count, x.request.SuppliedAt,
+                Buyer = db.Users.Where(u => u.Id == x.request.AssignedProcurementUserId)
+                    .Select(u => u.FullName ?? u.Email).FirstOrDefault(),
+                MaterialStatus = db.MaterialRequests.Where(m => x.request.HandoffEntityType == "MaterialRequest" &&
+                    m.Id == x.request.HandoffEntityId && m.OperationalProjectId == x.project.Id)
+                    .Select(m => (MaterialRequestStatus?)m.Status).FirstOrDefault(),
+            }).ToListAsync(ct);
+        var items = data.Select(x => new ConstructionRegisterItem(x.Id, x.ProjectId, x.ProjectCode, x.ProjectName,
+            x.Code, x.Reason, x.Status.ToString(), x.UpdatedAt, Resource: new ResourceRegisterDetails(
+                x.Type, x.LineCount, x.NeedByDate, x.Buyer,
+                x.NeedByDate.Date < today && x.SuppliedAt == null &&
+                x.Status != ConstructionReviewStatus.CmRejected &&
+                x.MaterialStatus is not (MaterialRequestStatus.Fulfilled or MaterialRequestStatus.Cancelled)))).ToList();
+        return new ConstructionRegisterPage(items, total, page, size, StatusOptions: StatusOptions("resources"), StatusCounts: counts);
     }
 
     private async Task<ConstructionRegisterPage> ListMaterialSamplesAsync(
@@ -213,20 +262,8 @@ public sealed class ConstructionRegisterService(
     private static int? StatusValue<T>(string status) where T : struct, Enum =>
         Enum.TryParse<T>(status, out var value) && Enum.IsDefined(value) ? Convert.ToInt32(value) : null;
 
-    private IQueryable<RegisterRow> GetRegister(string register, ConstructionResourceType? resourceType) => register switch
+    private IQueryable<RegisterRow> GetRegister(string register) => register switch
     {
-        "resources" => db.ConstructionResourceRequests.AsNoTracking()
-            .Where(row => row.ArchivedAt == null && (resourceType == null || row.Type == resourceType)).Select(row => new RegisterRow
-            {
-                Id = row.Id,
-                ProjectId = row.OperationalProjectId,
-                Code = row.Code,
-                Title = row.Reason,
-                Status = row.Status.ToString(),
-                StatusValue = (int)row.Status,
-                UpdatedAt = row.UpdatedAt,
-                WeekStart = null,
-            }),
         "rollingPlan" => db.RollingPlans.AsNoTracking().Select(row => new RegisterRow
         {
             Id = row.Id,
