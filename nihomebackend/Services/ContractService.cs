@@ -687,6 +687,7 @@ public class ContractService(
         }
         if (req.SourceContractId.HasValue && req.Direction != ContractDirection.Upstream)
             throw new ContractValidationException("Chỉ hợp đồng đầu ra (với khách hàng) mới tái ký hoặc phát triển được.");
+        if (purchasingDraft) await EnsureDownstreamProjectAccessAsync(callerUserId, projectLink.ProjectId, ct);
         await ContractContinuationRules.ValidateAsync(db, permissions, req.SourceContractId, req.ContinuationKind,
             req.ContinuationReason, req.SourceContractRowVersion, req.CustomerId, callerUserId, ct);
         await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, req.CustomerId, ct);
@@ -702,7 +703,6 @@ public class ContractService(
         if (req.SourceContractId.HasValue && operationalProjectId.HasValue &&
             (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
-        if (purchasingDraft) await EnsureDownstreamProjectAccessAsync(callerUserId, operationalProjectId, ct);
         if (!purchasingDraft && !canReassignOwner && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
             throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
         await EnsureMayJoinProjectAsync(operationalProjectId, null, ct);

@@ -2451,7 +2451,7 @@ Trong **Mua hàng**, chọn dự án và mở Dòng hợp đồng. Bấm **Tạo
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
 
-Mở **Cung ứng → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm theo mã, tên công ty, mã số thuế, người liên hệ, điện thoại, email, ngành nghề; lọc theo loại và trạng thái hoạt động; xuất toàn bộ kết quả đã lọc. Người có quyền quản lý tạo, xem, sửa, xóa.
+Mở **Cung ứng → Quản lý nguồn lực → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm theo mã, tên công ty, mã số thuế, người liên hệ, điện thoại, email hoặc ngành nghề. Lọc theo loại và trạng thái hoạt động. Bạn có thể xuất toàn bộ kết quả đã lọc. Người có quyền quản lý tạo, sửa và xóa hồ sơ.
 
 - Cần ít nhất một số điện thoại hoặc email hợp lệ. Mã và tên công ty không trùng.
 - Trang chi tiết hiện thông tin công ty, liên hệ, tài liệu, trạng thái, người tạo/sửa cuối, hợp đồng và dự án liên kết, đánh giá nhà cung cấp, lịch sử thay đổi. Hồ sơ năng lực tải lên và xem trước được; hủy form thì bỏ tệp vừa tải, tệp bỏ dở tự hết hạn sau 24 giờ.
@@ -2556,7 +2556,7 @@ Mở **Mua hàng**, chọn dự án, tab **Nhập / xuất kho**. Phần tồn k
 
 #### 3.5.5a Máy móc, thiết bị
 
-Mở **Cung ứng**, **Máy móc, thiết bị**. Trang hiện mọi máy thi công, thiết bị trắc đạc và công cụ dụng cụ của công ty: máy ở kho công ty hay công trường nào, ai giữ và hạn bảo trì hoặc hiệu chuẩn kế tiếp. Dùng ô tìm kiếm theo mã, tên hoặc số máy; **Bộ lọc** lọc theo nơi giữ, loại và trạng thái; tab **Quá hạn** gom máy đã quá hạn. Khi có thiết bị trắc đạc quá hạn hiệu chuẩn, đầu trang hiện thông báo kèm nút **Xem danh sách**. Bấm một máy để mở lý lịch, phiếu và lịch sử.
+Mở **Cung ứng → Quản lý nguồn lực → Máy móc, thiết bị**. Trang liệt kê máy thi công, thiết bị trắc đạc và công cụ của công ty cùng nơi giữ, người giữ và hạn bảo trì hoặc hiệu chuẩn kế tiếp. Tìm theo mã, tên hoặc số máy. Dùng **Bộ lọc** để chọn nơi giữ, loại và trạng thái, hoặc mở **Quá hạn** để xem máy đã quá hạn. Khi có thiết bị trắc đạc quá hạn hiệu chuẩn, đầu trang hiện thông báo kèm nút **Xem danh sách**. Bấm một máy để mở lý lịch, phiếu và lịch sử.
 
 - **Đăng ký máy** (quyền quản lý máy móc): nhập mã máy (không trùng), tên, loại, số máy, ngày mua, nơi đang giữ (kho công ty hoặc một dự án), người giữ và tình trạng. Chu kỳ (số tháng) và hạn kế tiếp nhập cùng nhau, hoặc để trống cả hai.
 - **Điều chuyển máy** (quyền lập phiếu điều chuyển): chọn nơi nhận và người xác nhận nhận máy (không phải chính bạn). Máy vẫn ở nơi cũ cho tới khi người đó mở máy, bấm **Xác nhận đã nhận máy** và ghi tình trạng khi nhận; lúc đó máy sang nơi mới và người được chọn thành người giữ. Khi người được chọn đã **Ủy quyền duyệt**, người được ủy quyền mở máy đó và xác nhận thay; phiếu cũng hiện ở **Chờ tôi duyệt** nếu người đó mở được **Việc của tôi**. Người giữ máy vẫn là người được chọn. Người nhận ủy quyền phải có quyền xác nhận nhận máy. Ai không mở được trang **Ủy quyền duyệt** thì nhờ quản trị viên tạo ủy quyền. Mỗi máy chỉ có một phiếu chờ; người lập phiếu hoặc người quản lý có thể **Hủy phiếu** (màn hình hỏi lại trước khi hủy, phiếu sửa chữa cũng vậy). Máy đang sửa, đã ngừng dùng hoặc còn phiếu sửa chữa chưa xong thì không điều chuyển được.

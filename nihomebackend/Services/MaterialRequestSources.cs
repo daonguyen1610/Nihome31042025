@@ -14,7 +14,7 @@ internal static class MaterialRequestSources
     {
         var sources = await (from proposal in db.ConstructionResourceRequests.AsNoTracking()
                              join request in db.MaterialRequests.AsNoTracking()
-                                on proposal.HandoffEntityId equals (int?)request.Id
+                                on proposal.HandoffEntityId equals (long?)request.Id
                              where proposal.HandoffEntityType == "MaterialRequest" &&
                                 proposal.OperationalProjectId == request.OperationalProjectId &&
                                 requestIds.Contains(request.Id)

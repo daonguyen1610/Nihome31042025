@@ -1249,8 +1249,9 @@ public class ContractsControllerTests : IntegrationTestBase
         {
             customerId, operationalProjectId = projectId, vendorId,
             ownerUserId = adminId, direction = "Downstream", type = "Supply", status = "Draft",
-            value = 12_000m,
+            value = 12_000m, fromPurchasing = true,
         };
+        (await Client.GetAsync("/api/customers")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var upstreamDraft = new { customerId, operationalProjectId = projectId, direction = "Upstream", type = "Construction" };
         (await Client.PostAsJsonAsync("/api/contracts", upstreamDraft)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var created = await Client.PostAsJsonAsync("/api/contracts", draft);
@@ -1291,6 +1292,19 @@ public class ContractsControllerTests : IntegrationTestBase
         stored.Direction.Should().Be(ContractDirection.Downstream);
         stored.Status.Should().Be(ContractStatus.Draft);
         stored.Value.Should().Be(15_000m);
+
+        var headId = await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT");
+        var boardId = await SeededUserIdAsync("BGD");
+        await SetProcurementLimitAsync(null);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
+        var updated = await ReadJsonAsync(update);
+        var submitted = await Client.PostAsJsonAsync($"{path}/review/submit", new
+        {
+            reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { headId, boardId },
+            rowVersion = updated.GetProperty("rowVersion").GetString(),
+        });
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(submitted)).GetProperty("status").GetString().Should().Be("UnderReview");
     }
 
     [Fact]

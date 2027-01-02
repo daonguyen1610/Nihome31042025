@@ -190,6 +190,15 @@ test("Supply navigation groups purchasing and catalogs under four entries", asyn
     "Purchasing",
     "Resource management",
   ]);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "My work", exact: true })).toHaveAttribute(
+    "href",
+    "/admin/my-work",
+  );
+  await expect(main.getByRole("link", { name: "Supply plan", exact: true })).toHaveAttribute(
+    "href",
+    /\/admin\/work-packages\/projects\?departmentId=\d+/,
+  );
   await supply.getByRole("link", { name: "Purchasing", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/procurement-control\/rfqs(?:\?|$)/);
   await expect(page.getByRole("tablist", { name: "Purchasing" })).toBeVisible();
@@ -200,6 +209,27 @@ test("Supply navigation groups purchasing and catalogs under four entries", asyn
   await catalogs.getByRole("tab").last().click();
   await expect(page).toHaveURL(/\/admin\/equipment$/);
 });
+
+for (const [actor, destination] of [
+  ["siteCommander", "/admin/equipment"],
+  ["accountant", "/admin/vendors"],
+] as const) {
+  test(`${actor} opens the catalog they can view from Resource management`, async ({
+    page,
+    loginInBrowserAs,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+    await loginInBrowserAs(page, TEST_USERS[actor]);
+    await page.goto("/admin/overview/procurement");
+    const entry = page
+      .locator("#admin-nav-group-procurement")
+      .getByRole("link", { name: "Resource management", exact: true });
+    await expect(entry).toHaveAttribute("href", destination);
+    await entry.click();
+    await expect(page).toHaveURL(new RegExp(`${destination}$`));
+    await expect(page.getByRole("tablist", { name: "Resource management" })).toHaveCount(0);
+  });
+}
 
 for (const width of [1440, 390]) {
   test(`Design Manager reaches RFQ through Purchasing at ${width}px`, async ({

@@ -182,7 +182,8 @@ function ProcurementWorkspace({
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const canViewPlan = has(ADMIN_PERMS.workPackages);
-  const canViewOverview = canViewPlan || canViewBoq || canViewRequests;
+  const queueCount = [canViewResources, canViewAlerts, canViewIfc].filter(Boolean).length;
+  const canViewOverview = canViewPlan || canViewBoq || canViewRequests || queueCount > 1;
   const permittedTabs = procurementTabs.filter(
     (tab) =>
       (tab === "overview" && canViewOverview) ||
@@ -418,7 +419,7 @@ function ProcurementWorkspace({
                   vendorRatings: [],
                 } as ProcurementWorkspaceResponse,
               }),
-          needsPeople
+          needsPeople && canReadProjects
             ? adminApi.getOperationalProjectTeam(projectId).catch(() => ({ data: null }))
             : Promise.resolve({ data: null }),
           needsPeople && canReadKpiUsers
@@ -471,6 +472,7 @@ function ProcurementWorkspace({
     canManageRequests,
     canReadContracts,
     canReadKpiUsers,
+    canReadProjects,
     canViewBoq,
     currentUser,
     projectId,

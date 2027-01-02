@@ -57,7 +57,14 @@ function SupplyWork({ projectId, assigned }: { projectId: number; assigned?: boo
   const group = useSupplyGroup();
   const [page, setPage] = useState(1);
   const query = useQuery({
-    queryKey: ["procurement-project-work", userId, projectId, group.data, assigned, assigned ? 1 : page],
+    queryKey: [
+      "procurement-project-work",
+      userId,
+      projectId,
+      group.data,
+      assigned,
+      assigned ? 1 : page,
+    ],
     enabled: !!group.data,
     queryFn: async () => {
       const packages = (page: number, pageSize: number) =>
@@ -101,7 +108,9 @@ function SupplyWork({ projectId, assigned }: { projectId: number; assigned?: boo
     },
   });
   const error = group.error ?? query.error;
-  const rows = assigned ? query.data?.items.slice((page - 1) * pageSize, page * pageSize) : query.data?.items;
+  const rows = assigned
+    ? query.data?.items.slice((page - 1) * pageSize, page * pageSize)
+    : query.data?.items;
   return (
     <WorkBlockCard
       title={t(assigned ? "nav.myWork" : "procurement.plan.title")}
@@ -221,17 +230,19 @@ function MaterialDeliveries({ projectId }: { projectId: number }) {
 }
 
 export function ProcurementProjectOverview({ projectId }: { projectId: number }) {
+  const { t } = useI18n();
   const { has } = usePermissions();
+  const canViewPlan = has(ADMIN_PERMS.workPackages);
+  const canViewDeliveries = has(ADMIN_PERMS.procurementMaterialRequests);
   const queues = procurementQueueTiles.filter((tile) => has(tile.permission));
+  if (!canViewPlan && !canViewDeliveries && queues.length === 0) {
+    return <PageEmpty message={t("common.noResults")} />;
+  }
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-      {has(ADMIN_PERMS.workPackages) && (
-        <>
-          <SupplyWork projectId={projectId} />
-          <SupplyWork projectId={projectId} assigned />
-        </>
-      )}
-      {has(ADMIN_PERMS.procurementMaterialRequests) && <MaterialDeliveries projectId={projectId} />}
+      {canViewPlan && <SupplyWork projectId={projectId} />}
+      {canViewDeliveries && <MaterialDeliveries projectId={projectId} />}
+      {canViewPlan && <SupplyWork projectId={projectId} assigned />}
       {queues.length > 0 && (
         <WorkBlock
           block={{ id: "supply", showPanel: false, tiles: queues }}

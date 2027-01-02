@@ -20,7 +20,7 @@ Quản lý cung ứng hiển thị mã, dự án, trạng thái và ngày cập 
 
 **Implemented**: Danh sách liên dự án ghi rõ mã hoặc tên hồ sơ theo từng loại, dự án vận hành, trạng thái và ngày tương ứng. Điện thoại hiển thị nhãn ngay cạnh dữ liệu. Bảng trên máy tính giữ tiêu đề kể cả khi không có kết quả. Danh sách máy tách nơi đang giữ và người giữ thành hai cột.
 
-Trong một dự án, Quản lý cung ứng và Mua hàng chỉ tải danh sách và dữ liệu hỗ trợ cho thẻ đang mở. Khi đổi thẻ hoặc bộ lọc, trang bỏ qua kết quả cũ đến muộn. Thứ tự và tên thẻ giữ nguyên khi mở dự án (Implemented).
+Trong một dự án, Quản lý cung ứng mở Tổng quan, Kiểm soát nguồn lực, Dự chi và Yêu cầu vật tư theo quyền. Mua hàng giữ thứ tự tab khi mở dự án. Mỗi tab tải danh sách và dữ liệu hỗ trợ của mình. Khi đổi tab hoặc bộ lọc, trang bỏ qua kết quả cũ đến muộn (Implemented).
 
 ## Trạng thái giao hàng
 
@@ -49,6 +49,7 @@ Trong một dự án, Quản lý cung ứng và Mua hàng chỉ tải danh sách
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Implemented | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Phần vượt được tách thành phiếu chờ VO và báo mức Đỏ. Từ 95% QS ghi dự báo khối lượng còn cần (FR-019) |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024 |
 | Màn Dự chi cho Cung ứng và Phòng CM (#951) | Implemented | FR-066 đến FR-071 |
+| Quản lý cung ứng, Mua hàng và Quản lý nguồn lực (#957) | Implemented | FR-072 đến FR-080 |
 
 ## Sơ đồ luồng
 
@@ -106,16 +107,21 @@ flowchart LR
     A["Tổng quan Cung ứng"] --> B["Việc của tôi"]
     A --> C["Kế hoạch cung ứng có bộ lọc bỏ được"]
     A --> D["Tổng quan dự án"]
-    D --> E["Ngày cần giao từ phiếu vật tư"]
+    D --> E["Ngày cần giao từ phiếu đã duyệt hoặc nhập một phần"]
+    D --> P["Hạn và tiến độ từ nhóm công việc Cung ứng"]
+    P --> Q["Việc giao cho tôi trong các nhóm này"]
     D --> F["Việc cần xử lý"]
     F --> G["Máy và nhân công, cảnh báo, IFC"]
+    G --> D
     D --> H["Kiểm soát nguồn lực và Dự chi"]
     H --> I["Cùng bảng số liệu và hộp thoại hợp đồng"]
     J["Mua hàng"] --> K["RFQ và so sánh giá"]
+    K --> R["Tệp báo giá và đơn giá từng dòng"]
     J --> L["Dòng hợp đồng, kho, đánh giá"]
-    L --> M["Tạo hợp đồng mua vào"]
-    M --> N["Kiểm quyền, chủ hồ sơ, nhà cung cấp và mức trần BOQ"]
-    N --> O["Xem xét theo FR-024 rồi ký"]
+    L --> M["Tạo bản nháp mua vào từ dự án"]
+    M --> N["Gửi xem xét sau khi kiểm quyền, chủ hồ sơ, nhà cung cấp và mức trần BOQ"]
+    N --> O["Duyệt theo FR-024 rồi ghi đã ký"]
+    S["Quản lý nguồn lực"] --> T["Nhà cung cấp và thiết bị theo quyền từng danh mục"]
 ```
 
 ### Máy móc và thiết bị

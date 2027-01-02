@@ -12,10 +12,15 @@ public sealed class ConstructionProcurementControllerTests(NihomeWebApplicationF
         var fixture = await SeedAsync();
         await Login("PROCUREMENT");
         var path = $"{Path(fixture.ProjectId)}?state=AwaitingContract";
+        var register = $"/api/procurement/registers/resources?projectId={fixture.ProjectId}&status=AwaitingContract";
         var before = await Client.GetAsync(path);
         before.EnsureSuccessStatusCode();
-        (await ReadJsonAsync(before)).EnumerateArray().Should().Contain(row =>
+        var awaiting = await ReadJsonAsync(before);
+        awaiting.EnumerateArray().Should().Contain(row =>
             row.GetProperty("id").GetInt32() == fixture.RequestId);
+        var registerBefore = await Client.GetAsync(register);
+        registerBefore.EnsureSuccessStatusCode();
+        (await ReadJsonAsync(registerBefore)).GetProperty("total").GetInt32().Should().Be(awaiting.GetArrayLength());
 
         await WithDbAsync(async db =>
         {
@@ -27,6 +32,9 @@ public sealed class ConstructionProcurementControllerTests(NihomeWebApplicationF
         after.EnsureSuccessStatusCode();
         (await ReadJsonAsync(after)).EnumerateArray().Should().NotContain(row =>
             row.GetProperty("id").GetInt32() == fixture.RequestId);
+        var registerAfter = await Client.GetAsync(register);
+        registerAfter.EnsureSuccessStatusCode();
+        (await ReadJsonAsync(registerAfter)).GetProperty("total").GetInt32().Should().Be(0);
     }
 
     [Fact]

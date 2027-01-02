@@ -3091,9 +3091,11 @@ Quản lý cung ứng giữ `/admin/procurement-control`. Liên kết `tab=resou
 
 Hai tab Dự chi và Kiểm soát nguồn lực dùng chung API cost plan. Ngày cần giao dùng `pendingDelivery=true` trên API danh sách yêu cầu vật tư để lấy phiếu đã duyệt hoặc nhập một phần. Cả hai danh sách yêu cầu vật tư trả `fromSiteProposal`. `siteProposalId` và `siteProposalCode` chỉ có giá trị khi người gọi có `construction.resource-request.view`. Máy chủ tìm hồ sơ gốc qua liên kết bàn giao đã lưu trong cùng dự án.
 
-`/admin/procurement-control/purchasing` thay địa chỉ `/execution`. RFQ giữ địa chỉ và tham số cũ. Mua hàng mở tab đầu tiên theo quyền. Hai danh mục Quản lý nguồn lực giữ địa chỉ `/admin/vendors` và `/admin/equipment`.
+`/admin/procurement-control/purchasing` chuyển vào tab đầu tiên theo quyền. Địa chỉ cũ `/admin/procurement-control/execution` chuyển tiếp cả chuỗi truy vấn. RFQ giữ `/admin/procurement-control/rfqs` và các tham số hiện có. Hai danh mục Quản lý nguồn lực giữ `/admin/vendors` và `/admin/equipment`.
 
-Quyền `crm.contracts.manage.downstream` được cấp mặc định một lần. Hợp đồng mới do người lập phụ trách. Máy chủ kiểm chiều đã lưu và chiều yêu cầu, chủ hồ sơ và đích chuyển trạng thái. API chi tiết trả `createdDirectlyWithoutRfq` cho hợp đồng mua vào không có liên kết trao thầu. Biểu mẫu từ Mua hàng gửi `fromPurchasing` và lấy khách hàng từ dự án. Quyền xem khách hàng đi theo ma trận hiện hành.
+Quyền `crm.contracts.manage.downstream` được cấp mặc định một lần cho Cung ứng và Trưởng bộ phận Cung ứng. Quyền mở thao tác tạo, sửa, tải tài liệu, gửi xem xét và chuyển trạng thái đến Đã ký. Máy chủ kiểm chiều đã lưu, chiều gửi lên và người phụ trách. API chi tiết trả `createdDirectlyWithoutRfq` cho hợp đồng mua vào không có liên kết trao thầu. Biểu mẫu từ Mua hàng gửi `fromPurchasing` và lấy khách hàng từ dự án. Máy chủ kiểm quyền xem dự án, khớp khách hàng với dự án và giao hợp đồng cho người lập. Quyền xem danh mục khách hàng đi theo ma trận hiện hành.
+
+Migration `20270101120000_ProcurementWorkspaceWording` đổi ba nhãn dùng lại khóa cũ ở bốn ngôn ngữ khi dữ liệu còn khớp bản mặc định cũ. Bộ nạp bản dịch thêm khóa mới khi khởi động.
 
 ### 11.1 Nhà cung cấp
 
