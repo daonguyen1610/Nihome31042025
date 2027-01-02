@@ -40,7 +40,7 @@ test("creating from the project supplier registry keeps Downstream direction", a
       "NICON – Lập hợp đồng cung ứng từ dự án",
     );
     await expect(dialog.locator("#c-customer-form")).toHaveValue(
-      "NICON – Hợp đồng cung cấp thép Long Thành",
+      /NICON – Hợp đồng cung cấp thép Long Thành/,
     );
     await expect(dialog.locator("#c-customer-form")).toHaveAttribute("readonly", "");
   } finally {

@@ -136,9 +136,9 @@ for (const [language, title, matrixTitle] of [
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: matrixTitle })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText(/rfq\.[a-z]/);
-    await expect(page.getByRole("link", { name: title, exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    // The breadcrumb also links to the purchasing page, so look in the sidebar.
+    await expect(
+      page.locator("aside").getByRole("link", { name: title, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 }
