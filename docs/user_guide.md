@@ -1684,7 +1684,7 @@ flowchart TD
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["CHT hoặc KS hiện trường mở<br/>tab Kế hoạch 2 tuần"] --> B{"Dự án có tiến độ CM đã<br/>công bố?"}
+  A["Người có quyền quản lý mở<br/>tab Kế hoạch công việc"] --> B{"Dự án có tiến độ CM đã<br/>công bố?"}
   B -->|"Chưa"| X["Chưa lập được: nhờ Phòng<br/>CM công bố tiến độ"]
   B -->|"Có"| C{"Kế hoạch gần nhất còn dòng<br/>chậm thiếu nguyên nhân?"}
   C -->|"Còn"| Y["Từ chối và nêu các dòng<br/>thiếu"]
@@ -1878,7 +1878,11 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 | **Ban chỉ huy công trường** | **Vận hành công trường**, **Tiến độ**, **Khối lượng và chi phí**, **Chất lượng (QA/QC)**, **An toàn** |
 | **Phòng CM** | **Tiến độ**; **Khối lượng và chi phí**; **Chất lượng**; **An toàn**; **Hợp đồng** |
 
-Mỗi mục mở tab đầu tiên bạn có quyền xem. **Vận hành công trường** mở các tab theo thứ tự Kế hoạch 2 tuần, Nhật ký công trường và Đề xuất nguồn lực. Nếu bạn đã có lối vào **Phòng CM → Tiến độ**, hai tab Kế hoạch tiến độ và Kiểm soát tiến độ nằm ở đó. Phiếu gia hạn nằm ở tab Gia hạn tiến độ của Ban chỉ huy.
+Mỗi mục mở tab đầu tiên bạn có quyền xem. **Vận hành công trường** mở Tổ chức công trường, Kế hoạch công việc, Nhật ký công trường và Đề xuất nguồn lực theo thứ tự đó. **An toàn** mở Kế hoạch an toàn và Vi phạm an toàn. Mở một dự án từ danh sách để xem chi tiết. Bấm **Tất cả dự án** để quay lại.
+
+Trong **Tổ chức công trường**, tải sơ đồ và xem danh bạ của đội dự án. Bấm số điện thoại để gọi. Cập nhật thành viên ở **Đội dự án**. Tab **Kế hoạch an toàn** cho biết tệp và trạng thái duyệt. Hai tab lấy tệp từ bản chuẩn bị đã công bố gần nhất, kể cả khi Phòng CM đang sửa bản nháp mới. Nếu thiếu tệp, nhờ Phòng CM bổ sung và công bố bản chuẩn bị.
+
+Trong **Phòng CM → Tiến độ**, chọn dự án để mở Kế hoạch tiến độ hoặc Kiểm soát tiến độ. Người có quyền xác nhận nhật ký vẫn dùng tab Nhật ký công trường ở đây. Phiếu gia hạn nằm ở tab Gia hạn tiến độ của Ban chỉ huy.
 
 Trong sổ có nhiều dự án, lọc theo dự án rồi mở hồ sơ hoặc chọn **Mở trang làm việc của dự án**. Dùng nút quay lại để xem danh sách của dự án. Mở **Phòng CM → Tiến độ** để xác nhận nhật ký theo quyền đã cấp.
 
@@ -2242,7 +2246,7 @@ Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng 
 
 #### 3.4.11 Kế hoạch cuốn chiếu 2 tuần
 
-Mở **Ban chỉ huy công trường → Vận hành công trường → Kế hoạch 2 tuần**, chọn dự án. Mỗi tuần, Chỉ huy trưởng hoặc kỹ sư QA/QC hiện trường lập kế hoạch cho 14 ngày tới từ tiến độ Phòng CM đã công bố. Buổi họp tuần nhìn vào đây để biết hai tuần tới làm gì và tuần trước lệch bao nhiêu. PM, trưởng bộ phận Thi công và BGĐ chỉ xem; người không thuộc dự án không mở được.
+Mở **Ban chỉ huy công trường → Vận hành công trường → Kế hoạch công việc** và chọn dự án. Người có quyền quản lý lập hoặc sửa kế hoạch cho tuần hiện tại, dựa trên tiến độ Phòng CM đã công bố. Kế hoạch bao quát 14 ngày. Người có quyền xem, gồm QS công trường theo mặc định, đọc được kế hoạch trong phạm vi dự án. ADMIN có thể thu quyền xem của QS.
 
 1. Bấm **Lập kế hoạch tuần này**. Bảng có sẵn các công việc của tiến độ CM nằm trong 14 ngày kể từ Thứ Hai tuần này, cùng công việc tuần trước chưa xong (có nhãn **Còn dở từ tuần trước**). Dự án chưa có tiến độ CM đã công bố thì chưa lập được: nhờ Phòng CM công bố trước. Chỉ lập được cho tuần hiện tại, mỗi dự án một kế hoạch mỗi tuần.
 2. Mỗi dòng chọn **Người phụ trách** (thành viên đội dự án), nhập **% dự kiến cuối tuần 1** và **cuối tuần 2** (từ 0 đến 100) và **Vướng mắc** nếu có. Bấm **Bỏ dòng** hoặc **Thêm công việc** để chỉnh danh sách, rồi **Lưu kế hoạch**. Dòng đang chậm, hoặc dòng đã có lịch sử thay đổi, giữ lại đến hết tuần và không bỏ được: hãy ghi nguyên nhân.

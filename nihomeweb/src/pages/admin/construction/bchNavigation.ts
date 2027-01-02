@@ -13,6 +13,11 @@ export const bchSections = {
     path: `${bch}/operations`,
     labelKey: "nav.constructionBchOperations",
     tabs: [
+      {
+        value: "organization",
+        labelKey: "construction.bch.organization.title",
+        permission: ADMIN_PERMS.operationalProjects,
+      },
       { value: "rollingPlan", labelKey: "nav.rollingPlans", permission: ADMIN_PERMS.rollingPlans },
       {
         value: "diary",
@@ -112,7 +117,14 @@ export const bchSections = {
   safety: {
     path: `${bch}/safety`,
     labelKey: "construction.cm.area.safety",
-    tabs: [{ value: "hse", labelKey: "hse.title", permission: ADMIN_PERMS.constructionHse }],
+    tabs: [
+      {
+        value: "safetyPlan",
+        labelKey: "construction.bch.safety.plan",
+        permission: ADMIN_PERMS.constructionHse,
+      },
+      { value: "hse", labelKey: "hse.title", permission: ADMIN_PERMS.constructionHse },
+    ],
   },
 } satisfies Record<string, { path: string; labelKey: string; tabs: BchTab[] }>;
 

@@ -632,7 +632,7 @@ test("construction registers use the workflow tone for each status", async ({
   for (const [path, register, status, tone] of [
     ["bch/operations?tab=rollingPlan", "rollingPlan", "open", "info"],
     ["bch/qa-qc?tab=dossiers", "dossiers", "OwnerAccepted", "success"],
-    ["bch/qa-qc?tab=hse", "hse", "Remediated", "indigo"],
+    ["bch/qa-qc?tab=hse&status=Remediated", "hse", "Remediated", "indigo"],
     ["rfis", "rfis", "Answered", "warning"],
     ["variation-orders", "variationOrders", "Checked", "warning"],
     ["schedule-extensions", "scheduleExtensions", "Returned", "danger"],

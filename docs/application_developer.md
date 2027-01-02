@@ -4158,7 +4158,11 @@ PM, QS công trường, quản lý thiết kế, KTS, kỹ sư MEP và kết c�
 BGĐ có `view` qua mẫu `**.view`; Kế toán, Kho và Pháp lý không có. Xóa dự án xóa các phiếu
 (`operations.materialSamples` ở mức `Delete`) cùng tệp xác nhận và tệp từng vòng; tệp ngoài thư mục riêng hoặc dùng chung với dự án khác thì chặn (`material-sample-file`). Đồng bộ Google Drive là việc để sau.
 
-**Kế hoạch cuốn chiếu 2 tuần (M-08, QT-05 bước 4, issue #518).** Tên trong code là `RollingPlan` và `RollingPlanLine`. Route
+**Tổ chức công trường và Kế hoạch an toàn (#958).** `GET /api/operational-projects/{projectId}/construction/site-organization` cần `operations.projects.view`. `GET /api/operational-projects/{projectId}/construction/safety-plan` cần `construction.hse.view`. Cả hai kiểm tra phạm vi dự án và đọc phiên bản có `PublishedAt` với `Version` cao nhất. Đường dẫn `/content` trên từng mục mở đúng tệp qua dịch vụ tài liệu. Khi thiếu tệp, API trả `canOpen: false`. `GET /api/operational-projects/safety-directory` trả dữ liệu danh sách tối thiểu cho người có quyền xem an toàn.
+
+`GET /api/operational-projects/{projectId}/team` trả `phoneNumber` cho thành viên đang hoạt động khi người gọi mở được trang dự án. DTO ứng viên và nhánh đội hồ sơ thiết kế giữ số điện thoại ngoài dữ liệu trả về.
+
+**Kế hoạch công việc (M-08, QT-05 bước 4, issue #518).** Tên trong code là `RollingPlan` và `RollingPlanLine`. Route
 `/api/operational-projects/{projectId}/construction/rolling-plans` (và `/api/v1`), dịch vụ `IRollingPlanService`
 (`RollingPlanService`, luật thuần ở `RollingPlanMath`), bảng `construction_rolling_plans` (duy nhất `(OperationalProjectId, WeekStart)`,
 `BaselineId` là tiến độ CM đã công bố dùng lúc lập, `FrozenAt` và `ThresholdPercent` đặt một lần khi đóng, `RowVersion`) và
@@ -4188,10 +4192,9 @@ thực tế chỉ tính khi `ProgressReportedByUserId` là người quản lý c
 lịch sử % thực tế theo ngày; khi NICON cần số chính xác theo giờ thì thêm lịch sử đó.
 
 Quyền `construction.rolling-plans.view` và `.manage` nằm trong `rbac-defaults.json`: CHT và QA/QC hiện trường có `manage`; PM có `view`; trưởng bộ phận Thi công
-nhận `view` qua mẫu `construction.*.view`, BGĐ qua `**.view`; ADMIN và SUPER_ADMIN theo cơ chế chung. `RbacSeeder` thêm quyền mới cho các vai đã gieo nên không cần
-migration cấp quyền. Công việc có trong `construction_rolling_plan_lines` không lưu trữ được
+nhận `view` qua mẫu `construction.*.view`, BGĐ qua `**.view`. ADMIN và SUPER_ADMIN theo cơ chế chung. Migration `20270101122000_SiteWorkPlan` cấp quyền xem cho QS công trường đang có và đổi nhãn mặc định cũ. `RbacSeeder` cấp mặc định khi khởi tạo vai trò QS và giữ nguyên quyết định thu quyền của ADMIN ở các lần khởi động sau. Công việc có trong `construction_rolling_plan_lines` không lưu trữ được
 (`409 RECORD_SITE_ARCHIVE_BLOCKED`, kèm tuần của kế hoạch trong `params.records`). Xóa dự án: `DeletionImpactPlanner` báo nhóm `operations.rollingPlans` ở mức `Delete`
-và `AggregateDeletionService` xóa kế hoạch cùng dự án. Giao diện là tab "Kế hoạch 2 tuần" của `BchOperationsPortal` (`RollingPlanPanel`). Seed dev chưa có kế hoạch mẫu vì
+và `AggregateDeletionService` xóa kế hoạch cùng dự án. Giao diện là tab "Kế hoạch công việc" của `BchOperationsPortal` (`RollingPlanPanel`). Seed dev chưa có kế hoạch mẫu vì
 chưa có seeder nào tạo tiến độ CM đã công bố.
 
 **Nghiệm thu nội bộ hồ sơ QA/QC (M-09, issue #521).** `QaQcDossier.Status` là enum `QaQcDossierStatus` (lưu chuỗi):

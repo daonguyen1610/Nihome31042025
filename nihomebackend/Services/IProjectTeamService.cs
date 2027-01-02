@@ -12,6 +12,7 @@ public interface IProjectAccessService
     Task<bool> IsClosedDesignSourceAsync(string? sourceType, long? sourceId, CancellationToken ct = default);
     Task<bool> IsClosedDesignDocumentAsync(long documentId, CancellationToken ct = default);
     Task<bool> CanViewOperationalProjectAsync(int userId, int projectId, CancellationToken ct = default);
+    Task<bool> CanViewOperationalProjectDirectlyAsync(int userId, int projectId, CancellationToken ct = default);
     Task<bool> CanReadContractAsync(int userId, int contractId, CancellationToken ct = default);
     /// <summary>
     /// Whether the user may read a contract they do not own: all contracts, its project, the matching
@@ -153,7 +154,8 @@ public sealed record DesignProjectPermissions(bool CanView, bool CanCreate, bool
 
 public interface IProjectTeamService
 {
-    Task<OperationalProjectTeamResponse?> GetAsync(int projectId, int callerUserId, CancellationToken ct = default, int? designProjectId = null);
+    Task<OperationalProjectTeamResponse?> GetAsync(int projectId, int callerUserId, CancellationToken ct = default,
+        int? designProjectId = null, bool includePhoneNumbers = false);
     Task<IReadOnlyList<OperationalProjectTeamHistoryResponse>?> GetHistoryAsync(int projectId, int callerUserId, CancellationToken ct = default, int? designProjectId = null);
     Task<IReadOnlyList<ProjectMemberCandidateResponse>?> GetCandidatesAsync(int projectId, int callerUserId, CancellationToken ct = default, int? designProjectId = null);
     /// <param name="callerAuthorized">The calling flow already checked the caller's right to add

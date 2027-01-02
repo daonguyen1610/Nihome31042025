@@ -22,6 +22,7 @@ public sealed class ConstructionOperationException(string message, string? code 
 
 public interface IConstructionOperationsService
 {
+    Task<(ProjectDocumentDownload? File, bool? Approved)> GetSitePreparationDocumentAsync(int projectId, int userId, bool safetyPlan, CancellationToken ct);
     Task<ConstructionPreparationResponse?> GetPreparationAsync(int projectId, CancellationToken ct);
     Task<ConstructionPreparationResponse> UpsertPreparationAsync(int projectId, UpsertConstructionPreparationRequest request, int userId, CancellationToken ct);
     Task<ConstructionPreparationResponse> EvaluateReadinessAsync(int projectId, string rowVersion, int userId, CancellationToken ct);
@@ -73,6 +74,24 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
     : IConstructionOperationsService
 {
     private const string PermitCondition = "valid required permits";
+
+    public async Task<(ProjectDocumentDownload? File, bool? Approved)> GetSitePreparationDocumentAsync(
+        int projectId, int userId, bool safetyPlan, CancellationToken ct)
+    {
+        var preparation = await db.ConstructionPreparations.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId && item.PublishedAt != null)
+            .OrderByDescending(item => item.Version)
+            .Select(item => new
+            {
+                DocumentId = safetyPlan ? item.HsePlanDocumentId : item.BchOrganizationDocumentId,
+                item.HsePlanApproved,
+            })
+            .FirstOrDefaultAsync(ct);
+        var file = preparation?.DocumentId is { } id
+            ? await projectDocuments.DownloadLinkedAsync(projectId, id, userId, ct)
+            : null;
+        return (file, safetyPlan ? file is not null && preparation!.HsePlanApproved : null);
+    }
 
     public async Task<ConstructionPreparationResponse?> GetPreparationAsync(int projectId, CancellationToken ct)
     {

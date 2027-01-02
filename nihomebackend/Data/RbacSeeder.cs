@@ -737,6 +737,7 @@ public static class RbacSeeder
                         code == HseModule + ".view" &&
                         newGrantOnceCodes.Contains(HseModule + ".fine.approve"))
                     .Where(code => !IsArchiveGrantCopiedOnce(code))
+                    .Where(code => !(role.Code == RbacRoleCodes.SiteQs && code == "construction.rolling-plans.view"))
                     .Select(c => permissionIdByCode[c])
                     .Where(id => !existingIds.Contains(id))
                     .Select(id => new RolePermission

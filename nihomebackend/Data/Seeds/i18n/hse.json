@@ -1,4 +1,8 @@
 [
+  {"key":"construction.bch.safety.plan","category":"hse","vi":"Kế hoạch an toàn","en":"Safety plan","zh":"安全计划","ja":"安全計画"},
+  {"key":"construction.bch.safety.approved","category":"hse","vi":"Đã duyệt","en":"Approved","zh":"已批准","ja":"承認済み"},
+  {"key":"construction.bch.safety.pending","category":"hse","vi":"Chưa duyệt","en":"Awaiting approval","zh":"待批准","ja":"承認待ち"},
+  {"key":"construction.bch.safety.missingPlan","category":"hse","vi":"Chưa có kế hoạch an toàn trong bản chuẩn bị đã công bố. Nhờ Phòng CM tải kế hoạch lên và công bố bản chuẩn bị.","en":"The published preparation has no safety plan. Ask Construction Management to upload the plan and publish the preparation.","zh":"已发布的准备资料中没有安全计划。请施工管理部门上传计划并发布准备资料。","ja":"公開済みの準備資料に安全計画がありません。施工管理部門に計画のアップロードと準備資料の公開を依頼してください。"},
   {"key":"nav.constructionHse","category":"nav","vi":"An toàn HSE","en":"HSE safety","zh":"HSE安全","ja":"HSE安全管理"},
   {"key":"hse.title","category":"hse","vi":"Vi phạm an toàn HSE","en":"HSE violations","zh":"HSE违规","ja":"HSE違反"},
   {"key":"hse.subtitle","category":"hse","vi":"Ghi nhận, xác nhận và theo dõi khắc phục tại công trường.","en":"Record, confirm, and track remediation at the worksite.","zh":"记录、确认并跟踪现场整改。","ja":"現場での記録、確認、是正を追跡します。"},

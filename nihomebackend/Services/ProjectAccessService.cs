@@ -179,7 +179,7 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     // One request asks for access several times; the delegated records are read once per request.
     private readonly Dictionary<(int UserId, string? Sources), List<PendingApprovalService.Entry>> delegatedRecords = new();
 
-    private async Task<bool> CanViewOperationalProjectDirectlyAsync(int userId, int projectId, CancellationToken ct)
+    public async Task<bool> CanViewOperationalProjectDirectlyAsync(int userId, int projectId, CancellationToken ct = default)
         => await DirectlyVisibleProjects(userId, await HasAdministrativeBypassAsync(userId, ct))
             .AnyAsync(project => project.Id == projectId, ct);
 

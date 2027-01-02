@@ -11,7 +11,11 @@ import type { UploadOwner } from "@/lib/chunkedUpload";
 import { recordArchiveApi } from "./recordArchiveApi";
 import { withIdempotencyKey } from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
-import type { ConfirmDeletionRequest, DeletionImpactResponse } from "./types/operationalProjects";
+import type {
+  ConfirmDeletionRequest,
+  DeletionImpactResponse,
+  OperationalProjectStatus,
+} from "./types/operationalProjects";
 import type {
   ConstructionTaskListParams,
   ConstructionTaskListResponse,
@@ -231,7 +235,36 @@ export const siteOperationsArchiveApi = (projectId: number, path: string) =>
 export const hseArchiveApi = (projectId: number) =>
   recordArchiveApi(`/operational-projects/${projectId}/hse-violations`);
 
+export type SitePreparationDocumentKind = "site-organization" | "safety-plan";
+
 export const constructionApi = {
+  listSafetyProjects: (params: {
+    projectId?: number;
+    page: number;
+    pageSize: number;
+    search?: string;
+    status?: string;
+  }) =>
+    api.get<{
+      items: {
+        id: number;
+        code: string;
+        name: string;
+        status: OperationalProjectStatus;
+        updatedAt: string;
+      }[];
+      total: number;
+      page: number;
+      pageSize: number;
+    }>("/operational-projects/safety-directory", { params }),
+  getSitePreparationDocument: (projectId: number, kind: SitePreparationDocumentKind) =>
+    api.get<{ fileName: string | null; canOpen: boolean; approved: boolean | null }>(
+      `/operational-projects/${projectId}/construction/${kind}`,
+    ),
+  openSitePreparationDocument: (projectId: number, kind: SitePreparationDocumentKind) =>
+    api.get<Blob>(`/operational-projects/${projectId}/construction/${kind}/content`, {
+      responseType: "blob",
+    }),
   getQuantityPlan: (
     projectId: number,
     params: { contractId?: number; versionId?: number },

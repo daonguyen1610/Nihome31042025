@@ -43,7 +43,8 @@ public sealed class ProjectTeamService(
         int projectId,
         int callerUserId,
         CancellationToken ct = default,
-        int? designProjectId = null)
+        int? designProjectId = null,
+        bool includePhoneNumbers = false)
     {
         if (!await CanViewTeamAsync(projectId, designProjectId, callerUserId, ct)) return null;
         var members = await MemberQuery(projectId).Where(member => member.DesignProjectId == designProjectId).ToListAsync(ct);
@@ -61,7 +62,7 @@ public sealed class ProjectTeamService(
             RoleDefinitions = RoleDefinitions.Select(CloneRoleDefinition).ToList(),
             ModuleOptions = [.. ProjectTeamCatalog.ModuleCodes],
             DisciplineOptions = disciplineOptions,
-            Members = members.Select(MapMember).ToList(),
+            Members = members.Select(member => MapMember(member, includePhoneNumbers)).ToList(),
             Assignments = assignments.Select(MapAssignment).ToList(),
         };
     }
@@ -863,7 +864,7 @@ public sealed class ProjectTeamService(
         return roles;
     }
 
-    private static OperationalProjectMemberResponse MapMember(OperationalProjectMember member) => new()
+    private static OperationalProjectMemberResponse MapMember(OperationalProjectMember member, bool includePhoneNumber = false) => new()
     {
         DesignProjectId = member.DesignProjectId,
         Id = member.Id,
@@ -875,6 +876,9 @@ public sealed class ProjectTeamService(
         DepartmentId = member.User.Department is { IsActive: true } group ? group.Id : null,
         DepartmentLabelKey = member.User.Department is { IsActive: true } department ? department.LabelKey : null,
         Email = member.User.Email,
+        PhoneNumber = includePhoneNumber && member.User.IsActive && member.EndedAt is null &&
+            member.StartedAt <= DateTime.UtcNow && !string.IsNullOrWhiteSpace(member.User.PhoneNumber)
+            ? member.User.PhoneNumber : null,
         Position = member.Position,
         ReportsToMemberId = member.ReportsToMemberId,
         ReportsToName = member.ReportsToMember?.User.FullName ?? member.ReportsToMember?.User.Email,

@@ -25,6 +25,48 @@ public sealed class ConstructionOperationsController(
     IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
 {
+    [HttpGet("site-organization"), RequirePermission("operations.projects", "view")]
+    public Task<IActionResult> SiteOrganization(int projectId, CancellationToken ct) =>
+        ReadSitePreparationDocument(projectId, safetyPlan: false, content: false, ct);
+
+    [HttpGet("site-organization/content"), RequirePermission("operations.projects", "view")]
+    public Task<IActionResult> SiteOrganizationContent(int projectId, CancellationToken ct) =>
+        ReadSitePreparationDocument(projectId, safetyPlan: false, content: true, ct);
+
+    [HttpGet("safety-plan"), RequirePermission("construction.hse", "view")]
+    public Task<IActionResult> SafetyPlan(int projectId, CancellationToken ct) =>
+        ReadSitePreparationDocument(projectId, safetyPlan: true, content: false, ct);
+
+    [HttpGet("safety-plan/content"), RequirePermission("construction.hse", "view")]
+    public Task<IActionResult> SafetyPlanContent(int projectId, CancellationToken ct) =>
+        ReadSitePreparationDocument(projectId, safetyPlan: true, content: true, ct);
+
+    private async Task<IActionResult> ReadSitePreparationDocument(int projectId, bool safetyPlan, bool content, CancellationToken ct)
+    {
+        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!int.TryParse(raw, out var userId)) return Unauthorized();
+        if (!await access.CanViewOperationalProjectDirectlyAsync(userId, projectId, ct)) return NotFound();
+        ProjectDocumentDownload? file;
+        bool? approved;
+        try
+        {
+            (file, approved) = await service.GetSitePreparationDocumentAsync(projectId, userId, safetyPlan, ct);
+        }
+        catch (ProjectDocumentFileMissingException exception)
+        {
+            if (content) return Conflict(new { code = "DRIVE_FILE_MISSING", message = exception.Message });
+            file = null;
+            approved = safetyPlan ? false : null;
+        }
+        if (!content) return Ok(new { fileName = file?.OriginalFileName, canOpen = file is not null, approved });
+        if (file is null) return NotFound();
+        Response.ContentType = file.ContentType;
+        Response.Headers.ContentDisposition = new System.Net.Http.Headers.ContentDispositionHeaderValue("attachment")
+        { FileNameStar = file.OriginalFileName }.ToString();
+        await file.WriteToAsync(Response.Body, ct);
+        return new EmptyResult();
+    }
+
     [HttpGet("preparation"), RequirePermission("construction.cm-preparation", "view")]
     public Task<IActionResult> GetPreparation(int projectId, CancellationToken ct) =>
         RunOptional(projectId, uid => service.GetPreparationAsync(projectId, ct));

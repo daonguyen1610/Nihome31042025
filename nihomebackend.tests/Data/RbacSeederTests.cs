@@ -353,6 +353,24 @@ public class RbacSeederTests : IDisposable
         Assert.DoesNotContain(Grants("confirm"), x => x.RoleId == head);
     }
 
+    [Fact]
+    public void SiteQsWorkPlanView_IsSeededOnceAndStaysRevoked()
+    {
+        RbacSeeder.Seed(_db);
+        var role = _db.Roles.Single(item => item.Code == "SITE_QS");
+        var grants = _db.RolePermissions.Include(item => item.Permission).Where(item => item.RoleId == role.Id &&
+            item.Permission.Module == "construction.rolling-plans");
+        var grant = Assert.Single(grants.ToList());
+        Assert.Equal("view", grant.Permission.Action);
+        Assert.Null(grant.RoleGroupId);
+
+        _db.RolePermissions.Remove(grant);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(grants.ToList());
+    }
+
     // FR-024a (#894): withdrawing a stuck QS batch goes to Phòng CM and the PM once, and a revocation stays.
     [Fact]
     public void QsManageGrant_ReachesExistingDatabasesOnce_AndStaysRevoked()

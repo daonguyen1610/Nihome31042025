@@ -202,6 +202,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
+  const canOpenProject = has(ADMIN_PERMS.operationalProjects);
   const canManage = has(ADMIN_PERMS.constructionHseManage);
   const [archived, setArchived] = useState(false);
   const canConfirm = scope === "review" && has(ADMIN_PERMS.constructionHseConfirm);
@@ -254,6 +255,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   const [acting, setActing] = useState(false);
 
   useEffect(() => {
+    if (!canOpenProject) return;
     let active = true;
     void adminApi
       .getOperationalProject(projectId)
@@ -266,7 +268,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     return () => {
       active = false;
     };
-  }, [projectId, uiError]);
+  }, [canOpenProject, projectId, uiError]);
 
   const [page, setPage] = useListPage(JSON.stringify([projectId, deferredSearch, status]));
   const [total, setTotal] = useState(0);
@@ -287,7 +289,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
         page,
         pageSize: 50,
       }),
-      adminApi.getOperationalProjectTeam(projectId),
+      canOpenProject ? adminApi.getOperationalProjectTeam(projectId) : null,
     ])
       .then(([listResponse, teamResponse]) => {
         if (!active) return;
@@ -302,7 +304,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
             roleLabelKey: "designProjects.team.role.ProjectManager",
           });
         }
-        for (const member of teamResponse.data.members.filter((item) => item.isActive)) {
+        for (const member of teamResponse?.data.members.filter((item) => item.isActive) ?? []) {
           options.set(member.userId, { ...member, id: member.userId, name: member.userName });
         }
         setUsers(Array.from(options.values()));
@@ -316,7 +318,17 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     return () => {
       active = false;
     };
-  }, [archived, deferredSearch, projectId, project, status, page, reloadToken, uiError]);
+  }, [
+    archived,
+    canOpenProject,
+    deferredSearch,
+    projectId,
+    project,
+    status,
+    page,
+    reloadToken,
+    uiError,
+  ]);
 
   const refresh = async (focusId?: number) => {
     if (!projectId) return;

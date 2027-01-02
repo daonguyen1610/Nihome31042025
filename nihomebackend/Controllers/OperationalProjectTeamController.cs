@@ -27,8 +27,12 @@ public sealed class OperationalProjectTeamController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!await CanViewTeamAsync(userId.Value, designProjectId, ct)) return Forbid();
-        var result = await service.GetAsync(projectId, userId.Value, ct, designProjectId);
+        var canViewOperations = await permissions.HasAsync(userId.Value, "operations.projects.view", ct);
+        if (!canViewOperations && (!designProjectId.HasValue ||
+            !await permissions.HasAsync(userId.Value, "design.projects.view", ct))) return Forbid();
+        var includePhoneNumbers = canViewOperations && !designProjectId.HasValue &&
+            await access.CanOpenProjectPageAsync(userId.Value, projectId, ct);
+        var result = await service.GetAsync(projectId, userId.Value, ct, designProjectId, includePhoneNumbers);
         return result is null ? NotFound() : Ok(result);
     }
 

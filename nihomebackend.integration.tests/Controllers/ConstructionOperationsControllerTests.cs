@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
 using NihomeBackend.Data;
 using NihomeBackend.Models.DTOs.Responses;
@@ -11,6 +12,98 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
 {
     public ConstructionOperationsControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
+
+    [Theory]
+    [InlineData("site-organization", "organization.pdf")]
+    [InlineData("safety-plan", "safety.pdf")]
+    public async Task SitePreparationDocument_OpensLatestPublishedFileAndRejectsOutsiders(string endpoint, string fileName)
+    {
+        var fixture = await CreateProjectAsync();
+        using var scope = Factory.Services.CreateScope();
+        var storage = scope.ServiceProvider.GetRequiredService<IProjectDocumentStorageService>();
+        var bytes = "%PDF-1.4\nPublished preparation\n%%EOF"u8.ToArray();
+        var stored = await storage.StoreDriveImportAsync(fixture.ProjectId, fileName, "application/pdf",
+            bytes.Length, (stream, ct) => stream.WriteAsync(bytes.AsMemory(), ct).AsTask());
+        try
+        {
+            await WithDbAsync(async db =>
+            {
+                var document = new ProjectDocument
+                {
+                    OperationalProjectId = fixture.ProjectId,
+                    Category = ProjectDocumentCategory.ConstructionPreparation,
+                    OriginalFileName = stored.OriginalFileName,
+                    LocalPath = stored.LocalPath,
+                    ContentType = stored.ContentType,
+                    Size = stored.Size,
+                    Sha256 = stored.Sha256,
+                };
+                db.ProjectDocuments.Add(document);
+                await db.SaveChangesAsync();
+                db.ConstructionPreparations.AddRange(
+                    new ConstructionPreparation
+                    {
+                        OperationalProjectId = fixture.ProjectId,
+                        Version = 1,
+                        Status = ConstructionPreparationStatus.Superseded,
+                        PublishedAt = DateTime.UtcNow.AddDays(-1),
+                        BchOrganizationDocumentId = endpoint == "site-organization" ? document.Id : null,
+                        HsePlanDocumentId = endpoint == "safety-plan" ? document.Id : null,
+                        HsePlanApproved = true,
+                        CreatedByUserId = fixture.PmUserId,
+                        UpdatedByUserId = fixture.PmUserId,
+                    },
+                    new ConstructionPreparation
+                    {
+                        OperationalProjectId = fixture.ProjectId,
+                        Version = 2,
+                        CreatedByUserId = fixture.PmUserId,
+                        UpdatedByUserId = fixture.PmUserId,
+                    });
+                await db.SaveChangesAsync();
+            });
+            var url = $"/api/operational-projects/{fixture.ProjectId}/construction/{endpoint}";
+            await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+            using var metadata = await Client.GetAsync(url);
+            metadata.StatusCode.Should().Be(HttpStatusCode.OK);
+            var payload = await ReadJsonAsync(metadata);
+            payload.GetProperty("fileName").GetString().Should().Be(fileName);
+            payload.GetProperty("canOpen").GetBoolean().Should().BeTrue();
+            if (endpoint == "safety-plan") payload.GetProperty("approved").GetBoolean().Should().BeTrue();
+            using var content = await Client.GetAsync(url + "/content");
+            content.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await content.Content.ReadAsByteArrayAsync()).Should().Equal(bytes);
+
+            await WithDbAsync(async db =>
+            {
+                var published = await db.ConstructionPreparations.SingleAsync(x =>
+                    x.OperationalProjectId == fixture.ProjectId && x.Version == 1);
+                published.PublishedAt = null;
+                published.Status = ConstructionPreparationStatus.Draft;
+                await db.SaveChangesAsync();
+            });
+            using var draftOnly = await Client.GetAsync(url);
+            draftOnly.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await ReadJsonAsync(draftOnly)).GetProperty("canOpen").GetBoolean().Should().BeFalse();
+            using var draftContent = await Client.GetAsync(url + "/content");
+            draftContent.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+            var outside = await CreateProjectAsync();
+            await WithDbAsync(async db =>
+            {
+                var row = await db.OperationalProjects.SingleAsync(x => x.Id == outside.ProjectId);
+                row.CreatedByUserId = null;
+                row.ProjectManagerUserId = null;
+                await db.SaveChangesAsync();
+            });
+            using var outsider = await Client.GetAsync($"/api/operational-projects/{outside.ProjectId}/construction/{endpoint}");
+            outsider.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            storage.DeleteOwned(fixture.ProjectId, stored.LocalPath);
+        }
+    }
 
     [Fact]
     public async Task ListResources_WithoutAuthentication_ReturnsUnauthorized()

@@ -106,9 +106,11 @@ const pageSize = 20;
 export function ConstructionRegisterList({
   register,
   projectId,
+  safetyProjects = false,
 }: {
   register: Register;
   projectId?: number | null;
+  safetyProjects?: boolean;
 }) {
   const { t, lang } = useI18n();
   const uiError = useUiError();
@@ -187,11 +189,13 @@ export function ConstructionRegisterList({
         });
         return data;
       }
-      const { data } = await adminApi.listOperationalProjects({
-        ...query,
-        projectId: projectId ?? undefined,
-        status: query.status as OperationalProjectStatus | undefined,
-      });
+      const projectQuery = { ...query, projectId: projectId ?? undefined };
+      const { data } = await (safetyProjects
+        ? adminApi.listSafetyProjects(projectQuery)
+        : adminApi.listOperationalProjects({
+            ...projectQuery,
+            status: query.status as OperationalProjectStatus | undefined,
+          }));
       return {
         ...data,
         items: data.items.map(({ id, code, name, status, updatedAt }) => ({
@@ -221,7 +225,18 @@ export function ConstructionRegisterList({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [page, projectId, register, reload, t, term, filters.status, filters.resourceType, uiError]);
+  }, [
+    page,
+    projectId,
+    register,
+    reload,
+    safetyProjects,
+    t,
+    term,
+    filters.status,
+    filters.resourceType,
+    uiError,
+  ]);
 
   function workspaceLink(id: number, recordId?: number) {
     const next = new URLSearchParams(params);

@@ -10,6 +10,41 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
     [Fact]
+    public async Task SiteQs_CanReadAssignedWorkPlansButCannotWriteOrReadOutsideProject()
+    {
+        var fixture = await SeedAsync();
+        var outside = await SeedAsync();
+        await LoginAsync("SITE_COMMANDER");
+        using var created = await SendAsync(HttpMethod.Post, Path(fixture.ProjectId),
+            Plan(fixture, fixture.Monday, 60), HttpStatusCode.Created);
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            var qs = await db.Users.SingleAsync(item => item.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_QS"]);
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = fixture.ProjectId,
+                UserId = qs.Id,
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+                CreatedByUserId = fixture.SiteCommanderId,
+                UpdatedByUserId = fixture.SiteCommanderId,
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await LoginAsync("SITE_QS");
+        using var list = await Client.GetAsync(Path(fixture.ProjectId));
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detailUrl = $"{Path(fixture.ProjectId)}/{id}";
+        using var detail = await Client.GetAsync(detailUrl);
+        detail.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var edit = await SendAsync(HttpMethod.Put, detailUrl,
+            Plan(fixture, fixture.Monday, 70), HttpStatusCode.Forbidden);
+        using var otherProject = await Client.GetAsync(Path(outside.ProjectId));
+        otherProject.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task SiteCommander_PlansTheWeek_AndEveryReaderSeesTheDeviation()
     {
         var f = await SeedAsync();

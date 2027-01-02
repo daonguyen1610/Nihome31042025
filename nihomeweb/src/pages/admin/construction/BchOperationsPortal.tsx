@@ -7,6 +7,7 @@ import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { BchWorkspaceShell, useBchTab } from "./BchWorkspaceShell";
 import { RollingPlanPanel } from "./RollingPlanPanel";
 import { SiteDiaryPanel } from "./SiteDiaryPage";
+import { SitePreparationPanel } from "./SitePreparationPanel";
 
 export function BchOperationsPortal() {
   const { t } = useI18n();
@@ -46,6 +47,13 @@ export function BchOperationsPortal() {
       touchFriendly
     >
       {({ projectId, designProjectId, browse }) => {
+        if (active === "organization") {
+          return browse || projectId == null ? (
+            <ConstructionRegisterList register="projects" projectId={projectId} />
+          ) : (
+            <SitePreparationPanel key={projectId} projectId={projectId} kind="site-organization" />
+          );
+        }
         if (active === "resources") {
           return browse || projectId == null ? (
             <ConstructionRegisterList register="resources" projectId={projectId} />

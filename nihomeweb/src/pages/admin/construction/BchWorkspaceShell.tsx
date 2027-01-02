@@ -13,7 +13,11 @@ import {
 export function useBchTab(section: BchSection) {
   const { has } = usePermissions();
   const [params] = useSearchParams();
-  return activeBchTab(bchTabs(section, has), params.get("tab"));
+  return activeBchTab(bchTabs(section, has), requestedTab(section, params));
+}
+
+function requestedTab(section: BchSection, params: URLSearchParams) {
+  return params.get("tab") ?? (section === "safety" && params.has("violationId") ? "hse" : null);
 }
 
 export function BchWorkspaceShell({
@@ -26,7 +30,7 @@ export function BchWorkspaceShell({
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const tabs = bchTabs(section, has);
-  const active = activeBchTab(tabs, new URLSearchParams(search).get("tab"));
+  const active = activeBchTab(tabs, requestedTab(section, new URLSearchParams(search)));
 
   function changeTab(value: string) {
     // The tab list reports the choice on press and again on focus; one history entry is enough.

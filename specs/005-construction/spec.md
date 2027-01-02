@@ -186,7 +186,7 @@ stateDiagram-v2
 
 Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng. Công việc chưa có báo cáo thực tế hiện chưa có dữ liệu và công việc đã hủy không bao giờ chậm. Kế hoạch không đổi ngày hay % của tiến độ gốc.
 
-**Target, FR-088.** Dùng tên Kế hoạch công việc và kiểm quyền trong phạm vi dự án như sơ đồ dưới đây. Các trạng thái và điều kiện về tuần giữ nguyên.
+**Implemented, FR-088.** Dùng tên Kế hoạch công việc và kiểm quyền trong phạm vi dự án như sơ đồ dưới đây. Các trạng thái và điều kiện về tuần giữ nguyên.
 
 ```mermaid
 flowchart TD
@@ -1167,14 +1167,14 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-048** (Implemented): Ghi ngày mời chủ đầu tư hoặc tư vấn giám sát MUST chỉ làm được ở hồ sơ Đạt nội bộ. Ngày không trước ngày Đạt nội bộ và không sau hôm nay (múi giờ cài đặt). Sau khi ghi, hồ sơ chuyển Chờ chủ đầu tư.
 - **FR-049** (Implemented): Ghi kết quả chủ đầu tư MUST có ngày (không trước ngày mời, không sau hôm nay). Chủ đầu tư đạt MUST kèm bản scan biên bản đã ký, chọn từ tài liệu dự án đang hoạt động của cùng dự án; thiếu bản scan thì từ chối. Chủ đầu tư không đạt MUST có lý do và đưa hồ sơ về Nháp để đi lại từ đầu, lịch sử giữ kết quả lần trước. Chủ đầu tư đạt khóa hồ sơ: không sửa. Hồ sơ đã nghiệm thu hoặc đã từng gửi duyệt, kể cả khi đã về Nháp, không xóa thẳng được; chỉ lưu trữ, cần quyền duyệt, rồi xóa vĩnh viễn (FR-076 đến FR-080).
 - **FR-050** (Implemented): Hồ sơ đã được Phòng CM duyệt trước khi có quy trình này MUST thành Đạt nội bộ và vẫn là bằng chứng hợp lệ ở mọi nơi đang đọc hồ sơ đã duyệt (tiến độ, KPI, tổng hợp CM). Hồ sơ đang chờ Phòng CM giữ nguyên bước. Hồ sơ bị Phòng CM từ chối trước đây thành Nháp, lý do cũ vào lịch sử. Người đến lượt MUST thấy hồ sơ ở tab Chờ tôi duyệt. Mọi lỗi nghiệp vụ trả mã ổn định, trường liên quan và thông điệp có bản dịch bốn ngôn ngữ.
-- **FR-051** (Implemented): Mỗi Dự án MUST có tối đa một kế hoạch cho mỗi tuần. Tuần bắt đầu Thứ Hai (múi giờ cài đặt) và kế hoạch nhìn trước 14 ngày. Kế hoạch MUST chỉ lập cho tuần hiện tại (từ Thứ Hai của tuần đó), không lập cho tuần đã qua hay tuần chưa tới, nên luôn lập sau khi kế hoạch tuần trước đã đóng (quyết định chủ sở hữu 2026-12-09). Chỉ CHT và KS hiện trường của Dự án (vai trò hệ thống `SITE_COMMANDER` và `SITE_QAQC`) MUST lập và sửa. Dự án chưa có tiến độ CM công bố MUST chưa lập được. Kế hoạch giữ phiên bản tiến độ CM dùng lúc lập; công bố phiên bản mới không đổi kế hoạch đang mở.
+- **FR-051** (Implemented): Mỗi dự án MUST có tối đa một kế hoạch cho mỗi tuần. Tuần bắt đầu Thứ Hai theo múi giờ cài đặt. Mỗi kế hoạch bao quát 14 ngày. Người có `construction.rolling-plans.manage` trong phạm vi dự án MUST chỉ lập kế hoạch cho tuần hiện tại và sửa theo trạng thái của kế hoạch. Dự án cần có tiến độ CM đã công bố. Kế hoạch giữ phiên bản tiến độ CM dùng lúc lập.
   - **Target, #958 (FR-088).** Quyền `construction.rolling-plans.manage` trong phạm vi dự án thay điều kiện theo vai trò khi lập và sửa. Giữ các điều kiện về tuần và tiến độ CM đã công bố.
 - **FR-052** (Implemented): Khi lập, hệ thống MUST điền sẵn các công việc của tiến độ CM đã công bố có ngày nằm trong 14 ngày của kế hoạch, và các dòng của kế hoạch tuần trước chưa xong. Dòng kế hoạch MUST tham chiếu công việc thi công đã có, không tạo bảng công việc thứ hai và không sao chép công việc.
 - **FR-053** (Implemented): Mỗi dòng MUST có người phụ trách (tài khoản đang hoạt động xem được Dự án, cùng quy tắc giao việc thi công: thành viên đội Dự án hoặc vai xem tất cả), % dự kiến cuối tuần thứ nhất, % dự kiến cuối tuần thứ hai (từ 0 đến 100) và vướng mắc (không bắt buộc).
 - **FR-054** (Implemented): Độ lệch MUST bằng % thực tế trừ % dự kiến cuối tuần thứ nhất, tính bằng điểm phần trăm. % thực tế MUST đọc từ tiến độ BCH (FR-005), không nhập lại. Công việc chưa có báo cáo thực tế MUST hiện chưa có dữ liệu, không tính 0% và không bị coi là chậm; báo cáo thực tế là báo cáo của người quản lý công trường của tiến độ CM đã công bố, như `CaptureAsync` của tiến độ thi công. Dòng của công việc đã hủy MUST hiện công việc đã hủy và không bị coi là chậm. Khi kế hoạch chuyển sang chỉ xem (FR-056), hệ thống MUST lưu % thực tế của từng dòng vào lúc đó, và độ lệch của tuần đó dùng số đã lưu, không đổi về sau (quyết định chủ sở hữu 2026-12-09).
 - **FR-055** (Implemented): Dòng chậm MUST có nguyên nhân trước khi lập kế hoạch tuần sau; server MUST từ chối lập khi còn dòng chậm thiếu nguyên nhân. Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng `SiteSettings.CmScheduleDelayThresholdPercent` (mặc định 5 điểm, ADMIN đổi được), cùng ngưỡng với cảnh báo đỏ ở FR-005 (quyết định chủ sở hữu 2026-12-09). Khi kế hoạch đóng, hệ thống MUST lưu cả ngưỡng đã dùng, để ADMIN đổi ngưỡng về sau không làm tuần cũ thành chậm lại. Trong tuần, server MUST từ chối bỏ khỏi kế hoạch một dòng đang chậm hoặc đã có lịch sử thay đổi theo FR-059 (`ROLLING_PLAN_LINE_LOCKED`), để không né được quy tắc nguyên nhân bằng cách xóa dòng hay xóa dấu vết sửa (quyết định chủ sở hữu 2026-12-09).
 - **FR-056** (Implemented): Từ Thứ Hai của tuần kế tiếp, kế hoạch tuần cũ MUST chỉ xem; server MUST từ chối sửa. Kế hoạch MUST NOT đổi ngày, tỷ trọng hay % của tiến độ gốc và của công việc thi công; đổi tiến độ gốc vẫn theo FR-004. Riêng nguyên nhân của dòng chậm MUST vẫn ghi bổ sung được sau khi sang tuần mới, cho đến khi có kế hoạch của tuần sau (quyết định chủ sở hữu 2026-12-09). Mỗi lần ghi nguyên nhân MUST lưu người ghi và thời điểm, và giữ lịch sử theo FR-059.
-- **FR-057** (Implemented): Kế hoạch MUST chỉ xem được bởi CHT, KS hiện trường, PM và Phòng CM của Dự án, theo cùng phạm vi Dự án với tiến độ thi công, và Ban giám đốc (quyết định chủ sở hữu 2026-12-09). Quản trị hệ thống có quyền theo cơ chế chung, ghi nhận như FR-036. Người ngoài Dự án MUST bị server từ chối ở API, không chỉ ẩn nút.
+- **FR-057** (Implemented): Đọc kế hoạch MUST có `construction.rolling-plans.view` và cùng phạm vi dự án với tiến độ thi công. Máy chủ từ chối người ngoài phạm vi. Quản trị hệ thống có quyền theo cơ chế chung, ghi nhận như FR-036.
   - **Target, #958 (FR-088).** Người có `construction.rolling-plans.view` và quyền xem dự án MUST được xem kế hoạch. Máy chủ MUST từ chối người thiếu một trong hai quyền.
 - **FR-064** (Implemented): Phiếu gia hạn gồm công việc bị ảnh hưởng, số ngày xin thêm (số nguyên 1 đến 365, ngày lịch), nguyên nhân (chủ đầu tư thay đổi, thời tiết, thiết kế, vật tư, thầu phụ, khác), giải trình ít nhất 10 ký tự (không tính khoảng trắng đầu và cuối) và tài liệu chứng minh lấy từ Tài liệu dự án. Người có quyền `construction.schedule-extensions.create` lập và sửa phiếu Nháp hoặc Bị trả lại của chính mình. Server MUST từ chối công việc ngoài Dự án hoặc đã hủy, tài liệu không thuộc Dự án và nguyên nhân ngoài danh sách. Tệp đang là bằng chứng của một phiếu, ở bất kỳ trạng thái nào, MUST NOT bị xóa hay thay thế. Người lập chỉ đính kèm được tài liệu Dự án mà chính họ được quyền xem; server MUST từ chối tài liệu khác, vì người đọc phiếu tải được tệp đính kèm.
 - **FR-065** (Implemented): Người lập gửi phiếu cho PM của Dự án (`ProjectManagerUserId` đang hoạt động), người này MUST giữ quyền `construction.schedule-extensions.approve`. Khi Dự án không có PM, hoặc PM chưa có quyền, server MUST chặn gửi và nêu quyền ADMIN cần cấp. PM của Dự án khác, và chính người lập, MUST bị server từ chối khi duyệt. PM thấy phiếu ở tab Chờ tôi duyệt và nhận thông báo (quyết định chủ sở hữu 2026-12-13: người duyệt là PM của Dự án giữ quyền duyệt, không chọn người khác). Khi gửi, server MUST kiểm lại công việc chưa hủy và tài liệu còn hiệu lực. Đổi PM khi phiếu đang chờ thì PM hiện tại duyệt. Người được PM ủy quyền (`approval.delegations`, loại Phiếu gia hạn tiến độ) duyệt thay PM, trừ khi chính họ lập phiếu. Phiếu của Dự án đã đóng rời khỏi hàng chờ duyệt.
@@ -1215,7 +1215,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. Không đổi. Mỗi tab dùng đúng quyền xem hiện nay của màn hình đó.
   - Dữ liệu. Không đổi.
 
-- **FR-084** (Target, #958). Tổng quan và Chi tiết của từng mục
+- **FR-084** (Implemented, #958). Tổng quan và Chi tiết của từng mục
 
   - Khi chưa chọn dự án, mỗi tab MUST hiện danh sách của mọi dự án người dùng được xem. Đây là phần Tổng quan của mục. Khi đã chọn dự án, tab MUST hiện phần Chi tiết của dự án đó, có lối quay lại danh sách.
   - Phần Chi tiết MUST cho thấy rõ phần kế hoạch và phần kiểm soát, lấy từ bản ghi đã có:
@@ -1252,7 +1252,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyết định. Theo thứ tự NICON đề xuất để người dùng mở thông tin đội công trường trước, rồi đến các việc cần lập và theo dõi mỗi ngày.
   - Quyền và dữ liệu. Không đổi, trừ tab mới ở FR-087 và FR-092.
 
-- **FR-087** (Target, #958). Tổ chức công trường gồm sơ đồ và danh bạ dự án
+- **FR-087** (Implemented, #958). Tổ chức công trường gồm sơ đồ và danh bạ dự án
 
   - Tab MUST chỉ xem và có hai phần:
     - Sơ đồ tổ chức: tài liệu sơ đồ Ban chỉ huy ở bước chuẩn bị của Phòng CM, kèm nút mở tệp.
@@ -1266,7 +1266,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. `operations.projects.view` và quyền xem dự án đó.
   - Dữ liệu. Không đổi bảng. API đội dự án trả thêm số điện thoại. Sơ đồ dùng phiên bản chuẩn bị theo FR-084.
 
-- **FR-088** (Target, #958). Kế hoạch công việc là kế hoạch cuốn chiếu 2 tuần
+- **FR-088** (Implemented, #958). Kế hoạch công việc là kế hoạch cuốn chiếu 2 tuần
 
   - Tab "Kế hoạch 2 tuần" MUST đổi tên thành "Kế hoạch công việc" và giữ nguyên quy tắc FR-051 đến FR-060.
   - Người có `construction.rolling-plans.manage` tạo và sửa được. Người chỉ có `construction.rolling-plans.view` MUST chỉ xem. Áp dụng phần Target của FR-051 và FR-057.
@@ -1406,7 +1406,7 @@ Nguồn góp ý cho FR-083 đến FR-098. [Phản hồi NICON ngày 30/12/2026](
   - Quyền. `construction.resource-request.view`.
   - Dữ liệu. Không đổi.
 
-- **FR-098** (Target, #958). Phần đã giao ở #950 được giữ nguyên
+- **FR-098** (Implemented, #958). Phần đã giao ở #950 được giữ nguyên
 
   - Kế hoạch tiến độ và Kiểm soát tiến độ theo FR-081, FR-082 đã đáp ứng việc tự lập kế hoạch và chỉ theo dõi ở phần kiểm soát. Khi chưa chọn dự án, Tiến độ của Phòng CM MUST mở ở danh sách mọi dự án. Chọn dự án thì vào chi tiết.
   - Tab Nhật ký công trường của Phòng CM MUST được giữ cho tới khi có chỗ khác để PM và Phòng CM xác nhận nhật ký.
