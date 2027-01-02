@@ -1,3 +1,4 @@
+import { postDesignProject } from "../fixtures/designProjects";
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { actorId, expect, test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
@@ -436,7 +437,7 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     // Design and construction work must now reference a published node and
     // remain inside its dates.
     const designProject = await expectJson<{ id: number }>(
-      await api.post("/api/design-projects", {
+      await postDesignProject(api, {
         headers: adminHeaders,
         data: {
           name: `E2E master schedule design ${suffix}`,

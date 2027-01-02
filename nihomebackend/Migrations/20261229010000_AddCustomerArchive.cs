@@ -52,7 +52,7 @@ namespace nihomebackend.Migrations
                 principalColumn: "Id");
 
             migrationBuilder.Sql("""
-                UPDATE dbo.hard_delete_operations
+                UPDATE [hard_delete_operations]
                 SET Status = N'Failed', NextAttemptAt = SYSUTCDATETIME(), AttemptCount = 0
                 WHERE ResourceType = N'Customer'
                   AND Status = N'ManualActionRequired';
@@ -65,9 +65,9 @@ namespace nihomebackend.Migrations
             // Dropping the columns would put archived customers back in use with no trace,
             // and an older worker would treat a pending purge as approved.
             migrationBuilder.Sql("""
-                IF EXISTS (SELECT 1 FROM dbo.customers WHERE ArchivedAt IS NOT NULL)
+                IF EXISTS (SELECT 1 FROM [customers] WHERE ArchivedAt IS NOT NULL)
                     THROW 51000, 'Archived customers exist. Restore or purge them before rolling back.', 1;
-                IF EXISTS (SELECT 1 FROM dbo.hard_delete_operations
+                IF EXISTS (SELECT 1 FROM [hard_delete_operations]
                            WHERE ResourceType = N'Customer' AND Status NOT IN (N'Completed', N'Cancelled'))
                     THROW 51000, 'Customer purge jobs are still open. Finish or cancel them before rolling back.', 1;
                 """);

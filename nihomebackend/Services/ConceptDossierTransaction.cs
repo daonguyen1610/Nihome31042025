@@ -15,9 +15,18 @@ internal static class ConceptDossierTransaction
     public static async Task<IDbContextTransaction?> BeginAsync(AppDbContext db, int optionId, CancellationToken ct)
     {
         if (!db.Database.IsRelational()) return null;
-        var transaction = await db.Database.BeginTransactionAsync(ct);
+        var projectId = await db.ConceptOptions.AsNoTracking().Where(item => item.Id == optionId)
+            .Select(item => item.DesignProject.OperationalProjectId).SingleOrDefaultAsync(ct);
+        var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
         try
         {
+            if (projectId is { } id)
+            {
+                await ProjectMutationLock.AcquireAsync(db, id, ct);
+                await ProjectMutationLock.EnsureNotCancelledAsync(db, id, ct);
+            }
             if (db.Database.IsSqlServer())
             {
                 var resource = $"concept-dossier-{optionId}";
@@ -34,7 +43,7 @@ internal static class ConceptDossierTransaction
         }
         catch
         {
-            await transaction.DisposeAsync();
+            if (transaction is not null) await transaction.DisposeAsync();
             throw;
         }
     }

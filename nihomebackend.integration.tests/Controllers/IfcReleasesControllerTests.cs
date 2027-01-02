@@ -1,3 +1,4 @@
+using NihomeBackend.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
@@ -368,7 +369,7 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var customerId = await FirstCustomerIdAsync();
         var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var proj = await Client.PostAsJsonAsync("/api/design-projects", new
+        var proj = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"Concept-stage {Guid.NewGuid():N}",
             customerId,
@@ -434,7 +435,7 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (projectId, approvedId, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
-        var releaseId = await CreateFullDraftAsync(projectId, approvedId);
+        var releaseId = await CreateFullDraftAsync(projectId, approvedId, includeLaterReviewDraft: true);
 
         await ReleaseThroughApprovalAsync(releaseId);
         var released = await Client.GetAsync($"/api/ifc-releases/{releaseId}");
@@ -567,7 +568,7 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
     {
         var customerId = await FirstCustomerIdAsync();
         var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var proj = await Client.PostAsJsonAsync("/api/design-projects", new
+        var proj = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"IFC fixture {Guid.NewGuid():N}",
             customerId,
@@ -632,10 +633,31 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
         });
     }
 
-    private async Task<int> CreateFullDraftAsync(int projectId, int approvedShopId)
+    private async Task<int> CreateFullDraftAsync(int projectId, int approvedShopId, bool includeLaterReviewDraft = false)
     {
         await CreateClientApprovedDesignReviewAsync(
             projectId, DesignReviewStage.ShopDrawing, approvedShopId);
+        if (includeLaterReviewDraft)
+        {
+            await WithDbAsync(async db =>
+            {
+                var approved = await db.DesignReviews.SingleAsync(item => item.DesignProjectId == projectId);
+                db.DesignReviews.Add(new DesignReview
+                {
+                    DesignProjectId = projectId,
+                    Stage = DesignReviewStage.ShopDrawing,
+                    RevisionNumber = approved.RevisionNumber + 1,
+                    Title = "Later draft",
+                    Status = DesignReviewStatus.Draft,
+                    DesignManagerUserId = approved.DesignManagerUserId,
+                    CreatedByUserId = approved.CreatedByUserId,
+                    UpdatedByUserId = approved.UpdatedByUserId,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow,
+                });
+                await db.SaveChangesAsync();
+            });
+        }
         var draft = await Client.PostAsJsonAsync("/api/ifc-releases", new
         {
             designProjectId = projectId,

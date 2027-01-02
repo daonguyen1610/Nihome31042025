@@ -1,3 +1,4 @@
+using NihomeBackend.IntegrationTests.Infrastructure;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -182,7 +183,7 @@ public class DesignProjectsControllerTests : IntegrationTestBase
         // PM has view but not manage.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
         var customerId = await FirstCustomerIdAsync();
-        var res = await Client.PostAsJsonAsync("/api/design-projects", new
+        var res = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = "PM blocked create",
             customerId,
@@ -253,7 +254,7 @@ public class DesignProjectsControllerTests : IntegrationTestBase
         var ids = new List<int>();
         foreach (var name in new[] { "NICON - Thiết kế nhà xưởng", "NICON - Thiết kế văn phòng" })
         {
-            var created = await Client.PostAsJsonAsync("/api/design-projects", new
+            var created = await DesignProjectCreateFixture.PostAsync(Client, new
             {
                 name,
                 customerId,
@@ -325,7 +326,7 @@ public class DesignProjectsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var customerId = await FirstCustomerIdAsync();
         var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var res = await Client.PostAsJsonAsync("/api/design-projects", new
+        var res = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"DP integ {Guid.NewGuid():N}",
             customerId,
@@ -344,7 +345,7 @@ public class DesignProjectsControllerTests : IntegrationTestBase
         // Used to be a silent 404 that the dialog swallowed (scenario B report).
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var name = $"Thiết kế trước {Guid.NewGuid():N}";
-        var res = await Client.PostAsJsonAsync("/api/design-projects", new
+        var res = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name,
             customerId = await FirstCustomerIdAsync(),
@@ -358,17 +359,14 @@ public class DesignProjectsControllerTests : IntegrationTestBase
     [Fact]
     public async Task DesignFirst_DesignLeadCannotCreateEvenWhenAssignedToProject()
     {
-        // Sales owns the handoff from Opportunity. Design receives the Concept
-        // after assignment but cannot create a new business root itself.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var (customerId, projectId) = await ConvertLeadAsync("Nhà máy Minh Phúc giai đoạn 2");
-        var (_, otherProjectId) = await ConvertLeadAsync("Kho lạnh Hậu Giang");
+        var (otherCustomerId, otherProjectId) = await ConvertLeadAsync("Kho lạnh Hậu Giang");
         var designLeadId = await WithDbAsync(db => db.Users
             .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"])
             .Select(user => user.Id)
             .SingleAsync());
 
-        // NICON N-05: department heads view every project, so the head sees it but still cannot create.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:DESIGN"));
         (await CreateDesignAsync(customerId, projectId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
@@ -377,15 +375,15 @@ public class DesignProjectsControllerTests : IntegrationTestBase
         (await AddTeamMemberAsync(projectId, designLeadId, "DesignLead")).StatusCode.Should().Be(HttpStatusCode.Created);
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:DESIGN"));
-        using var notLead = await CreateDesignAsync(customerId, otherProjectId);
+        using var notLead = await CreateDesignAsync(otherCustomerId, otherProjectId);
         notLead.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await ReadJsonAsync(notLead)).GetProperty("message").GetString().Should().Contain("Kinh doanh");
+        (await ReadJsonAsync(notLead)).GetProperty("code").GetString().Should().Be("FORBIDDEN");
         (await WithDbAsync(db => db.DesignProjects.AnyAsync(project => project.OperationalProjectId == otherProjectId)))
             .Should().BeFalse();
 
         using var denied = await CreateDesignAsync(customerId, projectId);
         denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await ReadJsonAsync(denied)).GetProperty("message").GetString().Should().Contain("Kinh doanh");
+        (await ReadJsonAsync(denied)).GetProperty("code").GetString().Should().Be("FORBIDDEN");
         (await WithDbAsync(db => db.DesignProjects.AnyAsync(project => project.OperationalProjectId == projectId)))
             .Should().BeFalse();
     }
@@ -396,42 +394,8 @@ public class DesignProjectsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var customerId = await FirstCustomerIdAsync();
         var projectId = await CreateOperationalProjectAsync(customerId);
-        var phone = $"08{Random.Shared.Next(10_000_000, 99_999_999)}";
-        var userId = await WithDbAsync(async db =>
-        {
-            var role = new Role
-            {
-                Code = $"DESIGN_CREATE_{Guid.NewGuid():N}"[..30],
-                Name = "Design lead with project team management",
-                InitialPermissionsSeeded = true,
-            };
-            db.Roles.Add(role);
-            await db.SaveChangesAsync();
-            var permissionIds = await db.Permissions
-                .Where(permission =>
-                    (permission.Module == "design.projects" && permission.Action == "manage") ||
-                    (permission.Module == "operations.projects" && permission.Action == "manage"))
-                .Select(permission => permission.Id)
-                .ToListAsync();
-            db.RolePermissions.AddRange(permissionIds.Select(permissionId => new RolePermission
-            {
-                RoleId = role.Id,
-                PermissionId = permissionId,
-            }));
-            var user = new ApplicationUser
-            {
-                PhoneNumber = phone,
-                FullName = "Design lead for permission boundary",
-                Email = $"design-create-{Guid.NewGuid():N}@nihome.test",
-                Role = UserRole.USER,
-                RoleEntityId = role.Id,
-                IsActive = true,
-            };
-            user.PasswordHash = new PasswordService().Hash(user, TestDataSeeder.DefaultPassword);
-            db.Users.Add(user);
-            await db.SaveChangesAsync();
-            return user.Id;
-        });
+        var (userId, phone) = await CreateUserWithPermissionsAsync(
+            "design.projects.manage", "operations.projects.manage");
         (await AddTeamMemberAsync(projectId, userId, "DesignLead")).StatusCode
             .Should().Be(HttpStatusCode.Created);
 
@@ -442,6 +406,37 @@ public class DesignProjectsControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.DesignProjects.AnyAsync(project =>
             project.OperationalProjectId == projectId))).Should().BeFalse();
     }
+
+    private Task<(int UserId, string Phone)> CreateUserWithPermissionsAsync(params string[] permissions) =>
+        WithDbAsync(async db =>
+        {
+            var role = new Role
+            {
+                Code = $"DESIGN_CREATE_{Guid.NewGuid():N}"[..30],
+                Name = "Design project test permissions",
+                IsActive = true,
+                InitialPermissionsSeeded = true,
+            };
+            var grants = await db.Permissions.Where(permission => permission.IsActive &&
+                    permissions.Contains(permission.Module + "." + permission.Action))
+                .ToListAsync();
+            grants.Should().HaveCount(permissions.Length);
+            foreach (var grant in grants)
+                role.RolePermissions.Add(new RolePermission { Permission = grant });
+            var user = new ApplicationUser
+            {
+                PhoneNumber = $"08{Random.Shared.Next(10_000_000, 99_999_999)}",
+                FullName = "Design project test user",
+                Email = $"design-create-{Guid.NewGuid():N}@nihome.test",
+                Role = UserRole.USER,
+                RoleEntity = role,
+                IsActive = true,
+            };
+            user.PasswordHash = new PasswordService().Hash(user, TestDataSeeder.DefaultPassword);
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            return (user.Id, user.PhoneNumber!);
+        });
 
     private async Task<(int CustomerId, int ProjectId)> ConvertLeadAsync(string companyName)
     {
@@ -471,7 +466,7 @@ public class DesignProjectsControllerTests : IntegrationTestBase
     }
 
     private Task<HttpResponseMessage> CreateDesignAsync(int customerId, int operationalProjectId) =>
-        Client.PostAsJsonAsync("/api/design-projects", new
+        DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"Thiết kế ý tưởng nhà xưởng {Guid.NewGuid():N}",
             customerId,
@@ -562,7 +557,7 @@ public class DesignProjectsControllerTests : IntegrationTestBase
             return (contract.Id, contract.ContractNumber);
         });
 
-        var refused = await Client.PostAsJsonAsync("/api/design-projects", new
+        var refused = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = "Thiết kế kho lạnh",
             customerId,
@@ -594,10 +589,178 @@ public class DesignProjectsControllerTests : IntegrationTestBase
         (await ReadJsonAsync(renamed)).GetProperty("name").GetString().Should().Be("Thiết kế kho lạnh — đổi tên");
     }
 
+    [Fact]
+    public async Task Create_UsesProjectName_AndReplaysTheSameDossier()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await FirstCustomerIdAsync();
+        var operationalProjectId = await CreateOperationalProjectAsync(customerId);
+        var payload = new { customerId, operationalProjectId, name = "Discard this name" };
+        (await Client.PostAsJsonAsync("/api/design-projects", payload))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var key = Guid.NewGuid().ToString();
+        using var created = await DesignProjectCreateFixture.PostAsync(Client, payload, key);
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var first = await ReadJsonAsync(created);
+        using var replayed = await DesignProjectCreateFixture.PostAsync(Client, payload, key);
+        replayed.StatusCode.Should().Be(HttpStatusCode.Created, await replayed.Content.ReadAsStringAsync());
+        replayed.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle().Which.Should().Be("true");
+        var replay = await ReadJsonAsync(replayed);
+        replay.GetProperty("id").GetInt32().Should().Be(first.GetProperty("id").GetInt32());
+        first.GetProperty("name").GetString().Should().Be("Design project integration fixture");
+        (await WithDbAsync(db => db.DesignProjects.CountAsync(item => item.OperationalProjectId == operationalProjectId)))
+            .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Create_ReplayRechecksDossierViewPermission()
+    {
+        var customerId = await FirstCustomerIdAsync();
+        var projectId = await CreateOperationalProjectAsync(customerId);
+        var (userId, phone) = await CreateUserWithPermissionsAsync("design.projects.manage", "design.projects.view",
+            "crm.opportunities.manage", "operations.projects.manage");
+        await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(item => item.Id == projectId);
+            project.ProjectManagerUserId = userId;
+            await db.SaveChangesAsync();
+        });
+        await AuthTestHelper.AuthenticateAsync(Client,
+            c => AuthTestHelper.LoginAsync(c, phone, TestDataSeeder.DefaultPassword));
+
+        var payload = new { customerId, operationalProjectId = projectId };
+        var key = Guid.NewGuid().ToString();
+        using var created = await DesignProjectCreateFixture.PostAsync(Client, payload, key);
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        using var visibleReplay = await DesignProjectCreateFixture.PostAsync(Client, payload, key);
+        visibleReplay.StatusCode.Should().Be(HttpStatusCode.Created);
+        visibleReplay.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle().Which.Should().Be("true");
+        (await ReadJsonAsync(visibleReplay)).GetProperty("id").GetInt32().Should().Be(id);
+
+        await WithDbAsync(async db =>
+        {
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = projectId,
+                DesignProjectId = id,
+                UserId = userId,
+                StartedAt = DateTime.UtcNow,
+                Position = "Sales",
+                CreatedByUserId = userId,
+                UpdatedByUserId = userId,
+                DesignPermission = new DesignProjectMemberPermission
+                {
+                    CanView = false,
+                    CreatedByUserId = userId,
+                    UpdatedByUserId = userId,
+                },
+            });
+            await db.SaveChangesAsync();
+        });
+        using var hiddenDossier = await Client.GetAsync($"/api/design-projects/{id}");
+        hiddenDossier.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var replay = await DesignProjectCreateFixture.PostAsync(Client, payload, key);
+        replay.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        replay.Headers.Contains("Idempotency-Replayed").Should().BeFalse();
+        (await ReadJsonAsync(replay)).GetProperty("code").GetString().Should().Be("NOT_FOUND");
+        (await WithDbAsync(db => db.DesignProjects.CountAsync(item => item.OperationalProjectId == projectId)))
+            .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Create_RecordsExecutorPermissionsAndHistory()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await FirstCustomerIdAsync();
+        var operationalProjectId = await CreateOperationalProjectAsync(customerId);
+        var userId = await WithDbAsync(db => db.Users.Where(item =>
+            item.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]).Select(item => item.Id).SingleAsync());
+        var response = await DesignProjectCreateFixture.PostAsync(Client, new
+        {
+            customerId,
+            operationalProjectId,
+            directMembers = new[] { new { userId, roleCode = "Architect" } },
+        });
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        var id = (await ReadJsonAsync(response)).GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            var member = await db.OperationalProjectMembers.Include(item => item.Roles)
+                .Include(item => item.DesignPermission).SingleAsync(item => item.DesignProjectId == id && item.UserId == userId);
+            member.Roles.Single().Scope.Should().Be(ProjectRoleScope.Module);
+            member.Roles.Single().ScopeValue.Should().Be("Design");
+            member.DesignPermission!.CanView.Should().BeTrue();
+            member.DesignPermission.CanCreate.Should().BeTrue();
+            member.DesignPermission.CanUpdate.Should().BeTrue();
+            member.DesignPermission.CanDelete.Should().BeFalse();
+            (await db.OperationalProjectTeamHistory.AnyAsync(item =>
+                item.OperationalProjectId == operationalProjectId && item.EntityId == member.Id))
+                .Should().BeTrue();
+        });
+    }
+
+    [Theory]
+    [InlineData("duplicate")]
+    [InlineData("manager")]
+    [InlineData("inactive")]
+    [InlineData("null")]
+    [InlineData("unknownRole")]
+    public async Task Create_InvalidExecutor_LeavesNoDossier(string scenario)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await FirstCustomerIdAsync();
+        var operationalProjectId = await CreateOperationalProjectAsync(customerId);
+        var memberId = await WithDbAsync(async db =>
+        {
+            var member = await db.Users.SingleAsync(item =>
+                item.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]);
+            if (scenario == "inactive")
+            {
+                member.IsActive = false;
+                await db.SaveChangesAsync();
+            }
+            return member.Id;
+        });
+        try
+        {
+            var members = Enumerable.Repeat(
+                scenario == "null" ? null : new { userId = memberId, roleCode = scenario == "unknownRole" ? "Reviewer" : "Architect" },
+                scenario == "duplicate" ? 2 : 1);
+            var bad = await DesignProjectCreateFixture.PostAsync(Client, new
+            {
+                customerId,
+                operationalProjectId,
+                designManagerUserId = scenario == "manager" ? (int?)memberId : null,
+                directMembers = members,
+            });
+            bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(bad)).GetProperty("code").GetString().Should().Be("DESIGN_CREATE_MEMBER_INVALID");
+            (await WithDbAsync(db => db.DesignProjects.AnyAsync(item => item.OperationalProjectId == operationalProjectId)))
+                .Should().BeFalse();
+            (await WithDbAsync(db => db.OperationalProjectMembers.AnyAsync(item =>
+                item.OperationalProjectId == operationalProjectId && item.DesignProjectId != null)))
+                .Should().BeFalse();
+            (await WithDbAsync(db => db.OperationalProjectTeamHistory.AnyAsync(item =>
+                item.OperationalProjectId == operationalProjectId)))
+                .Should().BeFalse();
+        }
+        finally
+        {
+            if (scenario == "inactive")
+                await WithDbAsync(async db =>
+                {
+                    var member = await db.Users.SingleAsync(item => item.Id == memberId);
+                    member.IsActive = true;
+                    await db.SaveChangesAsync();
+                });
+        }
+    }
+
     private async Task<int> CreateAsync(int customerId, string name)
     {
         var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var res = await Client.PostAsJsonAsync("/api/design-projects", new
+        var res = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name,
             customerId,

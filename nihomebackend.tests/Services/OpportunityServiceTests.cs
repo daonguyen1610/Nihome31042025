@@ -1540,6 +1540,33 @@ public class OpportunityServiceTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task PreviewDesignAsync_SaysWhetherTheCallerMayAssignTheTeam(bool managesTeam)
+    {
+        var owner = await SeedUserAsync();
+        var customer = await SeedCustomerAsync(owner.Id);
+        var opportunity = await SeedOpportunityAsync(customer, owner);
+        var project = new OperationalProject
+        {
+            Code = "TMP-PREVIEW",
+            Name = "Preview project",
+            CustomerId = customer.Id,
+        };
+        _db.OperationalProjects.Add(project);
+        await _db.SaveChangesAsync();
+        _projectAccess.Setup(item => item.CanViewOperationalProjectAsync(
+            owner.Id, project.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _projectAccess.Setup(item => item.CanManageTeamAsync(
+            owner.Id, project.Id, It.IsAny<CancellationToken>())).ReturnsAsync(managesTeam);
+
+        var preview = await _sut.PreviewDesignAsync(opportunity.Id, owner.Id, false, project.Id);
+
+        Assert.Equal("create", preview!.State);
+        Assert.Equal(managesTeam, preview.CanAssignTeam);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task StartDesignAsync_TellsTheDesignTeamOnlyWhenADossierIsCreated(bool created)
     {
         var sales = await SeedUserAsync();
@@ -1561,12 +1588,12 @@ public class OpportunityServiceTests : IDisposable
             DesignLeadUserId = designLead.Id,
             ProjectManagerUserId = sales.Id,
         };
-        _designProjects.Setup(item => item.EnsureForOpportunityAsync(opportunity.Id, sales.Id, dossier.Name, null,
+        _designProjects.Setup(item => item.EnsureForOpportunityAsync(opportunity.Id, sales.Id, false, It.IsAny<StartOpportunityDesignRequest>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EnsureDesignProjectResult(dossier, created));
 
         await _sut.StartDesignAsync(opportunity.Id, sales.Id, canSeeAll: false,
-            new StartOpportunityDesignRequest { Name = dossier.Name });
+            new StartOpportunityDesignRequest { OperationalProjectId = opportunity.OperationalProjectId });
 
         // The salesperson who started it is not told about their own action.
         _notifications.Verify(n => n.NotifyManyFromTemplateAsync(
@@ -1617,12 +1644,12 @@ public class OpportunityServiceTests : IDisposable
             designCreatedNotifier: new DesignProjectCreatedNotifier(
                 _db, _notifications.Object, permissions.Object, NullLogger<DesignProjectCreatedNotifier>.Instance));
         var dossier = new DesignProjectResponse { Id = 78, ProjectCode = "DP-2026-078", Name = "Thiết kế showroom" };
-        _designProjects.Setup(item => item.EnsureForOpportunityAsync(opportunity.Id, sales.Id, dossier.Name, null,
+        _designProjects.Setup(item => item.EnsureForOpportunityAsync(opportunity.Id, sales.Id, false, It.IsAny<StartOpportunityDesignRequest>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EnsureDesignProjectResult(dossier, true));
 
         await sut.StartDesignAsync(opportunity.Id, sales.Id, canSeeAll: false,
-            new StartOpportunityDesignRequest { Name = dossier.Name });
+            new StartOpportunityDesignRequest { OperationalProjectId = opportunity.OperationalProjectId });
 
         _notifications.Verify(n => n.NotifyManyFromTemplateAsync(
             It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { designHead.Id })),

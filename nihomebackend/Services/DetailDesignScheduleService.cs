@@ -1126,6 +1126,20 @@ public sealed class DetailDesignScheduleService(
             .Where(item => item.OperationalProjectId == projectId && item.DesignProjectId == designProjectId)
             .ToListAsync(ct);
         var filtered = allTasks.AsEnumerable();
+        HashSet<int>? callerMembers = null;
+        if (query.AssignedToMe)
+        {
+            callerMembers = (await db.OperationalProjectMembers.AsNoTracking()
+                .Where(member => member.OperationalProjectId == projectId && member.UserId == callerUserId &&
+                    (member.DesignProjectId == null || member.DesignProjectId == designProjectId))
+                .Select(member => member.Id).ToListAsync(ct)).ToHashSet();
+            filtered = filtered.Where(task => callerMembers.Contains(task.AssigneeMemberId));
+        }
+
+        bool TaskIsOverdue(DesignScheduleTask task) =>
+            IsOverdue(task.PlannedEnd, task.Status, today) ||
+            query.AssignedToMe && task.PlannedEnd < today &&
+                task.Status == DesignScheduleStatus.Completed && task.ApprovalStatus == DesignTaskApprovalStatus.Pending;
         if (query.TaskId.HasValue)
             filtered = filtered.Where(item => item.Id == query.TaskId);
         if (!string.IsNullOrWhiteSpace(query.Phase))
@@ -1158,10 +1172,13 @@ public sealed class DetailDesignScheduleService(
             filtered = filtered.Where(item => item.Priority == priority);
         }
         if (query.OverdueOnly)
-            filtered = filtered.Where(item => IsOverdue(item.PlannedEnd, item.Status, today));
+            filtered = filtered.Where(TaskIsOverdue);
         if (query.PendingApprovalOnly)
             filtered = filtered.Where(item => item.ApprovalStatus == DesignTaskApprovalStatus.Pending);
-        var ordered = filtered.OrderBy(item => item.PlannedStart).ThenBy(item => item.Id).ToList();
+        var ordered = (query.AssignedToMe
+            ? filtered.OrderBy(item => item.Status == DesignScheduleStatus.Completed &&
+                item.ApprovalStatus == DesignTaskApprovalStatus.Approved).ThenBy(item => item.PlannedEnd)
+            : filtered.OrderBy(item => item.PlannedStart)).ThenBy(item => item.Id).ToList();
         var skip = (long)(query.Page - 1) * query.PageSize;
 
         var rollupSources = phases.Select(phase =>
@@ -1202,7 +1219,19 @@ public sealed class DetailDesignScheduleService(
             ? []
             : ordered.Skip((int)skip).Take(query.PageSize).ToList();
         var mapped = items.Select(task => MapTask(task, today)).ToList();
-        await AttachFramesAsync(projectId, designProjectId, items, mapped, ct);
+        if (callerMembers is not null)
+        {
+            var visibleTaskIds = allTasks.Where(task => callerMembers.Contains(task.AssigneeMemberId))
+                .Select(task => task.Id).ToHashSet();
+            foreach (var source in rollupSources)
+                source.TaskSources.RemoveAll(task => !visibleTaskIds.Contains(task.TaskId));
+            for (var index = 0; index < items.Count; index++)
+                mapped[index].Overdue = TaskIsOverdue(items[index]);
+        }
+        else
+        {
+            await AttachFramesAsync(projectId, designProjectId, items, mapped, ct);
+        }
         return new DesignScheduleResponse
         {
             OperationalProjectId = projectId,

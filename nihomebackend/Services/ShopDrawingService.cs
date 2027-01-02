@@ -132,6 +132,7 @@ public class ShopDrawingService(
 
     public async Task<ShopDrawingResponse> CreateAsync(CreateShopDrawingRequest request, int callerUserId, CancellationToken ct = default)
     {
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, request.DesignProjectId, ct);
         var title = (request.Title ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -201,12 +202,16 @@ public class ShopDrawingService(
         logger.LogInformation(
             "ShopDrawing {Id} ({Code}) created for project {ProjectId} by user {UserId}",
             entity.Id, entity.DrawingCode, request.DesignProjectId, callerUserId);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return (await GetAsync(entity.Id, ct))!;
     }
 
     public async Task<ShopDrawingResponse?> UpdateAsync(int id, UpdateShopDrawingRequest request,
         int callerUserId, CancellationToken ct = default)
     {
+        var dossierId = await db.ShopDrawings.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.DesignProjectId).SingleOrDefaultAsync(ct);
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, dossierId, ct);
         var entity = await db.ShopDrawings
             .Include(drawing => drawing.DesignProject)
             .FirstOrDefaultAsync(d => d.Id == id, ct);
@@ -287,12 +292,16 @@ public class ShopDrawingService(
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
 
     public async Task<ShopDrawingResponse?> CreateRevisionAsync(
         int id, CreateShopDrawingRevisionRequest request, int callerUserId, CancellationToken ct = default)
     {
+        var dossierId = await db.ShopDrawings.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.DesignProjectId).SingleOrDefaultAsync(ct);
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, dossierId, ct);
         var entity = await db.ShopDrawings.Include(drawing => drawing.DesignProject)
             .FirstOrDefaultAsync(d => d.Id == id, ct);
         if (entity is null) return null;
@@ -327,7 +336,6 @@ public class ShopDrawingService(
         var ownerStillOnTeam = entity.OwnerUserId.HasValue
             && await DesignTeamMembership.ContainsActiveUserAsync(db, entity.DesignProjectId, entity.OwnerUserId.Value, ct);
 
-        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         DrawingRevisionResponse record;
         try
         {
@@ -374,14 +382,17 @@ public class ShopDrawingService(
             throw new ShopDrawingOperationException(
                 "Bản vẽ vừa có một Rev đang làm do người khác lập. Tải lại trang.", "SHOP_REV_OPEN_EXISTS");
         }
-        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("ShopDrawing {Id} ({Code}) got Rev R{Rev} by user {UserId}", next.Id, next.DrawingCode, next.RevisionNumber, callerUserId);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return await GetAsync(next.Id, ct);
     }
 
     public async Task<ShopDrawingResponse?> TransitionStatusAsync(int id,
         TransitionShopDrawingStatusRequest request, int callerUserId, CancellationToken ct = default)
     {
+        var dossierId = await db.ShopDrawings.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.DesignProjectId).SingleOrDefaultAsync(ct);
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, dossierId, ct);
         if (!Enum.TryParse<ShopDrawingStatus>(request.Status, true, out var next))
         {
             throw new ShopDrawingOperationException($"Trạng thái '{request.Status}' không hợp lệ.");
@@ -406,6 +417,7 @@ public class ShopDrawingService(
         await db.SaveChangesAsync(ct);
         logger.LogInformation(
             "ShopDrawing {Id} transitioned to {Status} by user {UserId}", id, next, callerUserId);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
 
@@ -477,6 +489,9 @@ public class ShopDrawingService(
 
     public async Task<ShopDrawingResponse?> UploadFileAsync(int id, IFormFile file, int callerUserId, CancellationToken ct = default)
     {
+        var dossierId = await db.ShopDrawings.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.DesignProjectId).SingleOrDefaultAsync(ct);
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, dossierId, ct);
         var entity = await db.ShopDrawings
             .Include(drawing => drawing.DesignProject)
             .FirstOrDefaultAsync(d => d.Id == id, ct);
@@ -496,6 +511,11 @@ public class ShopDrawingService(
 
         var now = DateTime.UtcNow;
         var previousPath = entity.FilePath;
+        if (entity.Status is ShopDrawingStatus.Approved or ShopDrawingStatus.PendingIfc)
+        {
+            entity.Status = ShopDrawingStatus.Drafting;
+            entity.ApprovedAt = null;
+        }
         var previousFile = ToManagedFullPath(previousPath);
         var relativeDir = Path.Combine("files", "design", "shop");
         var uploadDir = Path.Combine(_contentRoot, "wwwroot", relativeDir);
@@ -537,6 +557,7 @@ public class ShopDrawingService(
                     entity.DesignProject.ContractId, callerUserId, ct);
             }
             await db.SaveChangesAsync(ct);
+            if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         }
         catch
         {

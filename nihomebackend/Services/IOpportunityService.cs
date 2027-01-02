@@ -84,6 +84,9 @@ public interface IOpportunityService
         bool canSeeAll,
         CancellationToken ct = default);
 
+    Task<OpportunityDesignPreviewResponse?> PreviewDesignAsync(
+        int id, int callerUserId, bool canSeeAll, int? operationalProjectId, CancellationToken ct = default);
+
     Task<OpportunityDesignStartResponse?> StartDesignAsync(
         int id,
         int callerUserId,

@@ -44,6 +44,10 @@ public class DesignReview : IConcurrencyTracked
     public int? InternalReturnedByUserId { get; set; }
     public DateTime? ClientSubmittedAt { get; set; }
     public string? ClientDecisionNote { get; set; }
+    public string? ClientDecisionSpeaker { get; set; }
+    public string? ClientDecisionChannel { get; set; }
+    public DateOnly? ClientDecisionStatedOn { get; set; }
+    public string? ClientDecisionEvidenceSource { get; set; }
     public DateTime? ClientDecidedAt { get; set; }
     public int? ClientDecisionRecordedByUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

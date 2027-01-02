@@ -12,6 +12,7 @@ public interface IProjectAccessService
     Task<bool> IsClosedDesignSourceAsync(string? sourceType, long? sourceId, CancellationToken ct = default);
     Task<bool> IsClosedDesignDocumentAsync(long documentId, CancellationToken ct = default);
     Task<bool> CanViewOperationalProjectAsync(int userId, int projectId, CancellationToken ct = default);
+    Task<bool> CanReadContractAsync(int userId, int contractId, CancellationToken ct = default);
     /// <summary>
     /// Whether the user may read a contract they do not own: all contracts, its project, the matching
     /// direction portfolio, or (with <paramref name="includeReviewers"/>) its review chain and their delegates.
@@ -40,6 +41,7 @@ public interface IProjectAccessService
     Task<bool> CanManageDesignDocumentSourceAsync(int userId, int operationalProjectId, string? sourceType, long? sourceId, CancellationToken ct = default);
     Task<bool> CanManageDesignDocumentAsync(int userId, int operationalProjectId, long documentId, CancellationToken ct = default);
     Task<bool> CanViewDesignProjectAsync(int userId, int designProjectId, CancellationToken ct = default);
+    Task<bool> CanOpenDesignDossierAsync(int userId, int designProjectId, CancellationToken ct = default);
     Task<DesignProjectPermissions> GetDesignProjectPermissionsAsync(int userId, int designProjectId, CancellationToken ct = default);
     Task<bool> HasDesignProjectPermissionAsync(int userId, int designProjectId, DesignProjectAction action, CancellationToken ct = default, string? disciplineCode = null);
     /// <summary>Like <see cref="HasDesignProjectPermissionAsync"/> but counts only the Chủ nhiệm, the Chủ trì and the dossier team, not holders of the all-projects view permission.</summary>

@@ -205,7 +205,7 @@ public sealed class DesignReviewServiceTests : IDisposable
         var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         http.Request.Scheme = "https";
         http.Request.Host = new Microsoft.AspNetCore.Http.HostString("nihome.test");
-        service = new DesignReviewService(db, new ConceptDossierService(db, new PermissionService(db)), access.Object, notifications.Object,
+        service = new DesignReviewService(db, new ConceptDossierService(db, new PermissionService(db), access.Object), access.Object, notifications.Object,
             NullLogger<DesignReviewService>.Instance,
             new ConceptOptionService(db, NullLogger<ConceptOptionService>.Instance), basicDesign.Object,
             permissions.Object,
@@ -382,19 +382,38 @@ public sealed class DesignReviewServiceTests : IDisposable
             nameof(ContractPaymentMilestone), basic.Id, It.IsAny<string>(), It.IsAny<string>()), Times.Once);
     }
 
-    [Fact]
-    public async Task SignedBb02_DueDateIsTheSigningDayUsersSeeInVietnam()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SignedBb02_DueDateIsTheSigningDayUsersSeeInVietnam(bool dateOnly)
     {
         var milestone = CustomerMilestone(DesignReviewStage.BasicDesign);
         var (review, bb02) = BasicReviewWithAcceptance();
         var approval = Bb02Approval(bb02);
-        // The browser sends 28/11 00:00 Vietnam time, i.e. 27/11 17:00 UTC.
-        approval.ClientAcceptanceSignedAt = new DateTime(2026, 11, 27, 17, 0, 0, DateTimeKind.Utc);
+        approval.ClientAcceptanceSignedOn = dateOnly ? new DateOnly(2026, 11, 28) : null;
+        approval.ClientAcceptanceSignedAt = dateOnly ? null : new DateTime(2026, 11, 27, 17, 0, 0, DateTimeKind.Utc);
 
         await service.RecordClientDecisionAsync(projectId, review.Id, approval, managerId, default);
 
         db.ChangeTracker.Clear();
         Assert.Equal(new DateTime(2026, 11, 28), db.ContractPaymentMilestones.Single(item => item.Id == milestone.Id).DueDate);
+        Assert.Equal(new DateTime(2026, 11, 27, 17, 0, 0, DateTimeKind.Utc),
+            db.DesignReviews.Single(item => item.Id == review.Id).ClientAcceptanceSignedAt);
+    }
+
+    [Fact]
+    public async Task ClientApproval_RejectsAnOversizedNote()
+    {
+        var (review, bb02) = BasicReviewWithAcceptance();
+        var approval = Bb02Approval(bb02);
+        approval.Note = new string('a', 4001);
+
+        var error = await Assert.ThrowsAsync<DesignReviewOperationException>(() =>
+            service.RecordClientDecisionAsync(projectId, review.Id, approval, managerId, default));
+
+        Assert.Equal("DESIGN_STAGE_DECISION_INVALID", error.Code);
+        Assert.Equal("note", error.Field);
+        Assert.Equal(DesignReviewStatus.SubmittedToClient, db.DesignReviews.Single(item => item.Id == review.Id).Status);
     }
 
     [Fact]
@@ -419,6 +438,8 @@ public sealed class DesignReviewServiceTests : IDisposable
     [Fact]
     public async Task ClientApprovalOfBasicDesign_OpensDetailDesignThroughTheGuardedUnlock()
     {
+        permissions.Setup(item => item.HasAsync(managerId, "design.basic.approve", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         access.Setup(item => item.CanApproveDesignProjectAsync(managerId, projectId, It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(true);
         var (review, bb02) = BasicReviewWithAcceptance();
@@ -430,12 +451,14 @@ public sealed class DesignReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ClientApproval_StaysRecordedAndNotifiedWhenTheStageAdvanceFails()
+    public async Task ClientApproval_StaysRecordedAndNotifiedWhenTheStageGateIsUnmet()
     {
+        permissions.Setup(item => item.HasAsync(managerId, "design.basic.approve", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         access.Setup(item => item.CanApproveDesignProjectAsync(managerId, projectId, It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(true);
         basicDesign.Setup(item => item.UnlockShopDrawingAsync(projectId, managerId, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new DbUpdateException("conflict"));
+            .ThrowsAsync(new BasicDesignDocOperationException("Required disciplines have not been approved."));
         var (review, bb02) = BasicReviewWithAcceptance(recipients: [recipientId]);
 
         var approved = await service.RecordClientDecisionAsync(projectId, review.Id,

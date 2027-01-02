@@ -1,3 +1,4 @@
+import { CompleteDesignStageDialog } from "./CompleteDesignStageDialog";
 import { useUiError } from "@/hooks/useUiError";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { BASIC_DESIGN_STATUS_BADGE as STATUS_BADGE } from "@/lib/designStatusStyles";
@@ -14,7 +15,6 @@ import { useSearchParams } from "react-router-dom";
 import {
   Ban,
   CheckCircle2,
-  ChevronsRight,
   Circle,
   History,
   Loader2,
@@ -119,7 +119,6 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
   const canCreate = effective?.canCreate ?? has(ADMIN_PERMS.designBasicManage);
   const canManage = effective?.canUpdate ?? has(ADMIN_PERMS.designBasicManage);
   const canApprove = canManage && has(ADMIN_PERMS.designBasicApprove);
-  const canUnlock = canManage && has(ADMIN_PERMS.designBasicApprove);
   const canViewRevisions = has(ADMIN_PERMS.designRevisions);
   const canPickOwner = canCreate || canManage;
   const {
@@ -224,19 +223,32 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
 
   // -------- file upload --------
   const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const [failedUpload, setFailedUpload] = useState<{
+    id: number;
+    title: string;
+    file: File;
+  } | null>(null);
 
   const handleUploadFile = async (docId: number, file: File) => {
     setUploadingId(docId);
+    const before = rows.find((row) => row.id === docId)?.status;
     try {
       await adminApi.uploadBasicDesignDocFile(docId, file);
-      toast({ title: t("basicDesign.fileUploaded") });
+      toast({
+        title: t("basicDesign.fileUploaded"),
+        description:
+          before === "InternallyApproved" ? t("designProjects.reviews.reapproval") : undefined,
+      });
+      setFailedUpload((previous) => (previous?.id === docId ? null : previous));
       await fetchRows();
+      return true;
     } catch (err) {
       toast({
         title: t("common.error"),
         description: uiError(err),
         variant: "destructive",
       });
+      return false;
     } finally {
       setUploadingId(null);
     }
@@ -247,6 +259,16 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
   const [editing, setEditing] = useState<BasicDesignDocResponse | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
+  const [newFile, setNewFile] = useState<File | null>(null);
+  const [typedTitle, setTypedTitle] = useState(false);
+
+  const chooseNewFile = (file: File) => {
+    setNewFile(file);
+    if (!typedTitle) {
+      const title = file.name.replace(/\.[^.]+$/, "") || file.name;
+      setForm((previous) => ({ ...previous, title }));
+    }
+  };
   const [formError, setFormError] = useState<string | null>(null);
   // Field messages appear after the first save attempt and follow the form as it is fixed.
   const [showFieldErrors, setShowFieldErrors] = useState(false);
@@ -255,6 +277,8 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
   const openCreate = () => {
     setEditing(null);
     setForm(emptyForm());
+    setNewFile(null);
+    setTypedTitle(false);
     setFormError(null);
     setShowFieldErrors(false);
     setDialogOpen(true);
@@ -310,8 +334,11 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
           ownerUserId: form.ownerUserId ?? null,
           note: form.note.trim() || null,
         };
-        await adminApi.createBasicDesignDoc(payload);
+        const { data: created } = await adminApi.createBasicDesignDoc(payload);
         toast({ title: t("basicDesign.created") });
+        if (newFile && !(await handleUploadFile(created.id, newFile))) {
+          setFailedUpload({ id: created.id, title: created.title, file: newFile });
+        }
       }
       setDialogOpen(false);
       setEditing(null);
@@ -360,25 +387,6 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
       });
     } finally {
       setTransitioning(null);
-    }
-  };
-
-  // -------- unlock shop drawing --------
-  const [busyUnlock, setBusyUnlock] = useState(false);
-  const doUnlock = async () => {
-    setBusyUnlock(true);
-    try {
-      await adminApi.unlockShopDrawing(project.id);
-      toast({ title: t("basicDesign.readiness.unlocked") });
-      await Promise.all([fetchRows(), onProjectMayHaveChanged()]);
-    } catch (err) {
-      toast({
-        title: t("basicDesign.readiness.unlockFailed"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-    } finally {
-      setBusyUnlock(false);
     }
   };
 
@@ -456,22 +464,6 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                 })}
               </div>
             </div>
-            {isBasicStage && canUnlock ? (
-              <Button
-                size="sm"
-                className={cn(
-                  "gap-1.5",
-                  readiness.readyForDetailDesign
-                    ? "bg-success-strong hover:bg-success-strong/90"
-                    : "",
-                )}
-                disabled={!readiness.readyForDetailDesign || busyUnlock}
-                onClick={() => void doUnlock()}
-              >
-                <ChevronsRight className="h-4 w-4" />
-                {t("basicDesign.readiness.unlock")}
-              </Button>
-            ) : null}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
             <div className="flex min-w-0 items-start gap-2">
@@ -487,15 +479,18 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                 <p className="mt-0.5 max-w-3xl text-xs text-muted-foreground">
                   {clientReviewReady
                     ? t("basicDesign.readiness.clientApproved")
-                    : t("basicDesign.readiness.clientMissing")}
+                    : t("basicDesign.readiness.clientPending")}
                 </p>
               </div>
             </div>
-            {isBasicStage && !readiness.readyForDetailDesign ? (
-              <Button size="sm" variant="outline" onClick={onOpenReviews}>
-                {t("basicDesign.readiness.openReviews")}
-              </Button>
-            ) : null}
+            <CompleteDesignStageDialog
+              project={project}
+              stage="BasicDesign"
+              onChanged={async () => {
+                await Promise.all([fetchRows(), onProjectMayHaveChanged()]);
+              }}
+              onOpenReviews={onOpenReviews}
+            />
           </div>
         </section>
       ) : null}
@@ -640,6 +635,19 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
       )}
 
       {/* create / edit dialog */}
+      {failedUpload && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{t("basicDesign.create.fileFailed", { title: failedUpload.title })}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={uploadingId !== null}
+            onClick={() => void handleUploadFile(failedUpload.id, failedUpload.file)}
+          >
+            {t("basicDesign.create.retryFile")}
+          </Button>
+        </div>
+      )}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
@@ -662,7 +670,10 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
               <Input
                 autoFocus
                 value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                onChange={(e) => {
+                  setTypedTitle(true);
+                  setForm((f) => ({ ...f, title: e.target.value }));
+                }}
                 aria-invalid={fieldErrors.title ? true : undefined}
                 aria-describedby={fieldErrors.title ? "basic-design-title-error" : undefined}
               />
@@ -672,6 +683,17 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                 </p>
               )}
             </FieldScope>
+            {!isEdit && canManage && (
+              <div className="flex flex-wrap items-center gap-2">
+                <DesignFileUploadButton
+                  label={t("basicDesign.create.chooseFile")}
+                  busy={saving}
+                  onFile={chooseNewFile}
+                  inputTestId="basic-design-create-file"
+                />
+                {newFile && <span className="break-all text-sm">{newFile.name}</span>}
+              </div>
+            )}
             <FieldScope>
               <Label>{t("basicDesign.field.description")}</Label>
               <Textarea

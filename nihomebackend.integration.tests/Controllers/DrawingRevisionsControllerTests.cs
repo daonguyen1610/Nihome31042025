@@ -1,3 +1,4 @@
+using NihomeBackend.IntegrationTests.Infrastructure;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -282,7 +283,7 @@ public class DrawingRevisionsControllerTests : IntegrationTestBase
     {
         var customerId = await FirstCustomerIdAsync();
         var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var proj = await Client.PostAsJsonAsync("/api/design-projects", new
+        var proj = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"Rev fixture {Guid.NewGuid():N}",
             customerId,

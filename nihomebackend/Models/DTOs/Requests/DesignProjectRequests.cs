@@ -6,13 +6,9 @@ namespace NihomeBackend.Models.DTOs.Requests;
 /// Create payload for M2 Design Project (NIH-113). Code is auto-generated
 /// server-side and never accepted from the client.
 /// </summary>
-public class CreateDesignProjectRequest
+public class DesignProjectFieldsRequest
 {
     public int? OperationalProjectId { get; set; }
-
-    [Required]
-    [StringLength(300, MinimumLength = 1)]
-    public string Name { get; set; } = string.Empty;
 
     [Required]
     public int CustomerId { get; set; }
@@ -42,8 +38,19 @@ public sealed class CloseDesignProjectRequest
     public string Reason { get; set; } = string.Empty;
 }
 
-public class UpdateDesignProjectRequest : CreateDesignProjectRequest
+public sealed record DesignDirectMemberRequest(int UserId, string RoleCode);
+
+public class CreateDesignProjectRequest : DesignProjectFieldsRequest
 {
+    public string? Name { get; set; }
+    public List<DesignDirectMemberRequest> DirectMembers { get; set; } = [];
+}
+
+public class UpdateDesignProjectRequest : DesignProjectFieldsRequest
+{
+    [Required, StringLength(300, MinimumLength = 1)]
+    public string Name { get; set; } = string.Empty;
+
     /// <summary>Active / OnHold / Completed / Cancelled.</summary>
     public string? Status { get; set; }
 }
@@ -54,6 +61,7 @@ public class UpdateDesignProjectRequest : CreateDesignProjectRequest
 /// </summary>
 public class DesignProjectListParams
 {
+    public int? OperationalProjectId { get; set; }
     public int? CustomerId { get; set; }
     public int? ContractId { get; set; }
     public int? DesignManagerUserId { get; set; }

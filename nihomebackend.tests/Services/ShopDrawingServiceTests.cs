@@ -280,6 +280,25 @@ public class ShopDrawingServiceTests : IDisposable
                 new TransitionShopDrawingStatusRequest { Status = "InReview" }, _userId));
     }
 
+    [Theory]
+    [InlineData(ShopDrawingStatus.Approved)]
+    [InlineData(ShopDrawingStatus.PendingIfc)]
+    public async Task UploadFileAsync_FirstFileClearsApproval(ShopDrawingStatus status)
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        var record = await _db.ShopDrawings.SingleAsync(item => item.Id == created.Id);
+        Assert.Null(record.FilePath);
+        record.Status = status;
+        record.ApprovedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var uploaded = await _sut.UploadFileAsync(created.Id, FormFile("first", "first.pdf"), _userId);
+
+        Assert.Equal("Drafting", uploaded!.Status);
+        Assert.Null(await _db.ShopDrawings.AsNoTracking().Where(item => item.Id == created.Id)
+            .Select(item => item.ApprovedAt).SingleAsync());
+    }
+
     [Fact]
     public async Task UploadFileAsync_Replacement_CleansTheReplacedFile()
     {

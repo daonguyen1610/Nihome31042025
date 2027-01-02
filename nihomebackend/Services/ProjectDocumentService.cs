@@ -41,16 +41,43 @@ public sealed class ProjectDocumentService(
         var readable = await ReadableDocumentsAsync(projectId, callerUserId, canSeeAll, ct);
         if (readable is null) return null;
         var hasSingleDesign = await db.DesignProjects.CountAsync(design => design.OperationalProjectId == projectId, ct) == 1;
-        var documents = await readable.Where(document => document.SourceModule == ProjectDocumentSourceModule.Design &&
-            (document.SourceEntityType == null && hasSingleDesign ||
-             document.SourceEntityType == nameof(ConceptOption) && db.ConceptOptions.Any(source =>
-                 source.Id == document.SourceRecordId && source.DesignProjectId == designProjectId) ||
-             document.SourceEntityType == nameof(BasicDesignDoc) && db.BasicDesignDocs.Any(source =>
-                 source.Id == document.SourceRecordId && source.DesignProjectId == designProjectId) ||
-             document.SourceEntityType == nameof(ShopDrawing) && db.ShopDrawings.Any(source =>
-                 source.Id == document.SourceRecordId && source.DesignProjectId == designProjectId)))
+        var disciplines = await projectAccess.GetAccessibleDesignDisciplinesAsync(callerUserId, designProjectId, ct);
+        var documents = await ForDesignDossier(readable, designProjectId, hasSingleDesign, disciplines)
             .OrderBy(document => document.Category).ThenByDescending(document => document.UpdatedAt).ToListAsync(ct);
         return documents.Select(Describe).ToList();
+    }
+
+    private IQueryable<ProjectDocument> ForDesignDossier(IQueryable<ProjectDocument> documents, int dossierId,
+        bool hasSingleDesign, IReadOnlySet<string>? disciplines)
+    {
+        var wholeDossier = disciplines is null;
+        var codes = disciplines?.ToArray() ?? [];
+        return documents.Where(document => document.SourceModule == ProjectDocumentSourceModule.Design &&
+            (wholeDossier && document.SourceEntityType == null && hasSingleDesign ||
+             wholeDossier && document.SourceEntityType == nameof(ConceptOption) && db.ConceptOptions.Any(source =>
+                 source.Id == document.SourceRecordId && source.DesignProjectId == dossierId) ||
+             document.SourceEntityType == nameof(BasicDesignDoc) && db.BasicDesignDocs.Any(source =>
+                 source.Id == document.SourceRecordId && source.DesignProjectId == dossierId &&
+                 (wholeDossier || codes.Contains(source.DisciplineCode))) ||
+             document.SourceEntityType == nameof(ShopDrawing) && db.ShopDrawings.Any(source =>
+                 source.Id == document.SourceRecordId && source.DesignProjectId == dossierId &&
+                 (wholeDossier || codes.Contains(source.DisciplineCode)))));
+    }
+
+    private async Task<(IQueryable<long> Ids, bool WholeDossiers)> ReadableDesignDocumentIdsAsync(int projectId, int userId,
+        IReadOnlyList<int> dossierIds, bool singleDossier, CancellationToken ct)
+    {
+        var documents = db.ProjectDocuments.Where(document => document.OperationalProjectId == projectId);
+        var allowedIds = documents.Where(_ => false).Select(document => document.Id);
+        var wholeDossiers = true;
+        foreach (var dossierId in dossierIds)
+        {
+            var disciplines = await projectAccess.GetAccessibleDesignDisciplinesAsync(userId, dossierId, ct);
+            wholeDossiers &= disciplines is null;
+            allowedIds = allowedIds.Concat(ForDesignDossier(documents, dossierId, singleDossier, disciplines)
+                .Select(document => document.Id));
+        }
+        return (allowedIds, wholeDossiers);
     }
 
     public async Task<ProjectDocumentResponse?> UploadAsync(
@@ -366,14 +393,16 @@ public sealed class ProjectDocumentService(
         await using var transaction = optionId.HasValue
             ? await ConceptDossierTransaction.BeginAsync(db, checked((int)optionId.Value), ct)
             : db.Database.CurrentTransaction == null ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
+        if (!optionId.HasValue) await ProjectMutationLock.AcquireAsync(db, projectId, ct);
         var document = await FindAsync(projectId, documentId, ct);
         if (document is null || !await CanChangeAsync(document, callerUserId, ct)) return false;
         await EnsureConstructionEvidenceIsUnlinkedAsync(projectId, documentId, ct);
+        if (await db.DesignReviews.AnyAsync(review => review.ClientAcceptanceDocumentId == documentId, ct))
+            throw await LinkedEvidenceErrorAsync("DESIGN_ACCEPTANCE_DOCUMENT_LINKED", ct);
         if (await db.ConceptArtifacts.AnyAsync(item => item.ProjectDocumentId == documentId &&
                 item.ConceptRevision.FrozenAt != null, ct) ||
             await db.DesignReviews.AnyAsync(review => review.Stage == DesignReviewStage.Concept &&
-                (review.ClientAcceptanceDocumentId == documentId ||
-                 review.ClientSubmittedAt != null && review.Documents.Any(item => item.ProjectDocumentId == documentId)), ct))
+                review.ClientSubmittedAt != null && review.Documents.Any(item => item.ProjectDocumentId == documentId), ct))
             throw new ProjectDocumentValidationException("Hồ sơ Concept đã trình và biên bản nghiệm thu phải được giữ nguyên; hãy tạo revision mới.");
         if (await db.ConstructionResourceRequests.AnyAsync(x => x.SupplyDocumentId == documentId, ct))
             throw new ProjectDocumentValidationException("This document is supply evidence for a construction resource request and cannot be deleted.");
@@ -465,12 +494,14 @@ public sealed class ProjectDocumentService(
     private async Task EnsureConstructionEvidenceIsUnlinkedAsync(int projectId, long documentId, CancellationToken ct)
     {
         if (await IsConstructionEvidenceAsync(db, projectId, documentId, ct))
-        {
-            const string code = "CONSTRUCTION_EVIDENCE_LINKED";
-            var message = await db.Translations.Where(x => x.Key == "error." + code && x.LanguageCode == "vi")
-                .Select(x => x.Value).FirstOrDefaultAsync(ct);
-            throw new ProjectDocumentValidationException(message ?? code, code);
-        }
+            throw await LinkedEvidenceErrorAsync("CONSTRUCTION_EVIDENCE_LINKED", ct);
+    }
+
+    private async Task<ProjectDocumentValidationException> LinkedEvidenceErrorAsync(string code, CancellationToken ct)
+    {
+        var message = await db.Translations.Where(x => x.Key == "error." + code && x.LanguageCode == "vi")
+            .Select(x => x.Value).FirstOrDefaultAsync(ct);
+        return new ProjectDocumentValidationException(message ?? code, code);
     }
 
     internal static async Task<bool> IsDeletionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>
@@ -614,23 +645,18 @@ public sealed class ProjectDocumentService(
             item.StartedAt <= now && item.EndedAt == null, ct);
         if (!isOperationalMember)
         {
-            var assignedDesignIds = db.DesignProjects.Where(design => design.OperationalProjectId == projectId &&
+            var assignedDesignIds = await db.DesignProjects.Where(design => design.OperationalProjectId == projectId &&
                 (design.ProjectManagerUserId == userId || design.DesignLeadUserId == userId ||
                  db.OperationalProjectMembers.Any(member => member.DesignProjectId == design.Id &&
-                     member.UserId == userId && member.EndedAt == null && member.User.IsActive))).Select(design => design.Id);
-            if (!await assignedDesignIds.AnyAsync(ct)) return null;
+                     member.UserId == userId && member.StartedAt <= now && member.EndedAt == null && member.User.IsActive)))
+                .Select(design => design.Id).ToListAsync(ct);
+            if (assignedDesignIds.Count == 0) return null;
             var hasSingleDesign = await db.DesignProjects.CountAsync(design => design.OperationalProjectId == projectId, ct) == 1;
-            return query.Where(item => item.SourceModule == ProjectDocumentSourceModule.Design &&
+            var (allowedIds, _) = await ReadableDesignDocumentIdsAsync(projectId, userId, assignedDesignIds, hasSingleDesign, ct);
+            return query.Where(item => allowedIds.Contains(item.Id) &&
                 (item.Category == ProjectDocumentCategory.DesignConcept ||
                  item.Category == ProjectDocumentCategory.DesignBasic ||
-                 item.Category == ProjectDocumentCategory.DesignShopDrawing) &&
-                (item.SourceEntityType == null && hasSingleDesign ||
-                 item.SourceEntityType == nameof(ConceptOption) && db.ConceptOptions.Any(source =>
-                     source.Id == item.SourceRecordId && assignedDesignIds.Contains(source.DesignProjectId)) ||
-                 item.SourceEntityType == nameof(BasicDesignDoc) && db.BasicDesignDocs.Any(source =>
-                     source.Id == item.SourceRecordId && assignedDesignIds.Contains(source.DesignProjectId)) ||
-                 item.SourceEntityType == nameof(ShopDrawing) && db.ShopDrawings.Any(source =>
-                     source.Id == item.SourceRecordId && assignedDesignIds.Contains(source.DesignProjectId))));
+                 item.Category == ProjectDocumentCategory.DesignShopDrawing));
         }
 
         bool Has(params string[] required) => required.Any(codes.Contains);
@@ -649,22 +675,17 @@ public sealed class ProjectDocumentService(
         query = query.Where(item => item.SourceSlot == LockedRecordPdfs.Slot
             ? lockedTypes.Contains(item.SourceEntityType!)
             : categories.Contains(item.Category) && sources.Contains(item.SourceModule));
-        var allowedDesignIds = (await projectAccess.GetAccessibleDesignProjectIdsAsync(userId, ct)).ToList();
-        var singleAllowedDesign = await db.DesignProjects.CountAsync(design => design.OperationalProjectId == projectId, ct) == 1 &&
-            await db.DesignProjects.AnyAsync(design => design.OperationalProjectId == projectId && allowedDesignIds.Contains(design.Id), ct);
+        var allowedDesignIds = (await projectAccess.GetAccessibleDesignProjectIdsAsync(userId, ct)).ToArray();
+        var projectDesignIds = await db.DesignProjects.Where(design => design.OperationalProjectId == projectId)
+            .Select(design => design.Id).ToListAsync(ct);
+        var (readableDesignIds, wholeDossiers) = await ReadableDesignDocumentIdsAsync(projectId, userId,
+            projectDesignIds.Where(allowedDesignIds.Contains).ToArray(), projectDesignIds.Count == 1, ct);
         // A deleted row may point at a dossier that no longer exists. Someone who may open
         // every dossier of the project keeps it readable, so it does not close the folder forever.
-        var allDossiers = includeDeleted && !await db.DesignProjects.AnyAsync(design =>
-            design.OperationalProjectId == projectId && !allowedDesignIds.Contains(design.Id), ct);
+        var allDossiers = includeDeleted && wholeDossiers && projectDesignIds.All(allowedDesignIds.Contains);
         return query.Where(item => item.SourceModule != ProjectDocumentSourceModule.Design ||
             allDossiers && item.SyncStatus == ProjectDocumentSyncStatus.Deleted && item.SourceEntityType != null ||
-            item.SourceEntityType == null && singleAllowedDesign ||
-            item.SourceEntityType == nameof(ConceptOption) && db.ConceptOptions.Any(source =>
-                source.Id == item.SourceRecordId && allowedDesignIds.Contains(source.DesignProjectId)) ||
-            item.SourceEntityType == nameof(BasicDesignDoc) && db.BasicDesignDocs.Any(source =>
-                source.Id == item.SourceRecordId && allowedDesignIds.Contains(source.DesignProjectId)) ||
-            item.SourceEntityType == nameof(ShopDrawing) && db.ShopDrawings.Any(source =>
-                source.Id == item.SourceRecordId && allowedDesignIds.Contains(source.DesignProjectId)));
+            readableDesignIds.Contains(item.Id));
     }
 
     private async Task ValidateMetadataAsync(int projectId, ProjectDocumentSourceModule sourceModule,

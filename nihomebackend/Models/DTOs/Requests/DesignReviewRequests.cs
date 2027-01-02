@@ -35,12 +35,28 @@ public sealed class ReturnDesignReviewRequest
     [Required] public string? RowVersion { get; set; }
 }
 
-public sealed class RecordDesignClientDecisionRequest
+public class RecordDesignClientDecisionRequest
 {
-    [Required, MaxLength(30)] public string Decision { get; set; } = string.Empty;
-    [MaxLength(4000)] public string? Note { get; set; }
+    public string? Decision { get; set; }
+    public string? Note { get; set; }
+    public string? ClientDecisionSpeaker { get; set; }
+    public string? ClientDecisionChannel { get; set; }
+    public string? ClientDecisionStatedOn { get; set; }
+    public string? ClientDecisionEvidenceSource { get; set; }
     public long? ClientAcceptanceDocumentId { get; set; }
-    [MaxLength(200)] public string? ClientAcceptanceSignedBy { get; set; }
+    public string? ClientAcceptanceSignedBy { get; set; }
+    public DateOnly? ClientAcceptanceSignedOn { get; set; }
     public DateTime? ClientAcceptanceSignedAt { get; set; }
-    [Required] public string? RowVersion { get; set; }
+    public string? RowVersion { get; set; }
+}
+
+public sealed record CompleteDesignStageFile(long Id, string Sha256);
+
+public sealed class CompleteDesignStageRequest : RecordDesignClientDecisionRequest
+{
+    public string? Stage { get; set; }
+    public int? ConceptRevisionId { get; set; }
+    public int? LatestNonDraftReviewId { get; set; }
+    public List<CompleteDesignStageFile> Files { get; set; } = [];
+    public string? Reason { get; set; }
 }

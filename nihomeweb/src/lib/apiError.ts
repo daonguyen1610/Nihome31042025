@@ -23,6 +23,7 @@ export const LATE_REASON_REQUIRED = "RESOURCE_REQUEST_LATE_REASON_REQUIRED";
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  DESIGN_CONCEPT_EDIT_REQUIRED: "concepts.dossier.editRequired",
   BUSINESS_FILE_TOO_LARGE: "designFiles.tooLargeAskAdmin",
   TWO_FACTOR_CODE_INVALID: "auth.twoFactor.err.invalid",
   TWO_FACTOR_THROTTLED: "auth.twoFactor.err.throttled",
@@ -200,6 +201,18 @@ const CODED_ERRORS: Record<string, string> = {
   APPROVAL_EMAIL_MISSING: "approvalEmail.error.missing",
   APPROVAL_RECIPIENT_LOCKED: "approvalEmail.error.locked",
   APPROVAL_NO_DECIDER: "approvalEmail.error.noDecider",
+  DESIGN_STAGE_NOT_CURRENT: "designProjects.reviews.complete.error.DESIGN_STAGE_NOT_CURRENT",
+  DESIGN_STAGE_FILES_MISSING: "designProjects.reviews.complete.error.DESIGN_STAGE_FILES_MISSING",
+  DESIGN_STAGE_FILES_CHANGED: "designProjects.reviews.complete.error.DESIGN_STAGE_FILES_CHANGED",
+  DESIGN_STAGE_REVIEW_OPEN: "designProjects.reviews.complete.error.DESIGN_STAGE_REVIEW_OPEN",
+  DESIGN_STAGE_ACCEPTANCE_REQUIRED:
+    "designProjects.reviews.complete.error.DESIGN_STAGE_ACCEPTANCE_REQUIRED",
+  DESIGN_STAGE_ACCEPTANCE_NOT_SYNCED:
+    "designProjects.reviews.complete.error.DESIGN_STAGE_ACCEPTANCE_NOT_SYNCED",
+  DESIGN_STAGE_FEEDBACK_OPEN: "designProjects.reviews.complete.error.DESIGN_STAGE_FEEDBACK_OPEN",
+  DESIGN_STAGE_DECISION_INVALID:
+    "designProjects.reviews.complete.error.DESIGN_STAGE_DECISION_INVALID",
+  DESIGN_STAGE_FORBIDDEN: "designProjects.reviews.complete.error.DESIGN_STAGE_FORBIDDEN",
   DESIGN_PROJECT_NOT_VIEWABLE: "construction.error.dossierNotViewable",
   DESIGN_PROJECT_NOT_FOUND: "construction.error.dossierNotFound",
   CONSTRUCTION_PROJECT_NOT_ON_TEAM: "construction.error.notOnTeam",
@@ -338,6 +351,7 @@ const CODED_ERRORS: Record<string, string> = {
   CONSTRUCTION_EVIDENCE_LINKED: "error.CONSTRUCTION_EVIDENCE_LINKED",
   PROJECT_DOCUMENT_FINANCE_FOLDER: "error.PROJECT_DOCUMENT_FINANCE_FOLDER",
   PROJECT_DOCUMENT_NOT_READABLE: "error.PROJECT_DOCUMENT_NOT_READABLE",
+  DESIGN_ACCEPTANCE_DOCUMENT_LINKED: "error.DESIGN_ACCEPTANCE_DOCUMENT_LINKED",
   CONSTRUCTION_START_BLOCKED: "construction.cm.error.startBlocked",
   CONSTRUCTION_READINESS_NOT_EVALUATED: "construction.cm.error.notEvaluated",
   PROCUREMENT_LIMIT_INVALID: "procurement.limit.invalid",
@@ -616,6 +630,11 @@ function cancelBlockedMessage(t: Translate, params: Record<string, unknown>): st
 export function codedErrorMessage(data: unknown, t: Translate): string | null {
   if (!data || typeof data !== "object" || !("code" in data) || typeof data.code !== "string")
     return null;
+  if (
+    data.code === "DESIGN_STAGE_DECISION_INVALID" &&
+    (data as { details?: { reuseOnly?: boolean } }).details?.reuseOnly === true
+  )
+    return t("designProjects.reviews.complete.reuseOptions");
   const key = data.code.startsWith("RFQ_SELECTION_")
     ? `rfq.error.selection.${data.code
         .slice("RFQ_SELECTION_".length)

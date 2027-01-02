@@ -81,6 +81,7 @@ export interface DesignProjectListResponse {
 }
 
 export interface DesignProjectListParams {
+  operationalProjectId?: number;
   customerId?: number;
   contractId?: number;
   designManagerUserId?: number;
@@ -97,8 +98,15 @@ export interface DesignProjectListParams {
   pageSize?: number;
 }
 
+export type DesignExecutorRole =
+  "Architect" | "StructuralEngineer" | "MepEngineer" | "InteriorDesigner";
+
+export interface DesignDirectMember {
+  userId: number;
+  roleCode: DesignExecutorRole;
+}
+
 export interface CreateDesignProjectRequest {
-  name: string;
   customerId: number;
   operationalProjectId?: number | null;
   contractId?: number | null;
@@ -108,10 +116,85 @@ export interface CreateDesignProjectRequest {
   startDate?: string | null;
   deadline?: string | null;
   note?: string | null;
+  directMembers?: DesignDirectMember[];
 }
 
-export interface UpdateDesignProjectRequest extends CreateDesignProjectRequest {
+export interface UpdateDesignProjectRequest extends Omit<
+  CreateDesignProjectRequest,
+  "directMembers"
+> {
+  name: string;
   status?: DesignProjectStatus;
+}
+
+export interface OpportunityDesignPreview {
+  state: "existing" | "hidden" | "create";
+  operationalProjectId: number;
+  customerId: number;
+  designProject: { id: number; projectCode: string; name: string } | null;
+  suggestedContract: { id: number; contractNumber: string } | null;
+  canAssignTeam: boolean;
+}
+
+export interface DesignDecisionDetails {
+  clientDecisionSpeaker?: string | null;
+  clientDecisionChannel?: string | null;
+  clientDecisionStatedOn?: string | null;
+  clientDecisionEvidenceSource?: string | null;
+}
+
+export interface DesignStagePreview {
+  stage: DesignReviewStage;
+  currentStage: DesignProjectStage;
+  selectedConceptOptionId: number | null;
+  conceptRevisionId: number | null;
+  conceptOptions: {
+    id: number;
+    name: string;
+    latestRevisionId: number | null;
+    latestRevisionNumber: number | null;
+  }[];
+  discardedOptions: { id: number; name: string }[];
+  files: { id: number; sha256: string; name: string }[];
+  missingItems: {
+    kind: string;
+    code: string;
+    recordId: number | null;
+    revisionId: number | null;
+    label: string;
+    documentId?: number | null;
+  }[];
+  skippedDrawings: {
+    id: number;
+    drawingCode: string;
+    name: string;
+    revisionNumber: number;
+    reason: string;
+  }[];
+  openReview: { id: number; stage: DesignReviewStage; status: string } | null;
+  reusableReview: { id: number; clientAcceptanceDocumentId: number } | null;
+  canEdit: boolean;
+  canFinalize: boolean;
+  designLeadNames: string[];
+  latestNonDraftReviewId: number | null;
+}
+
+export interface CompleteDesignStageRequest extends DesignDecisionDetails {
+  stage: DesignReviewStage;
+  conceptRevisionId: number | null;
+  latestNonDraftReviewId: number | null;
+  files: { id: number; sha256: string }[];
+  decision: "ClientApproved" | "ClientChangesRequested" | "Rejected" | "AdvanceOnly";
+  reason?: string;
+  clientAcceptanceDocumentId?: number;
+  clientAcceptanceSignedBy?: string;
+  clientAcceptanceSignedOn?: string;
+}
+
+export interface CompleteDesignStageResult {
+  review: { id: number; stage: DesignReviewStage; status: string; revisionNumber: number };
+  currentStage: DesignProjectStage;
+  reusedReview: boolean;
 }
 
 export type DesignSchedulePhaseCode = "Concept" | "BasicDesign" | "ShopDrawing";
@@ -177,6 +260,7 @@ export interface UpsertDesignScheduleTaskRequest extends UpsertDesignSchedulePha
 }
 
 export interface DesignScheduleQuery {
+  assignedToMe?: boolean;
   designProjectId?: number;
   taskId?: number;
   phase?: DesignSchedulePhaseCode;
@@ -324,7 +408,7 @@ export type DesignReviewStatus =
   | "Rejected"
   | "ReturnedInternally";
 
-export interface DesignReviewResponse {
+export interface DesignReviewResponse extends DesignDecisionDetails {
   id: number;
   designProjectId: number;
   stage: DesignReviewStage;

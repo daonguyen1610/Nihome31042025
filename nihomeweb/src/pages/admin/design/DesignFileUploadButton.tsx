@@ -13,10 +13,12 @@ export function DesignFileUploadButton({
   label,
   busy,
   onFile,
+  inputTestId,
 }: {
   label: string;
   busy: boolean;
   onFile: (file: File) => void;
+  inputTestId?: string;
 }) {
   const { t } = useI18n();
   const { toast } = useToast();
@@ -53,6 +55,7 @@ export function DesignFileUploadButton({
       <input
         ref={inputRef}
         type="file"
+        data-testid={inputTestId}
         accept={accept}
         className="hidden"
         onChange={(event) => {

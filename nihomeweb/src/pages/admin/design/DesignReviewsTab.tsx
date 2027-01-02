@@ -1,3 +1,6 @@
+import { ConceptDossierPanel } from "./ConceptDossierPanel";
+import { DesignDecisionFields } from "./CompleteDesignStageDialog";
+import type { DesignDecisionDetails } from "@/services/adminApi";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DESIGN_STAGE_BADGE } from "@/lib/designStatusStyles";
 import { cn } from "@/lib/utils";
@@ -160,6 +163,24 @@ export const DesignReviewsTab = ({
   const projectId = project?.id ?? recipientProjectId ?? 0;
   const operationalProjectId = project?.operationalProjectId;
   const { t, lang } = useI18n();
+  const [decisionDetails, setDecisionDetails] = useState<Record<number, DesignDecisionDetails>>({});
+  const [feedbackOptions, setFeedbackOptions] = useState<ConceptOptionResponse[]>([]);
+  const [feedbackOptionId, setFeedbackOptionId] = useState<number | null>(null);
+  useEffect(() => {
+    if (!project) return;
+    let active = true;
+    void adminApi
+      .listConceptOptions({ designProjectId: project.id, pageSize: 100 })
+      .then(({ data }) => {
+        if (active) setFeedbackOptions(data.items);
+      })
+      .catch(() => {
+        if (active) setFeedbackOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [project?.id]);
   const { toast } = useToast();
   const confirm = useConfirm();
   const { has } = usePermissions();
@@ -458,11 +479,10 @@ export const DesignReviewsTab = ({
             ? {
                 documentId: Number(acceptanceDocumentIds[review.id]),
                 signedBy: signedBy[review.id]?.trim() ?? "",
-                signedAt: signedAt[review.id]
-                  ? new Date(`${signedAt[review.id]}T00:00:00`).toISOString()
-                  : "",
+                signedOn: signedAt[review.id] ?? "",
               }
             : undefined,
+          decisionDetails[review.id],
         );
       setNotes((current) => ({ ...current, [review.id]: "" }));
       if (action === "comment")
@@ -685,6 +705,26 @@ export const DesignReviewsTab = ({
                 ))}
               </div>
             ) : null}
+            {review.status === "SubmittedToClient" && review.canManage && (
+              <DesignDecisionFields
+                value={decisionDetails[review.id] ?? {}}
+                onChange={(value) =>
+                  setDecisionDetails((current) => ({ ...current, [review.id]: value }))
+                }
+              />
+            )}
+            {review.clientDecisionSpeaker && (
+              <p className="text-sm text-muted-foreground">
+                {[
+                  review.clientDecisionSpeaker,
+                  review.clientDecisionChannel,
+                  review.clientDecisionStatedOn,
+                  review.clientDecisionEvidenceSource,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
             {review.clientDecisionNote ? (
               <p className="mt-3 break-words text-sm text-foreground">
                 {t("designProjects.reviews.clientNote")}: {review.clientDecisionNote}
@@ -1233,6 +1273,37 @@ export const DesignReviewsTab = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {project?.operationalProjectId && feedbackOptions.length > 0 && (
+        <section className="space-y-3 rounded-lg border p-4">
+          <Label htmlFor="concept-feedback-option">{t("concepts.dossier.feedback")}</Label>
+          <select
+            id="concept-feedback-option"
+            className="w-full rounded-md border bg-background p-2"
+            value={feedbackOptionId ?? ""}
+            onChange={(event) => setFeedbackOptionId(Number(event.target.value) || null)}
+          >
+            <option value="">{t("designProjects.reviews.complete.choose")}</option>
+            {feedbackOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+          {feedbackOptionId !== null && (
+            <ConceptDossierPanel
+              key={feedbackOptionId}
+              mode="feedback"
+              optionId={feedbackOptionId}
+              projectId={project.operationalProjectId}
+              designProjectId={projectId}
+              reviews={[]}
+              locked
+              canManage={isDesignTeam}
+              onChanged={() => void load()}
+            />
+          )}
+        </section>
+      )}
     </section>
   );
 };

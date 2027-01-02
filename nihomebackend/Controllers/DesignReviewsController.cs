@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using NihomeBackend.Authorization;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
@@ -167,24 +168,90 @@ public sealed class DesignReviewsController(
             (userId, version) => service.SubmitClientAsync(projectId, reviewId, version, userId, ct),
             "design-review.submit-client");
 
+    [HttpGet("complete-stage")]
+    [RequirePermission("design.projects", "view")]
+    [DesignDecisionErrors]
+    public async Task<ActionResult<CompleteDesignStagePreview>> PreviewStage(
+        int projectId, [FromQuery] string? stage, [FromQuery] int? conceptOptionId, CancellationToken ct)
+    {
+        if (UserId() is not { } userId) return Unauthorized();
+        try
+        {
+            var result = await service.PreviewStageAsync(projectId, stage, conceptOptionId, userId, ct);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (DesignReviewOperationException exception) { return StageError(exception); }
+        catch (CrmConcurrencyException exception)
+        {
+            return DesignWriteIdempotencyGuard.Error(409, "CONCURRENCY_CONFLICT", exception.Message);
+        }
+    }
+
+    [HttpPost("complete-stage")]
+    [RequirePermission("design.projects", "view")]
+    [DesignDecisionErrors]
+    [Idempotency("design.reviews.complete-stage", typeof(DesignWriteIdempotencyGuard), requireKey: true, atomic: true, isolationLevel: System.Data.IsolationLevel.ReadCommitted)]
+    public async Task<ActionResult<CompleteDesignStageResult>> CompleteStage(
+        int projectId, [FromBody] CompleteDesignStageRequest request, CancellationToken ct)
+    {
+        if (UserId() is not { } userId) return Unauthorized();
+        try
+        {
+            var result = await service.CompleteStageAsync(projectId, request, userId, ct);
+            if (result is null) return NotFound();
+            if (!result.ReusedReview || request.Decision == "AdvanceOnly")
+                IdempotencyAttribute.AfterCommit(HttpContext, () => audit.Log(new AuditEvent
+                {
+                    Action = "design-review.complete-stage",
+                    ResourceType = "DesignReview",
+                    ResourceId = result.Review.Id.ToString(),
+                    Message = $"Design review #{result.Review.Id}: {request.Decision} ({result.Review.Stage}).",
+                    NewValue = new { ActorUserId = userId, ReviewId = result.Review.Id, request.Decision, result.Review.Stage },
+                }));
+            return Ok(result);
+        }
+        catch (DesignReviewOperationException exception) { return StageError(exception); }
+        catch (CrmConcurrencyException exception)
+        {
+            return DesignWriteIdempotencyGuard.Error(409, "CONCURRENCY_CONFLICT", exception.Message);
+        }
+    }
+
+    private ObjectResult StageError(DesignReviewOperationException exception) => StatusCode(exception.Status, new
+    {
+        code = exception.Code,
+        message = exception.Message,
+        field = exception.Field,
+        details = exception.Details,
+    });
+
     [HttpPost("{reviewId:int}/client-decision")]
     [RequirePermission("design.projects", "view")]
-    [Idempotency("design.reviews.client-decision", requireKey: true)]
+    [DesignDecisionErrors]
+    [Idempotency("design.reviews.client-decision", typeof(DesignWriteIdempotencyGuard), requireKey: true, atomic: true, isolationLevel: System.Data.IsolationLevel.ReadCommitted)]
     public async Task<ActionResult<DesignReviewResponse>> ClientDecision(
         int projectId, int reviewId, [FromBody] RecordDesignClientDecisionRequest request, CancellationToken ct)
     {
         var userId = UserId();
         if (userId is null) return Unauthorized();
-        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         try
         {
+            request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
             var result = await service.RecordClientDecisionAsync(projectId, reviewId, request, userId.Value, ct);
             if (result is null) return NotFound();
-            Log("design-review.client-decision", result);
+            IdempotencyAttribute.AfterCommit(HttpContext, () => Log("design-review.client-decision", result));
             CrmConcurrency.SetResponseEntityTag(Response, result.RowVersion);
             return Ok(result);
         }
-        catch (DesignReviewOperationException exception) { return BadRequest(new { message = exception.Message }); }
+        catch (DesignReviewOperationException exception) { return StageError(exception); }
+        catch (CrmConcurrencyTokenException exception)
+        {
+            return DesignWriteIdempotencyGuard.Error(400, "VALIDATION_FAILED", exception.Message, "rowVersion");
+        }
+        catch (CrmConcurrencyException exception)
+        {
+            return DesignWriteIdempotencyGuard.Error(409, "CONCURRENCY_CONFLICT", exception.Message);
+        }
     }
 
     private async Task<ActionResult<DesignReviewResponse>> Mutate(
@@ -228,4 +295,27 @@ public sealed class DesignReviewsController(
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         return int.TryParse(raw, out var id) ? id : null;
     }
+}
+
+internal sealed class DesignDecisionErrorsAttribute : Attribute, IAlwaysRunResultFilter
+{
+    public void OnResultExecuting(ResultExecutingContext context)
+    {
+        context.Result = context.Result switch
+        {
+            ObjectResult { Value: ValidationProblemDetails problem } =>
+                DesignWriteIdempotencyGuard.Error(400, "VALIDATION_FAILED", "Kiểm tra dữ liệu đã nhập.",
+                    problem.Errors.Keys.FirstOrDefault() is { Length: > 0 } field && field.StartsWith("$.", StringComparison.Ordinal)
+                        ? field[2..] : null),
+            StatusCodeResult { StatusCode: 401 } =>
+                DesignWriteIdempotencyGuard.Error(401, "UNAUTHENTICATED", "Vui lòng đăng nhập."),
+            StatusCodeResult { StatusCode: 403 } =>
+                DesignWriteIdempotencyGuard.Error(403, "DESIGN_STAGE_FORBIDDEN", "Bạn chưa có quyền ghi quyết định này."),
+            StatusCodeResult { StatusCode: 404 } =>
+                DesignWriteIdempotencyGuard.Error(404, "NOT_FOUND", "Không tìm thấy hồ sơ trong phạm vi của bạn."),
+            _ => context.Result,
+        };
+    }
+
+    public void OnResultExecuted(ResultExecutedContext context) { }
 }

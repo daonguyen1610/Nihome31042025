@@ -19,7 +19,8 @@ public class DesignProjectService(
     IProjectAccessService projectAccess,
     ILegacyProjectTeamSyncService projectTeamSync,
     IProjectHardDeletePlanService hardDeletePlans,
-    IHardDeleteOperationService hardDeleteOperations) : IDesignProjectService
+    IHardDeleteOperationService hardDeleteOperations,
+    IProjectTeamService projectTeam) : IDesignProjectService
 {
     private const int MaxPageSize = 100;
 
@@ -45,6 +46,7 @@ public class DesignProjectService(
             q = q.Where(dp => accessibleProjectIds.Contains(dp.Id));
         }
 
+        if (p.OperationalProjectId.HasValue) q = q.Where(dp => dp.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.CustomerId.HasValue) q = q.Where(dp => dp.CustomerId == p.CustomerId.Value);
         if (p.ContractId.HasValue) q = q.Where(dp => dp.ContractId == p.ContractId.Value);
         var designManagerFilter = ResolveDesignManagerId(p.DesignManagerUserId, p.ProjectManagerUserId);
@@ -112,15 +114,26 @@ public class DesignProjectService(
 
     public async Task<DesignProjectResponse> CreateAsync(CreateDesignProjectRequest request, int callerUserId, CancellationToken ct = default)
     {
-        var name = (request.Name ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new DesignProjectOperationException("Tên dự án là bắt buộc.");
-        }
+        await EnsureContractVisibleAsync(request.ContractId, callerUserId, ct);
+        var projectId = request.OperationalProjectId ??
+            await projectAccess.ResolveDesignCreateOperationalProjectIdAsync(null, request.ContractId, ct)
+            ?? throw new DesignProjectOperationException("Vui lòng chọn Dự án.",
+                "DESIGN_CREATE_PROJECT_REQUIRED", "operationalProjectId");
+        request.OperationalProjectId = projectId;
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await ProjectMutationLock.BeginAsync(db, projectId, ct)
+            : null;
+        if (transaction is null) await ProjectMutationLock.AcquireAsync(db, projectId, ct);
+        await ProjectMutationLock.EnsureNotCancelledAsync(db, projectId, ct);
+        var name = await db.OperationalProjects.Where(item => item.Id == projectId)
+            .Select(item => item.Name).SingleOrDefaultAsync(ct)
+            ?? throw new DesignProjectOperationException("Dự án không tồn tại.",
+                "DESIGN_CREATE_PROJECT_REQUIRED", "operationalProjectId");
         var designManagerUserId = ResolveDesignManagerId(request.DesignManagerUserId, request.ProjectManagerUserId);
         var allocationYear = await DisplaySettings.YearAsync(db, ct);
         await using var allocationTransaction = await BeginCodeAllocationAsync(allocationYear, ct);
         await EnsureRelationsAsync(request, designManagerUserId, excludeDesignProjectId: null, ct);
+        var directMembers = await PrepareDirectMembersAsync(request, designManagerUserId, ct);
 
         var entity = new DesignProject
         {
@@ -154,10 +167,12 @@ public class DesignProjectService(
                 entity.Id);
         }
         await db.SaveChangesAsync(ct);
-        if (allocationTransaction is not null)
+        foreach (var member in directMembers)
         {
-            await allocationTransaction.CommitAsync(ct);
+            member.DesignProjectId = entity.Id;
+            await projectTeam.AddMemberAsync(projectId, member, callerUserId, ct, callerAuthorized: true);
         }
+        if (transaction is not null) await transaction.CommitAsync(ct);
 
         logger.LogInformation("DesignProject {Id} ({Code}) created by user {UserId}",
             entity.Id, entity.ProjectCode, callerUserId);
@@ -166,69 +181,139 @@ public class DesignProjectService(
         return (await GetAsync(entity.Id, ct))!;
     }
 
+    private async Task<List<UpsertOperationalProjectMemberRequest>> PrepareDirectMembersAsync(
+        CreateDesignProjectRequest request, int? managerId, CancellationToken ct)
+    {
+        if (request.DirectMembers is null || request.DirectMembers.Any(member => member is null))
+            throw new DesignProjectOperationException("Danh sách người thực hiện không hợp lệ.",
+                "DESIGN_CREATE_MEMBER_INVALID", "directMembers");
+
+        var members = new List<UpsertOperationalProjectMemberRequest>();
+        if (request.DirectMembers.Count == 0) return members;
+        var ids = request.DirectMembers.Select(member => member.UserId).ToArray();
+        var users = await db.Users.AsNoTracking().Where(user => ids.Contains(user.Id))
+            .Select(user => new { user.Id, user.IsActive, Name = user.FullName ?? user.Email })
+            .ToDictionaryAsync(user => user.Id, ct);
+        var seen = new HashSet<int>();
+        var now = DateTime.UtcNow;
+        foreach (var member in request.DirectMembers)
+        {
+            users.TryGetValue(member.UserId, out var user);
+            var position = ProjectTeamService.DesignExecutorPosition(member.RoleCode);
+            if (user is null || !user.IsActive || !seen.Add(member.UserId) || position is null ||
+                member.UserId == managerId || member.UserId == request.DesignLeadUserId)
+                throw new DesignProjectOperationException(
+                    $"Kiểm tra phân công của {user?.Name ?? member.UserId.ToString()}.",
+                    "DESIGN_CREATE_MEMBER_INVALID", "directMembers");
+
+            members.Add(new UpsertOperationalProjectMemberRequest
+            {
+                UserId = member.UserId,
+                Position = position,
+                StartedAt = now,
+                Roles = [new ProjectMemberRoleRequest { RoleCode = member.RoleCode, Scope = "Module", ScopeValue = "Design" }],
+            });
+        }
+        return members;
+    }
+
     public async Task<EnsureDesignProjectResult> EnsureForOpportunityAsync(
-        int opportunityId,
-        int callerUserId,
-        string name,
-        string? note,
+        int opportunityId, int callerUserId, bool canSeeAll, StartOpportunityDesignRequest request,
         CancellationToken ct = default)
     {
-        var source = await db.Opportunities.AsNoTracking()
-            .Where(opportunity => opportunity.Id == opportunityId)
-            .Select(opportunity => new
-            {
-                opportunity.CustomerId,
-                opportunity.OperationalProjectId,
-            })
-            .SingleOrDefaultAsync(ct)
-            ?? throw new DesignProjectOperationException(
-                $"Cơ hội #{opportunityId} không tồn tại.");
+        var initial = await db.Opportunities.AsNoTracking().SingleOrDefaultAsync(item => item.Id == opportunityId, ct)
+            ?? throw OpportunityNotFound();
+        var projectId = initial.OperationalProjectId ?? request.OperationalProjectId
+            ?? throw new DesignProjectOperationException("Vui lòng chọn Dự án.",
+                "DESIGN_CREATE_PROJECT_REQUIRED", "operationalProjectId");
+        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+        await ProjectMutationLock.AcquireAsync(db, projectId, ct);
+        await ProjectMutationLock.EnsureNotCancelledAsync(db, projectId, ct);
+        var activeTransaction = db.Database.CurrentTransaction;
+        const string savepoint = "design_opportunity";
+        if (activeTransaction?.SupportsSavepoints == true)
+            await activeTransaction.CreateSavepointAsync(savepoint, ct);
 
-        if (!source.OperationalProjectId.HasValue)
-        {
-            throw new DesignProjectOperationException(
-                "Cơ hội chưa gắn Dự án. Hãy liên kết Dự án trước khi tạo dự án thiết kế.");
-        }
+        var opportunity = await ReadOpportunityAsync();
+        var projectMatches = await db.OperationalProjects.AnyAsync(
+            item => item.Id == projectId && item.CustomerId == opportunity.CustomerId, ct);
+        if (!projectMatches)
+            throw new DesignProjectOperationException("Dự án phải thuộc khách hàng của Cơ hội.",
+                "DESIGN_CREATE_PROJECT_REQUIRED", "operationalProjectId");
+        var existing = await ExistingAsync();
+        if (existing != 0) return await ReuseAsync(existing, opportunity);
+        var assigning = request.DirectMembers?.Count > 0 || request.DesignManagerUserId.HasValue || request.DesignLeadUserId.HasValue;
+        if (assigning && !await projectAccess.CanManageTeamAsync(callerUserId, projectId, ct))
+            throw new DesignProjectOperationException("Bạn cần quyền quản lý đội Dự án.",
+                "FORBIDDEN", "directMembers", 403);
 
-        await using var handoffTransaction = await BeginCodeAllocationAsync(await DisplaySettings.YearAsync(db, ct), ct);
-        var existing = await db.DesignProjects.AsNoTracking()
-            .Where(project => project.OperationalProjectId == source.OperationalProjectId.Value &&
-                project.Status != DesignProjectStatus.Cancelled)
-            .OrderBy(project => project.Id)
-            .Select(project => project.Id)
-            .FirstOrDefaultAsync(ct);
-        if (existing != 0)
-        {
-            return new EnsureDesignProjectResult((await GetAsync(existing, ct))!, false);
-        }
-
+        opportunity.OperationalProjectId = projectId;
         try
         {
             var created = await CreateAsync(new CreateDesignProjectRequest
             {
-                OperationalProjectId = source.OperationalProjectId.Value,
-                Name = name,
-                CustomerId = source.CustomerId,
-                ContractId = await FindContractToLinkAsync(opportunityId, source.OperationalProjectId.Value, ct),
-                Note = note,
+                OperationalProjectId = projectId,
+                CustomerId = opportunity.CustomerId,
+                ContractId = request.ContractId,
+                DesignManagerUserId = request.DesignManagerUserId,
+                DesignLeadUserId = request.DesignLeadUserId,
+                DirectMembers = request.DirectMembers!,
+                StartDate = request.StartDate,
+                Deadline = request.Deadline,
+                Note = request.Note,
             }, callerUserId, ct);
-            if (handoffTransaction is not null) await handoffTransaction.CommitAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
             return new EnsureDesignProjectResult(created, true);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException) when (activeTransaction?.SupportsSavepoints == true)
         {
-            // A concurrent contract handoff may have created a compatible row.
+            await activeTransaction!.RollbackToSavepointAsync(savepoint, ct);
             db.ChangeTracker.Clear();
-            existing = await db.DesignProjects.AsNoTracking()
-                .Where(project => project.OperationalProjectId == source.OperationalProjectId.Value &&
-                    project.Status != DesignProjectStatus.Cancelled)
-                .OrderBy(project => project.Id)
-                .Select(project => project.Id)
-                .FirstOrDefaultAsync(ct);
+            opportunity = await ReadOpportunityAsync();
+            existing = await ExistingAsync();
             if (existing == 0) throw;
-            return new EnsureDesignProjectResult((await GetAsync(existing, ct))!, false);
+            return await ReuseAsync(existing, opportunity);
+        }
+
+        async Task<Opportunity> ReadOpportunityAsync()
+        {
+            var current = await ArchivedRecordGuard.Locked<Opportunity>(db)
+                .SingleOrDefaultAsync(item => item.Id == opportunityId &&
+                    (canSeeAll || item.OwnerUserId == callerUserId), ct) ?? throw OpportunityNotFound();
+            RecordArchiving.EnsureActive(current.ArchivedAt);
+            if (current.Stage == OpportunityStage.Lost)
+                throw new OpportunityOperationException("Không thể tạo dự án thiết kế từ Cơ hội đã đánh dấu Thua.");
+            if (current.OperationalProjectId is { } linked && linked != projectId ||
+                request.OperationalProjectId is { } selected && selected != projectId)
+                throw new DesignProjectOperationException("Dự án của Cơ hội đã đổi. Hãy tải lại.",
+                    "DESIGN_CREATE_PROJECT_CHANGED", "operationalProjectId", 409);
+            return current;
+        }
+
+        Task<int> ExistingAsync() => db.DesignProjects.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId && item.Status != DesignProjectStatus.Cancelled)
+            .OrderBy(item => item.Id).Select(item => item.Id).FirstOrDefaultAsync(ct);
+
+        async Task<EnsureDesignProjectResult> ReuseAsync(int id, Opportunity current)
+        {
+            if (!await projectAccess.CanOpenDesignDossierAsync(callerUserId, id, ct))
+                throw new DesignProjectOperationException("Dự án đã có hồ sơ. Bạn cần quyền xem hồ sơ.",
+                    "DESIGN_CREATE_DOSSIER_HIDDEN", status: 403);
+            if (current.OperationalProjectId is null)
+            {
+                await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, current.CustomerId, ct);
+                current.OperationalProjectId = projectId;
+                await db.SaveChangesAsync(ct);
+            }
+            if (transaction is not null) await transaction.CommitAsync(ct);
+            return new EnsureDesignProjectResult((await GetAsync(id, ct))!, false);
         }
     }
+
+    private static DesignProjectOperationException OpportunityNotFound() =>
+        new("Không tìm thấy Cơ hội trong phạm vi của bạn.", "NOT_FOUND", status: 404);
 
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
         int id, CancellationToken ct = default) =>
@@ -274,6 +359,13 @@ public class DesignProjectService(
     public async Task<DesignProjectResponse?> UpdateAsync(int id, UpdateDesignProjectRequest request,
         int callerUserId, CancellationToken ct = default)
     {
+        await using var projectTransaction = await ProjectMutationLock.BeginForDesignAsync(db, id, ct);
+        await using var attachTransaction = projectTransaction is null && db.Database.CurrentTransaction is null &&
+            request.OperationalProjectId is { } targetProjectId
+            ? await ProjectMutationLock.BeginAsync(db, targetProjectId, ct)
+            : null;
+        if (request.OperationalProjectId is { } requestedProjectId && attachTransaction is not null)
+            await ProjectMutationLock.EnsureNotCancelledAsync(db, requestedProjectId, ct);
         await using var updateTransaction = await BeginCodeAllocationAsync(await DisplaySettings.YearAsync(db, ct), ct);
         var entity = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == id, ct);
         if (entity is null) return null;
@@ -294,6 +386,8 @@ public class DesignProjectService(
                 "Không thể chuyển dự án thiết kế sang Dự án khác.");
         }
         var designManagerUserId = ResolveDesignManagerId(request.DesignManagerUserId, request.ProjectManagerUserId);
+        if (request.ContractId != entity.ContractId)
+            await EnsureContractVisibleAsync(request.ContractId, callerUserId, ct);
         await EnsureRelationsAsync(request, designManagerUserId, id, ct);
         // Attaching a Project is a new link, which an archived customer does not take (002 FR-055).
         if (!entity.OperationalProjectId.HasValue && request.OperationalProjectId.HasValue)
@@ -338,6 +432,8 @@ public class DesignProjectService(
         await db.SaveChangesAsync(ct);
         logger.LogInformation("DesignProject {Id} updated by user {UserId}", id, callerUserId);
         if (updateTransaction is not null) await updateTransaction.CommitAsync(ct);
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
+        if (attachTransaction is not null) await attachTransaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
 
@@ -365,6 +461,14 @@ public class DesignProjectService(
 
     public async Task<DesignProjectResponse> EnsureForContractAsync(Contract contract, int? callerUserId, CancellationToken ct = default)
     {
+        await using var projectTransaction = contract.OperationalProjectId is { } projectId && db.Database.CurrentTransaction is null
+            ? await ProjectMutationLock.BeginAsync(db, projectId, ct)
+            : null;
+        if (contract.OperationalProjectId is { } operationalProjectId)
+        {
+            if (projectTransaction is null) await ProjectMutationLock.AcquireAsync(db, operationalProjectId, ct);
+            await ProjectMutationLock.EnsureNotCancelledAsync(db, operationalProjectId, ct);
+        }
         var allocationYear = await DisplaySettings.YearAsync(db, ct);
         await using var allocationTransaction = await BeginCodeAllocationAsync(allocationYear, ct);
         var existing = await db.DesignProjects
@@ -376,6 +480,8 @@ public class DesignProjectService(
                 db.DesignProjects.Count(other => other.OperationalProjectId == contract.OperationalProjectId) == 1, ct);
         if (existing is not null)
         {
+            if (allocationTransaction is not null) await allocationTransaction.CommitAsync(ct);
+            if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
             return (await GetAsync(existing.Id, ct))!;
         }
 
@@ -408,6 +514,7 @@ public class DesignProjectService(
         {
             await allocationTransaction.CommitAsync(ct);
         }
+        if (projectTransaction is not null) await projectTransaction.CommitAsync(ct);
         logger.LogInformation(
             "DesignProject {Id} ({Code}) created from contract {ContractId} ({ContractNumber})",
             entity.Id, entity.ProjectCode, contract.Id, contract.ContractNumber);
@@ -417,20 +524,6 @@ public class DesignProjectService(
     }
 
     // ------------------------------ Helpers ---------------------------------
-
-    // The opportunity's signed sale contract, when no dossier holds it yet (one dossier per contract).
-    // The newest one wins; the user can pick another in the dossier form.
-    private Task<int?> FindContractToLinkAsync(int opportunityId, int operationalProjectId, CancellationToken ct) =>
-        db.Contracts.AsNoTracking()
-            .Where(contract => contract.OpportunityId == opportunityId &&
-                contract.OperationalProjectId == operationalProjectId &&
-                contract.Direction == ContractDirection.Upstream &&
-                contract.SignedDate.HasValue &&
-                contract.Status != ContractStatus.Draft && contract.Status != ContractStatus.Cancelled &&
-                !db.DesignProjects.Any(dossier => dossier.ContractId == contract.Id))
-            .OrderByDescending(contract => contract.SignedDate).ThenByDescending(contract => contract.Id)
-            .Select(contract => (int?)contract.Id)
-            .FirstOrDefaultAsync(ct);
 
     private async Task<IReadOnlyCollection<ProjectDocumentMoveDescriptor>> GetMoveDescriptorsAsync(
         DesignProject project, CancellationToken ct)
@@ -509,8 +602,15 @@ public class DesignProjectService(
             if (path!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) yield return path;
     }
 
+    private async Task EnsureContractVisibleAsync(int? contractId, int callerUserId, CancellationToken ct)
+    {
+        if (contractId is { } id && !await projectAccess.CanReadContractAsync(callerUserId, id, ct))
+            throw new DesignProjectOperationException("Hợp đồng không có trong phạm vi xem của bạn.",
+                "NOT_FOUND", "contractId", 404);
+    }
+
     private async Task EnsureRelationsAsync(
-        CreateDesignProjectRequest request,
+        DesignProjectFieldsRequest request,
         int? designManagerUserId,
         int? excludeDesignProjectId,
         CancellationToken ct)
@@ -523,7 +623,7 @@ public class DesignProjectService(
         {
             if (await db.DesignProjects.AsNoTracking().AnyAsync(design => design.ContractId == request.ContractId &&
                 (!excludeDesignProjectId.HasValue || design.Id != excludeDesignProjectId.Value), ct))
-                throw new DesignProjectOperationException("Hợp đồng đã gắn với một luồng Thiết kế. Hãy mở luồng đã liên kết hoặc chọn hợp đồng khác.");
+                throw new DesignProjectOperationException("Hợp đồng đã gắn với hồ sơ thiết kế khác.", "DESIGN_CREATE_CONTRACT_IN_USE", "contractId", 409);
             var contract = await db.Contracts
                 .AsNoTracking()
                 .Where(item => item.Id == request.ContractId.Value)
@@ -532,7 +632,7 @@ public class DesignProjectService(
             if (contract is null)
             {
                 throw new DesignProjectOperationException(
-                    $"Hợp đồng #{request.ContractId} không tồn tại.");
+                    $"Hợp đồng #{request.ContractId} không tồn tại.", "DESIGN_CREATE_CONTRACT_MISMATCH", "contractId");
             }
             // Design is delivered under the customer's contract; a purchase order with a
             // supplier carries no design scope. Checked when the contract is linked, so a
@@ -548,14 +648,14 @@ public class DesignProjectService(
             if (contract.CustomerId != request.CustomerId)
             {
                 throw new DesignProjectOperationException(
-                    "Dự án thiết kế và Hợp đồng phải thuộc cùng một Khách hàng.");
+                    "Dự án thiết kế và Hợp đồng phải thuộc cùng một Khách hàng.", "DESIGN_CREATE_CONTRACT_MISMATCH", "contractId");
             }
             if (request.OperationalProjectId.HasValue &&
                 contract.OperationalProjectId.HasValue &&
                 request.OperationalProjectId != contract.OperationalProjectId)
             {
                 throw new DesignProjectOperationException(
-                    "Dự án thiết kế và Hợp đồng phải thuộc cùng một Dự án.");
+                    "Dự án thiết kế và Hợp đồng phải thuộc cùng một Dự án.", "DESIGN_CREATE_CONTRACT_MISMATCH", "contractId");
             }
             request.OperationalProjectId ??= contract.OperationalProjectId;
         }

@@ -11,6 +11,28 @@ test("the design project contract picker lists only customer contracts and names
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
   // Neither supplier orders nor archived customers belong in a new design project.
   await page.route(/\/api\/contracts\?/, async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("operationalProjectId") === "9900003") {
+      expect(params.get("direction")).toBe("Upstream");
+      await route.fulfill({
+        json: {
+          total: 1,
+          items: [
+            {
+              id: 9_900_007,
+              contractNumber: "HD-PJ-ACTIVE",
+              direction: "Upstream",
+              customerId: 9_900_005,
+              customerName: "Tower owner",
+              operationalProjectId: 9_900_003,
+              operationalProjectName: "Tower",
+              designProjectId: null,
+            },
+          ],
+        },
+      });
+      return;
+    }
     const response = await route.fetch();
     const body = await response.json();
     const [first] = body.items as Record<string, unknown>[];
@@ -49,6 +71,8 @@ test("the design project contract picker lists only customer contracts and names
   await page.goto("/admin/design-projects", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Tạo hồ sơ thiết kế" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Tạo hồ sơ thiết kế" });
+  await expect(dialog.getByRole("combobox", { name: /^Tên dự án/ })).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: "Người trực tiếp thực hiện" })).toBeVisible();
   await dialog
     .locator("label", { hasText: "Hợp đồng" })
     .locator("xpath=..")
@@ -68,6 +92,15 @@ test("the design project contract picker lists only customer contracts and names
   await dialog.getByTestId("design-project-operational-project").getByRole("combobox").click();
   await expect(options.filter({ hasText: "PJ-ACTIVE" })).toBeVisible();
   await expect(options.filter({ hasText: "PJ-ARCHIVED" })).toHaveCount(0);
+  await options.filter({ hasText: "PJ-ACTIVE" }).click();
+  await expect(dialog.getByTestId("design-project-operational-project")).toContainText("PJ-ACTIVE");
+  await expect(dialog.getByRole("textbox", { name: "Tên hồ sơ" })).toHaveCount(0);
+  await dialog
+    .locator("label", { hasText: "Hợp đồng" })
+    .locator("xpath=..")
+    .getByRole("combobox")
+    .click();
+  await expect(options.filter({ hasText: "HD-PJ-ACTIVE" })).toBeVisible();
 });
 
 // NICON feedback row 33: choosing the contract fills the dossier's start and due dates

@@ -1,4 +1,39 @@
 import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { createDesignProject, createOwnCustomer } from "../fixtures/designProjects";
+
+test("design navigation keeps the shared approvals and lists legacy completed dossiers", async ({
+  api,
+  page,
+  loginAs,
+  loginInBrowserAs,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  const headers = { Authorization: "Bearer " + (await loginAs(TEST_USERS.superAdmin)) };
+  const name = "Legacy completed design " + Date.now();
+  const customerId = await createOwnCustomer(api, headers, "Legacy design");
+  const id = await createDesignProject(api, { headers, customerId, name });
+  const dossier = await api.get("/api/design-projects/" + id, { headers });
+  expect(dossier.ok()).toBeTruthy();
+  const legacy = { ...(await dossier.json()), currentStage: "Completed" };
+
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  await page.route(
+    (url) => url.pathname === "/api/design-projects" && url.searchParams.has("page"),
+    async (route) => {
+      const response = await route.fetch();
+      const payload = await response.json();
+      await route.fulfill({ response, json: { ...payload, items: [legacy], totalCount: 1 } });
+    },
+  );
+  await page.goto("/admin/design-projects");
+  await expect(page.getByRole("tab", { name: "Completed", exact: true })).toHaveCount(0);
+  await expect(page.getByText(legacy.name, { exact: true })).toBeVisible();
+  await expect(page.locator('aside a[href="/admin/design-approvals"]')).toHaveCount(0);
+  await page.goto("/admin/design-approvals");
+  await expect(page).toHaveURL(/\/admin\/design-approvals$/);
+  await page.goto("/admin/my-work");
+  await expect(page.locator("#my-work-approvals-title")).toBeVisible();
+});
 
 for (const width of [1440, 768, 390]) {
   test(`admin navigates from Roles without reloading at ${width}px`, async ({

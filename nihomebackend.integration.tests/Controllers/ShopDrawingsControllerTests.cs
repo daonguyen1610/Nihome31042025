@@ -1,3 +1,4 @@
+using NihomeBackend.IntegrationTests.Infrastructure;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -93,6 +94,29 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
         content.StatusCode.Should().Be(HttpStatusCode.OK);
         (await content.Content.ReadAsStringAsync()).Should().Be("shop drawing content");
 
+        (await Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/status", new { status = "InReview" }))
+            .EnsureSuccessStatusCode();
+        (await Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/status", new { status = "Approved" }))
+            .EnsureSuccessStatusCode();
+        (await Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/status", new { status = "PendingIfc" }))
+            .EnsureSuccessStatusCode();
+        (await WithDbAsync(db => db.ShopDrawings.Where(item => item.Id == drawingId)
+            .Select(item => item.ApprovedAt).SingleAsync())).Should().NotBeNull();
+        using var replacementForm = CreateFileForm("replacement", "replacement.pdf", "application/pdf");
+        var replacement = await Client.PostAsync($"/api/shop-drawings/{drawingId}/upload", replacementForm);
+        replacement.EnsureSuccessStatusCode();
+        var updated = await ReadJsonAsync(replacement);
+        updated.GetProperty("status").GetString().Should().Be("Drafting");
+        (await WithDbAsync(db => db.ShopDrawings.Where(item => item.Id == drawingId)
+            .Select(item => item.ApprovedAt).SingleAsync())).Should().BeNull();
+        (await Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/status", new { status = "InReview" }))
+            .EnsureSuccessStatusCode();
+        (await Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/status", new { status = "Approved" }))
+            .EnsureSuccessStatusCode();
+
+        (await WithDbAsync(db => db.ShopDrawings.Where(item => item.Id == drawingId)
+            .Select(item => item.ApprovedAt).SingleAsync())).Should().NotBeNull();
+
         using var anonymousClient = Factory.CreateClient();
         (await anonymousClient.GetAsync($"/api/shop-drawings/{drawingId}/content"))
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -158,7 +182,7 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var customerId = await FirstCustomerIdAsync();
         var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var proj = await Client.PostAsJsonAsync("/api/design-projects", new
+        var proj = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"Concept-stage {Guid.NewGuid():N}",
             customerId,
@@ -363,6 +387,27 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
         Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/revisions", new { reasonCode, note });
 
     [Fact]
+    public async Task CompletedDossier_RefusesNewAndApprovedDrawingRevisions()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var projectId = await CreateShopStageProjectAsync();
+        var drawingId = await CreateDrawingAsync(projectId, "architecture");
+        await ReleaseDrawingAsync(drawingId);
+        var revision = await StartRevAsync(drawingId);
+        revision.EnsureSuccessStatusCode();
+        var revisionId = (await ReadJsonAsync(revision)).GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            var project = await db.DesignProjects.SingleAsync(item => item.Id == projectId);
+            project.CurrentStage = DesignProjectStage.Completed;
+            await db.SaveChangesAsync();
+        });
+        (await StartRevAsync(drawingId)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.PostAsJsonAsync($"/api/shop-drawings/{revisionId}/status", new { status = "Approved" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task CreateRevision_OfAReleasedDrawing_KeepsTheCodeAndTheReleasedRowInForce()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
@@ -458,7 +503,7 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
     {
         var customerId = await FirstCustomerIdAsync();
         var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var proj = await Client.PostAsJsonAsync("/api/design-projects", new
+        var proj = await DesignProjectCreateFixture.PostAsync(Client, new
         {
             name = $"Shop-stage {Guid.NewGuid():N}",
             customerId,

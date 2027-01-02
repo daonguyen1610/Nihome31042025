@@ -375,6 +375,23 @@ test("design notification opens recipient evidence and comments without project-
     await page.goto(`/admin/design-projects/${projectId}?tab=reviews`);
     await expect(card.getByRole("heading", { name: review.title, exact: true })).toBeVisible();
     await expect(card.getByText(comment, { exact: true })).toBeVisible();
+
+    const reviewPath = `/api/design-projects/${projectId}/reviews/${review.id}`;
+    const advisory = await api.get(`/api/design-projects/${projectId}/reviews`, {
+      headers: adminHeaders,
+    });
+    expect(advisory.ok()).toBeTruthy();
+    const current = (await advisory.json()).find((item: { id: number }) => item.id === review.id);
+    const returned = await api.post(`${reviewPath}/return-internal`, {
+      headers: { ...adminHeaders, "Idempotency-Key": `return-${review.id}` },
+      data: { reason: "Kiểm tra lại lối tiếp cận.", rowVersion: current.rowVersion },
+    });
+    expect(returned.ok(), await returned.text()).toBeTruthy();
+    await page.reload();
+    await expect(card.getByText(/Kiểm tra lại lối tiếp cận/)).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: file.originalFileName, exact: true }),
+    ).toBeVisible();
     await loginInBrowserAs(page, TEST_USERS.accountant);
     await page.goto(notification.linkUrl);
     await expect(page.getByTestId("design-reviews-tab")).toBeVisible();

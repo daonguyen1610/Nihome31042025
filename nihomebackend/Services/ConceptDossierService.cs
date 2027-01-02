@@ -16,11 +16,20 @@ public interface IConceptDossierService
     Task<ConceptRevisionResponse> RemoveArtifactAsync(int optionId, int revisionId, int artifactId, int userId, CancellationToken ct);
     Task<ConceptRevisionResponse> WaiveAsync(int optionId, int revisionId, WaiveConceptChecklistRequest request, int userId, CancellationToken ct);
     Task<ConceptRevisionResponse> RemoveWaiverAsync(int optionId, int revisionId, ConceptArtifactKind kind, int userId, CancellationToken ct);
-    Task<ConceptRevisionResponse> AddFeedbackAsync(int optionId, int revisionId, AddConceptFeedbackRequest request, int userId, CancellationToken ct);
+    Task<bool> CanReachFeedbackRouteAsync(int optionId, int revisionId, int userId, CancellationToken ct);
     Task<ConceptRevisionResponse> RespondAsync(int optionId, int revisionId, int feedbackId, RespondConceptFeedbackRequest request, int userId, CancellationToken ct);
 }
 
-public sealed class ConceptDossierService(AppDbContext db, IPermissionService permissions) : IConceptDossierService
+public sealed class ConceptDossierEditForbiddenException()
+    : Exception("Bạn cần quyền Sửa hồ sơ thiết kế để thực hiện thao tác này.")
+{
+    public const string Code = "DESIGN_CONCEPT_EDIT_REQUIRED";
+}
+
+public sealed class ConceptDossierService(
+    AppDbContext db,
+    IPermissionService permissions,
+    IProjectAccessService access) : IConceptDossierService
 {
     private const string ReasonCategory = "drawing_revision_reason";
 
@@ -50,7 +59,7 @@ public sealed class ConceptDossierService(AppDbContext db, IPermissionService pe
                     NeedsVisual = gaps.NeedsVisual,
                     FilesWaiting = gaps.FilesWaiting,
                     FilesBlocked = gaps.FilesBlocked,
-                    HasUnansweredEarlierFeedback = await HasUnansweredEarlierFeedbackAsync(revisions[0], ct),
+                    HasUnansweredEarlierFeedback = await HasUnansweredFeedbackAsync(db, optionId, revisions[0].Number, ct),
                 };
             }
         }
@@ -61,7 +70,7 @@ public sealed class ConceptDossierService(AppDbContext db, IPermissionService pe
         int optionId, CreateConceptRevisionRequest request, int userId, CancellationToken ct)
     {
         await using var transaction = await ConceptDossierTransaction.BeginAsync(db, optionId, ct);
-        var option = await RequireManagerAsync(optionId, userId, ct);
+        var option = await RequireEditorAsync(optionId, userId, ct);
         if (option.Status is ConceptOptionStatus.Finalized or ConceptOptionStatus.Discarded)
             throw new ConceptOptionOperationException("Không thể tạo revision cho phương án đã chốt hoặc loại bỏ.");
         var last = await db.ConceptRevisions.Where(item => item.ConceptOptionId == optionId)
@@ -188,48 +197,17 @@ public sealed class ConceptDossierService(AppDbContext db, IPermissionService pe
         return Map(await Query().SingleAsync(item => item.Id == revisionId, ct));
     }
 
-    public async Task<ConceptRevisionResponse> AddFeedbackAsync(
-        int optionId, int revisionId, AddConceptFeedbackRequest request, int userId, CancellationToken ct)
+    public async Task<bool> CanReachFeedbackRouteAsync(int optionId, int revisionId, int userId, CancellationToken ct)
     {
-        await using var transaction = await ConceptDossierTransaction.BeginAsync(db, optionId, ct);
-        await RequireManagerAsync(optionId, userId, ct);
-        var revision = await db.ConceptRevisions.SingleOrDefaultAsync(item =>
-            item.Id == revisionId && item.ConceptOptionId == optionId, ct)
-            ?? throw new ConceptOptionOperationException("Revision Concept không tồn tại.");
-        if (!await db.DesignReviews.AnyAsync(item => item.ConceptRevisionId == revisionId && item.ClientSubmittedAt != null, ct))
-            throw new ConceptOptionOperationException("Chỉ ghi nhận ý kiến khách sau khi trình revision này.");
-        if (request.ProjectDocumentId.HasValue &&
-            !await db.ConceptArtifacts.AnyAsync(item => item.ConceptRevisionId == revisionId &&
-                item.ProjectDocumentId == request.ProjectDocumentId, ct))
-            throw new ConceptOptionOperationException("File góp ý phải thuộc revision này.");
-        var name = request.CustomerName?.Trim() ?? string.Empty;
-        var channel = request.Channel?.Trim() ?? string.Empty;
-        var comment = request.Comment ?? string.Empty;
-        var evidenceSource = request.EvidenceSource?.Trim() ?? string.Empty;
-        if (name.Length == 0 || channel.Length == 0 || string.IsNullOrWhiteSpace(comment) ||
-            evidenceSource.Length == 0 || evidenceSource.Length > 1000 ||
-            request.OccurredAt == default || request.OccurredAt > DateTime.UtcNow.AddMinutes(5))
-            throw new ConceptOptionOperationException("Ý kiến khách cần tên, kênh, thời điểm hợp lệ, nội dung và nguồn bằng chứng (ví dụ: biên bản họp).");
-        revision.Feedback.Add(new ConceptFeedback
-        {
-            CustomerName = name,
-            Channel = channel,
-            Comment = comment,
-            EvidenceSource = evidenceSource,
-            OccurredAt = request.OccurredAt.ToUniversalTime(),
-            ProjectDocumentId = request.ProjectDocumentId,
-            CreatedByUserId = userId,
-        });
-        await db.SaveChangesAsync(ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
-        return Map(await Query().SingleAsync(item => item.Id == revisionId, ct));
+        await RequireEditorAsync(optionId, userId, ct);
+        return await db.ConceptRevisions.AnyAsync(item => item.Id == revisionId && item.ConceptOptionId == optionId, ct);
     }
 
     public async Task<ConceptRevisionResponse> RespondAsync(
         int optionId, int revisionId, int feedbackId, RespondConceptFeedbackRequest request, int userId, CancellationToken ct)
     {
         await using var transaction = await ConceptDossierTransaction.BeginAsync(db, optionId, ct);
-        await RequireManagerAsync(optionId, userId, ct);
+        await RequireEditorAsync(optionId, userId, ct);
         var feedback = await db.ConceptFeedback.SingleOrDefaultAsync(item => item.Id == feedbackId &&
             item.ConceptRevisionId == revisionId && item.ConceptRevision.ConceptOptionId == optionId, ct)
             ?? throw new ConceptOptionOperationException("Ý kiến khách không tồn tại.");
@@ -270,7 +248,7 @@ public sealed class ConceptDossierService(AppDbContext db, IPermissionService pe
             throw new DesignReviewOperationException("Chỉ revision Concept mới nhất của phương án đang mở được trình.");
         if (revision.FrozenAt is not null)
             throw new DesignReviewOperationException("Revision Concept đã được trình nội bộ.");
-        if (await HasUnansweredEarlierFeedbackAsync(revision, ct))
+        if (await HasUnansweredFeedbackAsync(db, revision.ConceptOptionId, revision.Number, ct))
             throw new DesignReviewOperationException("Phải ghi phản hồi cho mọi ý kiến khách trước khi trình revision mới.");
         var gaps = Evaluate(revision);
         if (gaps.Missing.Count > 0)
@@ -306,10 +284,10 @@ public sealed class ConceptDossierService(AppDbContext db, IPermissionService pe
         return new DossierGaps(missing, needsVisual, waiting, unsynced.Count - waiting);
     }
 
-    private Task<bool> HasUnansweredEarlierFeedbackAsync(ConceptRevision revision, CancellationToken ct) =>
+    internal static Task<bool> HasUnansweredFeedbackAsync(AppDbContext db, int optionId, int revisionNumber, CancellationToken ct) =>
         db.ConceptFeedback.AsNoTracking().AnyAsync(item =>
-            item.ConceptRevision.ConceptOptionId == revision.ConceptOptionId &&
-            item.ConceptRevision.Number < revision.Number && item.Response == null, ct);
+            item.ConceptRevision.ConceptOptionId == optionId &&
+            item.ConceptRevision.Number <= revisionNumber && item.Response == null, ct);
 
     private async Task<bool> CanCreateRevisionAsync(ConceptRevision revision, CancellationToken ct)
     {
@@ -327,7 +305,7 @@ public sealed class ConceptDossierService(AppDbContext db, IPermissionService pe
                  revision.Number == 0 && item.ConceptRevisionId == null && item.Documents.Any(document =>
                      document.SourceEntityTypeSnapshot == nameof(ConceptOption) &&
                      document.SourceRecordIdSnapshot == revision.ConceptOptionId)))
-            .OrderByDescending(item => item.RevisionNumber)
+            .OrderByDescending(item => item.ConceptRevisionId != null).ThenByDescending(item => item.RevisionNumber)
             .Select(item => new { item.Status, item.ClientAcceptanceDocumentId }).FirstOrDefaultAsync(ct);
         return lastReview is not null &&
             (lastReview.Status is DesignReviewStatus.ClientChangesRequested or DesignReviewStatus.Rejected
@@ -335,23 +313,23 @@ public sealed class ConceptDossierService(AppDbContext db, IPermissionService pe
              lastReview.Status == DesignReviewStatus.ClientApproved && lastReview.ClientAcceptanceDocumentId == null);
     }
 
-    private async Task<ConceptOption> RequireManagerAsync(int optionId, int userId, CancellationToken ct)
+    private async Task<ConceptOption> RequireEditorAsync(int optionId, int userId, CancellationToken ct)
     {
         var option = await db.ConceptOptions.Include(item => item.DesignProject)
             .SingleOrDefaultAsync(item => item.Id == optionId, ct)
             ?? throw new ConceptOptionOperationException("Phương án Concept không tồn tại.");
         if (option.DesignProject.Status == DesignProjectStatus.Cancelled)
             throw new ConceptOptionOperationException("Hồ sơ thiết kế đã đóng, chỉ xem được.");
-        if (option.DesignProject.ProjectManagerUserId != userId &&
-            !await permissions.HasAsync(userId, DesignProjectGrants.ManageAll, ct))
-            throw new ConceptOptionOperationException("Chỉ Chủ nhiệm thiết kế hoặc người được cấp quyền thao tác mọi hồ sơ thiết kế mới quản lý được hồ sơ Concept.");
+        if (!await permissions.HasAsync(userId, DesignProjectGrants.ManageAll, ct) &&
+            !await access.HasDesignTeamPermissionAsync(userId, option.DesignProjectId, DesignProjectAction.Update, ct))
+            throw new ConceptDossierEditForbiddenException();
         return option;
     }
 
     private async Task<(ConceptOption Option, ConceptRevision Revision)> RequireEditableAsync(
         int optionId, int revisionId, int userId, CancellationToken ct)
     {
-        var option = await RequireManagerAsync(optionId, userId, ct);
+        var option = await RequireEditorAsync(optionId, userId, ct);
         if (option.Status is ConceptOptionStatus.Finalized or ConceptOptionStatus.Discarded ||
             option.DesignProject.CurrentStage != DesignProjectStage.Concept)
             throw new ConceptOptionOperationException("Giai đoạn Concept đã khóa.");

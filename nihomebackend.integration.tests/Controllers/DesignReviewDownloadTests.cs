@@ -18,13 +18,15 @@ public sealed class DesignReviewDownloadTests : IClassFixture<DesignReviewDownlo
     public DesignReviewDownloadTests(DesignReviewDownloadFactory factory) => this.factory = factory;
 
     [Theory]
-    [InlineData(false, false, false)]
-    [InlineData(true, false, false)]
-    [InlineData(true, true, true)]
+    [InlineData(false, false, false, false)]
+    [InlineData(false, false, false, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, true, true, false)]
     public async Task RecipientDownload_VerifiesActualBytesAgainstReviewSnapshot(
-        bool changedBytes, bool updatedCatalog, bool versionedRoute)
+        bool changedBytes, bool updatedCatalog, bool versionedRoute, bool returned)
     {
-        var fixture = await SeedAsync(changedBytes, updatedCatalog);
+        var expectedStatus = returned ? DesignReviewStatus.ReturnedInternally : DesignReviewStatus.InternalReview;
+        var fixture = await SeedAsync(changedBytes, updatedCatalog, expectedStatus);
         using var client = factory.CreateClient();
         await AuthTestHelper.AuthenticateAsync(client, api => AuthTestHelper.LoginAsRoleAsync(api, "SALE"));
         var prefix = versionedRoute ? "/api/v1" : "/api";
@@ -49,7 +51,7 @@ public sealed class DesignReviewDownloadTests : IClassFixture<DesignReviewDownlo
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var review = await db.DesignReviews.AsNoTracking().Include(item => item.Documents)
             .SingleAsync(item => item.Id == fixture.ReviewId);
-        review.Status.Should().Be(DesignReviewStatus.InternalReview);
+        review.Status.Should().Be(expectedStatus);
         review.Documents.Single().Sha256Snapshot.Should().Be(fixture.ApprovedHash);
         var document = await db.ProjectDocuments.AsNoTracking().SingleAsync(item => item.Id == fixture.DocumentId);
         document.Sha256.Should().Be(fixture.CatalogHash);
@@ -74,7 +76,8 @@ public sealed class DesignReviewDownloadTests : IClassFixture<DesignReviewDownlo
         factory.Storage.ReadCount.Should().Be(readsBefore);
     }
 
-    private async Task<DownloadFixture> SeedAsync(bool changedBytes, bool updatedCatalog)
+    private async Task<DownloadFixture> SeedAsync(bool changedBytes, bool updatedCatalog,
+        DesignReviewStatus status = DesignReviewStatus.InternalReview)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -123,7 +126,7 @@ public sealed class DesignReviewDownloadTests : IClassFixture<DesignReviewDownlo
             DesignProjectId = design.Id,
             Stage = DesignReviewStage.Concept,
             Title = "Hồ sơ kiến trúc nhà xưởng R00 đã trình nội bộ",
-            Status = DesignReviewStatus.InternalReview,
+            Status = status,
             DesignManagerUserId = manager.Id,
             CreatedByUserId = manager.Id,
             UpdatedByUserId = manager.Id,

@@ -42,6 +42,25 @@ public static class ProjectMutationLock
         }
     }
 
+    internal static async Task<IDbContextTransaction?> BeginForDesignAsync(AppDbContext db, int designId, CancellationToken ct)
+    {
+        var projectId = await db.DesignProjects.AsNoTracking().Where(item => item.Id == designId)
+            .Select(item => item.OperationalProjectId).SingleOrDefaultAsync(ct);
+        if (projectId is not { } id) return null;
+        var transaction = db.Database.CurrentTransaction is null ? await BeginAsync(db, id, ct) : null;
+        try
+        {
+            if (transaction is null) await AcquireAsync(db, id, ct);
+            await EnsureNotCancelledAsync(db, id, ct);
+            return transaction;
+        }
+        catch
+        {
+            if (transaction is not null) await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
     public static Task<string?> CancelledCodeAsync(AppDbContext db, int projectId, CancellationToken ct) =>
         db.OperationalProjects.AsNoTracking()
             .Where(project => project.Id == projectId && project.Status == OperationalProjectStatus.Cancelled)

@@ -128,6 +128,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CompanyEmailRule>();
         services.AddScoped<UserService>();
         services.AddScoped<IdempotencyService>();
+        services.AddScoped<DesignWriteIdempotencyGuard>();
         services.AddScoped<OperationalProjectIdempotencyGuard>();
         services.AddScoped<ProjectTeamIdempotencyGuard>();
         services.AddSingleton<FingerprintService>();

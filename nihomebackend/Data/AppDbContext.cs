@@ -3393,6 +3393,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.InternalSummary).HasMaxLength(4000);
             b.Property(item => item.InternalReturnReason).HasMaxLength(4000);
             b.Property(item => item.ClientDecisionNote).HasMaxLength(4000);
+            b.Property(item => item.ClientDecisionSpeaker).HasMaxLength(200);
+            b.Property(item => item.ClientDecisionChannel).HasMaxLength(80);
+            b.Property(item => item.ClientDecisionStatedOn).HasColumnType("date");
+            b.Property(item => item.ClientDecisionEvidenceSource).HasMaxLength(1000);
             b.Property(item => item.ClientAcceptanceSignedBy).HasMaxLength(200);
             b.Property(item => item.RowVersion).IsRowVersion();
             b.HasOne(item => item.DesignProject).WithMany()
